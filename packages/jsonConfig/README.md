@@ -843,6 +843,7 @@ accordion with items that could be deleted, added, moved up, moved down (Admin 6
 |-------------|-------------------------------------------------------------------------------------------------------------------------------------|
 | `items`     | `[{"type": see above, "attr": "name", "default": ""}]` items can be placed like on a `panel` (xs, sm, md, lg and newLine)           |
 | `titleAttr` | key of the item's list which should be used as name                                                                                 |
+| `titleCheckbox` | [optional] - `attr` of a `checkbox` item of `items` (e.g. `enabled`): it is shown as a checkbox in the header of every section instead of in the section, its `label` is the tooltip. A click on it does not expand the section. An older admin shows the checkbox in the section as before |
 | `noDelete`  | boolean if delete or add disabled, If `noDelete` is false, add, delete and move up/down should work                                 |
 | `clone`     | [optional] - if clone button should be shown. If true, the clone button will be shown. If attribute name, this name will be unique. |
 
@@ -2195,6 +2196,9 @@ The schema is used here: https://github.com/SchemaStore/schemastore/blob/6da29cd
 	### **WORK IN PROGRESS**
 -->
 ## Changelog
+### 10.1.27 (2026-11-28)
+- (@GermanBluefox) `accordion`: the new option `titleCheckbox` shows a checkbox item (e.g. "enabled") in the header of every section, so it can be switched without opening the section
+
 ### 10.1.26 (2026-11-28)
 - (@GermanBluefox) `sendTo`: an answer with `audio` (URL or data URL of a sound) plays the sound under the button with a player and shows `result` under it, instead of opening a new window, e.g. for the test of a text-to-speech engine
 - (@GermanBluefox) `fileSelector`: `pattern` accepts several patterns separated by `|` and the new option `multipleUpload` allows uploading several files at once (#209)

@@ -12719,6 +12719,10 @@
                         "description": "Title shown on the accordion",
                         "type": "string"
                       },
+                      "titleCheckbox": {
+                        "description": "Attribute of a checkbox item of items, which is shown as a checkbox in the header of every section (e.g. enabled) instead of in the section itself",
+                        "type": "string"
+                      },
                       "noDelete": {
                         "description": "If delete or add disabled, If noDelete is false, add, delete and move up/down should work",
                         "type": "boolean"
