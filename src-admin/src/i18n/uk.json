@@ -2157,5 +2157,12 @@
     "install_example_path": "Tarball на хості ioBroker (не на комп'ютері з браузером)",
     "Equivalent CLI command": "Відповідна команда CLI",
     "cli_file_note": "Для команди CLI файл має знаходитися на хості ioBroker.",
-    "or drop the .tgz file here": "або перетягніть сюди файл .tgz"
+    "or drop the .tgz file here": "або перетягніть сюди файл .tgz",
+    "Show the log of this instance": "Показати журнал цього екземпляра",
+    "Log of %s": "Журнал %s",
+    "Since the last start": "З останнього запуску",
+    "Start": "Запустити",
+    "%s errors, %s warnings": "Помилок: %s, попереджень: %s",
+    "No errors and no warnings": "Немає помилок і попереджень",
+    "Older entries are not shown": "Старіші записи не показано"
 }

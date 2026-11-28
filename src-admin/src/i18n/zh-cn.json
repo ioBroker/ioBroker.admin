@@ -2157,5 +2157,12 @@
     "install_example_path": "ioBroker 主机上的 Tarball（不是浏览器所在的计算机）",
     "Equivalent CLI command": "对应的 CLI 命令",
     "cli_file_note": "使用 CLI 命令时，文件必须位于 ioBroker 主机上。",
-    "or drop the .tgz file here": "或将 .tgz 文件拖放到此处"
+    "or drop the .tgz file here": "或将 .tgz 文件拖放到此处",
+    "Show the log of this instance": "显示此实例的日志",
+    "Log of %s": "%s 的日志",
+    "Since the last start": "自上次启动以来",
+    "Start": "启动",
+    "%s errors, %s warnings": "%s 个错误，%s 个警告",
+    "No errors and no warnings": "没有错误和警告",
+    "Older entries are not shown": "较早的条目未显示"
 }

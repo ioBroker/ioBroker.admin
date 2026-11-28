@@ -27,7 +27,14 @@ import {
     Menu,
 } from '@mui/material';
 
-import { Help as HelpIcon, Refresh as RefreshIcon, Edit as EditIcon, ArrowBack, MoreVert } from '@mui/icons-material';
+import {
+    Help as HelpIcon,
+    Refresh as RefreshIcon,
+    Edit as EditIcon,
+    ArrowBack,
+    MoreVert,
+    Article as LogIcon,
+} from '@mui/icons-material';
 
 import {
     Icon,
@@ -43,6 +50,7 @@ import {
 import { JsonConfig } from '@iobroker/json-config';
 import DeviceManagerWithPin from '@/components/DeviceManagerWithPin';
 import VersionNews from '@/components/Adapters/VersionNews';
+import InstanceLogDialog from '@/components/Instances/InstanceLogDialog';
 
 import AdminUtils from '../helpers/AdminUtils';
 import { adminHref } from '../helpers/utils';
@@ -191,6 +199,8 @@ interface ConfigState {
     adapterDocLangs?: ioBroker.Languages[];
     extension?: boolean | null;
     showLogLevelDialog: boolean;
+    /** The log of this instance is shown in a dialog, so the settings stay open */
+    showLogDialog: boolean;
     showMore: HTMLButtonElement | null;
 }
 
@@ -215,6 +225,7 @@ export default class Config extends Component<ConfigProps, ConfigState> {
             logLevelValue: 'info',
             tempLogLevel: 'info',
             showLogLevelDialog: false,
+            showLogDialog: false,
             showMore: null,
         };
 
@@ -734,6 +745,25 @@ export default class Config extends Component<ConfigProps, ConfigState> {
                     <EditIcon style={{ width: 20, height: 20 }} />
                 </IconButton>
             </Tooltip>,
+            this.state.common?.host ? (
+                <Tooltip
+                    title={this.props.t('Show the log of this instance')}
+                    key="showLog"
+                    slotProps={{ popper: { sx: styles.tooltip } }}
+                >
+                    <IconButton
+                        size="small"
+                        onClick={event => {
+                            event.stopPropagation();
+                            this.setState({ showLogDialog: true, showMore: null });
+                        }}
+                        onFocus={event => event.stopPropagation()}
+                        style={{ ...styles.buttonControl, width: 34, height: 34 }}
+                    >
+                        <LogIcon style={{ width: 20, height: 20 }} />
+                    </IconButton>
+                </Tooltip>
+            ) : null,
         ];
 
         return (
@@ -852,6 +882,19 @@ export default class Config extends Component<ConfigProps, ConfigState> {
                 {this.getConfigurator()}
                 {this.returnStopAdminDialog()}
                 {this.renderLogLevelDialog()}
+                {this.state.showLogDialog && this.state.common?.host ? (
+                    <InstanceLogDialog
+                        socket={this.props.socket}
+                        t={this.props.t}
+                        themeType={this.props.themeType}
+                        instanceId={`${this.props.adapter}.${this.props.instance}`}
+                        host={this.state.common.host}
+                        adminInstance={this.props.adminInstance}
+                        running={this.state.running}
+                        canStart={this.state.canStart}
+                        onClose={() => this.setState({ showLogDialog: false })}
+                    />
+                ) : null}
             </Paper>
         );
     }

@@ -2157,5 +2157,12 @@
     "install_example_path": "Tarball auf dem ioBroker-Host (nicht auf dem Computer mit dem Browser)",
     "Equivalent CLI command": "Entsprechender CLI-Befehl",
     "cli_file_note": "Für den CLI-Befehl muss die Datei auf dem ioBroker-Host liegen.",
-    "or drop the .tgz file here": "oder die .tgz-Datei hier ablegen"
+    "or drop the .tgz file here": "oder die .tgz-Datei hier ablegen",
+    "Show the log of this instance": "Log dieser Instanz anzeigen",
+    "Log of %s": "Log von %s",
+    "Since the last start": "Seit dem letzten Start",
+    "Start": "Starten",
+    "%s errors, %s warnings": "%s Fehler, %s Warnungen",
+    "No errors and no warnings": "Keine Fehler und keine Warnungen",
+    "Older entries are not shown": "Ältere Einträge werden nicht angezeigt"
 }
