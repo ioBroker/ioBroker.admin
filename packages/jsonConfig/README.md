@@ -697,8 +697,8 @@ Button that sends a request to the current instance (<https://github.com/iobroke
 | `command`       | (Default `send`)                                                                                                                                                                                                                             |
 | `jsonData`      | string - `"{\"subject1\": \"${data.subject}\", \"options1\": {\"host\": \"${data.host}\"}}"`. You can use special variables `data._origin` and `data._originIp` to send to instance the caller URL, like `http://127.0.0.1:8081/admin`.      |
 | `data`          | object - `{"subject1": 1, "data": "static"}`. You can specify jsonData or data, but not both.                                                                                                                                                |
-| `result`        | `{result1: {en: 'A'}, result2: {en: 'B'}}`                                                                                                                                                                                                   |
-| `error`         | `{error1: {en: 'E'}, error2: {en: 'E2'}}`                                                                                                                                                                                                    |
+| `result`        | `{result1: {en: 'A'}, result2: {en: 'B'}}`. If the instance answers `{result: 'result1'}`, the text of `result1` is shown. A text can be a key of the i18n files of the adapter. Any other result is shown as it is, translated if it is a key of i18n. |
+| `error`         | `{error1: {en: 'E'}, error2: {en: 'E2'}}`. The same as `result` for the answer `{error: 'error1'}`.                                                                                                                                   |
 | `variant`       | `contained`, `outlined` or nothing. Variant of button.                                                                                                                                                                                       |
 | `openUrl`       | if true - open URL in new tab, if response contains attribute `openUrl`, like `{"openUrl": "http://1.2.3.4:80/aaa", "window": "_blank", "saveConfig": true}`. If `saveConfig` is true, the user will be requested to save the configuration. |
 | `reloadBrowser` | if true - reload the current browser window, if response contains attribute `reloadBrowser`, like `{"reloadBrowser": true}`.                                                                                                                 |
@@ -712,6 +712,8 @@ Button that sends a request to the current instance (<https://github.com/iobroke
 | `instance`      | Instance where to send the request to (e.g. `"admin.0"`). Overrides `oContext.instance`. If not defined, the request is sent to the current adapter instance. You can use `${data.number}` pattern in the text.                              |
 
 The button confirms the answer of the instance for a moment: a check mark draws itself on success, a cross on an error. A success without `result`, `openUrl` or `copyDialog` is not confirmed with an "Ok" alert anymore.
+
+If the answer contains `audio` - the URL or a data URL of a sound file, like `{"audio": "data:audio/mpeg;base64,...", "result": "Generated in 2 s"}` - the sound is played under the button with the player of the browser (pause, play again, position, volume), and `result` is shown under the player instead of in an alert. `openUrl` is not opened then, so an adapter can send it as well for older versions of admin, which ignore `audio`. The player closes with its button or with the next click on the button.
 The named icons `delete`, `refresh`, `upload` and `play` are animated: `refresh` turns, the upload arrow moves up and a ring turns around `play` while the request runs; the lid of `delete` opens on hover and stays open while the confirmation dialog is shown.
 
 ### `setState`
@@ -1033,7 +1035,8 @@ only Admin6
 
 | Property     | Description                                                                                                                                                                                              |
 |--------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `pattern`    | File extension pattern. Allowed `**/*.ext` to show all files from subfolders too, `*.ext` to show from root folder or `folderName/*.ext` to show all files in sub-folder `folderName`. Default `**/*.*`. |
+| `pattern`    | File extension pattern. Allowed `**/*.ext` to show all files from subfolders too, `*.ext` to show from root folder or `folderName/*.ext` to show all files in sub-folder `folderName`. Default `**/*.*`. Several patterns are separated by `\|`, e.g. `ttsVoices/*.onnx\|ttsVoices/*.json`. |
+| `multipleUpload` | [optional] Allow uploading several files at once. The selected value stays one file; after the upload, the first uploaded file that matches the first pattern is selected. |
 | `fileTypes`  | [optional] type of files: `audio`, `image`, `text`                                                                                                                                                       |
 | `objectID`   | Object ID of type `meta`. You can use special placeholder `%INSTANCE%`: like `myAdapter.%INSTANCE%.files`                                                                                                |
 | `upload`     | path, where the uploaded files will be stored. Like `folderName`. If not defined, no upload field will be shown. To upload in the root, set this field to `/`.                                           |
@@ -2192,6 +2195,11 @@ The schema is used here: https://github.com/SchemaStore/schemastore/blob/6da29cd
 	### **WORK IN PROGRESS**
 -->
 ## Changelog
+### 10.1.26 (2026-11-28)
+- (@GermanBluefox) `sendTo`: an answer with `audio` (URL or data URL of a sound) plays the sound under the button with a player and shows `result` under it, instead of opening a new window, e.g. for the test of a text-to-speech engine
+- (@GermanBluefox) `fileSelector`: `pattern` accepts several patterns separated by `|` and the new option `multipleUpload` allows uploading several files at once (#209)
+- (@GermanBluefox) Fixed: `sendTo` showed the key of a result listed in `result` in a second alert; a result that is not listed is translated like an error (ioBroker.admin#3766)
+
 ### 10.1.25 (2026-11-24)
 - (@GermanBluefox) Updated `@iobroker/gui-components` to 10.4.9: the folder buttons of the object browser do not open or close on hover anymore
 
