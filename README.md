@@ -96,7 +96,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 8.3.18 (2026-11-28)
 - (@GermanBluefox) `@iobroker/json-config` 10.1.26: a `sendTo` button plays a sound of the answer (`audio`) under the button instead of opening a new window, e.g. the test of a text-to-speech engine in sayit
 - (@GermanBluefox) `@iobroker/json-config` 10.1.26: `fileSelector` accepts several patterns and can upload several files at once (json-config#209)
 - (@GermanBluefox) Fixed: a `sendTo` button showed the key of a known `result` in a second alert (#3766)
@@ -141,11 +141,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Fixed: a `sendTo` button in the configuration showed a success after 30 s and lost the answer of an adapter that needed longer (#3737)
 - (@GermanBluefox) Updated @iobroker/socket-client to 5.7.0 (`callbackTimeout`) and @iobroker/json-config to 10.1.24 (`sendTo` timeout)
 - (@GermanBluefox) The device manager in the settings or a tab of an instance can be pinned to the navigation, like in the device manager tab (#3738)
-
-### 8.3.13 (2026-11-15)
-- (@GermanBluefox) Two-factor authentication with an authenticator app: every user sets it up in the user menu (QR code, backup codes), the login page asks for the code, administrators can switch it off for other users in the user dialog
-- (@GermanBluefox) Updated @iobroker/webserver to 3.5.0: two-factor authentication (TOTP) for the login
-- (@GermanBluefox) Updated @iobroker/socket-classes to 2.11.0: a user with two-factor authentication cannot connect with the password alone (basic authentication or `?user=&pass=`)
 
 ## License
 
