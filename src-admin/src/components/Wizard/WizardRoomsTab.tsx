@@ -87,7 +87,10 @@ export default class WizardRoomsTab extends Component<WizardRoomsTabProps, Wizar
     async componentDidMount(): Promise<void> {
         try {
             // Every call returns new objects, so the templates can be extended with the existing enums
-            this.rooms = getClassicIconTemplates('rooms');
+            // gui-components up to 10.4.8 has "office" twice in the templates
+            this.rooms = getClassicIconTemplates('rooms').filter(
+                (room, i, all) => all.findIndex(item => item._id === room._id) === i,
+            );
 
             let selectedRooms = [...this.state.selectedRooms];
             const objects = await this.props.socket.getObjectViewSystem('enum');
