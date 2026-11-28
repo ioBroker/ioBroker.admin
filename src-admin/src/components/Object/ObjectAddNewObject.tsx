@@ -125,7 +125,9 @@ const ObjectAddNewObject: React.FC<ObjectAddNewObjectProps> = ({
             initialStateType ||
             (((window as any)._localStorage as Storage) || window.localStorage).getItem('App.lastStateType');
         // 'file' and 'json' are no longer offered, so fall back to 'string'
-        return (lastStateType && stateTypeArray.includes(lastStateType) ? lastStateType : 'string') as keyof typeof stateDefValues;
+        return (
+            lastStateType && stateTypeArray.includes(lastStateType) ? lastStateType : 'string'
+        ) as keyof typeof stateDefValues;
     });
     const [unique, setUnique] = useState<boolean>(!objects[buildId(names.state)]);
 
