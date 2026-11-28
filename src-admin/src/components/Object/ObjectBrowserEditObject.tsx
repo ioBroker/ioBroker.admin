@@ -1710,6 +1710,9 @@ class ObjectBrowserEditObject extends Component<ObjectBrowserEditObjectProps, Ob
                                                     <span style={styles.typeNameEng}>({el})</span>
                                                 </MenuItem>
                                             ))}
+                                            {json.common.type && !stateTypeArray.includes(json.common.type) ? (
+                                                <MenuItem value={json.common.type}>{json.common.type}</MenuItem>
+                                            ) : null}
                                         </Select>
                                     </FormControl>
                                     {this.buttonRemoveKey('State type', () => this.removeCommonItem(json, 'type'), {

@@ -98,6 +98,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 -->
 ### **WORK IN PROGRESS**
 - (@GermanBluefox) MCP server (`@iobroker/mcp-server` 1.10.1): `set_object` stores a new password of an instance (`encryptedNative`) encrypted and writes the current user and time
+- (@GermanBluefox) The "Add new object" dialog no longer offers the state types `file` and `json`; the object edit dialog shows unknown state types instead of an empty field (#3765)
 - (@GermanBluefox) MCP server (`@iobroker/mcp-server` 1.10.2): the memory no longer grows with every MCP session; a session that gets no request for an hour is closed, because many clients never end their sessions
 - (@GermanBluefox) "Office" was shown twice in the rooms of the wizard and in the room templates; German room names "Büro" and "Essecke" (`@iobroker/gui-components` 10.4.10)
 
