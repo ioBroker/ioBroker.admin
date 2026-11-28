@@ -22,7 +22,7 @@ import { I18n, Utils } from '@iobroker/gui-components';
 import type { ioBrokerObject } from '@/types';
 import { onCtrlEnter } from '@/helpers/ctrlEnter';
 
-const stateTypeArray = ['array', 'boolean', 'file', 'json', 'mixed', 'number', 'object', 'string'];
+const stateTypeArray = ['array', 'boolean', 'mixed', 'number', 'object', 'string'];
 
 const stateDefValues = {
     boolean: false,
@@ -120,11 +120,13 @@ const ObjectAddNewObject: React.FC<ObjectAddNewObjectProps> = ({
 
     const [type, setType] = useState<ioBrokerObject['type'] | ''>(initialType);
     const [name, setName] = useState<string>(names[initialType]);
-    const [stateType, setStateType] = useState<keyof typeof stateDefValues>(
-        (initialStateType ||
-            (((window as any)._localStorage as Storage) || window.localStorage).getItem('App.lastStateType') ||
-            'string') as keyof typeof stateDefValues,
-    );
+    const [stateType, setStateType] = useState<keyof typeof stateDefValues>(() => {
+        const lastStateType =
+            initialStateType ||
+            (((window as any)._localStorage as Storage) || window.localStorage).getItem('App.lastStateType');
+        // 'file' and 'json' are no longer offered, so fall back to 'string'
+        return (lastStateType && stateTypeArray.includes(lastStateType) ? lastStateType : 'string') as keyof typeof stateDefValues;
+    });
     const [unique, setUnique] = useState<boolean>(!objects[buildId(names.state)]);
 
     const onLocalApply = (): void => {
