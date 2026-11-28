@@ -69,7 +69,10 @@ class EnumTemplateDialog extends Component<EnumTemplateDialogProps, EnumTemplate
     constructor(props: EnumTemplateDialogProps) {
         super(props);
 
-        this.templates = getClassicIconTemplates(props.prefix.startsWith('enum.functions') ? 'devices' : 'rooms');
+        // gui-components up to 10.4.8 has "office" and "power_consumption" twice in the templates
+        this.templates = getClassicIconTemplates(
+            props.prefix.startsWith('enum.functions') ? 'devices' : 'rooms',
+        ).filter((template, i, all) => all.findIndex(item => item._id === template._id) === i);
 
         this.state = {
             filter: '',
