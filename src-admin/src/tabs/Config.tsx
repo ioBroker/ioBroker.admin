@@ -51,6 +51,8 @@ import { JsonConfig } from '@iobroker/json-config';
 import DeviceManagerWithPin from '@/components/DeviceManagerWithPin';
 import VersionNews from '@/components/Adapters/VersionNews';
 import InstanceLogDialog from '@/components/Instances/InstanceLogDialog';
+import type { InstanceLogLevel } from '@/components/Instances/InstanceGeneric';
+import { controllerKnowsLogLevelOff } from '@/helpers/logLevelOff';
 
 import AdminUtils from '../helpers/AdminUtils';
 import { adminHref } from '../helpers/utils';
@@ -191,9 +193,11 @@ interface ConfigState {
     connected: boolean | null;
     connectedToHost: boolean;
     logOnTheFlyValue: boolean;
-    logLevel: ioBroker.LogLevel;
-    logLevelValue: ioBroker.LogLevel;
-    tempLogLevel?: ioBroker.LogLevel;
+    logLevel: InstanceLogLevel;
+    logLevelValue: InstanceLogLevel;
+    tempLogLevel?: InstanceLogLevel;
+    /** The js-controller of the host knows the log level `off` */
+    logLevelOff: boolean;
     common?: Record<string, any>;
     native?: Record<string, any>;
     adapterDocLangs?: ioBroker.Languages[];
@@ -224,6 +228,7 @@ export default class Config extends Component<ConfigProps, ConfigState> {
             logLevel: 'info',
             logLevelValue: 'info',
             tempLogLevel: 'info',
+            logLevelOff: false,
             showLogLevelDialog: false,
             showLogDialog: false,
             showMore: null,
@@ -300,7 +305,18 @@ export default class Config extends Component<ConfigProps, ConfigState> {
                         extension = null;
                     }
 
+                    let logLevelOff = false;
+                    if (obj?.common?.host) {
+                        try {
+                            const hostObj = await this.props.socket.getObject(`system.host.${obj.common.host}`);
+                            logLevelOff = controllerKnowsLogLevelOff(hostObj?.common?.installedVersion);
+                        } catch {
+                            // no access to the host: `off` is offered only if the instance has it already
+                        }
+                    }
+
                     this.setState({
+                        logLevelOff,
                         checkedExist: true,
                         running: !!(obj?.common?.onlyWWW || obj?.common?.enabled),
                         canStart: !obj?.common?.onlyWWW,
@@ -395,7 +411,7 @@ export default class Config extends Component<ConfigProps, ConfigState> {
                 this.setState({ extension: state ? !!state.val : null });
             }
         } else if (id === `${instanceId}.logLevel`) {
-            this.setState({ tempLogLevel: state ? (state.val as ioBroker.LogLevel) : undefined });
+            this.setState({ tempLogLevel: state ? (state.val as InstanceLogLevel) : undefined });
         }
     };
 
@@ -525,6 +541,17 @@ export default class Config extends Component<ConfigProps, ConfigState> {
         ) : null;
     }
 
+    /**
+     * Log levels offered for this instance: `off` only if the js-controller of the host knows it or the
+     * instance has it already, so that the select is not empty
+     */
+    getLogLevels(): InstanceLogLevel[] {
+        if (this.state.logLevelOff || this.state.logLevel === 'off' || this.state.tempLogLevel === 'off') {
+            return [...arrayLogLevel, 'off'];
+        }
+        return arrayLogLevel;
+    }
+
     renderLogLevelDialog(): JSX.Element | null {
         if (!this.state.showLogLevelDialog) {
             return null;
@@ -549,12 +576,12 @@ export default class Config extends Component<ConfigProps, ConfigState> {
                             fullWidth
                             onChange={el => this.setState({ logLevelValue: el.target.value })}
                         >
-                            {arrayLogLevel.map(el => (
+                            {this.getLogLevels().map(el => (
                                 <MenuItem
                                     key={el}
                                     value={el}
                                 >
-                                    {this.props.t(el)}
+                                    {this.props.t(el === 'off' ? 'loglevel_off' : el)}
                                 </MenuItem>
                             ))}
                         </Select>
@@ -592,7 +619,8 @@ export default class Config extends Component<ConfigProps, ConfigState> {
                             } else {
                                 this.props.socket
                                     .extendObject(`system.adapter.${this.props.adapter}.${this.props.instance}`, {
-                                        common: { loglevel: this.state.logLevelValue },
+                                        // `off` is not in the types of js-controller yet, but the controllers that get it offered know it
+                                        common: { loglevel: this.state.logLevelValue as ioBroker.LogLevel },
                                     })
                                     .catch(error => window.alert(`Cannot set log level: ${error}`));
                             }

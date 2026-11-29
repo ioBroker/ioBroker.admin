@@ -1,6 +1,5 @@
 import React, { Component, type JSX } from 'react';
 import cronstrue from 'cronstrue';
-import semver from 'semver';
 import { CronExpressionParser } from 'cron-parser';
 
 import 'cronstrue/locales/en';
@@ -72,6 +71,7 @@ import InstanceInfo from '@/components/Instances/InstanceInfo';
 import VersionNews from '@/components/Adapters/VersionNews';
 import { usedResourceConflictText, usedResourceIcon, usedResourceTypeName } from '@/components/UsedResources';
 import { describeUsedResource, type HostUsedResource } from '@/helpers/usedResources';
+import { controllerKnowsLogLevelOff } from '@/helpers/logLevelOff';
 import sentry from '@/assets/sentry.svg';
 import noSentry from '@/assets/sentryNo.svg';
 import CustomModal from '../CustomModal';
@@ -98,11 +98,6 @@ const arrayLogLevel: InstanceLogLevel[] = ['silly', 'debug', 'info', 'warn', 'er
 /** Log level of an instance: with `off` the instance logs nothing at all, not even errors */
 export type InstanceLogLevel = ioBroker.LogLevel | 'off';
 
-/**
- * First js-controller that knows the log level `off`. Older ones ignore it when it is set on the fly
- * and would pass it to the logger unchecked from the object, so admin does not offer it there.
- */
-const LOG_LEVEL_OFF_CONTROLLER = '8.0.0';
 export const arrayTier = [
     { value: 1, desc: '1: Logic adapters' },
     { value: 2, desc: '2: Data provider adapters' },
@@ -771,9 +766,8 @@ export default abstract class InstanceGeneric<
      */
     getLogLevels(): InstanceLogLevel[] {
         const host = this.props.context.hosts.find(item => item._id === `system.host.${this.props.instance.host}`);
-        const version = semver.valid(host?.common?.installedVersion);
         if (
-            (version && semver.gte(version, LOG_LEVEL_OFF_CONTROLLER)) ||
+            controllerKnowsLogLevelOff(host?.common?.installedVersion) ||
             this.props.item.logLevel === 'off' ||
             this.props.item.logLevelObject === 'off'
         ) {
