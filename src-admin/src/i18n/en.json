@@ -1127,6 +1127,7 @@
     "Requesting data...": "Requesting data...",
     "Reset": "Reset",
     "Reset to CPU and RAM": "Reset to CPU and RAM",
+    "Resize instance title column": "Resize title column: drag or use arrow keys (Shift for larger steps). Double-click, Home or Enter: reset to %s pixels.",
     "Resource usage": "Resource usage",
     "Restart": "Restart",
     "Restart adapter after install": "Restart adapter after install",

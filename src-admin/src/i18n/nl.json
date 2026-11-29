@@ -1127,6 +1127,7 @@
     "Requesting data...": "Gegevens opvragen...",
     "Reset": "Reset",
     "Reset to CPU and RAM": "Terugzetten naar CPU en RAM",
+    "Resize instance title column": "Titelkolom aanpassen: slepen of pijltjestoetsen gebruiken (Shift voor grotere stappen). Dubbelklik, Home of Enter: terugzetten naar %s pixels.",
     "Resource usage": "Resourcegebruik",
     "Restart": "Herstarten",
     "Restart adapter after install": "Adapter herstarten na installatie",
