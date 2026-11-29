@@ -96,7 +96,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 8.3.22 (2026-11-29)
 - (@GermanBluefox) Updated `@iobroker/legacy-testing` to 4.0.2: the GUI tests work again with js-controller 8 (8.3.20 and 8.3.21 were not published because of the tests)
 
 ### 8.3.21 (2026-11-29)
@@ -118,17 +118,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) The "Add new object" dialog no longer offers the state types `file` and `json`; the object edit dialog shows unknown state types instead of an empty field (#3765)
 - (@GermanBluefox) MCP server (`@iobroker/mcp-server` 1.10.2): the memory no longer grows with every MCP session; a session that gets no request for an hour is closed, because many clients never end their sessions
 - (@GermanBluefox) "Office" was shown twice in the rooms of the wizard and in the room templates; German room names "Büro" and "Essecke" (`@iobroker/gui-components` 10.4.10)
-
-### 8.3.17 (2026-11-27)
-- (@GermanBluefox) Added missing roles value.dimmer, level.dimmer and level.speed to the role selector (#3744)
-- (@GermanBluefox) Do not start the installation of an adapter if Node.js of the host does not satisfy the adapter requirement (#3753)
-- (@GermanBluefox) Added a hint to the 'Install a specific version' dialog that a downgrade does not revert objects and configuration (#3751)
-- (@GermanBluefox) Added a confirmation dialog and marking for major adapter upgrades (#3161)
-- (@GermanBluefox) Install dialog: npm recommended, clearer warnings, examples and CLI command (#3743)
-- (@GermanBluefox) Install from npm: also adapters that are not in the repository, after a check on npm (#3739)
-- (@GermanBluefox) The update dialogs and the overview show the last backup of BackItUp, a backup can be started before the update (#3750)
-- (@GermanBluefox) Recurring notification if the Node.js major of a host is lower than the recommended one (#3746)
-- (@Gaspode69) js-controller updates from admin also on Windows hosts that support it (js-controller 8) (#3740)
 
 ## License
 

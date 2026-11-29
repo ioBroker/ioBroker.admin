@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "admin",
-    "version": "8.3.21",
+    "version": "8.3.22",
     "titleLang": {
       "en": "Admin",
       "de": "Admin",
@@ -18,6 +18,19 @@
     "connectionType": "local",
     "dataSource": "push",
     "news": {
+      "8.3.22": {
+        "en": "Updated `@iobroker/legacy-testing` to 4.0.2: the GUI tests work again with js-controller 8 (8.3.20 and 8.3.21 were not published because of the tests)",
+        "de": "@iobroker /legacy-testing auf 4.0.2 aktualisiert: Die GUI-Tests laufen wieder mit JS-Controller 8 (8.3.20 und 8.3.21 wurden wegen der Tests nicht veröffentlicht)",
+        "ru": "Обновлено '@iobroker /legacy-testing `до 4.0.2: тесты графического интерфейса снова работают с js-controller 8 (версии 8.3.20 и 8.3.21 не были опубликованы из-за тестов)",
+        "pt": "Atualizado `@iobroker /legacy-testing` para 4.0.2: os testes de GUI funcionam com o js-controller 8 (8.3.20 e 8.3.21 não foram publicados)",
+        "nl": "`@iobroker /legacy-testing` bijgewerkt naar 4.0.2: de GUI-tests werken opnieuw met js-controller 8 (8.3.20 en 8.3.21 zijn vanwege de tests niet gepubliceerd)",
+        "fr": "Mise à jour de @iobroker /legacy-testing en 4.0.2 : l'interface graphique redémarre avec js-controller 8 (les 8.3.20 et 8.3.21 n'ont pas été publiés à cause des tests)",
+        "it": "Aggiornato `@iobroker /legacy-testing` alla 4.0.2: i test GUI funzionano ancora con js-controller 8 (8.3.20 e 8.3.21 non pubblicati a causa dei test)",
+        "es": "Se actualizó `@iobroker /legacy-testing` a 4.0.2: las pruebas de GUI vuelven a funcionar con js-controller 8 (8.3.20 y 8.3.21 no se publicaron por las pruebas)",
+        "pl": "Zaktualizowano `@iobroker /legacy-testing „do 4.0.2: testy GUI działają ponownie z js-controller 8 (8.3.20 i 8.3.21 nie zostały opublikowane z powodu testów)",
+        "uk": "Оновлено `@iobroker /legacy-testing` до 4.0.2: тести графічного інтерфейсу знову працюють з js-контролером 8 (8.3.20 та 8.3.21 не були опубліковані через тести)",
+        "zh-cn": "将 @iobroker /legacy-testing 更新到 4.0.2：GUI 测试在 js-controller 8 中再次运行（8.3.20 和 8.3.21 由于测试而未发布）"
+      },
       "8.3.21": {
         "en": "Updated `@iobroker/testing` to 6.3.4: the integration tests work again with js-controller 8 (8.3.20 was not published because of them)",
         "de": "@iobroker /testing auf 6.3.4 aktualisiert: Die Integrationstests laufen wieder mit JS-Controller 8 (8.3.20 wurde deswegen nicht veröffentlicht)",
@@ -95,19 +108,6 @@
         "pl": "Szybki dostęp: pole filtra nad kartami\nDziennik: „Wszystkie hosty” pokazuje dzienniki wszystkich hostów razem\nNaprawiono: uwaga, że adapter pozwala tylko na jedną instancję na hosta pokazywało „%s” zamiast hosta\nZaktualizowano @iobroker /gui-components do wersji 10.4.9 i @iobroker /json-config do 10.1.25: przyciski folderów przeglądarki obiektów nie otwierają się ani nie zamykają po najechaniu kursorem",
         "uk": "Швидкий доступ: поле фільтра над картками\nЖурнал: «Усі хости» показує журнали всіх хостів разом\nВиправлено: примітка, що адаптер дозволяє лише один екземпляр на хост показувати «%s» замість хоста\nОновлено @iobroker /gui-components до 10.4.9 і @iobroker /json-config до 10.1.25: кнопки папок браузера об'єктів більше не відкриваються і не закриваються при наведенні миші",
         "zh-cn": "快速访问：卡片上方的筛选字段\n日志：“所有主机” 一起显示所有主机的日志\n已修复：适配器仅允许每个主机一个实例的注释显示 “%s”，而不是主机\n将 @iobroker /gui-components 更新为 10.4.9，将 @iobroker /json-config 更新为 10.1.25：对象浏览器的文件夹按钮在悬停时无法打开或关闭"
-      },
-      "8.3.15": {
-        "en": "Installed version: its changes as tooltip, the change log on click\nAdapter list: warning when the active repository does not exist\nAdapters and hosts tabs follow updates of the repository\nA repository update no longer sends the whole repository to every admin page\nFixed: quick access shows newly installed adapters only after a reload\nUpdated @iobroker/gui-components to 10.4.8: status icons no longer cover a narrow ID column (#3741)",
-        "de": "Installierte Version: Änderungen als Tooltip, Change Log on\nAdapterliste: Warnung, wenn das aktive Archiv fehlt\nAdapter und Hosts folgen Updates des Repositorys\nEin Repository-Update sendet nicht mehr das ganze Archiv an jede Admin-Seite\nBehoben: Quick Access zeigt neue Adapter erst nach einem Reload\n@iobroker /gui-components auf 10.4.8 aktualisiert: Status-Icons decken keine enge ID-Spalte mehr ab (#3741)",
-        "ru": "Установленная версия: изменения в виде всплывающей подсказки, журнал изменений при нажатии\nСписок адаптеров: предупреждение, когда активного репозитория не существует\nВкладки «Адаптеры» и «хосты» следуют за обновлениями репозитория\nОбновление репозитория больше не отправляет весь репозиторий на каждую страницу администратора\nИсправлено: быстрый доступ показывает недавно установленные адаптеры только после перезагрузки\nОбновлено @iobroker /gui-components до версии 10.4.8: значки состояния больше не занимают узкий столбец идентификаторов (#3741)",
-        "pt": "Versão instalada: muda como dica, clique no log de mudanças\nLista de adaptadores: aviso se o repositório ativo não existir\nAs abas Adaptadores e Hosts atualizam o repositório\nUma atualização não envia mais todo o repositório para cada página de admin\nCorrigido: o acesso rápido só mostra os novos adaptadores após a recarga\nAtualizou @iobroker /gui-components para 10.4.8: ícones de status não cobrem ID (#3741)",
-        "nl": "Geïnstalleerde versie: de wijzigingen als tooltip, het wijzigingslogboek op klik\nAdapterlijst: waarschuwing wanneer de actieve opslagplaats niet bestaat\nDe tabbladen Adapters en hosts volgen de updates van de repository\nEen update van de repository stuurt niet langer de hele repository naar elke admin-pagina\nOpgelost: bij snelle toegang worden pas nieuw geïnstalleerde adapters weergegeven nadat ze opnieuw zijn geladen\n@iobroker /gui-components bijgewerkt naar 10.4.8: statuspictogrammen bedekken niet langer een smalle ID-kolom (#3741)",
-        "fr": "Version installée : elle change en tant qu'info-bulle, journal des modifications\nListe des adaptateurs : alerte si le dépôt actif n'existe pas\nLes onglets Adaptateurs et Hosts suivent les mises à jour du dépôt\nUne mise à jour du dépôt n'envoie plus l'intégralité du dépôt à chaque page d'administration\nCorrigé : l'accès rapide n'affiche les nouveaux adaptateurs qu'après le rechargement\nMise à jour de @iobroker /gui-components vers la 10.4.8 : les icônes d'état ne couvrent plus un ID (#3741)",
-        "it": "Versione installata: cambia come tooltip, log delle modifiche\nElenco adattatori: avviso se l'archivio attivo non esiste\nLe schede Adapter e host seguono gli aggiornamenti\nUn aggiornamento non invia più l'intero archivio a tutte le pagine admin\nRisolto: l'accesso rapido mostra i nuovi adattatori solo dopo un ricarica\n@iobroker /gui-components aggiornato alla 10.4.8: le icone di stato non sono più limitate (#3741)",
-        "es": "Versión instalada: cambia como información, registro de cambios al hacer clic\nLista de adaptadores: aviso cuando el repositorio activo no existe\nLas pestañas Adaptadores y hosts siguen las actualizaciones del repositorio\nUna actualización del repositorio ya no envía todo el repositorio a cada página de administración\nCorregido: el acceso rápido muestra los adaptadores recién instalados\nSe actualizó @iobroker /gui-components a 10.4.8: los iconos de estado ya no cubren una columna de ID estrecha (#3741)",
-        "pl": "Zainstalowana wersja: jej zmiany jako podpowiedź, dziennik zmian po kliknięciu\nLista adapterów: ostrzeżenie, gdy aktywne repozytorium nie istnieje\nKarty adapterów i hostów śledzą aktualizacje repozytorium\nAktualizacja repozytorium nie wysyła już całego repozytorium do każdej strony administratora\nNaprawiono: szybki dostęp pokazuje nowo zainstalowane adaptery dopiero po przeładowaniu\nZaktualizowano @iobroker /gui-components do wersji 10.4.8: ikony stanu nie obejmują już wąskiej kolumny ID (#3741)",
-        "uk": "Встановлена версія: її зміни як підказка, журнал змін при натисканні\nСписок адаптерів: попередження, коли активне сховище не існує\nВкладки адаптерів і хостів стежать за оновленнями сховища\nОновлення сховища більше не надсилає весь сховище на кожну сторінку адміністратора\nВиправлено: швидкий доступ показує нещодавно встановлені адаптери тільки після перезавантаження\nОновлено @iobroker /gui-components до 10.4.8: значки статусу більше не охоплюють вузький стовпець ідентифікатора (#3741)",
-        "zh-cn": "已安装的版本：其更改为工具提示，单击时显示更改日志\n适配器列表：活动存储库不存在时发出警告\n适配器和主机选项卡关注存储库的更新\n仓库更新不再将整个存储库发送到每个管理页面\n修复：快速访问仅在重新加载后才显示新安装的适配器\n将 @iobroker /gui-components 更新到 10.4.8：状态图标不再覆盖狭窄的 ID 列 (#3741)"
       }
     },
     "desc": {

@@ -1,4 +1,15 @@
 # Older changes
+## 8.3.17 (2026-11-27)
+- (@GermanBluefox) Added missing roles value.dimmer, level.dimmer and level.speed to the role selector (#3744)
+- (@GermanBluefox) Do not start the installation of an adapter if Node.js of the host does not satisfy the adapter requirement (#3753)
+- (@GermanBluefox) Added a hint to the 'Install a specific version' dialog that a downgrade does not revert objects and configuration (#3751)
+- (@GermanBluefox) Added a confirmation dialog and marking for major adapter upgrades (#3161)
+- (@GermanBluefox) Install dialog: npm recommended, clearer warnings, examples and CLI command (#3743)
+- (@GermanBluefox) Install from npm: also adapters that are not in the repository, after a check on npm (#3739)
+- (@GermanBluefox) The update dialogs and the overview show the last backup of BackItUp, a backup can be started before the update (#3750)
+- (@GermanBluefox) Recurring notification if the Node.js major of a host is lower than the recommended one (#3746)
+- (@Gaspode69) js-controller updates from admin also on Windows hosts that support it (js-controller 8) (#3740)
+
 ## 8.3.16 (2026-11-26)
 - (@GermanBluefox) Quick access: filter field above the cards
 - (@GermanBluefox) Log: "All hosts" shows the logs of all hosts together
