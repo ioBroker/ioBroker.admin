@@ -53,7 +53,7 @@
     "@iobroker/dm-utils": "^3.2.2",
     "@iobroker/eslint-config": "^2.3.4",
     "@iobroker/legacy-testing": "^4.0.1",
-    "@iobroker/testing": "^6.3.3",
+    "@iobroker/testing": "^6.3.4",
     "@iobroker/types": "^8.0.0-alpha.12-20261105-0aa407437",
     "@iobroker/web-components": "^0.8.0",
     "@iobroker/ws": "^3.1.3",

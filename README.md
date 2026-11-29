@@ -96,6 +96,9 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- (@GermanBluefox) Updated `@iobroker/testing` to 6.3.4: the integration tests work again with js-controller 8 (8.3.20 was not published because of them)
+
 ### 8.3.20 (2026-11-29)
 - (@GermanBluefox) The log level "off" is offered also with the pre-releases of js-controller 8.0.0 and in the log level dialog of the instance settings
 - (@GermanBluefox) Updated packages: vite 8.4, `@iobroker/dm-utils` 3.2.2
