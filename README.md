@@ -96,7 +96,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 8.3.20 (2026-11-29)
 - (@GermanBluefox) The log level "off" is offered also with the pre-releases of js-controller 8.0.0 and in the log level dialog of the instance settings
 - (@GermanBluefox) Updated packages: vite 8.4, `@iobroker/dm-utils` 3.2.2
 
@@ -129,14 +129,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Log: "All hosts" shows the logs of all hosts together
 - (@GermanBluefox) Fixed: the note that an adapter allows only one instance per host showed "%s" instead of the host
 - (@GermanBluefox) Updated @iobroker/gui-components to 10.4.9 and @iobroker/json-config to 10.1.25: the folder buttons of the object browser do not open or close on hover anymore
-
-### 8.3.15 (2026-11-20)
-- (@GermanBluefox) Installed version: its changes as tooltip, the change log on click
-- (@GermanBluefox) Adapter list: warning when the active repository does not exist
-- (@GermanBluefox) Adapters and hosts tabs follow updates of the repository
-- (@GermanBluefox) A repository update no longer sends the whole repository to every admin page
-- (@GermanBluefox) Fixed: quick access shows newly installed adapters only after a reload
-- (@GermanBluefox) Updated @iobroker/gui-components to 10.4.8: status icons no longer cover a narrow ID column (#3741)
 
 ## License
 
