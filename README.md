@@ -96,6 +96,10 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- (@GermanBluefox) "Install a specific version" marks the version installed before as "(previous)", with js-controller 8 (#3751)
+- (@GermanBluefox) The data points of the overview chart can be chosen from `system.*` also without expert mode (#3768)
+
 ### 8.3.22 (2026-11-29)
 - (@GermanBluefox) Updated `@iobroker/legacy-testing` to 4.0.2: the GUI tests work again with js-controller 8 (8.3.20 and 8.3.21 were not published because of the tests)
 

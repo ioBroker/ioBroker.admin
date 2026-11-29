@@ -2164,5 +2164,8 @@
     "Start": "Start",
     "%s errors, %s warnings": "%s errors, %s warnings",
     "No errors and no warnings": "No errors and no warnings",
-    "Older entries are not shown": "Older entries are not shown"
+    "Older entries are not shown": "Older entries are not shown",
+    "Version installed before": "Version installed before",
+    "previous": "previous",
+    "Use this version": "Use this version"
 }

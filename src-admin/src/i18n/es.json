@@ -2164,5 +2164,8 @@
     "Start": "Iniciar",
     "%s errors, %s warnings": "%s errores, %s advertencias",
     "No errors and no warnings": "Sin errores ni advertencias",
-    "Older entries are not shown": "No se muestran las entradas más antiguas"
+    "Older entries are not shown": "No se muestran las entradas más antiguas",
+    "Version installed before": "Versión instalada anteriormente",
+    "previous": "anterior",
+    "Use this version": "Usar esta versión"
 }

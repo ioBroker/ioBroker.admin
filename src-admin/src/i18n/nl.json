@@ -2164,5 +2164,8 @@
     "Start": "Starten",
     "%s errors, %s warnings": "%s fouten, %s waarschuwingen",
     "No errors and no warnings": "Geen fouten en geen waarschuwingen",
-    "Older entries are not shown": "Oudere regels worden niet getoond"
+    "Older entries are not shown": "Oudere regels worden niet getoond",
+    "Version installed before": "Eerder geïnstalleerde versie",
+    "previous": "vorige",
+    "Use this version": "Deze versie gebruiken"
 }
