@@ -255,6 +255,10 @@ export default function ResourcesChartSettings(props: ResourcesChartSettingsProp
                     dialogName="overviewChart"
                     title={t('Select ID')}
                     types={['state']}
+                    // the values of the hosts (`system.host.*`) are the main use of this chart, but outside
+                    // the expert mode the object browser hides `system.*` (ioBroker.admin#3768)
+                    expertMode
+                    showExpertButton={false}
                     socket={props.socket}
                     lang={props.lang}
                     theme={props.theme}

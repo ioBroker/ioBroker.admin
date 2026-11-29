@@ -153,6 +153,11 @@ export const genericStyles: Record<string, any> = {
         fontWeight: 'bold',
         marginLeft: '4px',
     }),
+    previousVersionText: (theme: IobTheme) => ({
+        color: theme.palette.mode === 'dark' ? '#ffd28a' : '#a35c00',
+        fontWeight: 'bold',
+        marginLeft: '4px',
+    }),
     rating: {},
     containerVersion: {},
     containerSpecificVersion: {},
@@ -199,6 +204,13 @@ export interface AdapterGenericState extends AdapterInstallDialogState {
     adapterDeletionDialog: boolean;
     adapterInstallSpecificVersion: string;
     showInstallVersion: boolean;
+    /**
+     * Version that this host had installed before the current one (`common.previousVersion`, written by
+     * js-controller 8 on an upgrade or downgrade). Empty while unknown, or with an older js-controller
+     */
+    previousVersion: string;
+    /** Where the previous version came from, e.g. `iobroker.example@1.3.2` or a GitHub URL */
+    previousInstalledFrom: string;
     showSetRating: {
         version: string;
         rating?: AdapterRatingInfo;
@@ -229,6 +241,8 @@ export default abstract class AdapterGeneric<
             adapterDeletionDialog: false,
             adapterInstallSpecificVersion: '',
             showInstallVersion: false,
+            previousVersion: '',
+            previousInstalledFrom: '',
             showSetRating: null,
         } as TState);
     }
@@ -823,7 +837,10 @@ export default abstract class AdapterGeneric<
                 <IconButton
                     disabled={this.props.commandRunning}
                     size="small"
-                    onClick={() => this.setState({ showInstallVersion: true, showDialog: true })}
+                    onClick={() => {
+                        this.setState({ showInstallVersion: true, showDialog: true });
+                        void this.readPreviousVersion();
+                    }}
                 >
                     <AddToPhotosIcon />
                 </IconButton>
@@ -946,10 +963,39 @@ export default abstract class AdapterGeneric<
         ));
     }
 
+    /**
+     * Read the version this host had installed before the current one (ioBroker.admin#3751).
+     *
+     * js-controller 8 keeps it in `common.previousVersion` of `system.host.<host>.adapter.<name>`. That object is
+     * read, not `system.adapter.<name>`, because on a multihost system the latter may have been written by another host.
+     */
+    async readPreviousVersion(): Promise<void> {
+        const host = this.props.context.currentHost.replace(/^system\.host\./, '');
+        try {
+            const obj = await this.props.context.socket.getObject(
+                `system.host.${host}.adapter.${this.props.adapterName}`,
+            );
+            // not in the types yet
+            const common = obj?.common as { previousVersion?: string; previousInstalledFrom?: string } | undefined;
+            this.setState({
+                previousVersion: common?.previousVersion || '',
+                previousInstalledFrom: common?.previousInstalledFrom || '',
+            });
+        } catch (e) {
+            console.warn(`Cannot read the previous version of ${this.props.adapterName}: ${(e as Error).message}`);
+        }
+    }
+
     renderAdapterInstallVersion(): JSX.Element | null {
         if (!this.state.showInstallVersion) {
             return null;
         }
+        const { previousVersion, previousInstalledFrom } = this.state;
+        const versions = this.getNews(true);
+        // the same version from another source (e.g. GitHub instead of npm) is not offered as "previous"
+        const showPrevious = !!previousVersion && previousVersion !== this.installedVersion;
+        // older than the change log of the repository, or not from npm at all
+        const previousNotListed = showPrevious && !versions.some(item => item.version === previousVersion);
         let stableVersion: string | undefined;
         let latestVersion: string | undefined;
         const repoInfo: RepoInfo = this.props.context.repository._repoInfo as unknown as RepoInfo;
@@ -1053,8 +1099,48 @@ export default abstract class AdapterGeneric<
                             'Installing another version only replaces the adapter code. Objects, states and configuration are not reverted. To go back completely, restore a backup.',
                         )}
                     </Typography>
-                    <div style={{ ...this.styles.containerVersion, height: 'calc(100% - 162px)', overflowY: 'auto' }}>
-                        {this.getNews(true).map(({ version, news }) => (
+                    {previousNotListed ? (
+                        <Typography
+                            variant="body2"
+                            // one line, so that the list below keeps its height
+                            sx={{ display: 'flex', alignItems: 'center', gap: 1, height: 40, whiteSpace: 'nowrap' }}
+                        >
+                            {this.props.context.t('Version installed before')}:
+                            <Box
+                                component="span"
+                                sx={this.styles.previousVersionText}
+                            >
+                                {previousVersion}
+                            </Box>
+                            {previousInstalledFrom &&
+                            previousInstalledFrom !== `iobroker.${this.props.adapterName}@${previousVersion}` ? (
+                                <span
+                                    style={{ opacity: 0.7, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}
+                                    title={previousInstalledFrom}
+                                >
+                                    {previousInstalledFrom}
+                                </span>
+                            ) : null}
+                            <Button
+                                size="small"
+                                variant="outlined"
+                                color="grey"
+                                sx={{ flexShrink: 0, ml: 'auto' }}
+                                // npm only has the version, so it is put into the field to be checked first
+                                onClick={() => this.setState({ adapterInstallSpecificVersion: previousVersion })}
+                            >
+                                {this.props.context.t('Use this version')}
+                            </Button>
+                        </Typography>
+                    ) : null}
+                    <div
+                        style={{
+                            ...this.styles.containerVersion,
+                            height: previousNotListed ? 'calc(100% - 202px)' : 'calc(100% - 162px)',
+                            overflowY: 'auto',
+                        }}
+                    >
+                        {versions.map(({ version, news }) => (
                             <Card
                                 variant="outlined"
                                 key={version}
@@ -1080,6 +1166,13 @@ export default abstract class AdapterGeneric<
                                                 component="span"
                                                 sx={this.styles.currentVersionText}
                                             >{`(${this.props.context.t('current')})`}</Box>
+                                        ) : null}
+                                        {showPrevious && previousVersion === version ? (
+                                            <Box
+                                                component="span"
+                                                sx={this.styles.previousVersionText}
+                                                title={previousInstalledFrom || undefined}
+                                            >{`(${this.props.context.t('previous')})`}</Box>
                                         ) : null}
                                         {latestVersion === version ? (
                                             <Box

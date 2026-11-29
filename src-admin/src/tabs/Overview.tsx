@@ -27,7 +27,7 @@ import {
 
 import type { InstancesWorker } from '@/Workers/InstancesWorker';
 import type { ObjectsWorker } from '@/Workers/ObjectsWorker';
-import type { HostsWorker } from '@/Workers/HostsWorker';
+import type { HostsWorker, NotificationAnswer } from '@/Workers/HostsWorker';
 import type { LogsWorker, LogLineSaved } from '@/Workers/LogsWorker';
 import AdminUtils from '@/helpers/AdminUtils';
 import { raisedCardStyle } from '@/helpers/cardStyle';
@@ -83,6 +83,15 @@ interface OverviewProps {
     hostSelector?: React.JSX.Element | null;
     /** Keep the upper left corner of the toolbar free for the floating menu button */
     menuButtonSpace?: boolean;
+    /** Opens the dialog with the system notifications of a host, as the hosts tab does */
+    showAdaptersWarning?: (notifications: Record<string, NotificationAnswer>, hostId: string) => void | Promise<void>;
+}
+
+/** One category of the system notifications of the host, e.g. `osUnsupported` */
+interface SystemNotification {
+    /** Translated name of the category */
+    name: string;
+    severity: string;
 }
 
 interface AdapterEntry {
@@ -124,6 +133,10 @@ interface OverviewState {
     chartSettingsOpen: boolean;
     /** Collapsed chart card: only its heading is left and the log card gets the room */
     chartMinimized: boolean;
+    /** System notifications of the host with messages, alerts first - they turn "OK" into "Attention" */
+    systemNotifications: SystemNotification[];
+    /** The answer they come from, handed to the notification dialog */
+    notificationAnswer: NotificationAnswer;
 }
 
 /**
@@ -164,7 +177,46 @@ export default class Overview extends Component<OverviewProps, OverviewState> {
             chartMinimized: (window._localStorage || window.localStorage).getItem(CHART_MINIMIZED_KEY) === 'true',
             chartSeries: loadSeries(props.currentHost),
             chartSettingsOpen: false,
+            systemNotifications: [],
+            notificationAnswer: null,
         };
+    }
+
+    /**
+     * System notifications of the shown host (scope `system`), e.g. an operating system without security
+     * updates, a required reboot or a full disk (ioBroker.admin#3535). Admin shows them otherwise only on the
+     * hosts tab, so the status tile must not say "OK" while one is open.
+     *
+     * @param notifications answer of the hosts worker - for one host when its notifications changed
+     */
+    onNotifications = (notifications: Record<string, NotificationAnswer | null>): void => {
+        const host = this.props.currentHost;
+        if (!this.mounted || !(host in notifications)) {
+            return;
+        }
+        const answer = notifications[host] || null;
+        const lang = this.props.lang;
+        const systemNotifications = Object.values(answer?.result?.system?.categories || {})
+            .filter(category => Object.values(category.instances || {}).some(instance => instance.messages?.length))
+            .map(category => ({
+                name:
+                    typeof category.name === 'object'
+                        ? category.name[lang] || category.name.en
+                        : (category.name as string) || '',
+                severity: category.severity,
+            }))
+            // an alert first, it decides the color
+            .sort((a, b) => Number(b.severity === 'alert') - Number(a.severity === 'alert'));
+
+        this.setState({ systemNotifications, notificationAnswer: answer });
+    };
+
+    async readNotifications(): Promise<void> {
+        try {
+            this.onNotifications(await this.props.hostsWorker.getNotifications(this.props.currentHost));
+        } catch (e) {
+            console.warn(`Cannot read the notifications of ${this.props.currentHost}: ${(e as Error).message}`);
+        }
     }
 
     componentDidMount(): void {
@@ -177,6 +229,8 @@ export default class Overview extends Component<OverviewProps, OverviewState> {
         this.subscribeHost();
         this.refreshTimer = setInterval(() => void this.readAll(), REFRESH_MS);
         this.props.logsWorker.registerHandler(this.onLogs);
+        this.props.hostsWorker.registerNotificationHandler(this.onNotifications);
+        void this.readNotifications();
     }
 
     /**
@@ -224,9 +278,12 @@ export default class Overview extends Component<OverviewProps, OverviewState> {
                 controllerVersion: '',
                 // every host has its own data points
                 chartSeries: loadSeries(this.props.currentHost),
+                systemNotifications: [],
+                notificationAnswer: null,
             });
             this.subscribeHost();
             void this.readAll();
+            void this.readNotifications();
         }
     }
 
@@ -242,6 +299,7 @@ export default class Overview extends Component<OverviewProps, OverviewState> {
         }
         this.unsubscribeHost();
         this.props.logsWorker.unregisterHandler(this.onLogs);
+        this.props.hostsWorker.unregisterNotificationHandler(this.onNotifications);
     }
 
     /** Live values behind the two progress bars in the system information card */
@@ -738,6 +796,34 @@ export default class Overview extends Component<OverviewProps, OverviewState> {
             `js-controller on ${this.props.currentHost}`,
         );
 
+        // an offline host has no notifications to show, "Offline" says more
+        const notifications = loaded && ok ? this.state.systemNotifications : [];
+        const attention = notifications.length > 0;
+        let statusValue = PENDING;
+        // stay neutral while loading: a red tile would claim the host is offline
+        let statusColor = theme.palette.text.secondary;
+        let statusHint = t('Loading...');
+        if (attention) {
+            statusValue = t('Attention');
+            statusColor = notifications[0].severity === 'alert' ? theme.palette.error.main : theme.palette.warning.main;
+            statusHint =
+                notifications.length > 1
+                    ? t('%s (and %s more)', notifications[0].name, notifications.length - 1)
+                    : notifications[0].name;
+        } else if (loaded) {
+            statusValue = ok ? t('OK') : t('Offline');
+            statusColor = ok ? theme.palette.success.main : theme.palette.error.main;
+            statusHint = ok ? t('ioBroker is running') : t('Host does not answer');
+        }
+        const showNotifications =
+            attention && this.props.showAdaptersWarning && this.state.notificationAnswer
+                ? () =>
+                      this.props.showAdaptersWarning!(
+                          { [this.props.currentHost]: this.state.notificationAnswer },
+                          this.props.currentHost,
+                      )
+                : null;
+
         // no padding at the top: the page starts directly below the app bar
         return (
             <Box
@@ -787,17 +873,10 @@ export default class Overview extends Component<OverviewProps, OverviewState> {
                 <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 2 }}>
                     <StatCard
                         title={t('System status')}
-                        value={loaded ? (ok ? t('OK') : t('Offline')) : PENDING}
-                        valueColor={loaded ? (ok ? theme.palette.success.main : theme.palette.error.main) : undefined}
-                        hint={loaded ? (ok ? t('ioBroker is running') : t('Host does not answer')) : t('Loading...')}
-                        // stay neutral while loading: a red tile would claim the host is offline
-                        color={
-                            loaded
-                                ? ok
-                                    ? theme.palette.success.main
-                                    : theme.palette.error.main
-                                : theme.palette.text.secondary
-                        }
+                        value={statusValue}
+                        valueColor={loaded ? statusColor : undefined}
+                        hint={statusHint}
+                        color={statusColor}
                         // the tile leads to the hosts tab, where the js-controller is updated
                         chip={
                             controllerUpdate
@@ -808,7 +887,8 @@ export default class Overview extends Component<OverviewProps, OverviewState> {
                                 : undefined
                         }
                         icon={<StatusIcon />}
-                        onClick={() => this.props.handleNavigation('tab-hosts')}
+                        // with open notifications it shows them, as the hosts tab does
+                        onClick={showNotifications || (() => this.props.handleNavigation('tab-hosts'))}
                     />
                     <StatCard
                         title={t('Adapters')}

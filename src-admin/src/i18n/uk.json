@@ -2165,5 +2165,10 @@
     "Start": "Запустити",
     "%s errors, %s warnings": "Помилок: %s, попереджень: %s",
     "No errors and no warnings": "Немає помилок і попереджень",
-    "Older entries are not shown": "Старіші записи не показано"
+    "Older entries are not shown": "Старіші записи не показано",
+    "Version installed before": "Раніше встановлена версія",
+    "previous": "попередня",
+    "Use this version": "Використати цю версію",
+    "Attention": "Увага",
+    "%s (and %s more)": "%s (і ще %s)"
 }

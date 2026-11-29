@@ -2165,5 +2165,10 @@
     "Start": "Starten",
     "%s errors, %s warnings": "%s Fehler, %s Warnungen",
     "No errors and no warnings": "Keine Fehler und keine Warnungen",
-    "Older entries are not shown": "Ältere Einträge werden nicht angezeigt"
+    "Older entries are not shown": "Ältere Einträge werden nicht angezeigt",
+    "Version installed before": "Vorher installierte Version",
+    "previous": "vorherige",
+    "Use this version": "Diese Version übernehmen",
+    "Attention": "Achtung",
+    "%s (and %s more)": "%s (und %s weitere)"
 }

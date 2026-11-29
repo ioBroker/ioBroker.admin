@@ -2165,5 +2165,10 @@
     "Start": "启动",
     "%s errors, %s warnings": "%s 个错误，%s 个警告",
     "No errors and no warnings": "没有错误和警告",
-    "Older entries are not shown": "较早的条目未显示"
+    "Older entries are not shown": "较早的条目未显示",
+    "Version installed before": "之前安装的版本",
+    "previous": "上一个",
+    "Use this version": "使用此版本",
+    "Attention": "注意",
+    "%s (and %s more)": "%s（还有 %s 项）"
 }
