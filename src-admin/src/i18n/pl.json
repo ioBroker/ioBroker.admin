@@ -410,6 +410,7 @@
     "Default history instance:": "Domyślna instancja historii:",
     "Default log level": "Domyślny poziom dziennika",
     "Delete": "Kasować",
+    "Delete all": "Usuń wszystko",
     "Delete adapter": "Usuń adapter",
     "Delete all custom object settings of this adapter too": "Usuń również wszystkie niestandardowe ustawienia obiektów tego adaptera",
     "Delete attribute": "Usuń atrybut",

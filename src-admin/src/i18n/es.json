@@ -410,6 +410,7 @@
     "Default history instance:": "Instancia histórica predeterminada:",
     "Default log level": "Nivel de registro predeterminado",
     "Delete": "Eliminar",
+    "Delete all": "Eliminar todo",
     "Delete adapter": "Eliminar adaptador",
     "Delete all custom object settings of this adapter too": "Elimine también todas las configuraciones de objetos personalizados de este adaptador",
     "Delete attribute": "Eliminar atributos",

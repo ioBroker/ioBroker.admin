@@ -410,6 +410,7 @@
     "Default history instance:": "默认历史程序",
     "Default log level": "默认日志级别",
     "Delete": "删除",
+    "Delete all": "全部删除",
     "Delete adapter": "删除适配器",
     "Delete all custom object settings of this adapter too": "也删除此适配器的所有自定义对象设置",
     "Delete attribute": "删除属性",

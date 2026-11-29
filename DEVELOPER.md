@@ -31,6 +31,14 @@ npm run start
 
 You now have the admin UI running on port `3000` with hot code reload from your local project.
 
+If you use your own dev server for developing the admin adapter, you must enable the standard admin adapter separately.
+The dev-server automatically disables the adapter currently under development (in this case, 'admin'); however, this causes the dev-server to terminate with an error message, as port 20246 is rejected:
+
+```shell
+cd .dev-server\default>
+node node_modules/iobroker.js-controller/iobroker.js start admin.0
+```
+
 ## How to install from GitHub
 
 ```bash
@@ -86,7 +94,7 @@ Which packages have to be published and bumped after a change (each step: publis
 next package):
 
 | Changed package               | Then update, in this order                                                                                                                                         |
-|-------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `@iobroker/ws` (client)       | admin `package.json` (dev). `npm run build` copies it into `src-admin/public/lib/js/socket.io.js`                                                                  |
 | `@iobroker/ws-server`         | admin `package.json`                                                                                                                                               |
 | `@iobroker/socket-classes`    | admin `package.json` (also ioBroker.web, ioBroker.socketio, ioBroker.ws)                                                                                           |
@@ -106,9 +114,11 @@ break in the parts that got the second copy. The same holds for `@iobroker/socke
 ioBroker Admin provides two different approaches for implementing OAuth2 authentication:
 
 ### 1. Cloud-based OAuth2 (Recommended for new implementations)
+
 For commonly used services like Spotify, Google Drive, etc., ioBroker provides a cloud-based OAuth2 service that simplifies the authentication process. This approach requires coordination with the ioBroker core team to configure the service.
 
 **Use this approach when:**
+
 - Integrating with popular services that may already be supported
 - You prefer a managed OAuth2 solution
 - You want simplified token management and automatic refresh
@@ -116,9 +126,11 @@ For commonly used services like Spotify, Google Drive, etc., ioBroker provides a
 📖 **[Detailed documentation for cloud-based OAuth2](https://github.com/ioBroker/json-config/blob/main/OAUTH2.md)**
 
 ### 2. Direct OAuth2 callback implementation (Legacy approach)
+
 Since Admin 6.2.14, there is also direct support for OAuth authentication flows that send the user to the authorization server and then redirect the user back to complete the process using admin's callback endpoints.
 
 **Use this approach when:**
+
 - Integrating with custom or less common services
 - You need full control over the OAuth2 flow
 - The service is not available in the cloud-based solution
@@ -318,8 +330,8 @@ The number and content of the buttons (and whether they should be buttons) can b
 
 The entire GUI can be generated using only two JSON-Config components:
 
--   `staticText` - to display information with the desired style. You can use multiple instances to show different parts of the text in different styles.
--   `sendto` - to interact with the backend.
+- `staticText` - to display information with the desired style. You can use multiple instances to show different parts of the text in different styles.
+- `sendto` - to interact with the backend.
 
 For backend translations, use the new [adapter-core@3.2.1](https://github.com/ioBroker/adapter-core?tab=readme-ov-file#i18n) feature.
 
