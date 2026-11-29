@@ -96,7 +96,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 8.3.21 (2026-11-29)
 - (@GermanBluefox) Updated `@iobroker/testing` to 6.3.4: the integration tests work again with js-controller 8 (8.3.20 was not published because of them)
 
 ### 8.3.20 (2026-11-29)
@@ -126,12 +126,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) The update dialogs and the overview show the last backup of BackItUp, a backup can be started before the update (#3750)
 - (@GermanBluefox) Recurring notification if the Node.js major of a host is lower than the recommended one (#3746)
 - (@Gaspode69) js-controller updates from admin also on Windows hosts that support it (js-controller 8) (#3740)
-
-### 8.3.16 (2026-11-26)
-- (@GermanBluefox) Quick access: filter field above the cards
-- (@GermanBluefox) Log: "All hosts" shows the logs of all hosts together
-- (@GermanBluefox) Fixed: the note that an adapter allows only one instance per host showed "%s" instead of the host
-- (@GermanBluefox) Updated @iobroker/gui-components to 10.4.9 and @iobroker/json-config to 10.1.25: the folder buttons of the object browser do not open or close on hover anymore
 
 ## License
 
