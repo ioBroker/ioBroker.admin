@@ -2662,6 +2662,7 @@ class App extends Router<AppProps, AppState> {
                             handleNavigation={(tab: string) => this.handleNavigation(tab)}
                             hostSelector={this.renderHostSelector()}
                             menuButtonSpace={this.needsMenuButtonSpace()}
+                            showAdaptersWarning={this.showAdaptersWarning}
                         />
                     </Suspense>
                 );

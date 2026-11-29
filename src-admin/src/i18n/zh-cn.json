@@ -2167,5 +2167,7 @@
     "Older entries are not shown": "较早的条目未显示",
     "Version installed before": "之前安装的版本",
     "previous": "上一个",
-    "Use this version": "使用此版本"
+    "Use this version": "使用此版本",
+    "Attention": "注意",
+    "%s (and %s more)": "%s（还有 %s 项）"
 }

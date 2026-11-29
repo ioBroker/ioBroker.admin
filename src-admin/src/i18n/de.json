@@ -2167,5 +2167,7 @@
     "Older entries are not shown": "Ältere Einträge werden nicht angezeigt",
     "Version installed before": "Vorher installierte Version",
     "previous": "vorherige",
-    "Use this version": "Diese Version übernehmen"
+    "Use this version": "Diese Version übernehmen",
+    "Attention": "Achtung",
+    "%s (and %s more)": "%s (und %s weitere)"
 }

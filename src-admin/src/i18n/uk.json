@@ -2167,5 +2167,7 @@
     "Older entries are not shown": "Старіші записи не показано",
     "Version installed before": "Раніше встановлена версія",
     "previous": "попередня",
-    "Use this version": "Використати цю версію"
+    "Use this version": "Використати цю версію",
+    "Attention": "Увага",
+    "%s (and %s more)": "%s (і ще %s)"
 }
