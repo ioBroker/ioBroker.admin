@@ -35,7 +35,7 @@
         "@devbookhq/splitter": "^1.4.2",
         "@emotion/react": "^11.14.0",
         "@emotion/styled": "^11.14.1",
-        "@iobroker/dm-utils": "^3.2.1",
+        "@iobroker/dm-utils": "^3.2.2",
         "@iobroker/socket-client": "^5.7.0",
         "@iobroker/type-detector": "^6.2.0",
         "@module-federation/runtime": "^2.9.4",
