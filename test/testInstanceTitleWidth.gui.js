@@ -39,7 +39,8 @@ describe('Instance title width (isolated browser)', function () {
         await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
         url = `http://127.0.0.1:${server.address().port}`;
         const { default: puppeteer } = await import('puppeteer');
-        browser = await puppeteer.launch({ headless: true });
+        // like the other GUI tests: the runners of GitHub (Ubuntu 24.04) allow no sandbox of Chrome
+        browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] });
         page = await browser.newPage();
         page.on('pageerror', error => console.error('Browser fixture:', error.message));
         await page.setViewport({ width: 1920, height: 900 });
