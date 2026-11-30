@@ -106,6 +106,9 @@ export default defineConfig({
             '/sso': 'http://127.0.0.1:8081',
         },
     },
+    optimizeDeps: {
+        include: ['prop-types', '@mui/utils > react-is'],
+    },
     base: './',
     resolve: {
         tsconfigPaths: true,

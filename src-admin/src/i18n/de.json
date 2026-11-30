@@ -410,6 +410,7 @@
     "Default history instance:": "Standard Historyinstanz",
     "Default log level": "Standardprotokollstufe",
     "Delete": "Löschen",
+    "Delete all": "Alles löschen",
     "Delete adapter": "Adapter löschen",
     "Delete all custom object settings of this adapter too": "Auch alle benutzerdefinierten Objekteinstellungen dieses Adapters löschen",
     "Delete attribute": "Attribut löschen",

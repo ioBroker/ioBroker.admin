@@ -64,6 +64,7 @@ import { JsonConfigComponent, type ConfigItemPanel, type ConfigItemTabs } from '
 import Editor from '../Editor';
 import AceEditor from '../AceEditor';
 import OsmMap from '../LazyOsmMap';
+import ObjectBrowserCommonStatesDialog, { invalidCommonStates } from './ObjectBrowserCommonStatesDialog';
 import { onCtrlEnter } from '@/helpers/ctrlEnter';
 import { objectLockedText, OBJECT_WRITE } from '@/helpers/permissions';
 import { ReadOnlyChip } from '@/components/NoPermission';
@@ -564,6 +565,7 @@ interface ObjectBrowserEditObjectState {
     /** name of active tab */
     tab: string;
     showCopyDialog: string;
+    showStatesDialog: boolean;
     showCommonDeleteMessage: boolean;
     selectId: boolean;
     selectRead: boolean;
@@ -626,6 +628,7 @@ class ObjectBrowserEditObject extends Component<ObjectBrowserEditObjectProps, Ob
             writeError: this.checkFunction(aliasWrite, true),
             tab,
             showCopyDialog: '',
+            showStatesDialog: false,
             showCommonDeleteMessage: false,
             selectId: false,
             selectRead: false,
@@ -893,13 +896,28 @@ class ObjectBrowserEditObject extends Component<ObjectBrowserEditObjectProps, Ob
         this.setState(newState as ObjectBrowserEditObjectState, () => cb && cb());
     }
 
+    hasInvalidCommonStates(): boolean {
+        try {
+            const obj = JSON.parse(this.state.text);
+            return obj.type === 'state' && invalidCommonStates(obj.common);
+        } catch {
+            return false;
+        }
+    }
+
     /** CTRL+ENTER triggers the same action as the "Write" button */
     onCtrlEnter = (): void => {
         // the sub-dialogs are rendered inside this dialog, so their events end up here too
-        if (this.state.showCopyDialog || this.state.selectId || this.state.selectRead || this.state.selectWrite) {
+        if (
+            this.state.showCopyDialog ||
+            this.state.showStatesDialog ||
+            this.state.selectId ||
+            this.state.selectRead ||
+            this.state.selectWrite
+        ) {
             return;
         }
-        if (!this.state.error && this.state.changed && !this.state.customError) {
+        if (!this.state.error && this.state.changed && !this.state.customError && !this.hasInvalidCommonStates()) {
             this.onUpdate();
         }
     };
@@ -914,7 +932,7 @@ class ObjectBrowserEditObject extends Component<ObjectBrowserEditObjectProps, Ob
 
     onUpdate(): void {
         // Ctrl+Enter must not write either
-        if (this.getLocked()) {
+        if (this.getLocked() || this.hasInvalidCommonStates()) {
             return;
         }
         try {
@@ -2027,29 +2045,58 @@ class ObjectBrowserEditObject extends Component<ObjectBrowserEditObjectProps, Ob
                             )
                         ) : null}
                     </Box>
-                    {typeof json.common.icon !== 'undefined' ? (
-                        <Box
-                            component="div"
-                            sx={styles.flex}
-                            style={{ flexGrow: 1, minWidth: 158 }}
-                        >
-                            <UploadImage
-                                disabled={disabled}
-                                maxSize={10 * 1024}
-                                icon={iconPath}
-                                removeIconFunc={() => this.setCommonItem(json, 'icon', '')}
-                                onChange={base64 => this.setCommonItem(json, 'icon', base64)}
-                            />
-                            {this.buttonRemoveKey('Icon', () => this.removeCommonItem(json, 'icon'))}
-                        </Box>
-                    ) : (
-                        <Box
-                            component="div"
-                            sx={styles.flex}
-                        >
-                            {ObjectBrowserEditObject.buttonAddKey('Icon', () => this.setCommonItem(json, 'icon', ''))}
-                        </Box>
-                    )}
+                    <Box
+                        component="div"
+                        sx={{
+                            flexGrow: 1,
+                            minWidth: 158,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'flex-start',
+                        }}
+                    >
+                        {typeof json.common.icon !== 'undefined' ? (
+                            <Box
+                                component="div"
+                                sx={styles.flex}
+                            >
+                                <UploadImage
+                                    disabled={disabled}
+                                    maxSize={10 * 1024}
+                                    icon={iconPath}
+                                    removeIconFunc={() => this.setCommonItem(json, 'icon', '')}
+                                    onChange={base64 => this.setCommonItem(json, 'icon', base64)}
+                                />
+                                {this.buttonRemoveKey('Icon', () => this.removeCommonItem(json, 'icon'))}
+                            </Box>
+                        ) : (
+                            <Box
+                                component="div"
+                                sx={styles.flex}
+                            >
+                                {ObjectBrowserEditObject.buttonAddKey('Icon', () =>
+                                    this.setCommonItem(json, 'icon', ''),
+                                )}
+                            </Box>
+                        )}
+                        {checkState && ['number', 'string', 'boolean'].includes(json.common.type) ? (
+                            <Button
+                                variant={Object.keys(json.common.states || {}).length ? 'contained' : 'outlined'}
+                                color={invalidCommonStates(json.common) ? 'error' : 'secondary'}
+                                onClick={() => this.setState({ showStatesDialog: true })}
+                                sx={{
+                                    width: styles.buttonAdd.minWidth,
+                                    mt: '100px',
+                                    '@media (max-width: 800px)': { mt: 2 },
+                                }}
+                            >
+                                {t('States')}
+                                {Object.keys(json.common.states || {}).length
+                                    ? ` (${Object.keys(json.common.states).length})`
+                                    : ''}
+                            </Button>
+                        ) : null}
+                    </Box>
                 </Box>
             );
         } catch {
@@ -2486,6 +2533,26 @@ class ObjectBrowserEditObject extends Component<ObjectBrowserEditObjectProps, Ob
 
                 {this.renderTabs(parsedObj)}
                 {this.renderCopyDialog()}
+                {this.state.showStatesDialog &&
+                parsedObj?.type === 'state' &&
+                ['number', 'string', 'boolean'].includes(parsedObj.common.type) ? (
+                    <ObjectBrowserCommonStatesDialog
+                        common={parsedObj.common as ioBroker.StateCommon & { type: 'number' | 'string' | 'boolean' }}
+                        t={this.props.t}
+                        onClose={() => this.setState({ showStatesDialog: false })}
+                        onSave={states => {
+                            const obj = JSON.parse(this.state.text);
+                            if (states) {
+                                obj.common.states = states;
+                            } else {
+                                delete obj.common.states;
+                            }
+                            this.setState({ showStatesDialog: false }, () =>
+                                this.onChange(JSON.stringify(obj, null, 2)),
+                            );
+                        }}
+                    />
+                ) : null}
 
                 <DialogContent
                     sx={{
@@ -2552,7 +2619,12 @@ class ObjectBrowserEditObject extends Component<ObjectBrowserEditObjectProps, Ob
                             <span>
                                 <Button
                                     variant="contained"
-                                    disabled={this.state.error || !this.state.changed || this.state.customError}
+                                    disabled={
+                                        this.state.error ||
+                                        !this.state.changed ||
+                                        this.state.customError ||
+                                        this.hasInvalidCommonStates()
+                                    }
                                     onClick={() => this.onUpdate()}
                                     startIcon={this.props.width === 'xs' ? undefined : <IconCheck />}
                                     color="primary"

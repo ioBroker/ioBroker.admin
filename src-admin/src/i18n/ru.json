@@ -410,6 +410,7 @@
     "Default history instance:": "Инстанция истории по умолчанию:",
     "Default log level": "Уровень журнала по умолчанию",
     "Delete": "Удалить",
+    "Delete all": "Удалить всё",
     "Delete adapter": "Удалить адаптер",
     "Delete all custom object settings of this adapter too": "Удалить также все настройки объектов для этого адаптера.",
     "Delete attribute": "Удалить атрибут",

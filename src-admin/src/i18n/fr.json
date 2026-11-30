@@ -410,6 +410,7 @@
     "Default history instance:": "Instance d'historique par défaut",
     "Default log level": "Niveau de journalisation par défaut",
     "Delete": "Effacer",
+    "Delete all": "Tout supprimer",
     "Delete adapter": "Supprimer l'adaptateur",
     "Delete all custom object settings of this adapter too": "Supprimez également tous les paramètres d'objet personnalisés de cet adaptateur",
     "Delete attribute": "Supprimer l'attribut",
