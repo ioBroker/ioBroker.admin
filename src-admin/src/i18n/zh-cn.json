@@ -1128,6 +1128,7 @@
     "Requesting data...": "正在请求数据...",
     "Reset": "重置",
     "Reset to CPU and RAM": "重置为 CPU 和内存",
+    "Resize instance title column": "调整标题列宽：拖动或使用方向键（按住 Shift 增大步长）。双击、Home 或 Enter：重置为 %s 像素。",
     "Resource usage": "资源占用",
     "Restart": "重新开始",
     "Restart adapter after install": "安装后重启适配器",

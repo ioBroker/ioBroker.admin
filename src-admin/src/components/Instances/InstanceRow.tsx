@@ -5,8 +5,10 @@ import { Accordion, AccordionDetails, AccordionSummary, Avatar, Grid, Tooltip, T
 import { ExpandMore as ExpandMoreIcon } from '@mui/icons-material';
 
 import AdminUtils from '@/helpers/AdminUtils';
+import { DEFAULT_INSTANCE_TITLE_WIDTH, MIN_INSTANCE_TITLE_WIDTH } from '../../helpers/instanceTitleWidth';
 import InstanceInfo from './InstanceInfo';
 import IsVisible from '../IsVisible';
+import InstanceTitleResizeHandle from './InstanceTitleResizeHandle';
 import InstanceGeneric, {
     type InstanceGenericProps,
     type InstanceGenericState,
@@ -139,20 +141,23 @@ const styles: Record<string, any> = {
         },
     },
     secondaryHeading: {
-        maxWidth: 200,
         fontSize: 12,
+        minWidth: MIN_INSTANCE_TITLE_WIDTH,
     },
     secondaryHeadingDiv: {
         display: 'flex',
         alignItems: 'center',
-        width: 200,
+        width: '100%',
+        minWidth: 0,
+        '& .admin-edit-button': { flexShrink: 0 },
     },
     secondaryHeadingDivDiv: {
         whiteSpace: 'nowrap',
         overflow: 'hidden',
         padding: 5,
         textOverflow: 'ellipsis',
-        maxWidth: 200,
+        minWidth: 0,
+        flex: 1,
     },
     gridStyle: {
         display: 'flex',
@@ -208,12 +213,18 @@ const styles: Record<string, any> = {
     },
 };
 
-class InstanceRow extends InstanceGeneric<InstanceGenericProps, InstanceGenericState> {
+interface InstanceRowProps extends InstanceGenericProps {
+    titleWidth: number;
+    titleResizeTabIndex: 0 | -1;
+    onTitleWidthChange: (width: number) => void;
+}
+
+class InstanceRow extends InstanceGeneric<InstanceRowProps, InstanceGenericState> {
     private desktop: boolean = window.innerWidth > 1000;
 
     protected styles: Record<string, any> = styles;
 
-    constructor(props: InstanceGenericProps) {
+    constructor(props: InstanceRowProps) {
         super(props);
 
         this.state = this.getDefaultState(props);
@@ -544,20 +555,35 @@ class InstanceRow extends InstanceGeneric<InstanceGenericProps, InstanceGenericS
                         </IsVisible>
 
                         <Typography
-                            sx={{ ...styles.secondaryHeading, ...styles.hidden800 }}
+                            sx={{
+                                ...styles.secondaryHeading,
+                                ...styles.hidden800,
+                                flex: `0 1 ${this.props.titleWidth}px`,
+                                maxWidth: this.props.titleWidth,
+                            }}
                             component="div"
                         >
-                            <div
+                            <Box
                                 // onMouseMove={() => this.setState({ visibleEdit: true })}
                                 onMouseEnter={() => this.setState({ visibleEdit: true })}
                                 onMouseLeave={() => this.setState({ visibleEdit: false })}
-                                style={styles.secondaryHeadingDiv}
+                                sx={styles.secondaryHeadingDiv}
+                                component="div"
                             >
                                 <div style={styles.secondaryHeadingDivDiv}>
                                     {AdminUtils.getText(item.name, this.props.context.lang)}
                                 </div>
                                 {this.renderEditNameButton()}
-                            </div>
+                                <InstanceTitleResizeHandle
+                                    width={this.props.titleWidth}
+                                    label={this.props.context.t(
+                                        'Resize instance title column',
+                                        DEFAULT_INSTANCE_TITLE_WIDTH,
+                                    )}
+                                    tabIndex={this.props.titleResizeTabIndex}
+                                    onChange={this.props.onTitleWidthChange}
+                                />
+                            </Box>
                         </Typography>
                         {this.props.context.expertMode && (
                             <Box

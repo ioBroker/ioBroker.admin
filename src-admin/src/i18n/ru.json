@@ -1128,6 +1128,7 @@
     "Requesting data...": "Запрос данных...",
     "Reset": "Перезагрузить",
     "Reset to CPU and RAM": "Сбросить на CPU и RAM",
+    "Resize instance title column": "Изменить ширину столбца заголовка: перетащите или используйте стрелки (Shift для большего шага). Двойной щелчок, Home или Enter: сброс до %s пикселей.",
     "Resource usage": "Использование ресурсов",
     "Restart": "Запустить снова",
     "Restart adapter after install": "Перезапустить адаптер после установки",

@@ -63,6 +63,7 @@ import InstanceGeneric, {
 } from '../components/Instances/InstanceGeneric';
 import InstanceCard from '../components/Instances/InstanceCard';
 import InstanceRow from '../components/Instances/InstanceRow';
+import { clampInstanceTitleWidth, readInstanceTitleWidth, saveInstanceTitleWidth } from '../helpers/instanceTitleWidth';
 import CustomSelectButton from '../components/CustomSelectButton';
 import InstanceFilterDialog from '../components/Instances/InstanceFilterDialog';
 import InstanceCategory from '../components/Instances/InstanceCategory';
@@ -191,6 +192,7 @@ interface InstancesState {
     playArrow: 0 | 1 | 2; // 0 - running or stopped instances, 1 - only running instances, 2 - only stopped instances
     onlyCurrentHost: boolean;
     viewMode: boolean;
+    titleWidth: number;
     viewCategory: boolean;
     hostInfo: HostInfo | null;
     processes: number | null;
@@ -280,6 +282,7 @@ class Instances extends Component<InstancesProps, InstancesState> {
             playArrow: 0,
             onlyCurrentHost: false,
             viewMode: false,
+            titleWidth: readInstanceTitleWidth(this.localStorage),
             viewCategory: false,
             hostInfo: null,
             processes: null,
@@ -1271,6 +1274,10 @@ class Instances extends Component<InstancesProps, InstancesState> {
             lockedDelete: lockedText(this.props.socket, [EXECUTE], this.t),
         };
 
+        // Only one visible handle enters the tab order, including when categories are collapsed.
+        const titleResizeIndex = (this._cacheList || []).findIndex(
+            item => !this.state.viewCategory || this.state.expandedFolder.includes(item.category),
+        );
         const list = (this._cacheList || []).map((item, idx) => {
             const id = item.id;
             const instance = (this.state.instances || {})[id];
@@ -1296,6 +1303,9 @@ class Instances extends Component<InstancesProps, InstancesState> {
                 category: item.category,
                 render: (
                     <InstanceRow
+                        titleWidth={this.state.titleWidth}
+                        titleResizeTabIndex={idx === titleResizeIndex ? 0 : -1}
+                        onTitleWidthChange={this.onTitleWidthChange}
                         saveScrollPosition={this.saveScrollPosition}
                         deleting={this.state.deleting === instance.id}
                         id={id}
@@ -1535,6 +1545,12 @@ class Instances extends Component<InstancesProps, InstancesState> {
             />
         );
     }
+
+    private onTitleWidthChange = (width: number): void => {
+        const titleWidth = clampInstanceTitleWidth(width);
+        this.setState({ titleWidth });
+        saveInstanceTitleWidth(this.localStorage, titleWidth);
+    };
 
     render(): JSX.Element {
         if (!this.state.instances) {

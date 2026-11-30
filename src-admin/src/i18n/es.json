@@ -1128,6 +1128,7 @@
     "Requesting data...": "Solicitando datos...",
     "Reset": "Reiniciar",
     "Reset to CPU and RAM": "Restablecer a CPU y RAM",
+    "Resize instance title column": "Ajustar la columna del título: arrastrar o usar las flechas (Mayús para pasos mayores). Doble clic, Inicio o Intro: restablecer a %s píxeles.",
     "Resource usage": "Uso de recursos",
     "Restart": "Reanudar",
     "Restart adapter after install": "Reiniciar adaptador después de instalar",
