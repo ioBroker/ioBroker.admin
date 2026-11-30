@@ -32,6 +32,7 @@ import {
     Dns as HostsIcon,
     Folder as FilesIcon,
     Devices as DeviceManagerIcon,
+    History as AuditLogIcon,
     Settings as SystemSettingsIcon,
     PersonOutlined as UserIcon,
     PhonelinkLock as TwoFactorIcon,
@@ -279,8 +280,14 @@ const tabsInfo: Record<string, { order: number; icon?: JSX.Element; host?: boole
     'tab-eventlist-1': { order: 81, instance: 1 },
     'tab-eventlist-2': { order: 82, instance: 2 },
     'tab-hosts': { order: 100, icon: <HostsIcon /> },
+    'tab-auditlog': { order: 105, icon: <AuditLogIcon /> },
     'tab-files': { order: 110, icon: <FilesIcon /> },
     'tab-devicemanager': { order: 120, icon: <DeviceManagerIcon /> },
+};
+
+/** English titles (translation keys) of the built-in tabs whose name is not the title */
+const TAB_TITLES: Record<string, string> = {
+    'tab-auditlog': 'Audit log',
 };
 
 export interface AdminTab {
@@ -486,6 +493,18 @@ class Drawer extends Component<DrawerProps, DrawerState> {
             (await this.props.instancesWorker.getObjects()) || {};
         const result = Object.values(instances).find(it => it?.common?.supportedMessages?.deviceManager);
         return !!result;
+    }
+
+    /**
+     * The audit log of js-controller (from js-controller#3684 on) is kept in the files of `system.auditLog`.
+     * Without the object the controller does not keep one, or it is disabled.
+     */
+    async isAuditLogVisible(): Promise<boolean> {
+        try {
+            return !!(await this.props.socket.getObject('system.auditLog'));
+        } catch {
+            return false;
+        }
     }
 
     componentDidMount(): void {
@@ -735,6 +754,9 @@ class Drawer extends Component<DrawerProps, DrawerState> {
             if (await this.isDeviceManagerVisible()) {
                 READY_TO_USE.push('tab-devicemanager');
             }
+            if (await this.isAuditLogVisible()) {
+                READY_TO_USE.push('tab-auditlog');
+            }
 
             // DEV ONLY
             const tabNames = Object.keys(tabsInfo).filter(name => READY_TO_USE.includes(name));
@@ -742,12 +764,14 @@ class Drawer extends Component<DrawerProps, DrawerState> {
             let tabs: AdminTab[] = tabNames.map(name => {
                 const obj: AdminTab = { name, ...tabsInfo[name] };
                 // the translation key of the built-in tabs is the English word itself
-                obj.englishTitle = ucFirst(
-                    name
-                        .replace('tab-', '')
-                        .replace('-0', '')
-                        .replace(/-(\d+)$/, ' $1'),
-                );
+                obj.englishTitle =
+                    TAB_TITLES[name] ||
+                    ucFirst(
+                        name
+                            .replace('tab-', '')
+                            .replace('-0', '')
+                            .replace(/-(\d+)$/, ' $1'),
+                    );
                 obj.title = I18n.t(obj.englishTitle);
                 obj.visible = true;
                 return obj;

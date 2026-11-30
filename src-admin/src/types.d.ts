@@ -59,6 +59,7 @@ export interface AdminGuiConfig {
             'tab-text2command-0'?: false; // Hide text2command-0 item
             'tab-echarts'?: false; // Hide echarts item
             'tab-devicemanager'?: false; // Hide device manager
+            'tab-auditlog'?: false; // Hide the audit log
             [tabName: string]: false | undefined;
         };
         appBar?: {
