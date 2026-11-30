@@ -197,6 +197,13 @@ describe('Instance title width (isolated browser)', function () {
         await page.mouse.down();
         await page.mouse.move(box.x + box.width / 2 + 200, box.y + box.height / 2, { steps: 10 });
         await page.mouse.up();
+        // A slow runner (Windows on GitHub) may deliver the last move after `up()` resolved: wait for it
+        await page.waitForFunction(
+            selector =>
+                [...document.querySelectorAll(selector)].every(node => node.getAttribute('aria-valuenow') === '400'),
+            { timeout: 5000 },
+            separator,
+        );
         assert.deepEqual(await widths(), [
             { value: 400, actual: 400 },
             { value: 400, actual: 400 },
