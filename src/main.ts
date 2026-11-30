@@ -23,7 +23,7 @@ import {
     getAbsoluteDefaultDataDir,
     I18n,
 } from '@iobroker/adapter-core';
-import { SocketAdmin, type Server, type Store as SocketStore, type SocketSettings } from '@iobroker/socket-classes';
+import { SocketAdmin, type Server, type Store as SocketStore } from '@iobroker/socket-classes';
 import type { SocketACL } from '@iobroker/ws-server';
 import type { Store } from 'express-session';
 import { SocketIO } from '@iobroker/ws-server';
@@ -32,6 +32,7 @@ import Web from './lib/web';
 import { checkWellKnownPasswords, setLinuxPassword } from './lib/checkLinuxPass';
 import { DockerManager } from '@iobroker/plugin-docker';
 import { checkDockerForInstance, type DockerInfo } from './lib/checkDocker';
+import { getSocketSettings } from './lib/socketSettings';
 import {
     checkCommonObjects,
     updateDevicesObject,
@@ -1987,17 +1988,7 @@ class Admin extends Adapter {
     }
 
     initSocket(server: Server, store: Store | null): void {
-        const settings: SocketSettings = {
-            language: this.config.language,
-            defaultUser: this.config.defaultUser,
-            ttl: this.config.ttl,
-            secure: this.config.secure,
-            auth: this.config.auth,
-            port: this.config.port,
-            secret: this.secret,
-        };
-
-        socket = new SocketAdmin(settings, this, objects);
+        socket = new SocketAdmin(getSocketSettings(this.config, this.secret), this, objects);
         // The session store only exists if authentication is enabled - the socket does not read it otherwise.
         // socket-classes declares its own, narrower `Store` shape, so the express-session store needs a cast.
         socket.start(server, SocketIO, {
