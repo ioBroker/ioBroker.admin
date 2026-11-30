@@ -64,7 +64,10 @@ import { JsonConfigComponent, type ConfigItemPanel, type ConfigItemTabs } from '
 import Editor from '../Editor';
 import AceEditor from '../AceEditor';
 import OsmMap from '../LazyOsmMap';
-import ObjectBrowserCommonStatesDialog, { invalidCommonStates } from './ObjectBrowserCommonStatesDialog';
+import ObjectBrowserCommonStatesDialog, {
+    getCommonStates,
+    invalidCommonStates,
+} from './ObjectBrowserCommonStatesDialog';
 import { onCtrlEnter } from '@/helpers/ctrlEnter';
 import { objectLockedText, OBJECT_WRITE } from '@/helpers/permissions';
 import { ReadOnlyChip } from '@/components/NoPermission';
@@ -896,10 +899,18 @@ class ObjectBrowserEditObject extends Component<ObjectBrowserEditObjectProps, Ob
         this.setState(newState as ObjectBrowserEditObjectState, () => cb && cb());
     }
 
+    /**
+     * This edit makes `common.states` invalid, e.g. a new `common.max` below one of its values. An object that has
+     * such states already, as adapters write them, can still be saved: the "States" button shows them red only.
+     */
     hasInvalidCommonStates(): boolean {
         try {
             const obj = JSON.parse(this.state.text);
-            return obj.type === 'state' && invalidCommonStates(obj.common);
+            if (obj.type !== 'state' || !invalidCommonStates(obj.common)) {
+                return false;
+            }
+            const original = JSON.parse(this.originalObj);
+            return !invalidCommonStates(original?.common);
         } catch {
             return false;
         }
@@ -1579,6 +1590,8 @@ class ObjectBrowserEditObject extends Component<ObjectBrowserEditObjectProps, Ob
             const { t, obj } = this.props;
             const checkState = obj.type === 'state';
             const checkRole = obj.type === 'channel' || obj.type === 'device' || checkState;
+            // also counts the older forms of `common.states` (array, "val1:text1;val2:text2")
+            const statesCount = checkState ? Object.keys(getCommonStates(json.common) || {}).length : 0;
 
             // add default roles to roleArray
             const bigRoleArray: string[] = ObjectBrowserEditObject.filterRoles(this.props.roleArray, json.common.type);
@@ -2081,7 +2094,7 @@ class ObjectBrowserEditObject extends Component<ObjectBrowserEditObjectProps, Ob
                         )}
                         {checkState && ['number', 'string', 'boolean'].includes(json.common.type) ? (
                             <Button
-                                variant={Object.keys(json.common.states || {}).length ? 'contained' : 'outlined'}
+                                variant={statesCount ? 'contained' : 'outlined'}
                                 color={invalidCommonStates(json.common) ? 'error' : 'secondary'}
                                 onClick={() => this.setState({ showStatesDialog: true })}
                                 sx={{
@@ -2091,9 +2104,7 @@ class ObjectBrowserEditObject extends Component<ObjectBrowserEditObjectProps, Ob
                                 }}
                             >
                                 {t('States')}
-                                {Object.keys(json.common.states || {}).length
-                                    ? ` (${Object.keys(json.common.states).length})`
-                                    : ''}
+                                {statesCount ? ` (${statesCount})` : ''}
                             </Button>
                         ) : null}
                     </Box>

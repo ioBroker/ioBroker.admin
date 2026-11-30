@@ -35,7 +35,7 @@ If you use your own dev server for developing the admin adapter, you must enable
 The dev-server automatically disables the adapter currently under development (in this case, 'admin'); however, this causes the dev-server to terminate with an error message, as port 20246 is rejected:
 
 ```shell
-cd .dev-server\default>
+cd .dev-server/default
 node node_modules/iobroker.js-controller/iobroker.js start admin.0
 ```
 

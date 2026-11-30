@@ -1,7 +1,7 @@
 import React, { useState, type JSX } from 'react';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, TextField } from '@mui/material';
 import { Add as IconAdd, Close as IconClose, Delete as IconDelete, Check as IconCheck } from '@mui/icons-material';
-import type { Translate } from '@iobroker/gui-components';
+import { Utils, type Translate } from '@iobroker/gui-components';
 
 type StateType = 'number' | 'string' | 'boolean';
 type StateEntry = { key: string; value: string };
@@ -23,9 +23,26 @@ function setting(value: unknown): number | null {
     return Number.isFinite(number) ? number : NaN;
 }
 
+/**
+ * `common.states` as an object `{value: label}`, also from the older forms an array or `"val1:text1;val2:text2"`
+ * that js-controller still accepts
+ *
+ * @param common common part of the state
+ */
+export function getCommonStates(common: StatesCommon | undefined): Record<string, unknown> | null {
+    if (!common || common.states === undefined || common.states === null) {
+        return null;
+    }
+    if (typeof common.states === 'object' && !Array.isArray(common.states)) {
+        return common.states as Record<string, unknown>;
+    }
+    return Utils.getStates({ common } as ioBroker.StateObject);
+}
+
 export function invalidStateKey(key: string, common: StatesCommon): boolean {
     if (common.type === 'boolean') {
-        return key !== '0' && key !== '1';
+        // a boolean value is looked up as `states["true"]` / `states["false"]`
+        return key !== 'false' && key !== 'true';
     }
     if (!key.trim()) {
         return true;
@@ -60,19 +77,18 @@ export function invalidStateKey(key: string, common: StatesCommon): boolean {
 }
 
 export function invalidCommonStates(common: StatesCommon | undefined): boolean {
-    if (!common || common.states === undefined) {
+    if (!common || common.states === undefined || common.states === null) {
         return false;
     }
-    if (!common.states || typeof common.states !== 'object' || Array.isArray(common.states)) {
+    // the dialog edits only these types, the others are not checked
+    if (!['number', 'string', 'boolean'].includes(common.type || '')) {
+        return false;
+    }
+    const states = getCommonStates(common);
+    if (!states) {
         return true;
     }
-    const entries = Object.entries(common.states);
-    if (!entries.length || !['number', 'string', 'boolean'].includes(common.type || '')) {
-        return true;
-    }
-    if (common.type === 'boolean' && (entries.length !== 2 || !('0' in common.states) || !('1' in common.states))) {
-        return true;
-    }
+    const entries = Object.entries(states);
     const numericKeys = new Set<number>();
     return entries.some(([key, value]) => {
         if (typeof value !== 'string' || invalidStateKey(key, common)) {
@@ -99,14 +115,16 @@ interface ObjectBrowserCommonStatesDialogProps {
 export default function ObjectBrowserCommonStatesDialog(props: ObjectBrowserCommonStatesDialogProps): JSX.Element {
     const { common, t } = props;
     const [entries, setEntries] = useState<StateEntry[]>(() => {
-        const states =
-            common.states && typeof common.states === 'object' && !Array.isArray(common.states)
-                ? (common.states as Record<string, unknown>)
-                : {};
+        const states = getCommonStates(common) || {};
         if (common.type === 'boolean') {
+            // labels stored under 0 and 1 are never shown for a boolean value, take them over
+            const label = (key: 'false' | 'true', numericKey: string, fallback: string): string => {
+                const value = states[key] ?? states[numericKey];
+                return typeof value === 'string' ? value : fallback;
+            };
             return [
-                { key: '0', value: typeof states['0'] === 'string' ? states['0'] : 'Off' },
-                { key: '1', value: typeof states['1'] === 'string' ? states['1'] : 'On' },
+                { key: 'false', value: label('false', '0', 'Off') },
+                { key: 'true', value: label('true', '1', 'On') },
             ];
         }
         return Object.entries(states).map(([key, value]) => ({ key, value: typeof value === 'string' ? value : '' }));
