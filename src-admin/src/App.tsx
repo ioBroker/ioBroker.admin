@@ -146,6 +146,7 @@ const ADMIN_OWN_TABS = [
     'tab-hosts',
     'tab-files',
     'tab-devicemanager',
+    'tab-auditlog',
 ];
 
 /**
@@ -166,6 +167,7 @@ const Enums = lazyWithReload(() => import('./tabs/Enums'));
 const CustomTab = lazyWithReload(() => import('./tabs/CustomTab'));
 const DeviceManagerTab = lazyWithReload(() => import('./tabs/ConfigManager'));
 const Hosts = lazyWithReload(() => import('./tabs/Hosts'));
+const AuditLog = lazyWithReload(() => import('./tabs/AuditLog'));
 const EasyMode = lazyWithReload(() => import('./tabs/EasyMode'));
 
 declare global {
@@ -2774,6 +2776,21 @@ class App extends Router<AppProps, AppState> {
                             socket={this.socket}
                             dateFormat={this.state.systemConfig.common.dateFormat}
                             isFloatComma={this.state.systemConfig.common.isFloatComma}
+                        />
+                    </Suspense>
+                );
+            }
+            if (this.state.currentTab.tab === 'tab-auditlog') {
+                return (
+                    <Suspense fallback={<Connecting loading />}>
+                        <AuditLog
+                            key="auditlog"
+                            t={I18n.t}
+                            lang={I18n.getLanguage()}
+                            socket={this.socket}
+                            theme={this.state.theme}
+                            filterType={this.state.currentTab.dialog}
+                            filterId={this.state.currentTab.id}
                         />
                     </Suspense>
                 );

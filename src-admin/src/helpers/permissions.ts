@@ -55,6 +55,11 @@ const TAB_PERMISSIONS: Record<string, Permission[]> = {
     'tab-devicemanager': [SEND_TO_HOST],
     // `readDir`
     'tab-files': [{ type: 'file', operation: 'list' }],
+    // `readDir` and `readFile` of `system.auditLog`, whose files only administrators can read
+    'tab-auditlog': [
+        { type: 'file', operation: 'list' },
+        { type: 'file', operation: 'read' },
+    ],
     // `getObjectView` - objects, enums, users and groups
     'tab-objects': [{ type: 'object', operation: 'list' }],
     'tab-enums': [{ type: 'object', operation: 'list' }],
