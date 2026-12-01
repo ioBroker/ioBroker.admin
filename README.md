@@ -96,7 +96,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 8.3.23 (2026-12-01)
 - (@muetze303) The width of the title column in the instance list can be changed and is remembered (#3773)
 - (@GermanBluefox) "Install a specific version" marks the version installed before as "(previous)", with js-controller 8 (#3751)
 - (@GermanBluefox) The data points of the overview chart can be chosen from `system.*` also without expert mode (#3768)
@@ -118,15 +118,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 ### 8.3.19 (2026-11-28)
 - (@GermanBluefox) `@iobroker/json-config` 10.1.27: `accordion` can show a field as a checkbox in the header of every section (`titleCheckbox`), e.g. for sayit
 - (@GermanBluefox) Instance settings: a button shows the log of the instance in a dialog, e.g. to check it after a restart
-
-### 8.3.18 (2026-11-28)
-- (@GermanBluefox) `@iobroker/json-config` 10.1.26: a `sendTo` button plays a sound of the answer (`audio`) under the button instead of opening a new window, e.g. the test of a text-to-speech engine in sayit
-- (@GermanBluefox) `@iobroker/json-config` 10.1.26: `fileSelector` accepts several patterns and can upload several files at once (json-config#209)
-- (@GermanBluefox) Fixed: a `sendTo` button showed the key of a known `result` in a second alert (#3766)
-- (@GermanBluefox) MCP server (`@iobroker/mcp-server` 1.10.1): `set_object` stores a new password of an instance (`encryptedNative`) encrypted and writes the current user and time
-- (@GermanBluefox) The "Add new object" dialog no longer offers the state types `file` and `json`; the object edit dialog shows unknown state types instead of an empty field (#3765)
-- (@GermanBluefox) MCP server (`@iobroker/mcp-server` 1.10.2): the memory no longer grows with every MCP session; a session that gets no request for an hour is closed, because many clients never end their sessions
-- (@GermanBluefox) "Office" was shown twice in the rooms of the wizard and in the room templates; German room names "Büro" and "Essecke" (`@iobroker/gui-components` 10.4.10)
 
 ## License
 

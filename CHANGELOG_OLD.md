@@ -1,4 +1,13 @@
 # Older changes
+## 8.3.18 (2026-11-28)
+- (@GermanBluefox) `@iobroker/json-config` 10.1.26: a `sendTo` button plays a sound of the answer (`audio`) under the button instead of opening a new window, e.g. the test of a text-to-speech engine in sayit
+- (@GermanBluefox) `@iobroker/json-config` 10.1.26: `fileSelector` accepts several patterns and can upload several files at once (json-config#209)
+- (@GermanBluefox) Fixed: a `sendTo` button showed the key of a known `result` in a second alert (#3766)
+- (@GermanBluefox) MCP server (`@iobroker/mcp-server` 1.10.1): `set_object` stores a new password of an instance (`encryptedNative`) encrypted and writes the current user and time
+- (@GermanBluefox) The "Add new object" dialog no longer offers the state types `file` and `json`; the object edit dialog shows unknown state types instead of an empty field (#3765)
+- (@GermanBluefox) MCP server (`@iobroker/mcp-server` 1.10.2): the memory no longer grows with every MCP session; a session that gets no request for an hour is closed, because many clients never end their sessions
+- (@GermanBluefox) "Office" was shown twice in the rooms of the wizard and in the room templates; German room names "Büro" and "Essecke" (`@iobroker/gui-components` 10.4.10)
+
 ## 8.3.17 (2026-11-27)
 - (@GermanBluefox) Added missing roles value.dimmer, level.dimmer and level.speed to the role selector (#3744)
 - (@GermanBluefox) Do not start the installation of an adapter if Node.js of the host does not satisfy the adapter requirement (#3753)
