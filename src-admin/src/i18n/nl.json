@@ -1891,6 +1891,8 @@
     "Found on npm: %s, version %s": "Gevonden op npm: %s, versie %s",
     "Cannot reach npm from the browser (%s). You can still try to install %s": "npm is niet bereikbaar vanuit de browser (%s). U kunt %s toch proberen te installeren",
     "unlisted_adapter_warning": "Deze adapter staat niet in de actieve repository. De versie, afhankelijkheden en compatibiliteit zijn niet door ioBroker gecontroleerd. Installeer hem alleen als u de ontwikkelaar vertrouwt, bij voorkeur eerst op een testsysteem.",
+    "foreign_fork_install_warning": "Deze adapter staat in de officiële repository met de bron %s. De gevraagde bron %s is een andere repository (fork). De code kan gewijzigd of kwaadaardig zijn. Installeer hem alleen als u de auteur vertrouwt, of gebruik de opdrachtregel.",
+    "I understand the risk and want to install from this source": "Ik begrijp het risico en wil vanuit deze bron installeren",
     "number": "getal",
     "object": "Objekt",
     "object permissions": "objektrechten",
