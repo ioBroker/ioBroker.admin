@@ -109,3 +109,72 @@ export function extractAdapterName(source: string): string | null {
 
     return null;
 }
+
+/** `[git+][https://][www.]github.com/<owner>/<repo>...` or `raw.githubusercontent.com/<owner>/<repo>...` */
+const GITHUB_LINK_REGEX = /^(?:git\+)?(?:https?:\/\/)?(?:www\.)?(?:github\.com|raw\.githubusercontent\.com)\/([^/\s]+)\/([^/\s?#]+)/i;
+
+/**
+ * Extract `owner/repo` from a GitHub link like `https://github.com/Author/ioBroker.xyz/blob/main/README.md`
+ * or `https://raw.githubusercontent.com/Author/ioBroker.xyz/main/admin/xyz.png`
+ */
+function extractGitHubOwnerRepo(link: string | undefined): string | null {
+    if (!link || typeof link !== 'string') {
+        return null;
+    }
+    const match = link.trim().match(GITHUB_LINK_REGEX);
+    if (!match) {
+        return null;
+    }
+    return `${match[1]}/${match[2].replace(/\.git$/i, '')}`.toLowerCase();
+}
+
+/**
+ * The GitHub repository of an adapter as it is listed in the repository (sources-dist.json).
+ *
+ * @param adapter the adapter object of the repository
+ * @returns `owner/ioBroker.name` in lower case or null if it cannot be determined
+ */
+export function getOfficialGitHubRepo(adapter: RepoAdapterObject): string | null {
+    if (!adapter) {
+        return null;
+    }
+    // meta is not in the type
+    const links = [(adapter as { meta?: string }).meta, adapter.readme, adapter.extIcon];
+    for (const link of links) {
+        const repo = extractGitHubOwnerRepo(link);
+        if (repo) {
+            return repo;
+        }
+    }
+    return null;
+}
+
+/**
+ * The GitHub repository of an installation source of the "Custom" tab.
+ *
+ * Recognized: `https://github.com/Author/ioBroker.xyz[/tree|tarball/...]`, `github.com/Author/ioBroker.xyz`,
+ * `git+https://github.com/Author/ioBroker.xyz.git` and `Author/ioBroker.xyz`.
+ * npm names, versions and paths to `.tgz` files are no GitHub sources.
+ *
+ * @param url the installation source
+ * @returns `owner/repo` in lower case or null if it is not a GitHub source
+ */
+export function parseGitHubSource(url: string): string | null {
+    if (!url || typeof url !== 'string') {
+        return null;
+    }
+    const source = url.trim();
+    if (/\.tgz$/i.test(source.split('?')[0].split('#')[0])) {
+        return null;
+    }
+    const repo = extractGitHubOwnerRepo(source);
+    if (repo) {
+        return repo;
+    }
+    // short form of the js-controller: `Author/ioBroker.xyz`
+    const short = source.match(/^([a-z\d][a-z\d_.-]*)\/(iobroker\.[a-z\d][a-z\d_-]*)(?:[#@].*)?$/i);
+    if (short) {
+        return `${short[1]}/${short[2]}`.toLowerCase();
+    }
+    return null;
+}

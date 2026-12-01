@@ -1891,6 +1891,8 @@
     "Found on npm: %s, version %s": "Auf npm gefunden: %s, Version %s",
     "Cannot reach npm from the browser (%s). You can still try to install %s": "npm ist vom Browser aus nicht erreichbar (%s). Die Installation von %s kann trotzdem versucht werden",
     "unlisted_adapter_warning": "Dieser Adapter steht nicht im aktiven Repository. Version, Abhängigkeiten und Kompatibilität wurden von ioBroker nicht geprüft. Nur installieren, wenn Sie dem Entwickler vertrauen, am besten zuerst auf einem Testsystem.",
+    "foreign_fork_install_warning": "Dieser Adapter ist im offiziellen Repository mit der Quelle %s gelistet. Die angegebene Quelle %s ist ein anderes Repository (Fork). Der Code kann verändert oder schädlich sein. Nur installieren, wenn Sie dem Autor vertrauen, oder die Kommandozeile verwenden.",
+    "I understand the risk and want to install from this source": "Ich verstehe das Risiko und möchte aus dieser Quelle installieren",
     "number": "Zahl",
     "object": "Objekt",
     "object permissions": "Objekt-Rechte",

@@ -43,7 +43,12 @@ import {
     IconCopy,
 } from '@iobroker/gui-components';
 
-import { extractAdapterName, type RepoAdapterObject } from '@/components/Adapters/Utils';
+import {
+    extractAdapterName,
+    getOfficialGitHubRepo,
+    parseGitHubSource,
+    type RepoAdapterObject,
+} from '@/components/Adapters/Utils';
 import type { AdapterRatingInfo, InstalledInfo } from '@/components/Adapters/AdapterInstallDialog';
 import type { CommandFile } from '@/types';
 import type { HostsWorker } from '@/Workers/HostsWorker';
@@ -248,6 +253,17 @@ interface GitHubInstallDialogState {
     npmInput: string;
     /** Result of the check on npm for an adapter that is not in the repository */
     npmCheck: NpmCheck | null;
+    /** The user confirmed to install a listed adapter from another GitHub repository than the official one */
+    foreignSourceConfirmed: boolean;
+}
+
+/** A listed adapter should be installed from another GitHub repository than the one in the repository (fork) */
+interface ForeignSourceInfo {
+    adapter: string;
+    /** `owner/repo` of the repository */
+    official: string;
+    /** `owner/repo` of the installation source */
+    requested: string;
 }
 
 /** Result of the check, if `iobroker.<name>` exists on npm */
@@ -312,6 +328,7 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
             autoCompleteValue,
             npmInput: autoCompleteValue?.name || '',
             npmCheck: null,
+            foreignSourceConfirmed: false,
             debug: ((window as any)._localstorage || window.localStorage).getItem('App.gitDebug') === 'true',
             // Opt-out: the instance is created by default, but the user's decision is remembered
             createInstance:
@@ -568,6 +585,9 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                 await this.createInstanceIfDesired(parts[0]);
             }
         } else if (this.state.currentTab === 'URL') {
+            if (this.getForeignSourceInfo() && !this.state.foreignSourceConfirmed) {
+                return;
+            }
             const customHistory = this.state.customHistory.filter(url => url !== this.state.url);
             customHistory.unshift(this.state.url);
             if (customHistory.length > MAX_HISTORY_LENGTH) {
@@ -610,6 +630,62 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
     /** The custom URL as it is installed: a bare adapter name gets the prefix "iobroker." */
     getCustomUrl(): string {
         return this.state.url.includes('.') ? this.state.url : `iobroker.${this.state.url}`;
+    }
+
+    /**
+     * If a listed adapter should be installed in the "Custom" tab from a GitHub repository,
+     * that is not the official one of the repository (e.g., a fork), returns both repositories
+     */
+    getForeignSourceInfo(): ForeignSourceInfo | null {
+        if (this.state.currentTab !== 'URL' || !this.state.url) {
+            return null;
+        }
+        const url = this.getCustomUrl();
+        const requested = parseGitHubSource(url);
+        if (!requested) {
+            return null;
+        }
+        const adapter = extractAdapterName(url);
+        const repoAdapter = adapter ? this.props.repository[adapter] : null;
+        if (!adapter || !repoAdapter || repoAdapter.controller) {
+            return null;
+        }
+        const official = getOfficialGitHubRepo(repoAdapter);
+        if (!official || official === requested) {
+            return null;
+        }
+        return { adapter, official, requested };
+    }
+
+    /** Error and confirmation, if a listed adapter should be installed from another GitHub repository (#3774) */
+    renderForeignSourceWarning(): JSX.Element | null {
+        const info = this.getForeignSourceInfo();
+        if (!info) {
+            return null;
+        }
+        return (
+            <Alert
+                severity="error"
+                style={styles.npmCheck}
+            >
+                <div>
+                    {this.props.t(
+                        'foreign_fork_install_warning',
+                        `https://github.com/${info.official}`,
+                        `https://github.com/${info.requested}`,
+                    )}
+                </div>
+                <FormControlLabel
+                    control={
+                        <Checkbox
+                            checked={this.state.foreignSourceConfirmed}
+                            onChange={e => this.setState({ foreignSourceConfirmed: e.target.checked })}
+                        />
+                    }
+                    label={this.props.t('I understand the risk and want to install from this source')}
+                />
+            </Alert>
+        );
     }
 
     /** Returns the CLI command equivalent to the installation in the current tab, or an empty string */
@@ -661,7 +737,7 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                                     'App.userUrl',
                                     example.value,
                                 );
-                                this.setState({ url: example.value });
+                                this.setState({ url: example.value, foreignSourceConfirmed: false });
                             }}
                         />
                         <Typography variant="caption">{this.props.t(example.description)}</Typography>
@@ -1025,14 +1101,14 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                                 'App.userUrl',
                                 newValue || '',
                             );
-                            this.setState({ url: newValue || '' });
+                            this.setState({ url: newValue || '', foreignSourceConfirmed: false });
                         }}
                         onChange={(_, newValue) => {
                             ((window as any)._localstorage || window.localStorage).setItem(
                                 'App.userUrl',
                                 newValue || '',
                             );
-                            this.setState({ url: newValue || '' });
+                            this.setState({ url: newValue || '', foreignSourceConfirmed: false });
                         }}
                         renderOption={(props, option) => (
                             <Box
@@ -1065,7 +1141,11 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                                 variant="standard"
                                 {...params}
                                 onKeyUp={event => {
-                                    if (event.key === 'Enter' && this.state.url) {
+                                    if (
+                                        event.key === 'Enter' &&
+                                        this.state.url &&
+                                        (!this.getForeignSourceInfo() || this.state.foreignSourceConfirmed)
+                                    ) {
                                         void this.handleInstall().then(() => {
                                             this.setState({ autoCompleteValue: null, url: '' });
                                             this.props.onClose();
@@ -1078,6 +1158,7 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                         )}
                     />
                 </div>
+                {this.renderForeignSourceWarning()}
                 {this.renderCustomExamples()}
                 <div
                     style={{
@@ -1270,6 +1351,7 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                 npmInput: '',
                 npmCheck: null,
                 url: '',
+                foreignSourceConfirmed: false,
                 selectedFile: null,
                 uploading: false,
             });
@@ -1386,6 +1468,7 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                             (this.state.currentTab === 'GitHub' && !this.state.autoCompleteValue?.value) ||
                             (this.state.currentTab === 'npm' && !this.isNpmInstallPossible()) ||
                             (this.state.currentTab === 'URL' && !this.state.url) ||
+                            (!!this.getForeignSourceInfo() && !this.state.foreignSourceConfirmed) ||
                             (this.state.currentTab === 'File' && !this.state.selectedFile)
                         }
                         autoFocus
