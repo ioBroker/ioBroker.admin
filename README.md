@@ -96,7 +96,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 8.3.24 (2026-12-02)
 - (@GermanBluefox) Shorter name of the tab "Audit log" in the other languages, e.g. "Änderungen" in German
 - (@GermanBluefox) Audit log: changes made over MCP are shown as "MCP via <instance>"
 - (@GermanBluefox) Audit log: restarts of instances are shown, with a filter of their own (with a js-controller that logs them)
@@ -120,10 +120,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 ### 8.3.20 (2026-11-29)
 - (@GermanBluefox) The log level "off" is offered also with the pre-releases of js-controller 8.0.0 and in the log level dialog of the instance settings
 - (@GermanBluefox) Updated packages: vite 8.4, `@iobroker/dm-utils` 3.2.2
-
-### 8.3.19 (2026-11-28)
-- (@GermanBluefox) `@iobroker/json-config` 10.1.27: `accordion` can show a field as a checkbox in the header of every section (`titleCheckbox`), e.g. for sayit
-- (@GermanBluefox) Instance settings: a button shows the log of the instance in a dialog, e.g. to check it after a restart
 
 ## License
 
