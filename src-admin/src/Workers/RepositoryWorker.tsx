@@ -1,5 +1,21 @@
 import type { AdminConnection } from '@iobroker/gui-components';
 
+/**
+ * `_repoInfo` of a repository: its name, when it was generated, whether it is stable, and when the host read it.
+ * js-controller 8 keeps the content of a repository as a file and `_repoInfo` as `repoInfo` of the entry,
+ * js-controller 7 keeps it in the content (`json`) of the entry.
+ *
+ * @param entry an entry of `native.repositories` of `system.repositories`
+ */
+export function getRepoInfo(
+    entry: ioBroker.RepositoryInformation | string | null | undefined,
+): ioBroker.RepoInfo | undefined {
+    if (!entry || typeof entry !== 'object') {
+        return undefined;
+    }
+    return (entry as { repoInfo?: ioBroker.RepoInfo }).repoInfo || entry.json?._repoInfo;
+}
+
 /** `system.repositories` without the content of the repositories: of every one only its `_repoInfo` */
 export type CompactSystemRepository = {
     _id: string;
@@ -56,11 +72,11 @@ export function analyseRepositories(
         stable:
             !!activeRepo &&
             existing.every(
-                repo => repo.toLowerCase().startsWith('stable') || !!configured?.[repo]?.json?._repoInfo?.stable,
+                repo => repo.toLowerCase().startsWith('stable') || !!getRepoInfo(configured?.[repo])?.stable,
             ),
         title: existing
             .map(repo => {
-                const name = configured?.[repo]?.json?._repoInfo?.name;
+                const name = getRepoInfo(configured?.[repo])?.name;
                 if (name && typeof name === 'object') {
                     return name[lang] || name.en;
                 }
@@ -82,7 +98,7 @@ export function isSameRepositoryState(a: RepositoryState, b: RepositoryState): b
         JSON.stringify(
             state.active.map(repo => {
                 const info = state.repositories?.native?.repositories?.[repo];
-                return [repo, info?.link, info?.json?._repoInfo];
+                return [repo, info?.link, getRepoInfo(info)];
             }),
         );
     return signature(a) === signature(b);

@@ -70,6 +70,7 @@ import AdminUpdater from '@/dialogs/AdminUpdater';
 import { addMissingNews, readRepository } from '@/helpers/repository';
 import {
     analyseRepositories,
+    getRepoInfo,
     isSameRepositoryState,
     type CompactSystemRepository,
     type RepositoryState,
@@ -1922,7 +1923,7 @@ export default class Adapters extends AdapterInstallDialog<AdaptersProps, Adapte
 
         // Handle both single and multiple repositories
         if (typeof this.props.systemConfig.common.activeRepo === 'string') {
-            const repoInfo = repositories[this.props.systemConfig.common.activeRepo]?.json?._repoInfo;
+            const repoInfo = getRepoInfo(repositories[this.props.systemConfig.common.activeRepo]);
             if (repoInfo) {
                 repoGeneratedTime = repoInfo.repoTime || null;
                 repoReadTime = repoInfo.repoReadTime || null;
@@ -1937,7 +1938,7 @@ export default class Adapters extends AdapterInstallDialog<AdaptersProps, Adapte
             let oldestReadTime: string | null = null;
 
             this.props.systemConfig.common.activeRepo.forEach(repo => {
-                const repoInfo = repositories[repo]?.json?._repoInfo;
+                const repoInfo = getRepoInfo(repositories[repo]);
                 if (repoInfo) {
                     const repoName = this.getRepositoryName(repoInfo);
                     if (repoName) {
