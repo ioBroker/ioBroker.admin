@@ -2192,6 +2192,7 @@
     "js-controller versions": "js-controller 版本",
     "Instances: created, deleted, enabled, moved": "实例：创建、删除、启用、移动",
     "Command line on %s": "%s 上的命令行",
+    "MCP via %s": "通过 %s 的 MCP",
     "Host %s": "主机 %s",
     "and %s more": "还有 %s 项",
     "Setting": "设置项",

@@ -2192,6 +2192,7 @@
     "js-controller versions": "Версии js-controller",
     "Instances: created, deleted, enabled, moved": "Экземпляры: созданы, удалены, включены, перенесены",
     "Command line on %s": "Командная строка на %s",
+    "MCP via %s": "MCP через %s",
     "Host %s": "Сервер %s",
     "and %s more": "и ещё %s",
     "Setting": "Настройка",

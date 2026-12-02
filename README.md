@@ -98,6 +98,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 -->
 ### **WORK IN PROGRESS**
 - (@GermanBluefox) Shorter name of the tab "Audit log" in the other languages, e.g. "Änderungen" in German
+- (@GermanBluefox) Audit log: changes made over MCP are shown as "MCP via <instance>"
 
 ### 8.3.23 (2026-12-01)
 - (@muetze303) The width of the title column in the instance list can be changed and is remembered (#3773)

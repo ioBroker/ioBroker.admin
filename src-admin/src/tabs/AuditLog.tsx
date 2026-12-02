@@ -185,8 +185,12 @@ function getWho(item: AuditLogItem, t: Translate): { user: string; from: string 
     const user = item.user ? item.user.replace(/^system\.user\./, '') : '';
     let from = item.from || '';
     const cli = from.match(/^system\.host\.(.+)\.cli$/);
+    // the MCP server marks what it writes with the instance it runs in, e.g. `system.adapter.web.0.mcp`
+    const mcp = from.match(/^system\.adapter\.(.+)\.mcp$/);
     if (cli) {
         from = t('Command line on %s', cli[1]);
+    } else if (mcp) {
+        from = t('MCP via %s', mcp[1]);
     } else if (from.startsWith('system.adapter.')) {
         from = from.replace(/^system\.adapter\./, '');
     } else if (from.startsWith('system.host.')) {

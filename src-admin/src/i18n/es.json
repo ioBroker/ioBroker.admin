@@ -2192,6 +2192,7 @@
     "js-controller versions": "Versiones del js-controller",
     "Instances: created, deleted, enabled, moved": "Instancias: creadas, eliminadas, activadas, movidas",
     "Command line on %s": "Línea de comandos en %s",
+    "MCP via %s": "MCP a través de %s",
     "Host %s": "Host %s",
     "and %s more": "y %s más",
     "Setting": "Ajuste",
