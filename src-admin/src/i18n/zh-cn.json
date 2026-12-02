@@ -2187,6 +2187,8 @@
     "Instance disabled": "实例已禁用",
     "Instance moved": "实例已移动",
     "Settings changed": "设置已更改",
+    "Instance restarted": "实例已重启",
+    "Instance restarts": "实例重启",
     "All changes": "所有更改",
     "Adapter versions": "适配器版本",
     "js-controller versions": "js-controller 版本",

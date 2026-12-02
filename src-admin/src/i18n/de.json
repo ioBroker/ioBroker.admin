@@ -2187,6 +2187,8 @@
     "Instance disabled": "Instanz deaktiviert",
     "Instance moved": "Instanz verschoben",
     "Settings changed": "Einstellungen geändert",
+    "Instance restarted": "Instanz neu gestartet",
+    "Instance restarts": "Neustarts von Instanzen",
     "All changes": "Alle Änderungen",
     "Adapter versions": "Adapterversionen",
     "js-controller versions": "js-controller-Versionen",

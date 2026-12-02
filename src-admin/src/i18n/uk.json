@@ -2187,6 +2187,8 @@
     "Instance disabled": "Екземпляр вимкнено",
     "Instance moved": "Екземпляр перенесено",
     "Settings changed": "Налаштування змінено",
+    "Instance restarted": "Екземпляр перезапущено",
+    "Instance restarts": "Перезапуски екземплярів",
     "All changes": "Усі зміни",
     "Adapter versions": "Версії драйверів",
     "js-controller versions": "Версії js-controller",

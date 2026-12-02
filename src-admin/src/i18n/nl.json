@@ -2187,6 +2187,8 @@
     "Instance disabled": "Instantie uitgeschakeld",
     "Instance moved": "Instantie verplaatst",
     "Settings changed": "Instellingen gewijzigd",
+    "Instance restarted": "Instantie herstart",
+    "Instance restarts": "Herstarts van instanties",
     "All changes": "Alle wijzigingen",
     "Adapter versions": "Adapterversies",
     "js-controller versions": "js-controller-versies",

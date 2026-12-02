@@ -25,6 +25,7 @@ import {
     Pause as DisabledIcon,
     PlayArrow as EnabledIcon,
     Refresh as RefreshIcon,
+    RestartAlt as RestartIcon,
     SwapHoriz as SourceIcon,
     Tune as ChangedIcon,
 } from '@mui/icons-material';
@@ -85,6 +86,7 @@ const EVENTS: Record<AuditLogEvent, { label: string; icon: JSX.Element; color: C
     instanceDisabled: { label: 'Instance disabled', icon: <DisabledIcon />, color: 'default' },
     instanceMoved: { label: 'Instance moved', icon: <MovedIcon />, color: 'info' },
     instanceChanged: { label: 'Settings changed', icon: <ChangedIcon />, color: 'info' },
+    instanceRestarted: { label: 'Instance restarted', icon: <RestartIcon />, color: 'default' },
 };
 
 const GROUPS: { value: AuditLogGroup | ''; label: string }[] = [
@@ -93,6 +95,7 @@ const GROUPS: { value: AuditLogGroup | ''; label: string }[] = [
     { value: 'controller', label: 'js-controller versions' },
     { value: 'instance', label: 'Instances: created, deleted, enabled, moved' },
     { value: 'settings', label: 'Instance settings' },
+    { value: 'restart', label: 'Instance restarts' },
 ];
 
 // spread into each other, so plain objects
