@@ -104,7 +104,7 @@
     "test": "npm run test:package && npm run test:unit && npm run test:utils",
     "test:package": "mocha test/package --exit",
     "test:unit": "mocha test/unit --exit",
-    "test:utils": "mocha test/testReplaceLink.js test/testLicenseUrl.js test/testCheckDocker.js test/testSocketSettings.js test/testInstanceTitleWidth.js --exit",
+    "test:utils": "mocha test/testReplaceLink.js test/testLicenseUrl.js test/testCheckDocker.js test/testSocketSettings.js test/testInstanceTitleWidth.js test/testRepositories.js --exit",
     "test:instance-title-width": "mocha test/testInstanceTitleWidth.js test/testInstanceTitleWidth.gui.js --exit",
     "test:integration": "mocha test/integration --exit && npm run test:gui && npm run test:rule && npm run test:unit",
     "test:rule": "mocha test/rule --exit",

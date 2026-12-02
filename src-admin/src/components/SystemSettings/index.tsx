@@ -57,12 +57,20 @@ import SSLDialog from './SSLDialog';
 import ACLDialog from './ACLDialog';
 import StatisticsDialog from './StatisticsDialog';
 import type { BaseSystemSettingsDialogProps } from './BaseSystemSettingsDialog';
+import { getRepoInfo } from '@/Workers/RepositoryWorker';
 // icons
 
 // style
 import '../../assets/css/style.css';
 
 const SOME_PASSWORD = '__SOME_PASSWORD__';
+
+/**
+ * What the host writes into an entry of `system.repositories` when it reads the repository: the content (`json`,
+ * js-controller 7) or the name of its file and what it keeps of it (`file`, `repoInfo`, `adapterCount`,
+ * `blockedVersions`, js-controller 8)
+ */
+const REPOSITORY_CONTENT_FIELDS = ['json', 'hash', 'time', 'file', 'repoInfo', 'adapterCount', 'blockedVersions'];
 
 /** The tab opened last is opened again, if the URL does not name a tab */
 const TAB_STORAGE_KEY = 'SystemSettings.tab';
@@ -230,16 +238,15 @@ class SystemSettingsDialog extends Component<SystemSettingsDialogProps, SystemSe
             newState.repoInfo = repoInfo;
 
             Object.keys(systemRepositories.native.repositories).forEach(repo => {
-                if (systemRepositories.native.repositories[repo]) {
-                    if (systemRepositories.native.repositories[repo].json) {
-                        repoInfo[repo] = systemRepositories.native.repositories[repo].json._repoInfo;
-                        delete (systemRepositories.native.repositories[repo] as Record<string, any>).json;
+                const entry = systemRepositories.native.repositories[repo] as Record<string, any> | undefined;
+                if (entry) {
+                    const info = getRepoInfo(entry as ioBroker.RepositoryInformation);
+                    if (info) {
+                        repoInfo[repo] = info;
                     }
-                    if (systemRepositories.native.repositories[repo].hash) {
-                        delete systemRepositories.native.repositories[repo].hash;
-                    }
-                    if (systemRepositories.native.repositories[repo].time) {
-                        delete systemRepositories.native.repositories[repo].time;
+                    // the dialog edits the links only, what the host read of a repository is not shown
+                    for (const field of REPOSITORY_CONTENT_FIELDS) {
+                        delete entry[field];
                     }
                 }
             });
@@ -450,17 +457,16 @@ class SystemSettingsDialog extends Component<SystemSettingsDialogProps, SystemSe
                 systemRepositories.native.repositories = systemRepositories.native.repositories || {};
                 const newRepo = JSON.parse(JSON.stringify(stateSystemRepositories.native.repositories));
 
-                // merge new and existing info
+                // merge new and existing info: what the host read of a repository is kept, as long as its link is
+                // the same. js-controller 8 names the file of the content there, which it deletes once no entry
+                // names it any more
                 Object.keys(newRepo).forEach(repo => {
-                    if (systemRepositories.native.repositories[repo]) {
-                        if (systemRepositories.native.repositories[repo].json) {
-                            newRepo[repo].json = systemRepositories.native.repositories[repo].json;
-                        }
-                        if (systemRepositories.native.repositories[repo].hash) {
-                            newRepo[repo].hash = systemRepositories.native.repositories[repo].hash;
-                        }
-                        if (systemRepositories.native.repositories[repo].time) {
-                            newRepo[repo].time = systemRepositories.native.repositories[repo].time;
+                    const existing = systemRepositories.native.repositories[repo] as Record<string, any> | undefined;
+                    if (existing && typeof existing === 'object' && existing.link === newRepo[repo].link) {
+                        for (const field of REPOSITORY_CONTENT_FIELDS) {
+                            if (existing[field] !== undefined && existing[field] !== null && existing[field] !== '') {
+                                newRepo[repo][field] = existing[field];
+                            }
                         }
                     }
                 });
