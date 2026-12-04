@@ -57,6 +57,9 @@ const ALL_HOSTS_TIMEOUT_MS = 15_000;
 /** Remembers whether the logs of all hosts are shown */
 const ALL_HOSTS_STORAGE_KEY = 'Log.allHosts';
 
+/** Errors and warnings up to this time (ms) were marked as read, see `LogsWorker.markAsRead` */
+const READ_UNTIL_STORAGE_KEY = 'Log.readUntil';
+
 /** The host refused the request: the user may not read its logs */
 const NO_PERMISSION = 'no permission';
 
@@ -226,6 +229,9 @@ export class LogsWorker {
 
     private warnings: number;
 
+    /** Errors and warnings up to this time (ms) are not counted anymore: the user marked them as read */
+    private readUntil: number = parseInt(getStorage().getItem(READ_UNTIL_STORAGE_KEY) || '', 10) || 0;
+
     private currentHost: string;
 
     private readonly maxLogs: number;
@@ -377,6 +383,24 @@ export class LogsWorker {
         }
     }
 
+    /** Errors and warnings up to this time (ms) are not counted anymore */
+    getReadUntil(): number {
+        return this.readUntil;
+    }
+
+    /**
+     * Mark the errors and warnings up to a time as read: the counters start again from zero and count only
+     * what comes later. The entries stay. Remembered in the browser.
+     *
+     * @param ts the time of the newest entry the user has seen
+     */
+    markAsRead(ts: number): void {
+        this.readUntil = ts;
+        getStorage().setItem(READ_UNTIL_STORAGE_KEY, ts.toString());
+        this.resetErrors();
+        this.resetWarnings();
+    }
+
     resetErrors(): void {
         if (this.errors) {
             this.errors = 0;
@@ -417,7 +441,7 @@ export class LogsWorker {
                 }, 200);
             }
 
-            if (result.isNew) {
+            if (result.isNew && result.objLine.ts > this.readUntil) {
                 if (result.objLine.severity === 'error' && this.countErrors) {
                     this.errors++;
                     this.errorCountHandlers.forEach(handler => handler && handler(this.errors));
@@ -820,6 +844,9 @@ export class LogsWorker {
                 this.logs = logs;
 
                 for (const entry of logs) {
+                    if (entry.ts <= this.readUntil) {
+                        continue;
+                    }
                     if (entry.severity === 'error' && this.countErrors) {
                         this.errors++;
                     } else if (entry.severity === 'warn' && this.countWarnings) {

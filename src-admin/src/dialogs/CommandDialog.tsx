@@ -48,6 +48,8 @@ interface CommandDialogProps {
     commandError: boolean;
     socket: AdminConnection;
     host: string;
+    /** Name the host in the title: in a multihost system, where one update runs on several hosts one after another */
+    showHost?: boolean;
     /** Optional files (base64) to send along with the command to the target host */
     files?: CommandFile[];
 }
@@ -111,7 +113,10 @@ export default class CommandDialog extends Component<CommandDialogProps, Command
                 ref={this.paperRef}
             >
                 <DialogTitle>
-                    {this.state.progressText || this.props.t('Running command')}
+                    {this.state.progressText ||
+                        (this.props.showHost
+                            ? this.props.t('Running command on %s', this.props.host.replace(/^system\.host\./, ''))
+                            : this.props.t('Running command'))}
                     <IconButton
                         size="large"
                         sx={styles.closeButton}

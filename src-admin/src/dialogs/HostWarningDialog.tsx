@@ -32,9 +32,10 @@ import {
     Close as CloseIcon,
 } from '@mui/icons-material';
 
-import { I18n, Utils, type ThemeType, type IobTheme } from '@iobroker/gui-components';
+import { I18n, Utils, type AdminConnection, type ThemeType, type IobTheme } from '@iobroker/gui-components';
 
 import { compareSeverity } from '../components/NotificationMessage';
+import { OBJECTS_WARN_LIMIT_CATEGORY, ObjectsWarnLimitButton } from '../components/ObjectsWarnLimit';
 
 const styles: Record<string, any> = {
     root: (theme: IobTheme) => ({
@@ -311,6 +312,7 @@ interface HostWarningDialogOptions {
     dateFormat: string;
     themeType: ThemeType;
     instances: any;
+    socket: AdminConnection;
 }
 
 const HostWarningDialog = ({
@@ -320,6 +322,7 @@ const HostWarningDialog = ({
     dateFormat,
     themeType,
     instances,
+    socket,
 }: HostWarningDialogOptions): JSX.Element => {
     const [value, setValue] = useState(0);
     const [disabled, setDisabled] = useState<string[]>([]);
@@ -476,6 +479,18 @@ const HostWarningDialog = ({
                                                                   </Box>
                                                               </Typography>
                                                           ))}
+                                                          {name === OBJECTS_WARN_LIMIT_CATEGORY ? (
+                                                              <ObjectsWarnLimitButton
+                                                                  socket={socket}
+                                                                  instance={nameInst}
+                                                                  message={
+                                                                      messages[name].instances[nameInst].messages.slice(
+                                                                          -1,
+                                                                      )[0]?.message
+                                                                  }
+                                                                  t={I18n.t}
+                                                              />
+                                                          ) : null}
                                                       </AccordionDetails>
                                                   </Accordion>
                                               );

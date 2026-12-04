@@ -69,6 +69,7 @@ import InstanceFilterDialog from '../components/Instances/InstanceFilterDialog';
 import InstanceCategory from '../components/Instances/InstanceCategory';
 import {
     collectUsedResources,
+    getDeclareUsedResources,
     readUsedResourceStates,
     USED_RESOURCES_PATTERN,
     type HostUsedResource,
@@ -863,6 +864,7 @@ class Instances extends Component<InstancesProps, InstancesState> {
         func.call(this.props.socket, 'system.adapter.*.memRss', this.onStateChange);
         func.call(this.props.socket, 'system.adapter.*.outputCount', this.onStateChange);
         func.call(this.props.socket, 'system.adapter.*.logLevel', this.onStateChange);
+        func.call(this.props.socket, 'system.adapter.*.objectsWarnLimit', this.onStateChange);
         func.call(this.props.socket, 'system.adapter.*.plugins.sentry.enabled', this.onStateChange);
         // func('system.host.*', this.onStateChange);
         func.call(this.props.socket, 'system.host.*.diskFree', this.onStateChange);
@@ -1039,6 +1041,8 @@ class Instances extends Component<InstancesProps, InstancesState> {
             const inputOutput = this.getInputOutput(id);
             const modeSchedule = InstanceGeneric.isModeSchedule(instance.obj);
             const memoryLimitMB = InstanceGeneric.getMemoryLimitMB(instance.obj);
+            const objectsWarnLimitVal = this.states[`${id}.objectsWarnLimit`]?.val;
+            const objectsWarnLimit = typeof objectsWarnLimitVal === 'number' ? objectsWarnLimitVal : null;
             // Case-insensitively, as js-controller compares it: `platform` is hand-written in every
             // io-package.json and already carries the wrong case in the wild.
             const isPython = instance.obj.common.platform?.toLowerCase() === 'python';
@@ -1049,8 +1053,10 @@ class Instances extends Component<InstancesProps, InstancesState> {
             // the port the instance registered on its host says what it really listens on; the
             // configuration only what it was told to
             const usedResources = this.state.usedResources[instance.id] || [];
+            const declareUsedResources = getDeclareUsedResources(instance.obj);
             const registeredPort = usedResources.find(r => r.type === 'tcpPort' || r.type === 'udpPort')?.data.port;
-            const rawPort = registeredPort ?? instance.obj.native?.port;
+            // an adapter that declares to occupy nothing has a native.port that it does not listen on
+            const rawPort = registeredPort ?? (declareUsedResources === false ? undefined : instance.obj.native?.port);
             const port: number | null =
                 rawPort === undefined || rawPort === null || rawPort === ''
                     ? null
@@ -1084,9 +1090,11 @@ class Instances extends Component<InstancesProps, InstancesState> {
                 modeSchedule,
                 checkSentry,
                 memoryLimitMB,
+                objectsWarnLimit,
                 isPython,
                 port,
                 usedResources,
+                declareUsedResources,
                 stoppedWhenWebExtension: instance.stoppedWhenWebExtension,
                 allowInstanceSettings: this.props.repository[instance.adapter]
                     ? this.props.repository[instance.adapter].allowInstanceSettings

@@ -42,6 +42,7 @@ import NotificationMessage, {
     compareSeverity,
     normalizeSeverity,
 } from '../components/NotificationMessage';
+import { OBJECTS_WARN_LIMIT_CATEGORY, ObjectsWarnLimitButton } from '../components/ObjectsWarnLimit';
 
 export interface BackEndCommandOpenLink extends BackEndCommandGeneric {
     command: 'link';
@@ -555,6 +556,17 @@ const NotificationsDialog = ({
                                                               }
                                                           />
                                                       ))}
+                                                      {currentName === OBJECTS_WARN_LIMIT_CATEGORY ? (
+                                                          <ObjectsWarnLimitButton
+                                                              socket={socket}
+                                                              instance={nameInst}
+                                                              message={
+                                                                  entry.instances[nameInst].messages.slice(-1)[0]
+                                                                      ?.message
+                                                              }
+                                                              t={I18n.t}
+                                                          />
+                                                      ) : null}
                                                   </AccordionDetails>
                                               </Accordion>
                                           );

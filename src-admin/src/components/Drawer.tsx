@@ -330,6 +330,8 @@ interface DrawerProps {
     hostname: string;
     adminInstance: string;
     installed: Record<string, { version: string; ignoreVersion?: string }>;
+    /** Installed adapters of the other running hosts: an adapter that is older there counts as an update too */
+    installedOtherHosts?: Record<string, Record<string, { version: string; ignoreVersion?: string }>>;
     hosts: ioBroker.HostObject[];
     repository: Record<string, { icon: string; version: string }>;
     width: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
@@ -402,7 +404,11 @@ class Drawer extends Component<DrawerProps, DrawerState> {
             logWarnings: 0,
             hostNotifications: { other: 0, warning: 0 },
             hostsUpdate: Drawer.calculateHostUpdates(this.props.hosts, this.props.repository),
-            adaptersUpdate: Drawer.calculateAdapterUpdates(this.props.installed, this.props.repository),
+            adaptersUpdate: Drawer.calculateAdapterUpdates(
+                this.props.installed,
+                this.props.repository,
+                this.props.installedOtherHosts,
+            ),
             deviceManagerVisible: false,
             userMenuAnchor: null,
             twoFactorOpen: false,
@@ -413,7 +419,11 @@ class Drawer extends Component<DrawerProps, DrawerState> {
 
     static getDerivedStateFromProps(props: DrawerProps, state: DrawerState): Partial<DrawerState> | null {
         const hostsUpdate = Drawer.calculateHostUpdates(props.hosts, props.repository);
-        const adaptersUpdate = Drawer.calculateAdapterUpdates(props.installed, props.repository);
+        const adaptersUpdate = Drawer.calculateAdapterUpdates(
+            props.installed,
+            props.repository,
+            props.installedOtherHosts,
+        );
         if (hostsUpdate !== state.hostsUpdate || adaptersUpdate !== state.adaptersUpdate) {
             return { hostsUpdate, adaptersUpdate };
         }
@@ -446,9 +456,10 @@ class Drawer extends Component<DrawerProps, DrawerState> {
     static calculateAdapterUpdates(
         installed: Record<string, { version: string; ignoreVersion?: string }>,
         repository: Record<string, { icon: string; version: string }>,
+        installedOtherHosts?: Record<string, Record<string, { version: string; ignoreVersion?: string }>>,
     ): number {
         // the overview tab shows the same number, so the counting lives in AdminUtils
-        return AdminUtils.countAdapterUpdates(installed, repository);
+        return AdminUtils.countAdapterUpdates(installed, repository, installedOtherHosts);
     }
 
     /**

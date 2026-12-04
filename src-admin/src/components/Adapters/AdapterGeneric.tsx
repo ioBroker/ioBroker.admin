@@ -49,6 +49,7 @@ import RatingDialog, { type RatingDialogRepository } from '@/dialogs/RatingDialo
 import AdapterDeletionDialog from '@/components/Adapters/AdapterDeletionDialog';
 import AdminUtils from '@/helpers/AdminUtils';
 import { deleteAdapterWhereNotNeeded } from '@/helpers/adapterCleanup';
+import { formatHostVersions, getOldestVersion, getOtherHostsToUpdate, isOlder } from '@/helpers/adapterUpgradeHosts';
 import AdapterInstallDialog, {
     type AdapterInstallDialogState,
     type AdapterRating,
@@ -603,7 +604,7 @@ export default abstract class AdapterGeneric<
 
         return !this.props.commandRunning && this.props.cached.updateAvailable && allowAdapterUpdate !== false ? (
             <Tooltip
-                title={this.props.context.t('Update')}
+                title={this.getUpdateTooltip(adapterVersion)}
                 slotProps={{ popper: { sx: this.styles.tooltip } }}
             >
                 <div
@@ -634,6 +635,27 @@ export default abstract class AdapterGeneric<
                 </span>
             </Tooltip>
         );
+    }
+
+    /**
+     * The tooltip of the update button: names the hosts if the update is only for other hosts
+     *
+     * @param version the version of the repository
+     */
+    getUpdateTooltip(version: string): string {
+        const installedVersion = this.props.context.installed[this.props.adapterName]?.version;
+        if (isOlder(installedVersion, version)) {
+            return this.props.context.t('Update');
+        }
+        const hosts = getOtherHostsToUpdate(
+            this.props.context.installedGlobalHosts,
+            this.props.adapterName,
+            version,
+            this.props.context.currentHost,
+        );
+        return hosts.length
+            ? this.props.context.t('Update on %s', formatHostVersions(hosts))
+            : this.props.context.t('Update');
     }
 
     /**
@@ -899,6 +921,20 @@ export default abstract class AdapterGeneric<
 
         this.installedVersion = this.props.context.installed[this.props.adapterName]?.version;
         const repositoryVersion = this.props.context.repository[this.props.adapterName]?.version;
+        // a multihost system: the hosts that hold an older version are updated as well
+        const otherHosts = repositoryVersion
+            ? getOtherHostsToUpdate(
+                  this.props.context.installedGlobalHosts,
+                  this.props.adapterName,
+                  repositoryVersion,
+                  this.props.context.currentHost,
+              )
+            : [];
+        // up to date here, the update is only for the other hosts
+        const otherHostsOnly =
+            !this.state.installRepositoryVersion &&
+            !!otherHosts.length &&
+            !isOlder(this.installedVersion, repositoryVersion);
 
         return (
             <AdapterUpdateDialog
@@ -918,12 +954,22 @@ export default abstract class AdapterGeneric<
                 t={this.props.context.t}
                 dependencies={AdapterInstallDialog.getDependencies(this.props.adapterName, this.props.context)}
                 rightDependencies={this.props.context.rightDependenciesFunc(this.props.adapterName)}
-                news={this.getNews()}
+                news={this.getNews(false, otherHostsOnly ? getOldestVersion(otherHosts) : undefined)}
                 toggleTranslation={this.props.context.toggleTranslation}
                 noTranslation={this.props.noTranslation}
-                installedVersion={this.installedVersion}
-                onUpdate={version =>
-                    this.setState({ showUpdateDialog: false, showDialog: false }, () => this.update(version))
+                installedVersion={otherHostsOnly ? getOldestVersion(otherHosts) : this.installedVersion}
+                otherHosts={otherHosts}
+                otherHostsOnly={otherHostsOnly}
+                onUpdate={(version, updateOtherHosts) =>
+                    this.setState(
+                        { showUpdateDialog: false, showDialog: false },
+                        () =>
+                            void this.update(
+                                version,
+                                updateOtherHosts ? otherHosts.map(item => item.host) : [],
+                                otherHostsOnly,
+                            ),
+                    )
                 }
                 isStable={(this.props.context.repository._repoInfo as unknown as RepoInfo).stable}
                 socket={this.props.context.socket}
@@ -1251,15 +1297,21 @@ export default abstract class AdapterGeneric<
         window.open(AdminUtils.getDocsLinkForAdapter({ lang, adapterName: this.props.adapterName }), 'help');
     }
 
-    getNews(all = false): { version: string; news: string }[] {
+    /**
+     * The news of the versions after the installed one
+     *
+     * @param all the news of all versions
+     * @param sinceVersion instead of the version installed on this host, e.g. the oldest one on the other hosts
+     */
+    getNews(all = false, sinceVersion?: string): { version: string; news: string }[] {
         const adapter = this.props.context.repository[this.props.adapterName];
-        const installed = this.props.context.installed[this.props.adapterName];
+        const fromVersion = sinceVersion || this.props.context.installed[this.props.adapterName]?.version;
         const news: { version: string; news: string }[] = [];
 
-        if (installed && adapter?.news) {
+        if (fromVersion && adapter?.news) {
             Object.keys(adapter.news).forEach(version => {
                 try {
-                    if (semver.gt(version, installed.version) || all) {
+                    if (semver.gt(version, fromVersion) || all) {
                         let text: string;
                         if (typeof adapter.news![version] === 'object') {
                             text = this.props.noTranslation
@@ -1277,7 +1329,7 @@ export default abstract class AdapterGeneric<
                 } catch {
                     // ignore it
                     console.warn(
-                        `[ADAPTERS] Cannot compare "${version}" and "${installed.version}" (${this.props.adapterName})`,
+                        `[ADAPTERS] Cannot compare "${version}" and "${fromVersion}" (${this.props.adapterName})`,
                     );
                 }
             });
@@ -1336,19 +1388,58 @@ export default abstract class AdapterGeneric<
         );
     }
 
-    async update(version: string): Promise<void> {
-        if (
-            this.props.adapterName === 'admin' &&
-            this.props.context.adminHost === this.props.context.currentHost &&
-            (await this.props.context.socket.checkFeatureSupported('ADAPTER_WEBSERVER_UPGRADE'))
-        ) {
-            this.props.context.setAdminUpgradeTo(version);
-            return;
+    /**
+     * Update the adapter on the selected host and, if given, on other hosts with an older version, one after another
+     *
+     * @param version the version to update to
+     * @param otherHosts names of the other hosts to update as well
+     * @param otherHostsOnly the selected host has this version already: only the other hosts are updated
+     */
+    async update(version: string, otherHosts?: string[], otherHostsOnly?: boolean): Promise<void> {
+        const { context, adapterName } = this.props;
+        const currentHost = context.currentHost.replace(/^system\.host\./, '');
+        const adminHost = context.adminHost.replace(/^system\.host\./, '');
+        // admin updates itself on the host this page comes from through its web server: that restarts admin, so last
+        const selfUpdate =
+            adapterName === 'admin' &&
+            (currentHost === adminHost || !!otherHosts?.includes(adminHost)) &&
+            (await context.socket.checkFeatureSupported('ADAPTER_WEBSERVER_UPGRADE'));
+
+        const run = (host: string): Promise<number | undefined> =>
+            new Promise(resolve =>
+                context.executeCommand(
+                    `upgrade ${adapterName}@${version}${context.expertMode ? ' --debug' : ''}`,
+                    `system.host.${host}`,
+                    exitCode => resolve(exitCode),
+                ),
+            );
+
+        if (!otherHostsOnly && (!selfUpdate || currentHost !== adminHost)) {
+            if (otherHosts?.length) {
+                // the other hosts only follow if the update on the selected host worked
+                if (await run(currentHost)) {
+                    return;
+                }
+            } else {
+                // as before: without waiting for the end
+                void run(currentHost);
+                return;
+            }
         }
 
-        this.props.context.executeCommand(
-            `upgrade ${this.props.adapterName}@${version}${this.props.context.expertMode ? ' --debug' : ''}`,
-        );
+        for (const host of otherHosts || []) {
+            if (selfUpdate && host === adminHost) {
+                continue;
+            }
+            // the command dialog shows one command at a time: the next host starts once the previous one ended
+            await new Promise(resolve => setTimeout(resolve, 200));
+            // an error on one of them does not stop the others, it stays in the log of the command dialog
+            await run(host);
+        }
+
+        if (selfUpdate && (!otherHostsOnly || currentHost !== adminHost)) {
+            context.setAdminUpgradeTo(version);
+        }
     }
 
     rebuild(): void {

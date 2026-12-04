@@ -17,6 +17,9 @@ import { adminHref } from '@/helpers/utils';
 import {
     collectUsedResources,
     describeUsedResource,
+    getDeclareUsedResources,
+    GUESSED_PORT_TEXT,
+    isUsedResourceGuessed,
     readUsedResourceStates,
     USED_RESOURCE_TYPE_NAMES,
     type HostUsedResource,
@@ -30,6 +33,47 @@ const TYPE_ICONS: Record<string, JSX.Element> = {
     bluetooth: <BluetoothIcon fontSize="small" />,
     gpio: <GpioIcon fontSize="small" />,
 };
+
+/** Look of a resource that is only a guess, see `isUsedResourceGuessed` */
+export const GUESSED_RESOURCE_STYLE: React.CSSProperties = {
+    fontStyle: 'italic',
+    textDecoration: 'underline dotted',
+    textUnderlineOffset: 3,
+};
+
+/**
+ * `common.declareUsedResources` of the instances that registered a TCP port, read once per list of
+ * instances. An instance is missing until its object is read, so nothing is marked as a guess too early.
+ *
+ * @param socket the connection
+ * @param resources the entries
+ */
+function useDeclareUsedResources(
+    socket: AdminConnection,
+    resources: HostUsedResource[],
+): Record<string, boolean | undefined> {
+    const [declares, setDeclares] = useState<Record<string, boolean | undefined>>({});
+    const instances = [...new Set(resources.filter(r => r.type === 'tcpPort').map(r => r.instance))].sort().join(',');
+
+    useEffect(() => {
+        let active = true;
+        void Promise.all(
+            (instances ? instances.split(',') : []).map(async instance => {
+                const obj = await socket.getObject(`system.adapter.${instance}`).catch(() => null);
+                return [instance, getDeclareUsedResources(obj as ioBroker.InstanceObject | null)] as const;
+            }),
+        ).then(list => {
+            if (active) {
+                setDeclares(Object.fromEntries(list));
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, [socket, instances]);
+
+    return declares;
+}
 
 /**
  * The icon of a resource type
@@ -155,6 +199,7 @@ interface UsedResourcesTableProps {
 /** The registered resources as a table: type, resource, instance, whether it is held, and since when */
 export function UsedResourcesTable(props: UsedResourcesTableProps): JSX.Element {
     const { t } = props;
+    const declares = useDeclareUsedResources(props.socket, props.resources);
     return (
         <Table
             size="small"
@@ -172,6 +217,9 @@ export function UsedResourcesTable(props: UsedResourcesTableProps): JSX.Element 
             <TableBody>
                 {props.resources.map(resource => {
                     const description = describeUsedResource(resource);
+                    const guessed =
+                        resource.instance in declares &&
+                        isUsedResourceGuessed(resource.type, declares[resource.instance]);
                     return (
                         <TableRow key={`${resource.instance}|${resource.type}|${description}`}>
                             <TableCell>
@@ -182,7 +230,16 @@ export function UsedResourcesTable(props: UsedResourcesTableProps): JSX.Element 
                             </TableCell>
                             <TableCell>
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                    {description}
+                                    <span style={guessed ? GUESSED_RESOURCE_STYLE : undefined}>{description}</span>
+                                    {guessed ? (
+                                        <Tooltip title={t(GUESSED_PORT_TEXT)}>
+                                            <Chip
+                                                size="small"
+                                                variant="outlined"
+                                                label={t('assumed')}
+                                            />
+                                        </Tooltip>
+                                    ) : null}
                                     {resource.conflicts.length ? (
                                         <Tooltip title={usedResourceConflictText(resource, t)}>
                                             <WarningIcon

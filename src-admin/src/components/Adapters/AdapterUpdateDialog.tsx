@@ -5,10 +5,12 @@ import moment from 'moment';
 import {
     Box,
     Button,
+    Checkbox,
     Dialog,
     DialogActions,
     DialogContent,
     DialogTitle,
+    FormControlLabel,
     Grid,
     IconButton,
     Typography,
@@ -28,6 +30,12 @@ import {
 import { I18n, Utils, type AdminConnection, type IobTheme, type Translate } from '@iobroker/gui-components';
 
 import { MOBILE_WIDTH } from '@/helpers/MobileDialog';
+import {
+    formatHostVersions,
+    isUpdateOtherHostsEnabled,
+    setUpdateOtherHostsEnabled,
+    type HostVersion,
+} from '@/helpers/adapterUpgradeHosts';
 import type { RepoAdapterObject } from '@/components/Adapters/Utils';
 import { BackupInfo } from '@/components/BackupInfo';
 
@@ -374,7 +382,12 @@ interface AdapterUpdateDialogProps {
     news: News[];
     noTranslation: boolean;
     toggleTranslation: () => void;
-    onUpdate: (version: string) => void;
+    /** `updateOtherHosts`: the user wants the adapter updated on the `otherHosts` too */
+    onUpdate: (version: string, updateOtherHosts: boolean) => void;
+    /** Other hosts of a multihost system with an older version of the adapter: they can be updated as well */
+    otherHosts?: HostVersion[];
+    /** This host has the version already: the update is only for the `otherHosts`, so they are not a choice */
+    otherHostsOnly?: boolean;
     onInstruction?: () => void;
     onIgnore?: (version: string) => void;
     onClose: () => void;
@@ -394,6 +407,8 @@ interface AdapterUpdateDialogProps {
 
 interface AdapterUpdateDialogState {
     showMessageDialog: boolean;
+    /** Update the other hosts too */
+    updateOtherHosts: boolean;
 }
 
 class AdapterUpdateDialog extends Component<AdapterUpdateDialogProps, AdapterUpdateDialogState> {
@@ -413,6 +428,7 @@ class AdapterUpdateDialog extends Component<AdapterUpdateDialogProps, AdapterUpd
 
         this.state = {
             showMessageDialog: false,
+            updateOtherHosts: isUpdateOtherHostsEnabled(),
         };
 
         const messages = false; /* ioBroker.MessageRule[] = [
@@ -497,6 +513,47 @@ class AdapterUpdateDialog extends Component<AdapterUpdateDialogProps, AdapterUpd
         this.messages = conditionMessages;
         this.lang = I18n.getLanguage();
         moment.locale(this.lang);
+    }
+
+    /**
+     * Start the update, on the other hosts too if the user wants that
+     *
+     * @param version the version to update to
+     */
+    doUpdate(version: string): void {
+        this.props.onUpdate(
+            version,
+            !!this.props.otherHosts?.length && (!!this.props.otherHostsOnly || this.state.updateOtherHosts),
+        );
+    }
+
+    /** The choice to update the adapter on the other hosts of a multihost system, which have an older version */
+    renderOtherHosts(): JSX.Element | null {
+        if (!this.props.otherHosts?.length) {
+            return null;
+        }
+        if (this.props.otherHostsOnly) {
+            return (
+                <Typography sx={{ mb: 1 }}>
+                    {this.t('Is updated on: %s', formatHostVersions(this.props.otherHosts))}
+                </Typography>
+            );
+        }
+        return (
+            <FormControlLabel
+                sx={{ mb: 1 }}
+                control={
+                    <Checkbox
+                        checked={this.state.updateOtherHosts}
+                        onChange={e => {
+                            setUpdateOtherHostsEnabled(e.target.checked);
+                            this.setState({ updateOtherHosts: e.target.checked });
+                        }}
+                    />
+                }
+                label={this.t('Also update on the other hosts: %s', formatHostVersions(this.props.otherHosts))}
+            />
+        );
     }
 
     getDependencies(): JSX.Element[] {
@@ -713,7 +770,7 @@ class AdapterUpdateDialog extends Component<AdapterUpdateDialogProps, AdapterUpd
                                     key={i}
                                     variant="contained"
                                     onClick={() =>
-                                        this.setState({ showMessageDialog: false }, () => this.props.onUpdate(version))
+                                        this.setState({ showMessageDialog: false }, () => this.doUpdate(version))
                                     }
                                     color="primary"
                                     startIcon={<CheckIcon />}
@@ -729,7 +786,7 @@ class AdapterUpdateDialog extends Component<AdapterUpdateDialogProps, AdapterUpd
                                     sx={styles[`messageTitle_${message.level || 'warn'}`]}
                                     variant="contained"
                                     onClick={() =>
-                                        this.setState({ showMessageDialog: false }, () => this.props.onUpdate(version))
+                                        this.setState({ showMessageDialog: false }, () => this.doUpdate(version))
                                     }
                                     color="primary"
                                     startIcon={<CheckIcon />}
@@ -811,6 +868,7 @@ class AdapterUpdateDialog extends Component<AdapterUpdateDialogProps, AdapterUpd
                         />
                     ) : null}
                     {this.renderMessages()}
+                    {this.renderOtherHosts()}
                     <Grid
                         container
                         spacing={2}
@@ -873,7 +931,7 @@ class AdapterUpdateDialog extends Component<AdapterUpdateDialogProps, AdapterUpd
                             if (this.messages?.find(message => message.buttons)) {
                                 this.setState({ showMessageDialog: true });
                             } else {
-                                this.props.onUpdate(version);
+                                this.doUpdate(version);
                             }
                         }}
                         color="primary"

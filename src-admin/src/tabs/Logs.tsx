@@ -36,6 +36,7 @@ import {
     Check as CheckIcon,
     Search as SearchIcon,
     TextSnippet as ExportIcon,
+    DoneAll as MarkAsReadIcon,
     ArrowUpward,
     ArrowDownward,
     Clear,
@@ -509,6 +510,7 @@ class Logs extends Component<LogsProps, LogsState> {
     prepareLogs(logs: LogLineSavedExtended[]): Pick<LogsState, 'logErrors' | 'logWarnings' | 'sources'> {
         let logWarnings = 0;
         let logErrors = 0;
+        const readUntil = this.props.logsWorker.getReadUntil();
         let lastOdd = true;
         const sources: Record<string, { active: boolean; icon: string; color?: string }> = JSON.parse(
             JSON.stringify(this.state.sources),
@@ -525,10 +527,13 @@ class Logs extends Component<LogsProps, LogsState> {
                     `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')} ` +
                     `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}:${date.getSeconds().toString().padStart(2, '0')}.${date.getMilliseconds().toString().padStart(3, '0')}`;
             }
-            if (item.severity === 'error') {
-                logErrors++;
-            } else if (item.severity === 'warn') {
-                logWarnings++;
+            // what the user marked as read is not counted anymore
+            if (item.ts > readUntil) {
+                if (item.severity === 'error') {
+                    logErrors++;
+                } else if (item.severity === 'warn') {
+                    logWarnings++;
+                }
             }
 
             if (item.from) {
@@ -914,6 +919,7 @@ class Logs extends Component<LogsProps, LogsState> {
 
         let logWarnings = 0;
         let logErrors = 0;
+        const readUntil = this.props.logsWorker.getReadUntil();
         let lastOdd = false;
         let sources: Record<string, { active: boolean; icon: string; color?: string }> | undefined;
         let color = Object.keys(this.state.sources).length;
@@ -932,10 +938,13 @@ class Logs extends Component<LogsProps, LogsState> {
                     `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')} ` +
                     `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}:${date.getSeconds().toString().padStart(2, '0')}.${date.getMilliseconds().toString().padStart(3, '0')}`;
             }
-            if (item.severity === 'error') {
-                logErrors++;
-            } else if (item.severity === 'warn') {
-                logWarnings++;
+            // what the user marked as read is not counted anymore
+            if (item.ts > readUntil) {
+                if (item.severity === 'error') {
+                    logErrors++;
+                } else if (item.severity === 'warn') {
+                    logWarnings++;
+                }
             }
 
             if (item.from) {
@@ -1021,15 +1030,36 @@ class Logs extends Component<LogsProps, LogsState> {
         );
     }
 
-    handleLogDelete(): void {
-        this.props.socket
-            .delLogs(this.state.currentHost)
-            .then(() => this.clearLog())
-            .then(() => this.readLogs(true, () => this.setState({ logDeleteDialog: false })))
-            .catch((error: string) => {
-                this.setState({ logDeleteDialog: false });
-                window.alert(error);
-            });
+    /** Hosts whose log files "Clear on disk permanent" deletes: with all hosts those whose entries are shown */
+    getHostsToDelete(): string[] {
+        return this.state.allHosts ? this.logHosts : [this.state.currentHost];
+    }
+
+    async handleLogDelete(): Promise<void> {
+        const hosts = this.getHostsToDelete();
+        const results = await Promise.allSettled(hosts.map(host => this.props.socket.delLogs(host)));
+        const errors = results
+            .map((result, i) =>
+                result.status === 'rejected'
+                    ? `${hosts.length > 1 ? `${this.getHostName(hosts[i])}: ` : ''}${result.reason}`
+                    : '',
+            )
+            .filter(error => error);
+        this.clearLog();
+        this.readLogs(true, () => this.setState({ logDeleteDialog: false }));
+        if (errors.length) {
+            window.alert(errors.join('\n'));
+        }
+    }
+
+    /** Mark the errors and warnings shown until now as read: the counters only count new ones, the entries stay */
+    markAsRead(): void {
+        // the time of the newest entry, not of the browser: the clocks of the hosts may differ from it
+        const newest = (this.state.logs || []).reduce((max, item) => Math.max(max, item.ts), 0);
+        if (newest) {
+            this.props.logsWorker.markAsRead(newest);
+        }
+        this.setState({ logErrors: 0, logWarnings: 0 });
     }
 
     handleLogPause(): void {
@@ -1324,13 +1354,22 @@ class Logs extends Component<LogsProps, LogsState> {
                     </IconButton>
                 </DialogTitle>
                 <DialogContent dividers>
-                    <Typography gutterBottom>{this.t('Log file will be deleted. Are you sure?')}</Typography>
+                    <Typography gutterBottom>
+                        {this.state.allHosts
+                            ? this.t(
+                                  'The log files of these hosts will be deleted: %s. Are you sure?',
+                                  this.getHostsToDelete()
+                                      .map(host => this.getHostName(host))
+                                      .join(', '),
+                              )
+                            : this.t('Log file will be deleted. Are you sure?')}
+                    </Typography>
                 </DialogContent>
                 <DialogActions>
                     <Button
                         variant="contained"
                         autoFocus
-                        onClick={() => this.handleLogDelete()}
+                        onClick={() => void this.handleLogDelete()}
                         color="primary"
                         startIcon={<CheckIcon />}
                     >
@@ -1444,11 +1483,11 @@ class Logs extends Component<LogsProps, LogsState> {
                     title={this.props.t('Clear on disk permanent')}
                     slotProps={{ popper: { sx: styles.tooltip } }}
                 >
-                    {/* the log file of one host: with all hosts it would not be clear which one */}
+                    {/* with all hosts: the files of the hosts whose entries are shown */}
                     <span>
                         <IconButton
                             size="large"
-                            disabled={this.state.allHosts}
+                            disabled={!this.getHostsToDelete().length}
                             onClick={() => this.setState({ logDeleteDialog: true })}
                         >
                             <DeleteForeverIcon />
@@ -1555,6 +1594,20 @@ class Logs extends Component<LogsProps, LogsState> {
                             <WarningIcon />
                         </IconButton>
                     </Badge>
+                </Tooltip>
+                <Tooltip
+                    title={this.props.t('Mark errors and warnings as read: the counters only count new ones')}
+                    slotProps={{ popper: { sx: styles.tooltip } }}
+                >
+                    <span>
+                        <IconButton
+                            size="large"
+                            disabled={!this.state.logErrors && !this.state.logWarnings}
+                            onClick={() => this.markAsRead()}
+                        >
+                            <MarkAsReadIcon />
+                        </IconButton>
+                    </span>
                 </Tooltip>
                 <Tooltip
                     title={this.props.t('Export the shown entries as a text file')}

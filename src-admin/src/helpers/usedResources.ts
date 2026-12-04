@@ -81,6 +81,34 @@ export function parseUsedResources(state: ioBroker.State | null | undefined): Us
     }
 }
 
+/**
+ * How an instance tells what it occupies (`common.declareUsedResources`, js-controller 8): `true` - the
+ * adapter registers its resources itself, `false` - it occupies nothing, not set - js-controller takes the
+ * TCP port from the configuration (`native.port`)
+ *
+ * @param obj the instance object
+ */
+export function getDeclareUsedResources(obj: ioBroker.InstanceObject | null | undefined): boolean | undefined {
+    // not in the types of the GUI yet
+    const declare = (obj?.common as { declareUsedResources?: unknown } | undefined)?.declareUsedResources;
+    return typeof declare === 'boolean' ? declare : undefined;
+}
+
+/**
+ * Whether an entry is only a guess: the TCP port js-controller takes from `native.port` of an adapter that
+ * does not report its resources itself. It may also be e.g. the port of a device the adapter connects to.
+ *
+ * @param type the resource type
+ * @param declare `common.declareUsedResources` of the instance, see {@link getDeclareUsedResources}
+ */
+export function isUsedResourceGuessed(type: string, declare: boolean | undefined): boolean {
+    return type === 'tcpPort' && declare === undefined;
+}
+
+/** Text that explains a guessed port, see {@link isUsedResourceGuessed} */
+export const GUESSED_PORT_TEXT =
+    'Not reported by the adapter: the port is taken from its configuration (native.port) and may also be the port of a device it connects to';
+
 /** Addresses a socket binds to when it wants every address of the host */
 const WILDCARD_BIND_ADDRESSES = new Set(['0.0.0.0', '::', '*', '']);
 

@@ -23,6 +23,7 @@ import {
     KeyboardArrowRight as CollapsedIcon,
     Login as AddedIcon,
     Pause as DisabledIcon,
+    PersonOutlined as UserIcon,
     PlayArrow as EnabledIcon,
     Refresh as RefreshIcon,
     RestartAlt as RestartIcon,
@@ -31,6 +32,7 @@ import {
 } from '@mui/icons-material';
 
 import {
+    Icon,
     InfoBox,
     Router,
     TabContainer,
@@ -57,6 +59,8 @@ import {
     type AuditLogGroup,
     type AuditLogItem,
 } from '@/components/AuditLog/auditLogData';
+import { adminHref } from '@/helpers/utils';
+import IoBrokerLogo from '@/assets/logo.svg';
 
 /** Periods to show, in days; 0 = everything that is kept */
 const RANGES = [1, 7, 30, 90, 365, 0];
@@ -65,6 +69,8 @@ const PAGE_SIZE = 200;
 /** The empty value of a select ("All hosts") is shown as well */
 const SELECT_SLOTS = { select: { displayEmpty: true }, inputLabel: { shrink: true } };
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Size of the icons of the adapters and users in the list */
+const ICON_SIZE = 24;
 
 const STORAGE = (): Storage => ((window as any)._localStorage as Storage) || window.localStorage;
 
@@ -130,6 +136,17 @@ const styles: Record<string, any> = {
     hideNarrow: {
         '@media (max-width: 800px)': { display: 'none' },
     },
+    /** An icon in front of the texts of a cell: of the adapter or of the user */
+    withIcon: { display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 },
+    listIcon: {
+        width: ICON_SIZE,
+        height: ICON_SIZE,
+        flexShrink: 0,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        color: 'text.secondary',
+    },
     details: {
         pl: '36px',
         py: 1,
@@ -173,9 +190,58 @@ interface AuditLogProps {
     lang: ioBroker.Languages;
     socket: AdminConnection;
     theme: IobTheme;
+    /** The host the repository is read from, e.g. `system.host.raspi`: the icons of deleted adapters are only there */
+    currentHost?: string;
     /** Filter from the URL `#tab-auditlog/<filterType>/<filterId>`: `instance` (e.g. "mqtt.0") or `adapter` */
     filterType?: string;
     filterId?: string;
+}
+
+/**
+ * The adapter an entry belongs to, also for the events of an instance, e.g. "vis-2" for "vis-2.0"
+ *
+ * @param item the entry
+ */
+function getAdapterName(item: AuditLogItem): string {
+    return item.adapter || (item.instance || '').replace(/\.\d+$/, '');
+}
+
+/**
+ * The URL of the icon of an installed adapter: `common.icon` is a file of the adapter, rarely a data or web URL
+ *
+ * @param adapter name of the adapter
+ * @param icon `common.icon`
+ */
+function getAdapterIconUrl(adapter: string, icon: string): string {
+    return /^(data:|https?:\/\/)/.test(icon) ? icon : adminHref(`adapter/${adapter}/${icon}`);
+}
+
+/**
+ * The icon of an adapter or a user in the list. Without an icon its place stays free, so the names stay under each
+ * other
+ *
+ * @param props properties
+ * @param props.src URL of the icon
+ * @param props.fallback what is shown without an icon
+ */
+function ListIcon(props: { src?: string; fallback?: JSX.Element }): JSX.Element {
+    /** An icon that cannot be loaded, e.g. one the adapter names but does not bring, is not shown broken */
+    const [failed, setFailed] = useState('');
+    const src = props.src && props.src !== failed ? props.src : '';
+    return (
+        <Box sx={styles.listIcon}>
+            {src ? (
+                <Icon
+                    src={src}
+                    alt=""
+                    style={{ width: ICON_SIZE, height: ICON_SIZE, objectFit: 'contain' }}
+                    onError={() => setFailed(src)}
+                />
+            ) : (
+                props.fallback || null
+            )}
+        </Box>
+    );
 }
 
 /**
@@ -415,6 +481,12 @@ export default function AuditLog(props: AuditLogProps): JSX.Element {
     const [readAt, setReadAt] = useState(0);
     /** The first day read, a change of a file before it is not shown */
     const sinceDay = useRef('');
+    /** Icons of the installed adapters, null till read */
+    const [installedIcons, setInstalledIcons] = useState<Record<string, string> | null>(null);
+    /** Icons from the repository, for the adapters that are not installed anymore; null till read */
+    const [repositoryIcons, setRepositoryIcons] = useState<Record<string, string> | null>(null);
+    /** Own icons of the users, by the ID of the user */
+    const [userIcons, setUserIcons] = useState<Record<string, string>>({});
 
     const load = useCallback(async (): Promise<void> => {
         setLoading(true);
@@ -497,6 +569,96 @@ export default function AuditLog(props: AuditLogProps): JSX.Element {
     }, [socket, status]);
 
     const items = useMemo(() => sortAuditLog(files), [files]);
+
+    // the icons are read once the log can be shown: nobody waits for them
+    useEffect(() => {
+        if (status !== 'ready') {
+            return undefined;
+        }
+        let active = true;
+        socket
+            .getCompactAdapters()
+            .then(adapters => {
+                const icons: Record<string, string> = {};
+                Object.keys(adapters || {}).forEach(name => {
+                    const icon = adapters[name]?.icon;
+                    if (icon) {
+                        icons[name] = getAdapterIconUrl(name, icon);
+                    }
+                });
+                if (active) {
+                    setInstalledIcons(icons);
+                }
+            })
+            .catch((e: unknown) => {
+                console.warn(`Cannot read the icons of the adapters: ${e as Error}`);
+                if (active) {
+                    setInstalledIcons({});
+                }
+            });
+        socket
+            .getUsers()
+            .then(users => {
+                const icons: Record<string, string> = {};
+                (users || []).forEach(user => {
+                    if (user?.common?.icon) {
+                        icons[user._id] = user.common.icon;
+                    }
+                });
+                if (active) {
+                    setUserIcons(icons);
+                }
+            })
+            .catch((e: unknown) => console.warn(`Cannot read the icons of the users: ${e as Error}`));
+        return () => {
+            active = false;
+        };
+    }, [socket, status]);
+
+    /** A deleted adapter has no icon of its own anymore: only then the repository is read */
+    const repositoryHost = props.currentHost || hosts[0] || '';
+    const needsRepository = useMemo(
+        () =>
+            !!installedIcons &&
+            !repositoryIcons &&
+            !!repositoryHost &&
+            items.some(item => {
+                const adapter = getAdapterName(item);
+                return adapter && adapter !== 'js-controller' && !installedIcons[adapter];
+            }),
+        [installedIcons, repositoryIcons, repositoryHost, items],
+    );
+
+    useEffect(() => {
+        if (!needsRepository) {
+            return undefined;
+        }
+        let active = true;
+        socket
+            .getCompactRepository(repositoryHost)
+            .then(repository => {
+                const icons: Record<string, string> = {};
+                Object.keys(repository || {}).forEach(name => {
+                    // `extIcon` of the repository: a web URL
+                    const icon = repository[name]?.icon;
+                    if (icon) {
+                        icons[name] = icon;
+                    }
+                });
+                if (active) {
+                    setRepositoryIcons(icons);
+                }
+            })
+            .catch((e: unknown) => {
+                console.warn(`Cannot read the repository for the icons of deleted adapters: ${e as Error}`);
+                if (active) {
+                    setRepositoryIcons({});
+                }
+            });
+        return () => {
+            active = false;
+        };
+    }, [socket, needsRepository, repositoryHost]);
 
     const filtered = useMemo(() => {
         const since = range ? readAt - range * DAY_MS : 0;
@@ -652,6 +814,14 @@ export default function AuditLog(props: AuditLogProps): JSX.Element {
         const who = getWho(item, t);
         const open = !!expanded[item.key];
         const details = hasDetails(item);
+        const adapter = getAdapterName(item);
+        // the js-controller has no icon of its own, neither installed nor in the repository
+        const adapterIcon =
+            adapter === 'js-controller'
+                ? IoBrokerLogo
+                : adapter
+                  ? installedIcons?.[adapter] || repositoryIcons?.[adapter]
+                  : undefined;
         return (
             <Fragment key={item.key}>
                 <Box
@@ -674,24 +844,27 @@ export default function AuditLog(props: AuditLogProps): JSX.Element {
                             sx={{ maxWidth: '100%' }}
                         />
                     </Box>
-                    <Box sx={{ minWidth: 0 }}>
-                        <Typography
-                            variant="body2"
-                            noWrap
-                            sx={{ fontWeight: 'bold' }}
-                        >
-                            {item.instance || item.adapter || ''}
-                        </Typography>
-                        {hosts.length > 1 ? (
+                    <Box sx={styles.withIcon}>
+                        <ListIcon src={adapterIcon} />
+                        <Box sx={{ minWidth: 0 }}>
                             <Typography
-                                variant="caption"
-                                color="text.secondary"
+                                variant="body2"
                                 noWrap
-                                component="div"
+                                sx={{ fontWeight: 'bold' }}
                             >
-                                {item.host}
+                                {item.instance || item.adapter || ''}
                             </Typography>
-                        ) : null}
+                            {hosts.length > 1 ? (
+                                <Typography
+                                    variant="caption"
+                                    color="text.secondary"
+                                    noWrap
+                                    component="div"
+                                >
+                                    {item.host}
+                                </Typography>
+                            ) : null}
+                        </Box>
                     </Box>
                     <Typography
                         variant="body2"
@@ -699,34 +872,42 @@ export default function AuditLog(props: AuditLogProps): JSX.Element {
                     >
                         {getSummary(item, t)}
                     </Typography>
-                    <Box sx={{ ...styles.hideNarrow, minWidth: 0 }}>
-                        <Typography
-                            variant="body2"
-                            noWrap
-                        >
-                            {who.user}
-                            {item.offline ? (
-                                <Tooltip
-                                    title={t('Changed while the js-controller was not running, noticed on its start')}
-                                >
-                                    <Chip
-                                        size="small"
-                                        label={t('offline')}
-                                        sx={{ ml: who.user ? 1 : 0, height: 18, fontSize: 11 }}
-                                    />
-                                </Tooltip>
-                            ) : null}
-                        </Typography>
-                        {who.from ? (
+                    <Box sx={{ ...styles.hideNarrow, ...styles.withIcon }}>
+                        <ListIcon
+                            src={item.user ? userIcons[item.user] : undefined}
+                            fallback={item.user ? <UserIcon fontSize="small" /> : undefined}
+                        />
+                        <Box sx={{ minWidth: 0 }}>
                             <Typography
-                                variant="caption"
-                                color="text.secondary"
+                                variant="body2"
                                 noWrap
-                                component="div"
                             >
-                                {who.from}
+                                {who.user}
+                                {item.offline ? (
+                                    <Tooltip
+                                        title={t(
+                                            'Changed while the js-controller was not running, noticed on its start',
+                                        )}
+                                    >
+                                        <Chip
+                                            size="small"
+                                            label={t('offline')}
+                                            sx={{ ml: who.user ? 1 : 0, height: 18, fontSize: 11 }}
+                                        />
+                                    </Tooltip>
+                                ) : null}
                             </Typography>
-                        ) : null}
+                            {who.from ? (
+                                <Typography
+                                    variant="caption"
+                                    color="text.secondary"
+                                    noWrap
+                                    component="div"
+                                >
+                                    {who.from}
+                                </Typography>
+                            ) : null}
+                        </Box>
                     </Box>
                 </Box>
                 {open ? (
