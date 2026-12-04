@@ -96,7 +96,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 8.3.26 (2026-12-04)
 - (@GermanBluefox) Audit log: icons of the adapters and users
 - (@GermanBluefox) Multihost: adapter updates also cover the other hosts with an older version
 - (@GermanBluefox) Log tab: "Clear on disk permanent" also works with "All hosts"
@@ -125,9 +125,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 
 ### 8.3.22 (2026-11-29)
 - (@GermanBluefox) Updated `@iobroker/legacy-testing` to 4.0.2: the GUI tests work again with js-controller 8 (8.3.20 and 8.3.21 were not published because of the tests)
-
-### 8.3.21 (2026-11-29)
-- (@GermanBluefox) Updated `@iobroker/testing` to 6.3.4: the integration tests work again with js-controller 8 (8.3.20 was not published because of them)
 
 ## License
 
