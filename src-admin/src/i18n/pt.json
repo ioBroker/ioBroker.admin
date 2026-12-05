@@ -2241,5 +2241,8 @@
     "The instance has %s objects": "A instância tem %s objetos",
     "Warn above this number of objects": "Avisar acima deste número de objetos",
     "Now: %s, default: %s": "Agora: %s, padrão: %s",
-    "Change the limit": "Alterar o limite"
+    "Change the limit": "Alterar o limite",
+    "AI accesses ioBroker via MCP": "A IA acessa o ioBroker via MCP",
+    "unknown client": "cliente desconhecido",
+    "Click to open the settings of %s": "Clique para abrir as configurações de %s"
 }

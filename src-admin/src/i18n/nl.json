@@ -2241,5 +2241,8 @@
     "The instance has %s objects": "De instantie heeft %s objecten",
     "Warn above this number of objects": "Waarschuwen boven dit aantal objecten",
     "Now: %s, default: %s": "Nu: %s, standaard: %s",
-    "Change the limit": "Limiet wijzigen"
+    "Change the limit": "Limiet wijzigen",
+    "AI accesses ioBroker via MCP": "AI benadert ioBroker via MCP",
+    "unknown client": "onbekende client",
+    "Click to open the settings of %s": "Klik om de instellingen van %s te openen"
 }

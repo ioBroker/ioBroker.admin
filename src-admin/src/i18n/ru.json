@@ -2241,5 +2241,8 @@
     "The instance has %s objects": "У экземпляра %s объектов",
     "Warn above this number of objects": "Предупреждать при большем числе объектов",
     "Now: %s, default: %s": "Сейчас: %s, по умолчанию: %s",
-    "Change the limit": "Изменить порог"
+    "Change the limit": "Изменить порог",
+    "AI accesses ioBroker via MCP": "ИИ обращается к ioBroker через MCP",
+    "unknown client": "неизвестный клиент",
+    "Click to open the settings of %s": "Нажмите, чтобы открыть настройки %s"
 }

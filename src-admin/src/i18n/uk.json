@@ -2241,5 +2241,8 @@
     "The instance has %s objects": "Екземпляр має %s об'єктів",
     "Warn above this number of objects": "Попереджати, якщо об'єктів більше",
     "Now: %s, default: %s": "Зараз: %s, за замовчуванням: %s",
-    "Change the limit": "Змінити поріг"
+    "Change the limit": "Змінити поріг",
+    "AI accesses ioBroker via MCP": "ШІ звертається до ioBroker через MCP",
+    "unknown client": "невідомий клієнт",
+    "Click to open the settings of %s": "Натисніть, щоб відкрити налаштування %s"
 }

@@ -2241,5 +2241,8 @@
     "The instance has %s objects": "该实例有 %s 个对象",
     "Warn above this number of objects": "对象数量超过此值时警告",
     "Now: %s, default: %s": "当前：%s，默认：%s",
-    "Change the limit": "更改阈值"
+    "Change the limit": "更改阈值",
+    "AI accesses ioBroker via MCP": "AI 正在通过 MCP 访问 ioBroker",
+    "unknown client": "未知客户端",
+    "Click to open the settings of %s": "点击打开 %s 的设置"
 }

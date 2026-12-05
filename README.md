@@ -96,6 +96,9 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- (@GermanBluefox) Symbol in the menu while an AI client accesses ioBroker over MCP (#3783)
+
 ### 8.3.26 (2026-12-04)
 - (@GermanBluefox) Audit log: icons of the adapters and users
 - (@GermanBluefox) Multihost: adapter updates also cover the other hosts with an older version

@@ -1611,6 +1611,8 @@ export default class Web {
                         defaultUser: this.settings.defaultUser,
                         auth: false,
                         language: systemConfig?.common.language,
+                        // Open sessions and last access, shown in the GUI while an AI client uses ioBroker
+                        activityStates: `${this.adapter.namespace}.info.mcp`,
                     },
                     this.adapter,
                     // Run as a web extension on admin's own web server: a minimal instance object puts

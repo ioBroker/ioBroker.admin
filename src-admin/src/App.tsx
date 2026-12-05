@@ -108,6 +108,7 @@ import SlowConnectionWarningDialog, { SlowConnectionWarningDialogClass } from '.
 import TipsDialog from './dialogs/TipsDialog';
 import IsVisible from './components/IsVisible';
 import ChatPanel from './components/Chat/ChatPanel';
+import McpActivity from './components/McpActivity';
 import type { CompactInstanceInfo } from './components/Adapters/AdapterUpdateDialog';
 import { adminHref } from './helpers/utils';
 import { hasPermission, isPermissionError, missingTabPermissions, SEND_TO_HOST } from './helpers/permissions';
@@ -3397,9 +3398,18 @@ class App extends Router<AppProps, AppState> {
         return (
             <Box sx={styles.floatingButtons}>
                 {showMenuButton ? (
-                    <IconButton onClick={() => this.handleDrawerState(DrawerStates.opened as 0)}>
-                        <IconMenuArrow open={false} />
-                    </IconButton>
+                    <Box sx={{ position: 'relative' }}>
+                        <IconButton onClick={() => this.handleDrawerState(DrawerStates.opened as 0)}>
+                            <IconMenuArrow open={false} />
+                        </IconButton>
+                        {/* in the open menu it sits at its lower edge, see `renderMenuButtons`. Here only as a
+                            badge: the tabs keep the room of the menu button free, not more */}
+                        <McpActivity
+                            socket={this.socket}
+                            t={I18n.t}
+                            badge
+                        />
+                    </Box>
                 ) : null}
                 {showCmd ? (
                     <IconButton onClick={() => this.setState({ cmdDialog: true })}>
@@ -3567,6 +3577,10 @@ class App extends Router<AppProps, AppState> {
 
         return (
             <>
+                <McpActivity
+                    socket={this.socket}
+                    t={I18n.t}
+                />
                 <Tooltip
                     title={I18n.t('Notifications')}
                     slotProps={{ popper: { sx: styles.tooltip } }}
@@ -3720,6 +3734,13 @@ class App extends Router<AppProps, AppState> {
                     {/* notifications, discovery, theme, expert mode and the settings synchronisation
                         moved to the lower edge of the menu, see `renderMenuButtons` */}
                     <div style={styles.flexGrow} />
+                    {/* in the open menu it sits at its lower edge, see `renderMenuButtons` */}
+                    {this.state.drawerState === DrawerStates.closed ? (
+                        <McpActivity
+                            socket={this.socket}
+                            t={I18n.t}
+                        />
+                    ) : null}
                     {this.state.cmd && !this.state.cmdDialog && (
                         <IconButton
                             size="large"
