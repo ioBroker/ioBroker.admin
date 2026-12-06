@@ -99,6 +99,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 ### **WORK IN PROGRESS**
 - (@GermanBluefox) Symbol in the menu while an AI client accesses ioBroker over MCP (#3783)
 - (@GermanBluefox) No backup hint in Docker if BackItUp is not installed
+- (@GermanBluefox) Booleans show the texts of `common.states` with the keys "0"/"1" in the objects tab and in the value editor (#3771, #3772)
 
 ### 8.3.26 (2026-12-04)
 - (@GermanBluefox) Audit log: icons of the adapters and users
