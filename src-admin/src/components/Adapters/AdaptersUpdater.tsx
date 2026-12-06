@@ -35,6 +35,7 @@ import { checkCondition, isMajorUpgrade } from '@/components/Adapters/AdapterUpd
 import type { RepoAdapterObject, RepoInfo } from '@/components/Adapters/Utils';
 import NewsLine, { stripNewsMarker } from '@/components/Adapters/NewsLine';
 import UpdatingRing from '@/components/Adapters/UpdatingRing';
+import { formatHostVersions, getOldestVersion, type HostVersion } from '@/helpers/adapterUpgradeHosts';
 
 /** Where an adapter is in the update run: `select` before the start, then pending → running → done or error */
 type UpdateStatus = 'select' | 'pending' | 'running' | 'done' | 'error';
@@ -184,6 +185,8 @@ interface AdaptersUpdaterProps {
     toggleTranslation: () => void;
     theme: IobTheme;
     rightDependenciesFunc: (adapterName: string) => boolean;
+    /** Per adapter the other hosts updated as well, with their older version */
+    otherHosts?: Record<string, HostVersion[]>;
 }
 
 interface AdaptersUpdaterState {
@@ -203,7 +206,10 @@ class AdaptersUpdater extends Component<AdaptersUpdaterProps, AdaptersUpdaterSta
     private readonly updateAvailable: string[];
 
     /** Key adapterName, value: version */
-    private readonly initialVersions: Record<string, string>;
+    private readonly initialVersions: Record<string, string> = {};
+
+    /** Adapters that are up to date on this host and have an update only for other hosts */
+    private readonly otherHostsOnly = new Set<string>();
 
     private readonly currentRef: React.RefObject<HTMLLIElement | null>;
 
@@ -213,10 +219,6 @@ class AdaptersUpdater extends Component<AdaptersUpdaterProps, AdaptersUpdaterSta
         super(props);
 
         this.updateAvailable = this.detectUpdates();
-        this.initialVersions = {};
-        this.updateAvailable.forEach(
-            adapter => (this.initialVersions[adapter] = this.props.installed[adapter].version),
-        );
 
         this.state = {
             showNews: null,
@@ -250,30 +252,29 @@ class AdaptersUpdater extends Component<AdaptersUpdaterProps, AdaptersUpdaterSta
 
         Object.keys(this.props.repository).forEach(adapter => {
             const _installed = this.props.installed[adapter];
+            const newVersion = this.props.repository[adapter].version;
             // ignore js-controller in this dialog
-            if (adapter === 'js-controller' || adapter === 'admin') {
+            if (adapter === 'js-controller' || adapter === 'admin' || !newVersion) {
                 return;
             }
-            if (
-                _installed &&
-                this.props.repository[adapter].version &&
-                _installed.ignoreVersion !== this.props.repository[adapter].version &&
-                AdaptersUpdater.isUpdateAvailable({
-                    oldVersion: _installed.version,
-                    newVersion: this.props.repository[adapter].version,
-                    name: adapter,
-                })
-            ) {
-                if (
-                    !checkCondition(
-                        this.props.repository[adapter].messages,
-                        _installed.version,
-                        this.props.repository[adapter].version,
-                    )
-                ) {
+            const updateHere =
+                !!_installed &&
+                _installed.ignoreVersion !== newVersion &&
+                AdaptersUpdater.isUpdateAvailable({ oldVersion: _installed.version, newVersion, name: adapter });
+            // a multihost system: up to date here, but older on another host
+            const otherHosts = this.props.otherHosts?.[adapter] || [];
+            const updateOtherHosts = !updateHere && !!otherHosts.length && _installed?.ignoreVersion !== newVersion;
+
+            if (updateHere || updateOtherHosts) {
+                const fromVersion = updateHere ? _installed.version : getOldestVersion(otherHosts);
+                if (!checkCondition(this.props.repository[adapter].messages, fromVersion, newVersion)) {
                     // Check if dependencies are met before adding to update list
                     if (this.props.rightDependenciesFunc(adapter)) {
                         updateAvailable.push(adapter);
+                        this.initialVersions[adapter] = fromVersion;
+                        if (updateOtherHosts) {
+                            this.otherHostsOnly.add(adapter);
+                        }
                     } else {
                         console.log(
                             `Adapter ${adapter} is filtered out from update all functionality, because its dependencies are not met`,
@@ -294,14 +295,14 @@ class AdaptersUpdater extends Component<AdaptersUpdaterProps, AdaptersUpdaterSta
 
     getNews(adapter: string): GetNewsResultEntry[] {
         const adapterObj = this.props.repository[adapter];
-        const installed = this.props.installed[adapter];
+        const fromVersion = this.initialVersions[adapter] || this.props.installed[adapter]?.version;
         const news: GetNewsResultEntry[] = [];
 
         const adapterNews = adapterObj?.news;
-        if (installed && adapterNews) {
+        if (fromVersion && adapterNews) {
             Object.keys(adapterNews).forEach(version => {
                 try {
-                    if (semver.gt(version, installed.version)) {
+                    if (semver.gt(version, fromVersion)) {
                         news.push({
                             version,
                             news: this.props.noTranslation
@@ -311,7 +312,7 @@ class AdaptersUpdater extends Component<AdaptersUpdaterProps, AdaptersUpdaterSta
                     }
                 } catch {
                     // ignore it
-                    console.warn(`Cannot compare "${version}" and "${installed.version}" of adapter ${adapter}`);
+                    console.warn(`Cannot compare "${version}" and "${fromVersion}" of adapter ${adapter}`);
                 }
             });
         }
@@ -340,11 +341,11 @@ class AdaptersUpdater extends Component<AdaptersUpdaterProps, AdaptersUpdaterSta
         if ((this.props.finished || this.props.inProcess) && !checked) {
             return null;
         }
-        if (!this.props.installed[adapter]) {
+        if (!this.props.installed[adapter] && !this.otherHostsOnly.has(adapter)) {
             // during installation, this adapter was uninstalled
             return null;
         }
-        const localIcon = this.props.installed[adapter].localIcon;
+        const localIcon = this.props.installed[adapter]?.localIcon;
         const image = localIcon ? `.${localIcon}` : this.props.repository[adapter]?.extIcon || 'img/no-image.svg';
         const status = this.getStatus(adapter);
         const isMajor = isMajorUpgrade(this.initialVersions[adapter], this.props.repository[adapter].version);
@@ -453,6 +454,17 @@ class AdaptersUpdater extends Component<AdaptersUpdaterProps, AdaptersUpdaterSta
                             >
                                 <InfoIcon />
                             </IconButton>
+                            {this.props.otherHosts?.[adapter]?.length ? (
+                                <Box
+                                    component="span"
+                                    sx={{ display: 'block', fontSize: 12 }}
+                                >
+                                    {I18n.t(
+                                        this.otherHostsOnly.has(adapter) ? 'Only on %s' : 'Also on %s',
+                                        formatHostVersions(this.props.otherHosts[adapter]),
+                                    )}
+                                </Box>
+                            ) : null}
                         </span>
                     }
                 />
@@ -462,8 +474,8 @@ class AdaptersUpdater extends Component<AdaptersUpdaterProps, AdaptersUpdaterSta
 
     getReactNews(adapter: string, fromVersion: string): JSX.Element[] {
         const adapterObj = this.props.repository[adapter];
-        const installed = this.props.installed[adapter];
-        fromVersion = fromVersion || installed.version;
+        // an adapter that is only updated on other hosts is not installed here
+        fromVersion = fromVersion || this.props.installed[adapter]?.version;
         const result: JSX.Element[] = [];
 
         let stableVersion: string | undefined;
@@ -478,7 +490,7 @@ class AdaptersUpdater extends Component<AdaptersUpdaterProps, AdaptersUpdaterSta
         }
 
         const adapterNews = adapterObj?.news;
-        if (installed && adapterNews) {
+        if (fromVersion && adapterNews) {
             Object.keys(adapterNews).forEach(version => {
                 try {
                     if (semver.gt(version, fromVersion) && adapterNews[version]) {

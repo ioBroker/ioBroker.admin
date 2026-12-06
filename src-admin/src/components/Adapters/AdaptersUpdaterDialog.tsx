@@ -26,11 +26,18 @@ import {
 
 import { type AdminConnection, I18n, IconResult, Utils, type IobTheme, type Translate } from '@iobroker/gui-components';
 
-import type { AdapterRatingInfo, InstalledInfo } from './AdapterInstallDialog';
+import type { AdapterRatingInfo, InstalledHostsInfo, InstalledInfo } from './AdapterInstallDialog';
 import type { RepoAdapterObject } from './Utils';
 import AdaptersUpdater from './AdaptersUpdater';
 import Command from '../Command';
 import { BackupInfo } from '../BackupInfo';
+import {
+    getOtherHostsToUpdate,
+    isOlder,
+    isUpdateOtherHostsEnabled,
+    setUpdateOtherHostsEnabled,
+    type HostVersion,
+} from '@/helpers/adapterUpgradeHosts';
 
 /** The log slides in from the right, when the first update starts */
 const logIn = keyframes`
@@ -137,6 +144,8 @@ interface AdaptersUpdaterDialogProps {
     toggleTranslation?: () => void;
     theme: IobTheme;
     rightDependenciesFunc: (adapterName: string) => boolean;
+    /** Installed versions of every adapter per host: the other hosts with an older version are updated as well */
+    installedHosts?: InstalledHostsInfo;
 }
 
 interface AdaptersUpdaterDialogState {
@@ -152,6 +161,10 @@ interface AdaptersUpdaterDialogState {
     stopOnError: boolean;
     closeOnFinished: boolean;
     currentVersion: string;
+    /** The host the running update is for */
+    currentUpdateHost: string;
+    /** Update the adapters on the other hosts with an older version too */
+    updateOtherHosts: boolean;
 }
 
 class AdaptersUpdaterDialog extends Component<AdaptersUpdaterDialogProps, AdaptersUpdaterDialogState> {
@@ -159,7 +172,10 @@ class AdaptersUpdaterDialog extends Component<AdaptersUpdaterDialogProps, Adapte
 
     onAdapterFinished: (() => void) | null = null;
 
-    processList: { adapter: string; version: string }[] = [];
+    processList: { adapter: string; version: string; host: string }[] = [];
+
+    /** Per adapter the other hosts with an older version */
+    private otherHosts: Record<string, HostVersion[]> = {};
 
     constructor(props: AdaptersUpdaterDialogProps) {
         super(props);
@@ -186,23 +202,54 @@ class AdaptersUpdaterDialog extends Component<AdaptersUpdaterDialogProps, Adapte
                     'AdaptersUpdaterDialog.closeOnFinished',
                 ) === 'true',
             currentVersion: '',
+            currentUpdateHost: '',
+            updateOtherHosts: isUpdateOtherHostsEnabled(),
         };
 
         this.updateAvailable = [];
+        this.detectOtherHosts();
     }
 
-    updateAdapter(adapter: string, version: string, cb: () => void): void {
+    updateAdapter(adapter: string, version: string, host: string, cb: () => void): void {
         this.onAdapterFinished = cb;
-        this.setState({ current: adapter, currentVersion: version });
+        this.setState({ current: adapter, currentVersion: version, currentUpdateHost: host });
+    }
+
+    /** The other hosts of every adapter with an older version than in the repository */
+    detectOtherHosts(): void {
+        this.otherHosts = {};
+        Object.keys(this.props.repository).forEach(adapter => {
+            if (adapter === 'js-controller' || adapter === 'admin') {
+                return;
+            }
+            const version = this.props.repository[adapter]?.version;
+            const hosts = version
+                ? getOtherHostsToUpdate(this.props.installedHosts, adapter, version, this.props.currentHost)
+                : [];
+            if (hosts.length) {
+                this.otherHosts[adapter] = hosts;
+            }
+        });
     }
 
     onStartUpdate(): void {
         this.setState({ inProcess: true }, () => {
             this.props.onSetCommandRunning(true);
-            this.processList = [...this.state.selected].map(adapter => ({
-                adapter,
-                version: this.props.repository[adapter]?.version,
-            }));
+            const currentHost = this.props.currentHost.replace(/^system\.host\./, '');
+            this.processList = [];
+            // each adapter on the selected host first, then on the other hosts that hold an older version
+            this.state.selected.forEach(adapter => {
+                const version = this.props.repository[adapter]?.version;
+                // an adapter can be up to date here and only older on other hosts
+                if (isOlder(this.props.installed[adapter]?.version, version)) {
+                    this.processList.push({ adapter, version, host: currentHost });
+                }
+                if (this.state.updateOtherHosts) {
+                    (this.otherHosts[adapter] || []).forEach(item =>
+                        this.processList.push({ adapter, version, host: item.host }),
+                    );
+                }
+            });
 
             this.updateAdapters(() => {
                 this.setState({ inProcess: false, finished: true }, () => {
@@ -223,14 +270,28 @@ class AdaptersUpdaterDialog extends Component<AdaptersUpdaterDialogProps, Adapte
                 cb();
             }
         } else {
-            const { adapter, version } = this.processList.shift() as { adapter: string; version: string };
+            const { adapter, version, host } = this.processList.shift() as {
+                adapter: string;
+                version: string;
+                host: string;
+            };
 
-            this.updateAdapter(adapter, version, () => {
+            this.updateAdapter(adapter, version, host, () => {
+                if (this.processList[0]?.adapter === adapter) {
+                    // the same adapter on the next host: it counts as updated once all of its hosts are done
+                    setTimeout(() => this.updateAdapters(cb), 200);
+                    return;
+                }
                 const updated = [...this.state.updated];
                 updated.push(adapter);
                 this.setState({ updated }, () => setTimeout(() => this.updateAdapters(cb), 200));
             });
         }
+    }
+
+    /** Whether the run updates other hosts as well */
+    hasOtherHosts(): boolean {
+        return this.state.updateOtherHosts && this.state.selected.some(adapter => !!this.otherHosts[adapter]);
     }
 
     /** Number of the adapters with a result (updated or failed) */
@@ -265,6 +326,9 @@ class AdaptersUpdaterDialog extends Component<AdaptersUpdaterDialogProps, Adapte
                         sx={styles.step}
                     >
                         {this.props.t('Step %s of %s', Math.min(this.getProcessedCount() + 1, total), total)}
+                        {this.hasOtherHosts() && this.state.currentUpdateHost
+                            ? ` · ${this.state.currentUpdateHost}`
+                            : ''}
                     </Box>
                 ) : null}
             </Box>
@@ -370,6 +434,8 @@ class AdaptersUpdaterDialog extends Component<AdaptersUpdaterDialogProps, Adapte
                         <Grid style={{ height: '100%', overflow: 'hidden', width: this.state.current ? 250 : '100%' }}>
                             <div style={{ height: '100%', overflow: 'auto' }}>
                                 <AdaptersUpdater
+                                    // with or without the other hosts it is another list of adapters
+                                    key={this.state.updateOtherHosts ? 'allHosts' : 'thisHost'}
                                     finished={this.state.finished}
                                     inProcess={this.state.inProcess}
                                     selected={this.state.selected}
@@ -390,6 +456,7 @@ class AdaptersUpdaterDialog extends Component<AdaptersUpdaterDialogProps, Adapte
                                     }}
                                     theme={this.props.theme}
                                     rightDependenciesFunc={this.props.rightDependenciesFunc}
+                                    otherHosts={this.state.updateOtherHosts ? this.otherHosts : undefined}
                                 />
                             </div>
                         </Grid>
@@ -405,15 +472,20 @@ class AdaptersUpdaterDialog extends Component<AdaptersUpdaterDialogProps, Adapte
                             >
                                 <Command
                                     noSpacing
-                                    key={this.state.current}
+                                    // a new command for every host: the same adapter runs again on the next host
+                                    key={`${this.state.currentUpdateHost}/${this.state.current}`}
                                     ready
-                                    host={this.props.currentHost}
+                                    host={this.state.currentUpdateHost || this.props.currentHost}
                                     socket={this.props.socket}
                                     t={this.props.t}
                                     cmd={`upgrade ${this.state.current}@${this.state.currentVersion}${this.state.debug ? ' --debug' : ''}`}
                                     onFinished={() => this.onAdapterFinished?.()}
                                     errorFunc={() => {
                                         const failed = [...this.state.failed, this.state.current];
+                                        // its further hosts are not tried
+                                        this.processList = this.processList.filter(
+                                            item => item.adapter !== this.state.current,
+                                        );
                                         if (this.state.stopOnError) {
                                             this.setState({ failed, stopped: true, finished: true });
                                             this.onAdapterFinished = null;
@@ -447,6 +519,21 @@ class AdaptersUpdaterDialog extends Component<AdaptersUpdaterDialogProps, Adapte
                             }
                             label={this.props.t('Stop on error')}
                         />
+                        {Object.keys(this.otherHosts).length ? (
+                            <FormControlLabel
+                                control={
+                                    <Checkbox
+                                        disabled={this.state.finished || this.state.inProcess}
+                                        checked={this.state.updateOtherHosts}
+                                        onChange={() => {
+                                            setUpdateOtherHostsEnabled(!this.state.updateOtherHosts);
+                                            this.setState({ updateOtherHosts: !this.state.updateOtherHosts });
+                                        }}
+                                    />
+                                }
+                                label={this.props.t('Also on the other hosts')}
+                            />
+                        ) : null}
                         <FormControlLabel
                             control={
                                 <Checkbox

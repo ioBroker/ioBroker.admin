@@ -312,6 +312,14 @@ class InstanceRow extends InstanceGeneric<InstanceRowProps, InstanceGenericState
                                     {this.renderRamLimit()}
                                 </Box>
                             )}
+                            {this.props.context.expertMode && (
+                                <Box
+                                    component="div"
+                                    sx={{ ...styles.displayFlex, ...styles.maxWidth300, ...styles.editButton }}
+                                >
+                                    {this.renderObjectsWarnLimit()}
+                                </Box>
+                            )}
                             {this.props.context.expertMode &&
                                 !item.isPython &&
                                 item.checkCompact &&

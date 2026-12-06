@@ -108,6 +108,7 @@ import SlowConnectionWarningDialog, { SlowConnectionWarningDialogClass } from '.
 import TipsDialog from './dialogs/TipsDialog';
 import IsVisible from './components/IsVisible';
 import ChatPanel from './components/Chat/ChatPanel';
+import McpActivity from './components/McpActivity';
 import type { CompactInstanceInfo } from './components/Adapters/AdapterUpdateDialog';
 import { adminHref } from './helpers/utils';
 import { hasPermission, isPermissionError, missingTabPermissions, SEND_TO_HOST } from './helpers/permissions';
@@ -517,6 +518,8 @@ interface AppState {
     } | null;
     repository: CompactRepository;
     installed: CompactInstalledInfo;
+    /** Installed adapters of the other running hosts (host name => adapters), for the counter of the updates */
+    installedOtherHosts: Record<string, CompactInstalledInfo>;
     waitForRestart: boolean;
     tabs: any;
     config: Record<string, any>;
@@ -770,6 +773,7 @@ class App extends Router<AppProps, AppState> {
 
                 repository: {},
                 installed: {},
+                installedOtherHosts: {},
 
                 waitForRestart: false,
                 tabs: null,
@@ -1908,6 +1912,7 @@ class App extends Router<AppProps, AppState> {
                 themeType={this.state.themeType}
                 ackCallback={name => this.socket!.clearNotifications(this.state.showHostWarning!.host, name)}
                 onClose={() => this.setState({ showHostWarning: null })}
+                socket={this.socket}
             />
         );
     }
@@ -2263,6 +2268,61 @@ class App extends Router<AppProps, AppState> {
             installed,
             adapters,
         });
+
+        if (mayAskHost) {
+            void this.readInstalledOtherHosts(currentHost, run, update, adapters);
+        }
+    }
+
+    /**
+     * The installed adapters of the other running hosts of a multihost system, for the counter of the updates:
+     * an adapter that is older on another host is updated from here as well. Read after the current host and
+     * without waiting for it, a single host system asks nothing more.
+     *
+     * @param currentHost the host the repository was read from
+     * @param run number of the read, a newer read drops the answers of this one
+     * @param update read anew instead of taking the cache of the socket
+     * @param adapters the adapters, they know the versions the user ignored
+     */
+    private async readInstalledOtherHosts(
+        currentHost: string,
+        run: number,
+        update: boolean | undefined,
+        adapters: Record<string, CompactAdapterInfo>,
+    ): Promise<void> {
+        const socket = this.socket;
+        if (!socket) {
+            return;
+        }
+        const result: Record<string, CompactInstalledInfo> = {};
+        try {
+            const current = currentHost.startsWith('system.host.') ? currentHost : `system.host.${currentHost}`;
+            const hosts = (await socket.getCompactHosts()).filter(host => host._id !== current);
+            await Promise.all(
+                hosts.map(async host => {
+                    try {
+                        const alive = await socket.getState(`${host._id}.alive`);
+                        if (!alive?.val) {
+                            return;
+                        }
+                        const read = await socket.getCompactInstalled(host._id, update, this.state.readTimeoutMs);
+                        const installed: CompactInstalledInfo = {};
+                        Object.keys(read || {}).forEach(id => {
+                            // the adapter object is the same for all hosts, so is the ignored version
+                            installed[id] = { version: read[id]?.version, ignoreVersion: adapters?.[id]?.iv };
+                        });
+                        result[host._id.replace(/^system\.host\./, '')] = installed;
+                    } catch (e) {
+                        console.warn(`Cannot read the installed adapters of "${host._id}": ${e as Error}`);
+                    }
+                }),
+            );
+        } catch (e) {
+            console.warn(`Cannot read the hosts: ${e as Error}`);
+        }
+        if (run === this.repoInfoRun) {
+            this.setState({ installedOtherHosts: result });
+        }
     }
 
     logsWorkerChanged = (currentHost: string): void => {
@@ -2660,6 +2720,7 @@ class App extends Router<AppProps, AppState> {
                             logsWorker={this.logsWorker}
                             expertMode={this.state.expertMode}
                             installed={this.state.installed}
+                            installedOtherHosts={this.state.installedOtherHosts}
                             repository={this.state.repository}
                             handleNavigation={(tab: string) => this.handleNavigation(tab)}
                             hostSelector={this.renderHostSelector()}
@@ -2789,6 +2850,7 @@ class App extends Router<AppProps, AppState> {
                             lang={I18n.getLanguage()}
                             socket={this.socket}
                             theme={this.state.theme}
+                            currentHost={this.state.currentHost}
                             filterType={this.state.currentTab.dialog}
                             filterId={this.state.currentTab.id}
                         />
@@ -3265,6 +3327,7 @@ class App extends Router<AppProps, AppState> {
                 commandError={this.state.commandError}
                 socket={this.socket}
                 host={this.state.commandHost || this.state.currentHost}
+                showHost={this.state.hosts.length > 1}
                 ready={this.state.ready}
                 t={I18n.t}
             />
@@ -3335,9 +3398,18 @@ class App extends Router<AppProps, AppState> {
         return (
             <Box sx={styles.floatingButtons}>
                 {showMenuButton ? (
-                    <IconButton onClick={() => this.handleDrawerState(DrawerStates.opened as 0)}>
-                        <IconMenuArrow open={false} />
-                    </IconButton>
+                    <Box sx={{ position: 'relative' }}>
+                        <IconButton onClick={() => this.handleDrawerState(DrawerStates.opened as 0)}>
+                            <IconMenuArrow open={false} />
+                        </IconButton>
+                        {/* in the open menu it sits at its lower edge, see `renderMenuButtons`. Here only as a
+                            badge: the tabs keep the room of the menu button free, not more */}
+                        <McpActivity
+                            socket={this.socket}
+                            t={I18n.t}
+                            badge
+                        />
+                    </Box>
                 ) : null}
                 {showCmd ? (
                     <IconButton onClick={() => this.setState({ cmdDialog: true })}>
@@ -3505,6 +3577,10 @@ class App extends Router<AppProps, AppState> {
 
         return (
             <>
+                <McpActivity
+                    socket={this.socket}
+                    t={I18n.t}
+                />
                 <Tooltip
                     title={I18n.t('Notifications')}
                     slotProps={{ popper: { sx: styles.tooltip } }}
@@ -3658,6 +3734,13 @@ class App extends Router<AppProps, AppState> {
                     {/* notifications, discovery, theme, expert mode and the settings synchronisation
                         moved to the lower edge of the menu, see `renderMenuButtons` */}
                     <div style={styles.flexGrow} />
+                    {/* in the open menu it sits at its lower edge, see `renderMenuButtons` */}
+                    {this.state.drawerState === DrawerStates.closed ? (
+                        <McpActivity
+                            socket={this.socket}
+                            t={I18n.t}
+                        />
+                    ) : null}
                     {this.state.cmd && !this.state.cmdDialog && (
                         <IconButton
                             size="large"
@@ -4045,6 +4128,7 @@ class App extends Router<AppProps, AppState> {
                                 hosts={this.state.hosts}
                                 repository={this.state.repository}
                                 installed={this.state.installed}
+                                installedOtherHosts={this.state.installedOtherHosts}
                                 theme={this.state.theme}
                                 provideTabsInfo={(tabs: AdminTab[]): void => {
                                     this.tabsInfo = tabs;

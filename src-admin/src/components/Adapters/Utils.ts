@@ -111,7 +111,8 @@ export function extractAdapterName(source: string): string | null {
 }
 
 /** `[git+][https://][www.]github.com/<owner>/<repo>...` or `raw.githubusercontent.com/<owner>/<repo>...` */
-const GITHUB_LINK_REGEX = /^(?:git\+)?(?:https?:\/\/)?(?:www\.)?(?:github\.com|raw\.githubusercontent\.com)\/([^/\s]+)\/([^/\s?#]+)/i;
+const GITHUB_LINK_REGEX =
+    /^(?:git\+)?(?:https?:\/\/)?(?:www\.)?(?:github\.com|raw\.githubusercontent\.com)\/([^/\s]+)\/([^/\s?#]+)/i;
 
 /**
  * Extract `owner/repo` from a GitHub link like `https://github.com/Author/ioBroker.xyz/blob/main/README.md`

@@ -24,7 +24,8 @@ export type AuditLogEvent =
     | 'instanceEnabled'
     | 'instanceDisabled'
     | 'instanceMoved'
-    | 'instanceChanged';
+    | 'instanceChanged'
+    | 'instanceRestarted';
 
 /** One changed setting of an instance */
 export interface AuditLogChange {
@@ -91,7 +92,7 @@ const DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
 const PARALLEL_READS = 6;
 
 /** The groups of events the list can be filtered by */
-export type AuditLogGroup = 'adapter' | 'controller' | 'instance' | 'settings';
+export type AuditLogGroup = 'adapter' | 'controller' | 'instance' | 'settings' | 'restart';
 
 export const EVENT_GROUPS: Record<AuditLogEvent, AuditLogGroup> = {
     adapterInstalled: 'adapter',
@@ -108,6 +109,7 @@ export const EVENT_GROUPS: Record<AuditLogEvent, AuditLogGroup> = {
     instanceDisabled: 'instance',
     instanceMoved: 'instance',
     instanceChanged: 'settings',
+    instanceRestarted: 'restart',
 };
 
 /**

@@ -97,7 +97,26 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (@GermanBluefox) Symbol in the menu while an AI client accesses ioBroker over MCP (#3783)
 - (@GermanBluefox) Warn and require confirmation when installing a listed adapter from a different GitHub repository (fork) (#3774)
+
+### 8.3.26 (2026-12-04)
+- (@GermanBluefox) Audit log: icons of the adapters and users
+- (@GermanBluefox) Multihost: adapter updates also cover the other hosts with an older version
+- (@GermanBluefox) Log tab: "Clear on disk permanent" also works with "All hosts"
+- (@GermanBluefox) Ports that the adapter does not report itself, taken from `native.port`, are marked as assumed; with `common.declareUsedResources: false` no port is shown
+- (@GermanBluefox) Log tab: errors and warnings can be marked as read, the counters then count only new ones (#3631)
+- (@GermanBluefox) The objects warning limit of an instance can be changed in the instance list (expert mode) and directly at the warning of js-controller
+
+### 8.3.25 (2026-12-02)
+- (@GermanBluefox) Supports the repositories of js-controller 8, which keeps the content of a repository as a file of `system.repositories.files` instead of in `system.repositories`: the number of updates, the automatic update of the repository, the name and the read time of the repository in the adapter tab and the repository settings work with both versions. Saving the system settings keeps what the host read of a repository (also the file of js-controller 8) only as long as its link is unchanged, so a changed link is read anew
+- (@GermanBluefox) Updated `@iobroker/socket-classes` to 2.13.1, which answers the repository for the GUI from these files instead of asking the host for all of it, and `@iobroker/mcp-server` to 1.10.4, whose tools `search_adapter_repository`, `list_adapter_updates` and `upgrade_adapter` read them
+
+### 8.3.24 (2026-12-02)
+- (@GermanBluefox) Shorter name of the tab "Audit log" in the other languages, e.g. "Änderungen" in German
+- (@GermanBluefox) Audit log: changes made over MCP are shown as "MCP via <instance>"
+- (@GermanBluefox) Audit log: restarts of instances are shown, with a filter of their own (with a js-controller that logs them)
+- (@GermanBluefox) The AI chat marks what it changes with `from` = `system.adapter.admin.0.mcp` (`@iobroker/mcp-server` 1.10.3)
 
 ### 8.3.23 (2026-12-01)
 - (@muetze303) The width of the title column in the instance list can be changed and is remembered (#3773)
@@ -110,17 +129,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 
 ### 8.3.22 (2026-11-29)
 - (@GermanBluefox) Updated `@iobroker/legacy-testing` to 4.0.2: the GUI tests work again with js-controller 8 (8.3.20 and 8.3.21 were not published because of the tests)
-
-### 8.3.21 (2026-11-29)
-- (@GermanBluefox) Updated `@iobroker/testing` to 6.3.4: the integration tests work again with js-controller 8 (8.3.20 was not published because of them)
-
-### 8.3.20 (2026-11-29)
-- (@GermanBluefox) The log level "off" is offered also with the pre-releases of js-controller 8.0.0 and in the log level dialog of the instance settings
-- (@GermanBluefox) Updated packages: vite 8.4, `@iobroker/dm-utils` 3.2.2
-
-### 8.3.19 (2026-11-28)
-- (@GermanBluefox) `@iobroker/json-config` 10.1.27: `accordion` can show a field as a checkbox in the header of every section (`titleCheckbox`), e.g. for sayit
-- (@GermanBluefox) Instance settings: a button shows the log of the instance in a dialog, e.g. to check it after a restart
 
 ## License
 

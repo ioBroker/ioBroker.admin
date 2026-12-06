@@ -76,6 +76,8 @@ interface OverviewProps {
     expertMode: boolean;
     /** Installed adapters with their versions - together with `repository` this gives the update count */
     installed: Record<string, { version: string; ignoreVersion?: string }>;
+    /** Installed adapters of the other running hosts: an adapter that is older there counts as an update too */
+    installedOtherHosts?: Record<string, Record<string, { version: string; ignoreVersion?: string }>>;
     /** Versions offered by the repository */
     repository: Record<string, { version: string }>;
     handleNavigation: (tab: string) => void;
@@ -787,7 +789,11 @@ export default class Overview extends Component<OverviewProps, OverviewState> {
         const ok = this.state.hostAlive;
         const loaded = this.state.loaded;
         // the repository is loaded by the app, not by this tab - it may still be empty here
-        const updates = AdminUtils.countAdapterUpdates(this.props.installed, this.props.repository);
+        const updates = AdminUtils.countAdapterUpdates(
+            this.props.installed,
+            this.props.repository,
+            this.props.installedOtherHosts,
+        );
         // the same comparison as on the hosts tab - nothing is shown while one of the versions is unknown
         const controllerAvailable = this.props.repository?.['js-controller']?.version;
         const controllerUpdate = AdminUtils.updateAvailable(

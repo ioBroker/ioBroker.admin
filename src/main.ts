@@ -33,6 +33,7 @@ import { checkWellKnownPasswords, setLinuxPassword } from './lib/checkLinuxPass'
 import { DockerManager } from '@iobroker/plugin-docker';
 import { checkDockerForInstance, type DockerInfo } from './lib/checkDocker';
 import { getSocketSettings } from './lib/socketSettings';
+import { isRepositoryRead, readRepositoryContent } from './lib/repositories';
 import {
     checkCommonObjects,
     updateDevicesObject,
@@ -146,7 +147,8 @@ let systemLanguage: ioBroker.Languages = 'en';
  * `system.repositories` as the browsers get it when it changes: of the content of every repository only
  * `_repoInfo`, like `getCompactSystemRepositories` answers. The whole object - 10 MB and more with the beta
  * repository - went to every open admin page with each update of the repository, which only takes it as
- * the sign to read what it needs anew.
+ * the sign to read what it needs anew. js-controller 8 keeps the content in files and `_repoInfo` as
+ * `repoInfo` in the entry, so its entries are passed on as they are.
  *
  * A new object is built: `obj` is the one in the objects in memory.
  *
@@ -1826,6 +1828,24 @@ class Admin extends Adapter {
     }
 
     /**
+     * The content of a repository: js-controller 8 keeps it in a file, js-controller 7 in the entry itself
+     *
+     * @param entry the entry of the repository in `system.repositories`
+     * @returns the content, or null if the host did not read the repository yet or its file cannot be read
+     */
+    async getRepositoryContent(entry: unknown): Promise<Record<string, ioBroker.RepositoryJsonAdapterContent> | null> {
+        try {
+            return (await readRepositoryContent(
+                (id, name) => this.readFileAsync(id, name),
+                entry,
+            )) as unknown as Record<string, ioBroker.RepositoryJsonAdapterContent> | null;
+        } catch (e) {
+            this.log.warn(`Cannot read the content of a repository: ${(e as Error).message}`);
+            return null;
+        }
+    }
+
+    /**
      * Write the update information to the states
      */
     async writeUpdateInfo(
@@ -1846,8 +1866,9 @@ class Admin extends Adapter {
             if (Array.isArray(activeRepo)) {
                 if (systemRepos?.native?.repositories) {
                     for (const repo of activeRepo) {
-                        if (systemRepos.native.repositories[repo]?.json) {
-                            Object.assign(sources, systemRepos.native.repositories[repo].json);
+                        const content = await this.getRepositoryContent(systemRepos.native.repositories[repo]);
+                        if (content) {
+                            Object.assign(sources, content);
                         } else {
                             await this.setState('info.updatesNumber', 0, true);
                             await this.setState('info.updatesList', '', true);
@@ -1862,13 +1883,9 @@ class Admin extends Adapter {
                         }
                     }
                 }
-            } else if (activeRepo && systemRepos?.native?.repositories?.[activeRepo]?.json) {
+            } else if (activeRepo && systemRepos?.native?.repositories?.[activeRepo]) {
                 // This is deprecated and must be deleted after a couple of years: BF 2025.02.07
-                // `native` is `Record<string, any>`, so the cast keeps `sources` narrowed to non-undefined
-                sources = systemRepos.native.repositories[activeRepo].json as Record<
-                    string,
-                    ioBroker.RepositoryJsonAdapterContent
-                >;
+                sources = (await this.getRepositoryContent(systemRepos.native.repositories[activeRepo])) || {};
             }
         }
 
@@ -2776,6 +2793,9 @@ class Admin extends Adapter {
      * The given object is stamped in place, so the objects in memory, which the GUI reads right after
      * the update, already have it. The database gets it with a small extend, not the whole object again.
      *
+     * js-controller 8 sets `repoReadTime` itself, in `repoInfo` of the entry: its entries have no `json` and
+     * are left alone.
+     *
      * @param obj the new `system.repositories`
      */
     stampRepositoryReadTime(obj: ioBroker.RepositoryObject): void {
@@ -3013,12 +3033,12 @@ class Admin extends Adapter {
                     if (Array.isArray(active)) {
                         if (
                             Date.now() < repos.ts + this.config.autoUpdate * ONE_HOUR_MS &&
-                            !active.find(repo => !repos?.native?.repositories?.[repo]?.json)
+                            !active.find(repo => !isRepositoryRead(repos?.native?.repositories?.[repo]))
                         ) {
                             exists = true;
                         }
                     } else if (
-                        repos?.native?.repositories?.[active]?.json &&
+                        isRepositoryRead(repos?.native?.repositories?.[active]) &&
                         Date.now() < repos.ts + this.config.autoUpdate * ONE_HOUR_MS
                     ) {
                         exists = true;

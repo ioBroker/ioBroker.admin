@@ -2,6 +2,7 @@ import semver from 'semver';
 import { type ThemeType, type Translate } from '@iobroker/gui-components';
 import type { InstancesWorker } from '@/Workers/InstancesWorker';
 import { replaceLink, applyRemoteAccessToLink, detectRemoteAccess } from './utils';
+import { isUpdateOtherHostsEnabled } from './adapterUpgradeHosts';
 
 declare module '@mui/material/Button' {
     interface ButtonPropsColorOverrides {
@@ -441,32 +442,44 @@ export default class AdminUtils {
      * `js-controller` is not counted here: it is updated as a host, not as an adapter, and is
      * reported by the hosts. Versions the user explicitly ignored do not count either.
      *
+     * In a multihost system an adapter that is older on another host counts too, once: one update in admin
+     * updates it on all hosts (unless the user switched that off).
+     *
      * @param installed installed adapters with their versions
      * @param repository the repository the versions are compared against
+     * @param otherHosts installed adapters of the other running hosts (host name => adapter name => info)
      */
     static countAdapterUpdates(
         installed: Record<string, { version: string; ignoreVersion?: string }>,
         repository: Record<string, { version: string }>,
+        otherHosts?: Record<string, Record<string, { version: string; ignoreVersion?: string }>>,
     ): number {
         if (!installed) {
             return 0;
         }
-        let count = 0;
-        for (const name of Object.keys(installed)) {
-            const _installed = installed[name];
-            const adapter = repository?.[name];
-            if (
-                name !== 'js-controller' &&
-                name !== 'hosts' &&
-                _installed?.version &&
-                adapter?.version &&
-                _installed.ignoreVersion !== adapter.version &&
-                AdminUtils.updateAvailable(_installed.version, adapter.version, `adapter "${name}"`)
-            ) {
-                count++;
+        const names = new Set<string>();
+        const check = (list: Record<string, { version: string; ignoreVersion?: string }>): void => {
+            for (const name of Object.keys(list || {})) {
+                const _installed = list[name];
+                const adapter = repository?.[name];
+                if (
+                    !names.has(name) &&
+                    name !== 'js-controller' &&
+                    name !== 'hosts' &&
+                    _installed?.version &&
+                    adapter?.version &&
+                    _installed.ignoreVersion !== adapter.version &&
+                    AdminUtils.updateAvailable(_installed.version, adapter.version, `adapter "${name}"`)
+                ) {
+                    names.add(name);
+                }
             }
+        };
+        check(installed);
+        if (otherHosts && isUpdateOtherHostsEnabled()) {
+            Object.keys(otherHosts).forEach(host => check(otherHosts[host]));
         }
-        return count;
+        return names.size;
     }
 
     static getText(word: ioBroker.StringOrTranslated | undefined, lang: ioBroker.Languages): string {

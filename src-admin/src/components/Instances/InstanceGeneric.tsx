@@ -39,6 +39,7 @@ import {
     Settings as SettingsIcon,
     Schedule as ScheduleIcon,
     Memory as MemoryIcon,
+    DataObject as ObjectsIcon,
     Build as BuildIcon,
     Input as InputIcon,
     Edit as EditIcon,
@@ -69,8 +70,19 @@ import { amber, blue, green, grey, orange, red } from '@mui/material/colors';
 import State from '@/components/State';
 import InstanceInfo from '@/components/Instances/InstanceInfo';
 import VersionNews from '@/components/Adapters/VersionNews';
-import { usedResourceConflictText, usedResourceIcon, usedResourceTypeName } from '@/components/UsedResources';
-import { describeUsedResource, type HostUsedResource } from '@/helpers/usedResources';
+import {
+    GUESSED_RESOURCE_STYLE,
+    usedResourceConflictText,
+    usedResourceIcon,
+    usedResourceTypeName,
+} from '@/components/UsedResources';
+import {
+    describeUsedResource,
+    GUESSED_PORT_TEXT,
+    isUsedResourceGuessed,
+    type HostUsedResource,
+} from '@/helpers/usedResources';
+import { DEFAULT_OBJECTS_WARN_LIMIT, ObjectsWarnLimitDialog } from '@/components/ObjectsWarnLimit';
 import { controllerKnowsLogLevelOff } from '@/helpers/logLevelOff';
 import sentry from '@/assets/sentry.svg';
 import noSentry from '@/assets/sentryNo.svg';
@@ -398,6 +410,8 @@ export interface InstanceItem {
     compactGroup: number | null | string;
     tier: 1 | 2 | 3;
     memoryLimitMB: number;
+    /** `system.adapter.<instance>.objectsWarnLimit`: js-controller warns above this number of objects, `null` if not set */
+    objectsWarnLimit: number | null;
     /**
      * The instance runs on Python rather than on Node.js (`common.platform`).
      *
@@ -411,6 +425,8 @@ export interface InstanceItem {
     port: number | null;
     /** What the instance registered on its host: ports, serial ports, USB devices... (js-controller 8.0 on) */
     usedResources: HostUsedResource[];
+    /** `common.declareUsedResources`: whether the adapter reports its resources itself, see `isUsedResourceGuessed` */
+    declareUsedResources: boolean | undefined;
     name: string;
     stoppedWhenWebExtension: boolean | undefined;
     running: boolean;
@@ -501,6 +517,7 @@ export interface InstanceGenericState {
     openDialogLogLevel: boolean;
     openDialogDelete: number | boolean;
     openDialogMemoryLimit: boolean;
+    openDialogObjectsWarnLimit: boolean;
     openDialogHost: boolean;
     openDialogCompact: boolean;
     openDialogTier: boolean;
@@ -682,6 +699,7 @@ export default abstract class InstanceGeneric<
             openDialogLogLevel: false,
             openDialogDelete: false,
             openDialogMemoryLimit: false,
+            openDialogObjectsWarnLimit: false,
             openDialogHost: false,
             openDialogCompact: false,
             openDialogTier: false,
@@ -1252,6 +1270,16 @@ export default abstract class InstanceGeneric<
         if (this.state.openDialogMemoryLimit) {
             return this.renderEditMemoryLimitDialog();
         }
+        if (this.state.openDialogObjectsWarnLimit) {
+            return (
+                <ObjectsWarnLimitDialog
+                    socket={this.props.context.socket}
+                    instance={this.props.instance.id}
+                    t={this.props.context.t}
+                    onClose={() => this.setState({ openDialogObjectsWarnLimit: false, openDialog: false })}
+                />
+            );
+        }
         return null;
     }
 
@@ -1467,16 +1495,23 @@ export default abstract class InstanceGeneric<
         if (!this.props.item.port) {
             return null;
         }
+        const { t } = this.props.context;
         const ports = this.props.item.usedResources.filter(r => r.type === 'tcpPort' || r.type === 'udpPort');
         const conflicts = ports.filter(r => r.conflicts.length);
+        // without the registry of the host (js-controller before 8.0) the port is the configured one
+        const guessed = ports.length
+            ? ports.some(r => isUsedResourceGuessed(r.type, this.props.item.declareUsedResources))
+            : true;
         return (
             <InstanceInfo
                 icon={conflicts.length ? <WarningIcon color="warning" /> : <PortIcon />}
-                tooltip={
-                    conflicts.length
-                        ? conflicts.map(r => usedResourceConflictText(r, this.props.context.t)).join('\n')
-                        : this.props.context.t('Port')
-                }
+                tooltip={[
+                    conflicts.length ? conflicts.map(r => usedResourceConflictText(r, t)).join('\n') : t('Port'),
+                    guessed ? t(GUESSED_PORT_TEXT) : '',
+                ]
+                    .filter(text => text)
+                    .join('\n')}
+                style={guessed ? GUESSED_RESOURCE_STYLE : undefined}
             >
                 {ports.length
                     ? [...new Set(ports.map(r => String(r.data.port)))].join(', ')
@@ -1502,11 +1537,17 @@ export default abstract class InstanceGeneric<
         const conflicts = resources.filter(resource => resource.conflicts.length);
         const first = resources[0];
         const description = describeUsedResource(first);
+        const declare = this.props.item.declareUsedResources;
+        const anyGuessed = resources.some(resource => isUsedResourceGuessed(resource.type, declare));
         const tooltip = resources
             .map(resource => {
-                const line = `${usedResourceTypeName(resource.type, t)}: ${describeUsedResource(resource)}`;
+                let line = `${usedResourceTypeName(resource.type, t)}: ${describeUsedResource(resource)}`;
+                if (isUsedResourceGuessed(resource.type, declare)) {
+                    line += ` (${t('assumed')})`;
+                }
                 return resource.conflicts.length ? `${line} - ${usedResourceConflictText(resource, t)}` : line;
             })
+            .concat(anyGuessed ? [t(GUESSED_PORT_TEXT)] : [])
             .join('\n');
 
         return (
@@ -1517,6 +1558,7 @@ export default abstract class InstanceGeneric<
                     ...(conflicts.length ? { color: this.props.context.theme.palette.warning.main } : undefined),
                     // nothing of it is held at the moment: the instance does not run
                     ...(resources.every(resource => !resource.isBlocked) ? { opacity: 0.6 } : undefined),
+                    ...(isUsedResourceGuessed(first.type, declare) ? GUESSED_RESOURCE_STYLE : undefined),
                 }}
             >
                 {resources.length > 1 ? `${description} +${resources.length - 1}` : description}
@@ -1535,9 +1577,16 @@ export default abstract class InstanceGeneric<
             <>
                 {this.props.item.usedResources.map(resource => {
                     const description = describeUsedResource(resource);
-                    const state = resource.isBlocked
+                    const guessed = isUsedResourceGuessed(resource.type, this.props.item.declareUsedResources);
+                    let tooltip = resource.isBlocked
                         ? t('The instance runs and holds the resource')
                         : t('The instance does not run and would take the resource when started');
+                    if (resource.conflicts.length) {
+                        tooltip += `. ${usedResourceConflictText(resource, t)}`;
+                    }
+                    if (guessed) {
+                        tooltip += `.\n${t(GUESSED_PORT_TEXT)}`;
+                    }
                     return (
                         <InstanceInfo
                             key={`${resource.type}|${description}`}
@@ -1548,10 +1597,11 @@ export default abstract class InstanceGeneric<
                                     usedResourceIcon(resource.type)
                                 )
                             }
-                            tooltip={
-                                resource.conflicts.length ? `${state}. ${usedResourceConflictText(resource, t)}` : state
-                            }
-                            style={resource.isBlocked ? undefined : { opacity: 0.6 }}
+                            tooltip={tooltip}
+                            style={{
+                                ...(resource.isBlocked ? undefined : { opacity: 0.6 }),
+                                ...(guessed ? GUESSED_RESOURCE_STYLE : undefined),
+                            }}
                         >
                             {`${usedResourceTypeName(resource.type, t)}: ${description}`}
                         </InstanceInfo>
@@ -2084,6 +2134,38 @@ export default abstract class InstanceGeneric<
                             event.stopPropagation();
                             event.preventDefault();
                             this.setState({ openDialogMemoryLimit: true, openDialog: true });
+                        }}
+                    >
+                        <EditIcon />
+                    </IconButton>
+                </Tooltip>
+            </>
+        );
+    }
+
+    /** The number of objects above which js-controller warns about the instance, with a button to change it */
+    // eslint-disable-next-line react/no-unused-class-component-methods
+    renderObjectsWarnLimit(): JSX.Element {
+        return (
+            <>
+                <InstanceInfo
+                    icon={<ObjectsIcon style={this.styles.memoryIcon} />}
+                    tooltip={this.props.context.t('Objects warning limit')}
+                >
+                    {(this.props.item.objectsWarnLimit ?? DEFAULT_OBJECTS_WARN_LIMIT).toString()}
+                </InstanceInfo>
+                <Tooltip
+                    title={this.props.context.t('Edit')}
+                    slotProps={{ popper: { sx: this.styles.tooltip } }}
+                >
+                    <IconButton
+                        size="small"
+                        className="admin-edit-button"
+                        style={this.editButtonStyle(this.styles.button)}
+                        onClick={event => {
+                            event.stopPropagation();
+                            event.preventDefault();
+                            this.setState({ openDialogObjectsWarnLimit: true, openDialog: true });
                         }}
                     >
                         <EditIcon />

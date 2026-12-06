@@ -68,8 +68,10 @@ import type { AdminGuiConfig, CommandFile } from '@/types';
 import type { RatingDialogRepository } from '@/dialogs/RatingDialog';
 import AdminUpdater from '@/dialogs/AdminUpdater';
 import { addMissingNews, readRepository } from '@/helpers/repository';
+import { getOtherHostsToUpdate, isUpdateOtherHostsEnabled } from '@/helpers/adapterUpgradeHosts';
 import {
     analyseRepositories,
+    getRepoInfo,
     isSameRepositoryState,
     type CompactSystemRepository,
     type RepositoryState,
@@ -604,6 +606,26 @@ export default class Adapters extends AdapterInstallDialog<AdaptersProps, Adapte
                 }
             }
         });
+
+        // an adapter that is up to date here, but older on another host of a multihost system: one update updates it there
+        if (isUpdateOtherHostsEnabled()) {
+            Object.keys(installedGlobalHosts).forEach(adapterName => {
+                const version = repository[adapterName]?.version;
+                if (
+                    !version ||
+                    updateAvailable.includes(adapterName) ||
+                    adapterName === 'js-controller' ||
+                    repository[adapterName].controller ||
+                    // the adapter object is the same for all hosts, so is the ignored version
+                    adapters[`system.adapter.${adapterName}`]?.common?.ignoreVersion === version
+                ) {
+                    return;
+                }
+                if (getOtherHostsToUpdate(installedGlobalHosts, adapterName, version, this.state.currentHost).length) {
+                    updateAvailable.push(adapterName);
+                }
+            });
+        }
 
         this.cache.listOfVisibleAdapter = null;
 
@@ -1788,6 +1810,7 @@ export default class Adapters extends AdapterInstallDialog<AdaptersProps, Adapte
                 currentHost={this.state.currentHost}
                 lang={this.props.lang}
                 installed={this.state.installed}
+                installedHosts={this.state.installedGlobalHosts}
                 repository={this.state.repository}
                 toggleTranslation={this.props.toggleTranslation}
                 noTranslation={this.props.noTranslation}
@@ -1922,7 +1945,7 @@ export default class Adapters extends AdapterInstallDialog<AdaptersProps, Adapte
 
         // Handle both single and multiple repositories
         if (typeof this.props.systemConfig.common.activeRepo === 'string') {
-            const repoInfo = repositories[this.props.systemConfig.common.activeRepo]?.json?._repoInfo;
+            const repoInfo = getRepoInfo(repositories[this.props.systemConfig.common.activeRepo]);
             if (repoInfo) {
                 repoGeneratedTime = repoInfo.repoTime || null;
                 repoReadTime = repoInfo.repoReadTime || null;
@@ -1937,7 +1960,7 @@ export default class Adapters extends AdapterInstallDialog<AdaptersProps, Adapte
             let oldestReadTime: string | null = null;
 
             this.props.systemConfig.common.activeRepo.forEach(repo => {
-                const repoInfo = repositories[repo]?.json?._repoInfo;
+                const repoInfo = getRepoInfo(repositories[repo]);
                 if (repoInfo) {
                     const repoName = this.getRepositoryName(repoInfo);
                     if (repoName) {

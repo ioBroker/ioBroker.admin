@@ -209,6 +209,9 @@ class InstanceCard extends InstanceGeneric<InstanceGenericProps, InstanceCardSta
                         {this.props.context.expertMode && !item.isPython && (
                             <div style={styles.displayFlex}>{this.renderRamLimit()}</div>
                         )}
+                        {this.props.context.expertMode && (
+                            <div style={styles.displayFlex}>{this.renderObjectsWarnLimit()}</div>
+                        )}
 
                         <div style={styles.displayFlex}>{this.renderLogLevel()}</div>
 

@@ -1,4 +1,15 @@
 # Older changes
+## 8.3.21 (2026-11-29)
+- (@GermanBluefox) Updated `@iobroker/testing` to 6.3.4: the integration tests work again with js-controller 8 (8.3.20 was not published because of them)
+
+## 8.3.20 (2026-11-29)
+- (@GermanBluefox) The log level "off" is offered also with the pre-releases of js-controller 8.0.0 and in the log level dialog of the instance settings
+- (@GermanBluefox) Updated packages: vite 8.4, `@iobroker/dm-utils` 3.2.2
+
+## 8.3.19 (2026-11-28)
+- (@GermanBluefox) `@iobroker/json-config` 10.1.27: `accordion` can show a field as a checkbox in the header of every section (`titleCheckbox`), e.g. for sayit
+- (@GermanBluefox) Instance settings: a button shows the log of the instance in a dialog, e.g. to check it after a restart
+
 ## 8.3.18 (2026-11-28)
 - (@GermanBluefox) `@iobroker/json-config` 10.1.26: a `sendTo` button plays a sound of the answer (`audio`) under the button instead of opening a new window, e.g. the test of a text-to-speech engine in sayit
 - (@GermanBluefox) `@iobroker/json-config` 10.1.26: `fileSelector` accepts several patterns and can upload several files at once (json-config#209)
