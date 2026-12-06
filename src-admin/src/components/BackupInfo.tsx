@@ -3,12 +3,13 @@ import React, { useEffect, useState, type JSX } from 'react';
 import { Box, Button, CircularProgress, Tooltip, Typography } from '@mui/material';
 import { Backup as BackupIcon } from '@mui/icons-material';
 
-import { I18n, type AdminConnection, type Translate } from '@iobroker/gui-components';
+import { I18n, InfoRow, type AdminConnection, type Translate } from '@iobroker/gui-components';
 
 import {
     BACKUP_MAX_AGE_MS,
     backupStateIds,
     formatBackupAge,
+    isDockerHost,
     parseBackupHistory,
     readBackupStatus,
     startBackup,
@@ -23,6 +24,8 @@ const AGE_REFRESH_MS = 60_000;
 interface BackupState {
     /** null while it is read */
     status: BackupStatus | null;
+    /** BackItUp is not installed and the host runs in a container: nothing is shown */
+    hidden: boolean;
     /** The last line BackItUp writes while it makes a backup */
     output: string;
     /** If the last backup was successful (`history.iobrokerSuccess`) */
@@ -35,10 +38,12 @@ interface BackupState {
  * Reads the last backup of BackItUp and follows its states, so a backup made meanwhile is shown at once
  *
  * @param socket connection to the server
+ * @param host the host the hint is for, to hide it in a container without BackItUp
  */
-function useBackupStatus(socket: AdminConnection): BackupState {
+function useBackupStatus(socket: AdminConnection, host?: string): BackupState {
     const [state, setState] = useState<BackupState>(() => ({
         status: null,
+        hidden: false,
         output: '',
         success: null,
         now: Date.now(),
@@ -81,11 +86,13 @@ function useBackupStatus(socket: AdminConnection): BackupState {
             }
         };
 
-        void readBackupStatus(socket).then(status => {
+        void readBackupStatus(socket).then(async status => {
+            // In a container the backups are often made from outside, so a missing BackItUp is not shown there
+            const hidden = !status.instance && !!host && (await isDockerHost(socket, host));
             if (!active) {
                 return;
             }
-            setState(s => ({ ...s, status, now: Date.now() }));
+            setState(s => ({ ...s, status, hidden, now: Date.now() }));
             if (status.instance) {
                 ids = backupStateIds(status.instance);
                 subscribed = [ids.history, ids.oneClick, ids.alive, ids.success, ids.output];
@@ -99,7 +106,7 @@ function useBackupStatus(socket: AdminConnection): BackupState {
                 socket.unsubscribeState(subscribed, onChange);
             }
         };
-    }, [socket]);
+    }, [socket, host]);
 
     return state;
 }
@@ -127,6 +134,8 @@ function describeBackup(
 interface BackupInfoProps {
     socket: AdminConnection;
     t: Translate;
+    /** The host the update is for: in a container without BackItUp nothing is shown */
+    host?: string;
 }
 
 /**
@@ -134,8 +143,8 @@ interface BackupInfoProps {
  * the update can be started without it.
  */
 export function BackupInfo(props: BackupInfoProps): JSX.Element | null {
-    const { socket, t } = props;
-    const { status, output, success, now } = useBackupStatus(socket);
+    const { socket, t, host } = props;
+    const { status, hidden, output, success, now } = useBackupStatus(socket, host);
     /** When the backup was started from here, 0 if not */
     const [startedAt, setStartedAt] = useState(0);
     /** The backup started from here: requested, running or through */
@@ -163,7 +172,7 @@ export function BackupInfo(props: BackupInfoProps): JSX.Element | null {
         return () => clearTimeout(timer);
     }, [phase, t]);
 
-    if (!status) {
+    if (!status || hidden) {
         return null;
     }
     const { text, tooltip, warning } = describeBackup(status, t, now);
@@ -252,13 +261,21 @@ export function BackupInfo(props: BackupInfoProps): JSX.Element | null {
     );
 }
 
-/** The last backup as a short value for the overview, e.g. "6 hours ago (Google Drive)" */
-export function LastBackupValue(props: BackupInfoProps): JSX.Element {
-    const { status, now } = useBackupStatus(props.socket);
-    if (!status) {
-        return <span>--</span>;
+/** The line "Last backup: 6 hours ago (Google Drive)" for the overview, none in a container without BackItUp */
+export function LastBackupRow(props: BackupInfoProps): JSX.Element | null {
+    const { status, hidden, now } = useBackupStatus(props.socket, props.host);
+    if (hidden) {
+        return null;
     }
     const { t } = props;
+    if (!status) {
+        return (
+            <InfoRow
+                name={t('Last backup')}
+                value="--"
+            />
+        );
+    }
     let text: string;
     if (!status.instance) {
         text = t('BackItUp is not installed');
@@ -271,13 +288,18 @@ export function LastBackupValue(props: BackupInfoProps): JSX.Element {
     const warning = !status.lastTs || now - status.lastTs > BACKUP_MAX_AGE_MS;
 
     return (
-        <Tooltip title={status.lastTs ? new Date(status.lastTs).toLocaleString() : ''}>
-            <Box
-                component="span"
-                sx={{ color: warning ? 'warning.main' : undefined }}
-            >
-                {status.running ? t('Backup is running...') : text}
-            </Box>
-        </Tooltip>
+        <InfoRow
+            name={t('Last backup')}
+            value={
+                <Tooltip title={status.lastTs ? new Date(status.lastTs).toLocaleString() : ''}>
+                    <Box
+                        component="span"
+                        sx={{ color: warning ? 'warning.main' : undefined }}
+                    >
+                        {status.running ? t('Backup is running...') : text}
+                    </Box>
+                </Tooltip>
+            }
+        />
     );
 }

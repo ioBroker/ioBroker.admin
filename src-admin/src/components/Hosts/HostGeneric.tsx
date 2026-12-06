@@ -917,6 +917,7 @@ export default abstract class HostGeneric<
                 }}
                 onClose={() => this.setState({ hostUpdateDialog: false })}
                 socket={this.props.socket}
+                host={this.props.hostId}
             />
         );
     }

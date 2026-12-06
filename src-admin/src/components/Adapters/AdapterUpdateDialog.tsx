@@ -403,6 +403,8 @@ interface AdapterUpdateDialogProps {
     isStable?: boolean;
     /** To show the last backup and to make one before the update (#3750) */
     socket?: AdminConnection;
+    /** The host the update is for, e.g. `system.host.myHost`: in a container without BackItUp no backup hint */
+    host?: string;
 }
 
 interface AdapterUpdateDialogState {
@@ -865,6 +867,7 @@ class AdapterUpdateDialog extends Component<AdapterUpdateDialogProps, AdapterUpd
                         <BackupInfo
                             socket={this.props.socket}
                             t={this.t}
+                            host={this.props.host}
                         />
                     ) : null}
                     {this.renderMessages()}

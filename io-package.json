@@ -71,43 +71,17 @@
         "zh-cn": "实例列表中标题列的宽度可以更改并被记住 (#3773)\n“安装特定版本” 将之前安装的版本标记为 “（先前）”，其中 js-controller 8 (#3751)\n概览图的数据点也可以从 system.*` 中选择，也无需专家模式 (#3768)\n“系统状态” 图块显示 “注意”，其中包含主机的打开系统通知，例如没有安全更新的操作系统；点击即可显示这些通知 (#3535)\n对象编辑对话框：对话框编辑数字、字符串和布尔状态的 “common.states”，对照 “最小”、“max” 和 “step” 进行检查 (#3770)\n改进了身份验证\n新选项卡 “审计日志”：从带有审计日志的 js-controller 中安装、更新和删除了适配器和实例及其更改的设置 (#3775)"
       },
       "8.3.22": {
-        "en": "Updated `@iobroker/legacy-testing` to 4.0.2: the GUI tests work again with js-controller 8 (8.3.20 and 8.3.21 were not published because of the tests)",
-        "de": "@iobroker /legacy-testing auf 4.0.2 aktualisiert: Die GUI-Tests laufen wieder mit JS-Controller 8 (8.3.20 und 8.3.21 wurden wegen der Tests nicht veröffentlicht)",
-        "ru": "Обновлено '@iobroker /legacy-testing `до 4.0.2: тесты графического интерфейса снова работают с js-controller 8 (версии 8.3.20 и 8.3.21 не были опубликованы из-за тестов)",
-        "pt": "Atualizado `@iobroker /legacy-testing` para 4.0.2: os testes de GUI funcionam com o js-controller 8 (8.3.20 e 8.3.21 não foram publicados)",
-        "nl": "`@iobroker /legacy-testing` bijgewerkt naar 4.0.2: de GUI-tests werken opnieuw met js-controller 8 (8.3.20 en 8.3.21 zijn vanwege de tests niet gepubliceerd)",
-        "fr": "Mise à jour de @iobroker /legacy-testing en 4.0.2 : l'interface graphique redémarre avec js-controller 8 (les 8.3.20 et 8.3.21 n'ont pas été publiés à cause des tests)",
-        "it": "Aggiornato `@iobroker /legacy-testing` alla 4.0.2: i test GUI funzionano ancora con js-controller 8 (8.3.20 e 8.3.21 non pubblicati a causa dei test)",
-        "es": "Se actualizó `@iobroker /legacy-testing` a 4.0.2: las pruebas de GUI vuelven a funcionar con js-controller 8 (8.3.20 y 8.3.21 no se publicaron por las pruebas)",
-        "pl": "Zaktualizowano `@iobroker /legacy-testing „do 4.0.2: testy GUI działają ponownie z js-controller 8 (8.3.20 i 8.3.21 nie zostały opublikowane z powodu testów)",
-        "uk": "Оновлено `@iobroker /legacy-testing` до 4.0.2: тести графічного інтерфейсу знову працюють з js-контролером 8 (8.3.20 та 8.3.21 не були опубліковані через тести)",
-        "zh-cn": "将 @iobroker /legacy-testing 更新到 4.0.2：GUI 测试在 js-controller 8 中再次运行（8.3.20 和 8.3.21 由于测试而未发布）"
-      },
-      "8.3.21": {
-        "en": "Updated `@iobroker/testing` to 6.3.4: the integration tests work again with js-controller 8 (8.3.20 was not published because of them)",
-        "de": "@iobroker /testing auf 6.3.4 aktualisiert: Die Integrationstests laufen wieder mit JS-Controller 8 (8.3.20 wurde deswegen nicht veröffentlicht)",
-        "ru": "Обновлено «@iobroker /testing» до 6.3.4: интеграционные тесты снова работают с js-controller 8 (из-за них версия 8.3.20 не была опубликована)",
-        "pt": "Atualizado `@iobroker /testing` para 6.3.4: os testes de integração retornam ao js-controller 8 (8.3.20 não foi publicado)",
-        "nl": "`@iobroker /testing` bijgewerkt naar 6.3.4: de integratietests werken opnieuw met js-controller 8 (daarom is 8.3.20 niet gepubliceerd)",
-        "fr": "Mise à jour de @iobroker /testing en 6.3.4 : les tests d'intégration fonctionnent à nouveau avec js-controller 8 (le 8.3.20 n'a pas été publié à cause d'eux)",
-        "it": "Aggiornato @iobroker /testing alla 6.3.4: i test di integrazione funzionano ancora con js-controller 8 (8.3.20 non è stato pubblicato)",
-        "es": "Se actualizó `@iobroker /testing` a 6.3.4: las pruebas de integración vuelven a funcionar con js-controller 8 (la 8.3.20 no se publicó por su culpa)",
-        "pl": "Zaktualizowano `@iobroker /testing „do 6.3.4: testy integracyjne działają ponownie z js-controller 8 (8.3.20 nie zostało opublikowane z ich powodu)",
-        "uk": "Оновлено `@iobroker /testing` до 6.3.4: тести інтеграції знову працюють з js-контролером 8 (8.3.20 не було опубліковано через них)",
-        "zh-cn": "将 “@iobroker /testing” 更新到 6.3.4：集成测试再次适用于 js-controller 8（8.3.20 因此未发布）"
-      },
-      "8.3.20": {
-        "en": "The log level \"off\" is offered also with the pre-releases of js-controller 8.0.0 and in the log level dialog of the instance settings\nUpdated packages: vite 8.4, `@iobroker/dm-utils` 3.2.2",
-        "de": "Das Log-Level „Off“ gibt es auch in den Pre-Releases von JS-Controller 8.0.0 und im Log-Level-Dialog der Instanzeinstellungen\nNeue Pakete: vite 8.4, `@iobroker /dm-utils` 3.2.2",
-        "ru": "Уровень журнала «выключен» также предлагается в предварительных версиях js-controller 8.0.0 и в диалоговом окне уровня журнала настроек экземпляра\nОбновленные пакеты: vite 8.4, `@iobroker /dm-utils` 3.2.2",
-        "pt": "O nível de log “off” também é oferecido nas pré-lançamentos do js-controller 8.0.0 e na caixa de diálogo de configuração da instância.\nPacotes atualizados: vite 8.4, `@iobroker /dm-utils` 3.2.2",
-        "nl": "Het logniveau „off” wordt ook aangeboden bij de pre-releases van js-controller 8.0.0 en in het dialoogvenster op logniveau van de instantie-instellingen\nBijgewerkte pakketten: vite 8.4, `@iobroker /dm-utils` 3.2.2",
-        "fr": "Le niveau de log « off » est également proposé dans les pré-versions de js-controller 8.0.0 et dans la boîte de dialogue des paramètres de l'instance\nPaquets mis à jour : vite 8.4, @iobroker /dm-utils 3.2.2",
-        "it": "Il livello di log «off» è offerto anche nelle versioni preliminari di js-controller 8.0.0 e nella finestra di dialogo\nPacchetti aggiornati: vite 8.4, @iobroker /dm-utils 3.2.2",
-        "es": "El nivel de registro «desactivado» también se ofrece en las preversiones de js-controller 8.0.0 y en el cuadro de diálogo de registro de la configuración de la instancia\nPaquetes actualizados: vite 8.4, `@iobroker /dm-utils` 3.2.2",
-        "pl": "Poziom dziennika „wyłączony” jest oferowany również w wersji wstępnej js-controller 8.0.0 oraz w oknie dialogowym poziomu dziennika ustawień instancji\nZaktualizowane pakiety: vite 8.4, `@iobroker /dm-utils` 3.2.2",
-        "uk": "Рівень журналу «off» пропонується також з попередніми випусками js-controller 8.0.0 та в діалоговому вікні рівня журналу налаштувань екземпляра\nОновлені пакунки: віте 8.4, `@iobroker /dm-utils` 3.2.2",
-        "zh-cn": "js-controller 8.0.0 的预发行版和实例设置的日志级别对话框中也提供了 “关闭” 日志级别\n更新后的软件包：vite 8.4、`@iobroker /dm-utils` 3.2.2"
+        "en": "The log level \"off\" is offered also with the pre-releases of js-controller 8.0.0 and in the log level dialog of the instance settings\nUpdated packages: vite 8.4, `@iobroker/dm-utils` 3.2.2\nUpdated `@iobroker/legacy-testing` to 4.0.2: the GUI tests work again with js-controller 8 (8.3.20 and 8.3.21 were not published because of the tests)",
+        "de": "Das Log-Level „Off“ gibt es auch in den Pre-Releases von JS-Controller 8.0.0 und im Log-Level-Dialog der Instanzeinstellungen\nNeue Pakete: vite 8.4, `@iobroker /dm-utils` 3.2.2\n@iobroker /legacy-testing auf 4.0.2 aktualisiert: Die GUI-Tests laufen wieder mit JS-Controller 8 (8.3.20 und 8.3.21 wurden wegen der Tests nicht veröffentlicht)",
+        "ru": "Уровень журнала «выключен» также предлагается в предварительных версиях js-controller 8.0.0 и в диалоговом окне уровня журнала настроек экземпляра\nОбновленные пакеты: vite 8.4, `@iobroker /dm-utils` 3.2.2\nОбновлено '@iobroker /legacy-testing `до 4.0.2: тесты графического интерфейса снова работают с js-controller 8 (версии 8.3.20 и 8.3.21 не были опубликованы из-за тестов)",
+        "pt": "O nível de log “off” também é oferecido nas pré-lançamentos do js-controller 8.0.0 e na caixa de diálogo de configuração da instância.\nPacotes atualizados: vite 8.4, `@iobroker /dm-utils` 3.2.2\nAtualizado `@iobroker /legacy-testing` para 4.0.2: os testes de GUI funcionam com o js-controller 8 (8.3.20 e 8.3.21 não foram publicados)",
+        "nl": "Het logniveau „off” wordt ook aangeboden bij de pre-releases van js-controller 8.0.0 en in het dialoogvenster op logniveau van de instantie-instellingen\nBijgewerkte pakketten: vite 8.4, `@iobroker /dm-utils` 3.2.2\n`@iobroker /legacy-testing` bijgewerkt naar 4.0.2: de GUI-tests werken opnieuw met js-controller 8 (8.3.20 en 8.3.21 zijn vanwege de tests niet gepubliceerd)",
+        "fr": "Le niveau de log « off » est également proposé dans les pré-versions de js-controller 8.0.0 et dans la boîte de dialogue des paramètres de l'instance\nPaquets mis à jour : vite 8.4, @iobroker /dm-utils 3.2.2\nMise à jour de @iobroker /legacy-testing en 4.0.2 : l'interface graphique redémarre avec js-controller 8 (les 8.3.20 et 8.3.21 n'ont pas été publiés à cause des tests)",
+        "it": "Il livello di log «off» è offerto anche nelle versioni preliminari di js-controller 8.0.0 e nella finestra di dialogo\nPacchetti aggiornati: vite 8.4, @iobroker /dm-utils 3.2.2\nAggiornato `@iobroker /legacy-testing` alla 4.0.2: i test GUI funzionano ancora con js-controller 8 (8.3.20 e 8.3.21 non pubblicati a causa dei test)",
+        "es": "El nivel de registro «desactivado» también se ofrece en las preversiones de js-controller 8.0.0 y en el cuadro de diálogo de registro de la configuración de la instancia\nPaquetes actualizados: vite 8.4, `@iobroker /dm-utils` 3.2.2\nSe actualizó `@iobroker /legacy-testing` a 4.0.2: las pruebas de GUI vuelven a funcionar con js-controller 8 (8.3.20 y 8.3.21 no se publicaron por las pruebas)",
+        "pl": "Poziom dziennika „wyłączony” jest oferowany również w wersji wstępnej js-controller 8.0.0 oraz w oknie dialogowym poziomu dziennika ustawień instancji\nZaktualizowane pakiety: vite 8.4, `@iobroker /dm-utils` 3.2.2\nZaktualizowano `@iobroker /legacy-testing „do 4.0.2: testy GUI działają ponownie z js-controller 8 (8.3.20 i 8.3.21 nie zostały opublikowane z powodu testów)",
+        "uk": "Рівень журналу «off» пропонується також з попередніми випусками js-controller 8.0.0 та в діалоговому вікні рівня журналу налаштувань екземпляра\nОновлені пакунки: віте 8.4, `@iobroker /dm-utils` 3.2.2\nОновлено `@iobroker /legacy-testing` до 4.0.2: тести графічного інтерфейсу знову працюють з js-контролером 8 (8.3.20 та 8.3.21 не були опубліковані через тести)",
+        "zh-cn": "js-controller 8.0.0 的预发行版和实例设置的日志级别对话框中也提供了 “关闭” 日志级别\n更新后的软件包：vite 8.4、`@iobroker /dm-utils` 3.2.2\n将 @iobroker /legacy-testing 更新到 4.0.2：GUI 测试在 js-controller 8 中再次运行（8.3.20 和 8.3.21 由于测试而未发布）"
       }
     },
     "desc": {
