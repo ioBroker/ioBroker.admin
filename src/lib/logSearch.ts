@@ -12,6 +12,7 @@ import { createReadStream, existsSync, readdirSync, readFileSync } from 'node:fs
 import { readdir, stat } from 'node:fs/promises';
 import { basename, dirname, join, normalize } from 'node:path';
 import { createInterface } from 'node:readline';
+import type { Readable } from 'node:stream';
 import { promisify } from 'node:util';
 import { createGunzip, gunzip } from 'node:zlib';
 
@@ -428,7 +429,13 @@ export function createLocalLogFiles(location: LogLocation): LogFiles {
             }
 
             const input = createReadStream(path, options);
-            const stream = name.endsWith('.gz') ? input.pipe(createGunzip()) : input;
+            let stream: Readable = input;
+            if (name.endsWith('.gz')) {
+                const gunzip = createGunzip();
+                // pipe() does not forward errors: a file that is rotated away while it is opened would be an uncaught exception
+                input.on('error', error => gunzip.destroy(error));
+                stream = input.pipe(gunzip);
+            }
             const reader = createInterface({ input: stream, crlfDelay: Infinity });
             try {
                 for await (const line of reader) {
