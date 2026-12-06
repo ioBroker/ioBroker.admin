@@ -973,6 +973,7 @@ export default abstract class AdapterGeneric<
                 }
                 isStable={(this.props.context.repository._repoInfo as unknown as RepoInfo).stable}
                 socket={this.props.context.socket}
+                host={this.props.context.currentHost}
                 onIgnore={
                     this.state.installRepositoryVersion
                         ? undefined

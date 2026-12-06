@@ -422,6 +422,7 @@ class AdaptersUpdaterDialog extends Component<AdaptersUpdaterDialogProps, Adapte
                         <BackupInfo
                             socket={this.props.socket}
                             t={this.props.t}
+                            host={this.props.currentHost}
                         />
                     ) : null}
                 </DialogTitle>

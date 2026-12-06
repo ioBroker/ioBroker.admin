@@ -139,6 +139,23 @@ export async function readBackupStatus(socket: AdminConnection): Promise<BackupS
     return best || { instance: '', alive: false, lastTs: 0, storage: '', running: false };
 }
 
+/**
+ * If the host runs in a container. There the backups are often made from outside (volumes, snapshots),
+ * so a missing BackItUp is no reason for a hint. The answer of `getHostInfo` is cached by the connection.
+ *
+ * @param socket connection to the server
+ * @param host e.g. `system.host.myHost`
+ */
+export async function isDockerHost(socket: AdminConnection, host: string): Promise<boolean> {
+    try {
+        const info = await socket.getHostInfo(host);
+        return info?.Platform === 'docker' || !!info?.dockerInformation?.isDocker;
+    } catch {
+        // no right to ask the host or the host is offline: show the hint as before
+        return false;
+    }
+}
+
 /** Starts a backup of the type "iobroker" with BackItUp */
 export function startBackup(socket: AdminConnection, instance: string): Promise<void> {
     return socket.setState(backupStateIds(instance).oneClick, true);

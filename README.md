@@ -98,6 +98,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 -->
 ### **WORK IN PROGRESS**
 - (@GermanBluefox) Symbol in the menu while an AI client accesses ioBroker over MCP (#3783)
+- (@GermanBluefox) No backup hint in Docker if BackItUp is not installed
 
 ### 8.3.26 (2026-12-04)
 - (@GermanBluefox) Audit log: icons of the adapters and users
