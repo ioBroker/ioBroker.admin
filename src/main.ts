@@ -650,7 +650,8 @@ class Admin extends Adapter {
     private async checkLocalDocker(): Promise<DockerInfo> {
         const dockerManager = new DockerManager({
             logger: {
-                level: this.common?.loglevel || 'info',
+                // 'off' is not a level of the logger: the least verbose one
+                level: this.common?.loglevel === 'off' ? 'error' : this.common?.loglevel || 'info',
                 silly: this.log.silly.bind(this.log),
                 debug: this.log.debug.bind(this.log),
                 info: this.log.info.bind(this.log),
