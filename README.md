@@ -103,6 +103,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Booleans show the texts of `common.states` with the keys "0"/"1" in the objects tab and in the value editor (#3771, #3772)
 - (@GermanBluefox) Fixed German translation of "Create a copy" (#3788)
 - (@ofri-peretz) Log search: a compressed log file that disappears while it is read no longer crashes the adapter
+- (@GermanBluefox) Role `indicator.maintenance.unreach` in the object editor (#3792)
 
 ### 8.3.26 (2026-12-04)
 - (@GermanBluefox) Audit log: icons of the adapters and users

@@ -274,7 +274,9 @@ export const DEFAULT_ROLES: { role: string; type?: ioBroker.CommonType; w?: bool
     { role: 'indicator.maintenance', type: 'boolean', w: false },
     { role: 'indicator.maintenance.alarm', type: 'boolean', w: false },
     { role: 'indicator.maintenance.lowbat', type: 'boolean', w: false },
+    { role: 'indicator.maintenance.unreach', type: 'boolean', w: false },
     { role: 'indicator.maintenance.waste', type: 'boolean', w: false },
+    // deprecated: use indicator.maintenance.unreach (inverted). Kept for existing objects
     { role: 'indicator.reachable', type: 'boolean', w: false },
     { role: 'info.address', type: 'string', w: false },
     { role: 'info.display', type: 'string', w: false },
