@@ -219,7 +219,7 @@ export class InstanceProxy {
         let target: ProxyTarget | null = null;
         const obj = (await this.adapter.getForeignObjectAsync(`system.adapter.${instance}`)) as
             ioBroker.InstanceObject | null | undefined;
-        const adminTab = obj?.common?.adminTab as { proxy?: boolean } | undefined;
+        const adminTab = obj?.common?.adminTab;
         const port = parseInt(obj?.native?.port, 10);
 
         if (obj?.type === 'instance' && adminTab?.proxy === true && port > 0 && port < 65536) {
