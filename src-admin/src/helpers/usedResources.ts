@@ -249,6 +249,25 @@ export function collectUsedResources(states: Record<string, ioBroker.State | nul
 }
 
 /**
+ * A unique key of a registered resource, e.g. for React lists.
+ *
+ * Built from the whole payload, not from {@link describeUsedResource}: that leaves out an address like `0.0.0.0` or
+ * `::`, so two entries of one instance that differ only there would get the same key.
+ *
+ * @param resource the resource
+ */
+export function usedResourceKey(
+    resource: Pick<UsedResource, 'type' | 'data' | 'instance'> & { hostId?: string },
+): string {
+    const data = resource.data || {};
+    const payload = Object.keys(data)
+        .sort()
+        .map(key => `${key}=${JSON.stringify(data[key])}`)
+        .join(',');
+    return `${resource.hostId || ''}|${resource.instance}|${resource.type}|${payload}`;
+}
+
+/**
  * The resource itself in one short text, e.g. `1883 (127.0.0.1, IPv4)` or `/dev/ttyUSB0 (115200 Bd)`
  *
  * @param resource the entry

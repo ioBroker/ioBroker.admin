@@ -17,6 +17,7 @@ import { adminHref } from '@/helpers/utils';
 import {
     collectUsedResources,
     describeUsedResource,
+    usedResourceKey,
     getDeclareUsedResources,
     GUESSED_PORT_TEXT,
     isUsedResourceGuessed,
@@ -221,7 +222,7 @@ export function UsedResourcesTable(props: UsedResourcesTableProps): JSX.Element 
                         resource.instance in declares &&
                         isUsedResourceGuessed(resource.type, declares[resource.instance]);
                     return (
-                        <TableRow key={`${resource.instance}|${resource.type}|${description}`}>
+                        <TableRow key={usedResourceKey(resource)}>
                             <TableCell>
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, whiteSpace: 'nowrap' }}>
                                     {usedResourceIcon(resource.type)}

@@ -78,6 +78,7 @@ import {
 } from '@/components/UsedResources';
 import {
     describeUsedResource,
+    usedResourceKey,
     GUESSED_PORT_TEXT,
     isUsedResourceGuessed,
     type HostUsedResource,
@@ -1589,7 +1590,7 @@ export default abstract class InstanceGeneric<
                     }
                     return (
                         <InstanceInfo
-                            key={`${resource.type}|${description}`}
+                            key={usedResourceKey(resource)}
                             icon={
                                 resource.conflicts.length ? (
                                     <WarningIcon color="warning" />
