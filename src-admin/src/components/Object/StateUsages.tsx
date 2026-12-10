@@ -104,6 +104,8 @@ export default function StateUsages(props: StateUsagesProps): JSX.Element {
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(true);
     const [reload, setReload] = useState(0);
+    /** The resolved link of each usage (`<source>/<index>`): real links, so they open in a new window too */
+    const [hrefs, setHrefs] = useState<Record<string, string>>({});
 
     useEffect(() => {
         let cancelled = false;
@@ -139,28 +141,52 @@ export default function StateUsages(props: StateUsagesProps): JSX.Element {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [socket, id, withChildren, lang, reload]);
 
-    const open = useCallback(
-        async (source: string, usage: StateUsage): Promise<void> => {
-            const link = await getUsageLink(socket, source, usage);
-            if (!link) {
+    useEffect(() => {
+        let cancelled = false;
+        setHrefs({});
+        if (!collected) {
+            return;
+        }
+        void (async () => {
+            const result: Record<string, string> = {};
+            for (const source of Object.keys(collected.sources)) {
+                const usages = collected.sources[source].usages || [];
+                for (let index = 0; index < usages.length; index++) {
+                    // only links with placeholders (like in common.localLinks) need the instances and hosts
+                    const link = await getUsageLink(socket, source, usages[index]).catch(() => null);
+                    if (link) {
+                        result[`${source}/${index}`] = link;
+                    }
+                }
+            }
+            if (!cancelled) {
+                setHrefs(result);
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [collected, socket]);
+
+    /** A plain click on a link of admin stays in this window; with a modifier key the browser opens a new one */
+    const onLinkClick = useCallback(
+        (event: React.MouseEvent, link: string): void => {
+            if (!link.startsWith('#') || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
                 return;
             }
-            if (link.startsWith('#')) {
-                if (onNavigate) {
-                    onNavigate();
-                    // The closed dialog writes its own route (e.g. `select/<id>`) into the URL while React
-                    // renders the change: the link must come after that, or it is overwritten.
-                    setTimeout(() => {
-                        window.location.hash = link;
-                    }, 0);
-                } else {
+            event.preventDefault();
+            if (onNavigate) {
+                onNavigate();
+                // The closed dialog writes its own route (e.g. `select/<id>`) into the URL while React
+                // renders the change: the link must come after that, or it is overwritten.
+                setTimeout(() => {
                     window.location.hash = link;
-                }
+                }, 0);
             } else {
-                window.open(link, '_blank');
+                window.location.hash = link;
             }
         },
-        [socket, onNavigate],
+        [onNavigate],
     );
 
     if (loading) {
@@ -247,7 +273,7 @@ export default function StateUsages(props: StateUsagesProps): JSX.Element {
 
     const renderUsage = (source: string, usage: StateUsage, index: number): JSX.Element => {
         const where = usage.where.length ? usage.where.join(' › ') : usage.objectId || usage.id;
-        const canOpen = !!(usage.link || usage.objectId);
+        const href = hrefs[`${source}/${index}`];
         return (
             <div
                 key={index}
@@ -281,14 +307,18 @@ export default function StateUsages(props: StateUsagesProps): JSX.Element {
                         label={t('seen at runtime')}
                     />
                 ) : null}
-                {canOpen ? (
+                {href ? (
                     <Tooltip
                         title={t('Open')}
                         slotProps={{ popper: { sx: { pointerEvents: 'none' } } }}
                     >
                         <IconButton
                             size="small"
-                            onClick={() => void open(source, usage)}
+                            component="a"
+                            href={href}
+                            target={href.startsWith('#') ? undefined : '_blank'}
+                            rel={href.startsWith('#') ? undefined : 'noopener noreferrer'}
+                            onClick={(event: React.MouseEvent) => onLinkClick(event, href)}
                         >
                             <IconOpen fontSize="small" />
                         </IconButton>
