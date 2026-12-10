@@ -96,7 +96,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 8.3.27 (2026-12-10)
 - (@GermanBluefox) Symbol in the menu while an AI client accesses ioBroker over MCP (#3783)
 - (@GermanBluefox) No backup hint in Docker if BackItUp is not installed
 - (@GermanBluefox) Warn and require confirmation when installing a listed adapter from a different GitHub repository (fork) (#3774)
@@ -131,9 +131,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@oweitman) Object edit dialog: a dialog edits `common.states` of number, string and boolean states, checked against `min`, `max` and `step` (#3770)
 - (@GermanBluefox) Improved authentication
 - (@GermanBluefox) New tab "Audit log": installed, updated and deleted adapters and instances and their changed settings, from the js-controller with audit log (#3775)
-
-### 8.3.22 (2026-11-29)
-- (@GermanBluefox) Updated `@iobroker/legacy-testing` to 4.0.2: the GUI tests work again with js-controller 8 (8.3.20 and 8.3.21 were not published because of the tests)
 
 ## License
 
