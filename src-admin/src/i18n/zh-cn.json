@@ -1891,6 +1891,8 @@
     "Found on npm: %s, version %s": "在 npm 上找到：%s，版本 %s",
     "Cannot reach npm from the browser (%s). You can still try to install %s": "无法从浏览器访问 npm (%s)。仍可尝试安装 %s",
     "unlisted_adapter_warning": "此适配器不在当前启用的存储库中。ioBroker 未检查其版本、依赖项和兼容性。仅在信任开发者时安装，最好先在测试系统上安装。",
+    "foreign_fork_install_warning": "此适配器在官方存储库中列出，来源为 %s。请求的来源 %s 是另一个存储库（分支）。其代码可能已被修改或含有恶意内容。仅在信任作者时安装，或使用命令行。",
+    "I understand the risk and want to install from this source": "我了解风险并希望从此来源安装",
     "number": "数",
     "object": "设备",
     "object permissions": "设备权限",
