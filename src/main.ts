@@ -66,6 +66,7 @@ import {
     type SearchLogFilesOptions,
     type SearchLogFilesResult,
 } from './lib/logSearch';
+import { collectStateUsages, isAdministrator, type CollectedStateUsages } from './lib/stateUsages';
 
 const adapterName = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), { encoding: 'utf-8' }))
     .name.split('.')
@@ -524,6 +525,10 @@ class Admin extends Adapter {
                 void this.processLogSearch(obj);
                 return;
             }
+            if (obj.command === 'admin:getStateUsages') {
+                void this.processStateUsages(obj);
+                return;
+            }
             if (obj.command.startsWith('admin:')) {
                 return this.processNotificationsGui(obj);
             }
@@ -605,6 +610,45 @@ class Admin extends Adapter {
         }
 
         respond(response);
+    }
+
+    /**
+     * Handle `admin:getStateUsages` from the objects tab: where states and objects are used (scripts, views, scenes,
+     * aliases, enums, ...). See `collectStateUsages`.
+     *
+     * The message holds `ids` - without them all usages are collected - and `lang`, the language of the texts.
+     * The answer names scripts, views and so on, so only administrators get it; the user comes from the GUI
+     * session, as with the log search, and is passed on to the asked instances.
+     *
+     * @param obj the message object
+     */
+    private async processStateUsages(obj: ioBroker.Message): Promise<void> {
+        const respond = this.buildPushResponder<CollectedStateUsages | { error: string }>(obj);
+        const session = this.getUiSession(obj);
+        if (!session?.user) {
+            respond({ error: 'The usages can only be requested from a subscribed admin GUI session' });
+            return;
+        }
+        try {
+            if (!(await isAdministrator(this, session.user))) {
+                respond({ error: 'No permission: only administrators may see where states are used' });
+                return;
+            }
+            const message: Record<string, unknown> =
+                obj.message && typeof obj.message === 'object' ? (obj.message as Record<string, unknown>) : {};
+            const ids = Array.isArray(message.ids)
+                ? message.ids.filter((id): id is string => typeof id === 'string' && !!id)
+                : undefined;
+            const lang = (typeof message.lang === 'string' ? message.lang : systemLanguage) as ioBroker.Languages;
+            respond(
+                await collectStateUsages(this, { ids, lang, user: session.user }, text => {
+                    const translated = I18n.getTranslatedObject(text);
+                    return translated[lang] || translated.en || text;
+                }),
+            );
+        } catch (error) {
+            respond({ error: (error as Error).message });
+        }
     }
 
     /**

@@ -24,6 +24,7 @@ import {
     ObjectBrowser,
     type ObjectBrowserClass,
     type ObjectBrowserFilter,
+    type ObjectBrowserUsage,
     type TreeItemData,
     IconTrash,
 } from '@iobroker/gui-components';
@@ -39,6 +40,8 @@ import ObjectEditOfAccessControl from '../components/Object/ObjectEditOfAccessCo
 import ObjectViewFileDialog from '../components/Object/ObjectViewFileDialog';
 import ObjectAliasEditor from '../components/Object/ObjectAliasEditor';
 import ObjectMoveRenameDialog from '../components/Object/ObjectMoveRenameDialog';
+import StateUsages from '../components/Object/StateUsages';
+import { buildUsageMarkers, loadStateUsages } from '@/helpers/stateUsages';
 import { ObjectImportFromTextDialog } from '@/components/Object/ObjectImportFromText';
 import { hasPermission, OBJECT_DELETE, OBJECT_WRITE, STATE_WRITE } from '@/helpers/permissions';
 
@@ -83,7 +86,16 @@ interface ObjectsState {
     name: string;
     toast: string;
     deleteObjectShow: any;
+    /** Where the IDs are used: `null` - not known yet, `undefined` - not offered (only administrators may read it) */
+    usages: Record<string, ObjectBrowserUsage> | null | undefined;
+    usagesLoading: boolean;
 }
+
+/**
+ * The usages of the last time the tab was open: shown at once when it opens again, until the new ones are read.
+ * Reading them asks every instance and can take seconds, so the tab does not wait for them.
+ */
+let lastUsages: Record<string, ObjectBrowserUsage> | null = null;
 
 export default class Objects extends Component<ObjectsProps, ObjectsState> {
     private readonly dialogName: string;
@@ -92,6 +104,9 @@ export default class Objects extends Component<ObjectsProps, ObjectsState> {
     private readonly wordCache: Record<string, string>;
     /** The last navigation target from the URL, it is kept while a dialog of the App is open */
     private navigateTo: ObjectsNavigation | null = null;
+    /** Counts the readings of the usages: only the answer of the last one is taken */
+    private usagesRequest = 0;
+    private unmounted = false;
 
     constructor(props: ObjectsProps) {
         super(props);
@@ -119,10 +134,47 @@ export default class Objects extends Component<ObjectsProps, ObjectsState> {
             name: '',
             toast: '',
             deleteObjectShow: null,
+            usages: props.socket.isAdministrator() ? lastUsages : undefined,
+            usagesLoading: false,
             // suppressDeleteConfirm: false,
         };
         this.t = this.translate;
         this.wordCache = {};
+    }
+
+    componentWillUnmount(): void {
+        this.unmounted = true;
+    }
+
+    /**
+     * Read where the IDs are used, in the background: it is started only when the tree is there, and the
+     * patterns are matched in slices, so the table is neither delayed nor blocked by it
+     */
+    private loadUsages(): void {
+        if (this.state.usages === undefined) {
+            return;
+        }
+        const request = ++this.usagesRequest;
+        this.setState({ usagesLoading: true });
+        Promise.all([
+            loadStateUsages(this.props.socket, undefined, this.props.lang),
+            this.props.objectsWorker.getObjects(),
+        ])
+            .then(async ([collected, objects]) => {
+                const stateIds = objects ? Object.keys(objects).filter(id => objects[id]?.type === 'state') : [];
+                const usages = await buildUsageMarkers(collected, stateIds, this.props.t);
+                if (!this.unmounted && request === this.usagesRequest) {
+                    lastUsages = usages;
+                    this.setState({ usages, usagesLoading: false });
+                }
+            })
+            .catch((e: unknown) => {
+                // e.g. no administrator: the tab works as before, only without the markers
+                console.warn(`Cannot read where the objects are used: ${e instanceof Error ? e.message : String(e)}`);
+                if (!this.unmounted && request === this.usagesRequest) {
+                    this.setState({ usagesLoading: false });
+                }
+            });
     }
 
     /** The URL shows a dialog of the App (e.g., the system settings) and not a route of the object browser */
@@ -216,6 +268,17 @@ export default class Objects extends Component<ObjectsProps, ObjectsState> {
                             label="Secondary"
                         /> */}
                     </DialogContentText>
+                    {this.state.deleteObjectShow.exists || this.state.deleteObjectShow.hasChildren ? (
+                        <StateUsages
+                            socket={this.props.socket}
+                            id={this.state.deleteObjectShow.id}
+                            withChildren={this.state.deleteObjectShow.hasChildren}
+                            t={this.t}
+                            lang={this.props.lang}
+                            compact
+                            onNavigate={() => this.setState({ deleteObjectShow: null })}
+                        />
+                    ) : null}
                 </DialogContent>
                 <DialogActions>
                     {this.state.deleteObjectShow.hasChildren ? (
@@ -351,6 +414,11 @@ export default class Objects extends Component<ObjectsProps, ObjectsState> {
                         );
                     }
                 }}
+                onAllLoaded={() => this.loadUsages()}
+                usages={this.state.usages}
+                usagesLoading={this.state.usagesLoading}
+                onUsageClick={(id: string) => Router.doNavigate('tab-objects', 'edit', id, 'usages')}
+                onUsagesReload={() => this.loadUsages()}
                 objectEditBoolean={mayWriteObjects}
                 objectAddBoolean={mayWriteObjects}
                 objectStatesView

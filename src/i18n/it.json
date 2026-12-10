@@ -22,5 +22,7 @@
     "File %s not found. Do not use relative paths!": "File %s non trovato. Non usare percorsi relativi!",
     "File not found": "File non trovato",
     "File not found: %s": "File non trovato: %s",
-    "Invalid instance %s": "Istanza non valida %s"
+    "Invalid instance %s": "Istanza non valida %s",
+    "Alias": "Alias",
+    "Custom settings": "Impostazioni personalizzate"
 }

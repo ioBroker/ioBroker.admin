@@ -22,5 +22,7 @@
     "File %s not found. Do not use relative paths!": "Fichier %s introuvable. N'utilisez pas de chemins relatifs !",
     "File not found": "Fichier introuvable",
     "File not found: %s": "Fichier introuvable : %s",
-    "Invalid instance %s": "Instance non valide %s"
+    "Invalid instance %s": "Instance non valide %s",
+    "Alias": "Alias",
+    "Custom settings": "Paramètres personnalisés"
 }

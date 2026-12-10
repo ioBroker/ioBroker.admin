@@ -22,5 +22,7 @@
     "File %s not found. Do not use relative paths!": "未找到文件 %s。请勿使用相对路径！",
     "File not found": "未找到文件",
     "File not found: %s": "未找到文件：%s",
-    "Invalid instance %s": "无效的实例 %s"
+    "Invalid instance %s": "无效的实例 %s",
+    "Alias": "别名",
+    "Custom settings": "自定义设置"
 }

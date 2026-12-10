@@ -22,5 +22,7 @@
     "File %s not found. Do not use relative paths!": "Nie znaleziono pliku %s. Nie używaj ścieżek względnych!",
     "File not found": "Nie znaleziono pliku",
     "File not found: %s": "Nie znaleziono pliku: %s",
-    "Invalid instance %s": "Nieprawidłowa instancja %s"
+    "Invalid instance %s": "Nieprawidłowa instancja %s",
+    "Alias": "Alias",
+    "Custom settings": "Własne ustawienia"
 }

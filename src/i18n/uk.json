@@ -22,5 +22,7 @@
     "File %s not found. Do not use relative paths!": "Файл %s не знайдено. Не використовуйте відносні шляхи!",
     "File not found": "Файл не знайдено",
     "File not found: %s": "Файл не знайдено: %s",
-    "Invalid instance %s": "Недійсний екземпляр %s"
+    "Invalid instance %s": "Недійсний екземпляр %s",
+    "Alias": "Псевдонім",
+    "Custom settings": "Спеціальні налаштування"
 }

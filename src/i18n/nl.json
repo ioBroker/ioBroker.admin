@@ -22,5 +22,7 @@
     "File %s not found. Do not use relative paths!": "Bestand %s niet gevonden. Gebruik geen relatieve paden!",
     "File not found": "Bestand niet gevonden",
     "File not found: %s": "Bestand niet gevonden: %s",
-    "Invalid instance %s": "Ongeldige instantie %s"
+    "Invalid instance %s": "Ongeldige instantie %s",
+    "Alias": "Alias",
+    "Custom settings": "Aangepaste instellingen"
 }

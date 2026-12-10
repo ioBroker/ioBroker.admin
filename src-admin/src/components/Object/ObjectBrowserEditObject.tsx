@@ -71,6 +71,7 @@ import ObjectBrowserCommonStatesDialog, {
 import { onCtrlEnter } from '@/helpers/ctrlEnter';
 import { objectLockedText, OBJECT_WRITE } from '@/helpers/permissions';
 import { ReadOnlyChip } from '@/components/NoPermission';
+import StateUsages from './StateUsages';
 
 const styles: Record<string, any> = {
     divWithoutTitle: {
@@ -725,6 +726,7 @@ class ObjectBrowserEditObject extends Component<ObjectBrowserEditObjectProps, Ob
             this.state.tab !== 'common' &&
             this.state.tab !== 'alias' &&
             this.state.tab !== 'state' &&
+            this.state.tab !== 'usages' &&
             !customEditTabs.find(tab => tab.key === this.state.tab)
         ) {
             this.setState({ tab: 'object' });
@@ -1435,6 +1437,11 @@ class ObjectBrowserEditObject extends Component<ObjectBrowserEditObjectProps, Ob
                     />
                 )}
                 {this.state.customEditTabs?.map(tab => this.renderCustomTab(tab, parsedObj))}
+                <Tab
+                    value="usages"
+                    disabled={this.state.customError}
+                    label={this.props.t('Usage')}
+                />
             </Tabs>
         );
     }
@@ -2574,11 +2581,15 @@ class ObjectBrowserEditObject extends Component<ObjectBrowserEditObjectProps, Ob
                                 ? '6px'
                                 : this.state.tab === 'object' ||
                                     this.state.tab === 'common' ||
-                                    this.state.tab === 'alias'
+                                    this.state.tab === 'alias' ||
+                                    this.state.tab === 'usages'
                                   ? '0 24px'
                                   : '0 6px',
                         overflow:
-                            this.state.tab === 'object' || this.state.tab === 'common' || this.state.tab === 'alias'
+                            this.state.tab === 'object' ||
+                            this.state.tab === 'common' ||
+                            this.state.tab === 'alias' ||
+                            this.state.tab === 'usages'
                                 ? undefined
                                 : 'hidden',
                     }}
@@ -2591,6 +2602,15 @@ class ObjectBrowserEditObject extends Component<ObjectBrowserEditObjectProps, Ob
                         : null}
                     {this.state.tab === 'common' ? this.renderCommonEdit() : null}
                     {this.state.tab === 'state' ? this.renderStatePanel() : null}
+                    {this.state.tab === 'usages' ? (
+                        <StateUsages
+                            socket={this.props.socket as AdminConnection}
+                            id={this.props.obj._id}
+                            t={this.props.t}
+                            lang={I18n.getLanguage()}
+                            onNavigate={() => this.props.onClose()}
+                        />
+                    ) : null}
                     {this.renderCustomPanel()}
                     {this.renderSelectDialog()}
                 </DialogContent>
