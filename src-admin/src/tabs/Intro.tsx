@@ -202,12 +202,19 @@ const styles: Record<string, any> = {
     tooltip: {
         pointerEvents: 'none',
     },
-    /** The quick filter sits above the cards, in line with their left edge */
+    /** The quick filter sits above the cards, in line with their left edge, and does not scroll with them */
     filterBar: {
         display: 'flex',
         alignItems: 'center',
+        flexShrink: 0,
         px: '8px',
         pt: '8px',
+    },
+    /** Only the cards scroll, so the filter stays visible */
+    scrollArea: {
+        flex: '1 1 auto',
+        minHeight: 0,
+        overflowY: 'auto',
     },
     filterField: {
         width: 250,
@@ -220,7 +227,6 @@ const styles: Record<string, any> = {
     }),
     cards: {
         alignContent: 'flex-start',
-        // no own scrollbar - the panel around the tab already scrolls
         width: '100%',
         // the cards must not touch the frame around them. The panel adds another 8px left and right.
         pt: '12px',
@@ -1956,10 +1962,7 @@ class Intro extends React.Component<IntroProps, IntroState> {
         const nothingFound = !!this.state.filter.trim() && !instanceCards.some(Boolean) && !linkCards.some(Boolean);
 
         return (
-            <TabContainer
-                elevation={0}
-                overflow="visible"
-            >
+            <TabContainer elevation={0}>
                 {this.renderCopiedToast()}
                 {this.state.nodeUpdateDialog ? (
                     <NodeUpdateDialog
@@ -1969,17 +1972,19 @@ class Intro extends React.Component<IntroProps, IntroState> {
                     />
                 ) : null}
                 {this.renderFilter()}
-                {nothingFound ? <Box sx={styles.noMatch}>{this.t('No entries found')}</Box> : null}
-                {/* The cards are Grid items with a `size` prop, which MUI only resolves inside a
-                    Grid container - without it they fall back to content width. */}
-                <Grid
-                    container
-                    spacing={2}
-                    sx={styles.cards}
-                >
-                    {instanceCards}
-                    {linkCards}
-                </Grid>
+                <Box sx={styles.scrollArea}>
+                    {nothingFound ? <Box sx={styles.noMatch}>{this.t('No entries found')}</Box> : null}
+                    {/* The cards are Grid items with a `size` prop, which MUI only resolves inside a
+                        Grid container - without it they fall back to content width. */}
+                    <Grid
+                        container
+                        spacing={2}
+                        sx={styles.cards}
+                    >
+                        {instanceCards}
+                        {linkCards}
+                    </Grid>
+                </Box>
                 {this.getButtons()}
                 {this.editLinkCard()}
             </TabContainer>
