@@ -4,8 +4,15 @@
  */
 import React, { useCallback, useEffect, useState, type JSX } from 'react';
 
-import { Alert, Box, Chip, IconButton, LinearProgress, Tooltip, Typography } from '@mui/material';
-import { OpenInNew as IconOpen, Refresh as IconRefresh } from '@mui/icons-material';
+import { Alert, Box, IconButton, LinearProgress, Tooltip, Typography } from '@mui/material';
+import {
+    BoltOutlined as IconTrigger,
+    EditOutlined as IconWrite,
+    InfoOutlined as IconInfo,
+    OpenInNew as IconOpen,
+    Refresh as IconRefresh,
+    VisibilityOutlined as IconRead,
+} from '@mui/icons-material';
 
 import type { AdminConnection, Translate } from '@iobroker/gui-components';
 
@@ -22,43 +29,42 @@ import {
 } from '@/helpers/stateUsages';
 import { adminHref } from '@/helpers/utils';
 
-const ACCESS_TEXT: Record<StateUsageAccess, string> = {
-    read: 'reads',
-    write: 'writes',
-    trigger: 'triggers on change',
+const ACCESS: Record<StateUsageAccess, { text: string; Icon: typeof IconRead }> = {
+    read: { text: 'reads', Icon: IconRead },
+    write: { text: 'writes', Icon: IconWrite },
+    trigger: { text: 'triggers on change', Icon: IconTrigger },
 };
+const ACCESS_ORDER: StateUsageAccess[] = ['read', 'write', 'trigger'];
+
+/** Tooltips must not catch the mouse, or they cover the next row */
+const TOOLTIP_PROPS = { popper: { sx: { pointerEvents: 'none' } } } as const;
 
 const styles: Record<string, React.CSSProperties> = {
-    source: {
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-        marginTop: 12,
-        marginBottom: 4,
-        fontWeight: 'bold',
-    },
     icon: {
         width: 20,
         height: 20,
-    },
-    usage: {
-        display: 'flex',
-        alignItems: 'center',
-        gap: 6,
-        flexWrap: 'wrap',
-        padding: '2px 0 2px 28px',
-    },
-    inactive: {
-        opacity: 0.6,
+        flexShrink: 0,
     },
     id: {
         fontFamily: 'monospace',
         fontSize: 'smaller',
+        opacity: 0.7,
+        wordBreak: 'break-all',
+    },
+    separator: {
+        opacity: 0.45,
+        margin: '0 4px',
+    },
+    accessIcon: {
+        fontSize: 18,
+        verticalAlign: 'middle',
         opacity: 0.8,
     },
-    hint: {
-        marginTop: 12,
-        opacity: 0.7,
+    linkIcon: {
+        fontSize: 14,
+        marginLeft: 4,
+        verticalAlign: 'middle',
+        opacity: 0.6,
     },
 };
 
@@ -213,7 +219,7 @@ export default function StateUsages(props: StateUsagesProps): JSX.Element {
     const checked = asked.filter(instance => !notChecked.includes(instance));
     // in the delete dialog the reasons are not shown: only which instances were not checked
     const notCheckedHint = notChecked.length ? (
-        <div style={styles.hint}>{t('Not checked: %s', notChecked.join(', '))}</div>
+        <Box sx={{ mt: 1, fontSize: '0.75rem', opacity: 0.8 }}>{t('Not checked: %s', notChecked.join(', '))}</Box>
     ) : null;
 
     const renderSourceName = (source: string): JSX.Element => {
@@ -240,117 +246,207 @@ export default function StateUsages(props: StateUsagesProps): JSX.Element {
         );
     };
 
+    /** Why an instance was not checked, or `null` if it was */
     const renderStatus = (data: StateUsagesSource): JSX.Element | null => {
-        if (data.notRunning) {
-            return (
-                <Chip
-                    size="small"
-                    color="warning"
-                    label={t('not running, not checked')}
-                />
-            );
-        }
-        if (data.timeout) {
-            return (
-                <Chip
-                    size="small"
-                    color="warning"
-                    label={t('No answer within %s s', 10)}
-                />
-            );
-        }
-        if (data.error) {
-            return (
-                <Chip
-                    size="small"
-                    color="error"
-                    label={data.error}
-                />
-            );
-        }
-        return null;
-    };
-
-    const renderUsage = (source: string, usage: StateUsage, index: number): JSX.Element => {
-        const where = usage.where.length ? usage.where.join(' › ') : usage.objectId || usage.id;
-        const href = hrefs[`${source}/${index}`];
-        return (
-            <div
-                key={index}
-                style={{ ...styles.usage, ...(usage.active === false ? styles.inactive : undefined) }}
-            >
-                <span>{where}</span>
-                {usage.id !== id ? (
-                    <span style={styles.id}>
-                        {usage.pattern ? `${t('pattern')}: ` : ''}
-                        {usage.id}
-                    </span>
-                ) : null}
-                {usage.access?.map(access => (
-                    <Chip
-                        key={access}
-                        size="small"
-                        variant="outlined"
-                        label={t(ACCESS_TEXT[access])}
-                    />
-                ))}
-                {usage.active === false ? (
-                    <Chip
-                        size="small"
-                        label={t('inactive')}
-                    />
-                ) : null}
-                {usage.runtime ? (
-                    <Chip
-                        size="small"
-                        variant="outlined"
-                        label={t('seen at runtime')}
-                    />
-                ) : null}
-                {href ? (
-                    <Tooltip
-                        title={t('Open')}
-                        slotProps={{ popper: { sx: { pointerEvents: 'none' } } }}
-                    >
-                        <IconButton
-                            size="small"
-                            component="a"
-                            href={href}
-                            target={href.startsWith('#') ? undefined : '_blank'}
-                            rel={href.startsWith('#') ? undefined : 'noopener noreferrer'}
-                            onClick={(event: React.MouseEvent) => onLinkClick(event, href)}
-                        >
-                            <IconOpen fontSize="small" />
-                        </IconButton>
-                    </Tooltip>
-                ) : null}
-            </div>
-        );
-    };
-
-    const list = sources.map(source => {
-        const data = collected.sources[source];
-        const status = renderStatus(data);
-        if (!data.usages.length && (!status || compact)) {
+        const text = data.notRunning
+            ? t('not running, not checked')
+            : data.timeout
+              ? t('No answer within %s s', 10)
+              : data.error;
+        if (!text) {
             return null;
         }
         return (
-            <div key={source}>
-                <div style={styles.source}>
-                    {renderSourceName(source)}
-                    {status}
-                </div>
-                {data.usages.map((usage, index) => renderUsage(source, usage, index))}
-            </div>
+            <Typography
+                component="span"
+                variant="caption"
+                sx={{ color: data.error ? 'error.main' : 'warning.main', fontWeight: 'normal' }}
+            >
+                {text}
+            </Typography>
         );
-    });
+    };
+
+    /** The place, from coarse to fine; a link if the reporting adapter knows where it is */
+    const renderPlace = (source: string, usage: StateUsage, index: number): JSX.Element => {
+        const parts = usage.where.length ? usage.where : [usage.objectId || usage.id];
+        const text = parts.map((part, i) => (
+            <React.Fragment key={i}>
+                {i ? <span style={styles.separator}>›</span> : null}
+                {part}
+            </React.Fragment>
+        ));
+        const href = hrefs[`${source}/${index}`];
+        if (!href) {
+            return <span>{text}</span>;
+        }
+        const external = !href.startsWith('#');
+        return (
+            <Box
+                component="a"
+                href={href}
+                target={external ? '_blank' : undefined}
+                rel={external ? 'noopener noreferrer' : undefined}
+                onClick={(event: React.MouseEvent) => onLinkClick(event, href)}
+                title={t('Open')}
+                sx={{
+                    color: 'inherit',
+                    textDecoration: 'none',
+                    '&:hover': { color: 'primary.main', textDecoration: 'underline' },
+                }}
+            >
+                {text}
+                {external ? <IconOpen style={styles.linkIcon} /> : null}
+            </Box>
+        );
+    };
+
+    const usedAccess = new Set<StateUsageAccess>();
+
+    const renderUsage = (source: string, usage: StateUsage, index: number): JSX.Element => {
+        const notes: string[] = [];
+        if (usage.active === false) {
+            notes.push(t('inactive'));
+        }
+        if (usage.runtime) {
+            notes.push(t('seen at runtime'));
+        }
+        usage.access?.forEach(access => usedAccess.add(access));
+        return (
+            <Box
+                component="tr"
+                key={`${source}/${index}`}
+                sx={{
+                    opacity: usage.active === false ? 0.55 : 1,
+                    '&:hover': { bgcolor: 'action.hover' },
+                }}
+            >
+                <Box
+                    component="td"
+                    sx={{ py: 0.5, pl: compact ? 3.5 : 5, pr: 1 }}
+                >
+                    {renderPlace(source, usage, index)}
+                    {usage.id !== id ? (
+                        <div style={styles.id}>
+                            {usage.pattern ? `${t('pattern')}: ` : ''}
+                            {usage.id}
+                        </div>
+                    ) : null}
+                </Box>
+                <Box
+                    component="td"
+                    sx={{ py: 0.5, px: 1, whiteSpace: 'nowrap', width: '1%', textAlign: 'right' }}
+                >
+                    {ACCESS_ORDER.filter(access => usage.access?.includes(access)).map(access => {
+                        const { text, Icon } = ACCESS[access];
+                        return (
+                            <Tooltip
+                                key={access}
+                                title={t(text)}
+                                slotProps={TOOLTIP_PROPS}
+                            >
+                                <Icon style={styles.accessIcon} />
+                            </Tooltip>
+                        );
+                    })}
+                </Box>
+                <Box
+                    component="td"
+                    sx={{
+                        py: 0.5,
+                        pl: 1,
+                        pr: compact ? 0 : 1.5,
+                        whiteSpace: 'nowrap',
+                        width: '1%',
+                        color: 'text.secondary',
+                        fontSize: '0.75rem',
+                    }}
+                >
+                    {notes.join(', ')}
+                </Box>
+            </Box>
+        );
+    };
+
+    const rows: JSX.Element[] = [];
+    for (const source of sources) {
+        const data = collected.sources[source];
+        const status = renderStatus(data);
+        if (!data.usages.length && (!status || compact)) {
+            continue;
+        }
+        rows.push(
+            <Box
+                component="tr"
+                key={source}
+                sx={{ bgcolor: compact ? undefined : 'action.selected' }}
+            >
+                <Box
+                    component="td"
+                    colSpan={3}
+                    sx={{ py: 0.75, px: compact ? 0 : 1.5, pt: compact ? 1 : undefined }}
+                >
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 'bold' }}>
+                        {renderSourceName(source)}
+                        {status}
+                        <Box sx={{ flexGrow: 1 }} />
+                        {data.usages.length ? (
+                            <Typography
+                                component="span"
+                                variant="caption"
+                                sx={{ color: 'text.secondary', fontWeight: 'normal' }}
+                            >
+                                {data.usages.length}
+                            </Typography>
+                        ) : null}
+                    </Box>
+                </Box>
+            </Box>,
+        );
+        data.usages.forEach((usage, index) => rows.push(renderUsage(source, usage, index)));
+    }
+
+    const list = rows.length ? (
+        <Box
+            sx={{
+                mt: compact ? 0.5 : 1,
+                border: compact ? undefined : 1,
+                borderColor: 'divider',
+                borderRadius: 1,
+                overflow: 'hidden',
+            }}
+        >
+            <Box
+                component="table"
+                sx={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}
+            >
+                <tbody>{rows}</tbody>
+            </Box>
+        </Box>
+    ) : null;
+
+    // what the symbols mean, only for those that are shown
+    const legend = usedAccess.size ? (
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 2 }}>
+            {ACCESS_ORDER.filter(access => usedAccess.has(access)).map(access => {
+                const { text, Icon } = ACCESS[access];
+                return (
+                    <span key={access}>
+                        <Icon style={{ ...styles.accessIcon, fontSize: 14, marginRight: 4 }} />
+                        {t(text)}
+                    </span>
+                );
+            })}
+        </Box>
+    ) : null;
 
     if (compact) {
         if (!count) {
             return (
                 <Typography
                     variant="body2"
-                    style={styles.hint}
+                    component="div"
+                    sx={{ mt: 1.5, opacity: 0.7 }}
                 >
                     {t('Not used anywhere')}
                     {notCheckedHint}
@@ -360,7 +456,7 @@ export default function StateUsages(props: StateUsagesProps): JSX.Element {
         return (
             <Alert
                 severity="warning"
-                sx={{ mt: 1, maxHeight: 300, overflowY: 'auto' }}
+                sx={{ mt: 1, maxHeight: 300, overflowY: 'auto', '& .MuiAlert-message': { flexGrow: 1 } }}
             >
                 {count > 1 ? t('Used at %s places', count) : t('Used at one place')}
                 {list}
@@ -373,7 +469,7 @@ export default function StateUsages(props: StateUsagesProps): JSX.Element {
         <Box sx={{ p: 1 }}>
             <div style={{ display: 'flex', alignItems: 'center' }}>
                 <Typography
-                    variant="body1"
+                    variant="subtitle1"
                     style={{ flexGrow: 1 }}
                 >
                     {count > 1
@@ -384,26 +480,41 @@ export default function StateUsages(props: StateUsagesProps): JSX.Element {
                 </Typography>
                 <Tooltip
                     title={t('Refresh')}
-                    slotProps={{ popper: { sx: { pointerEvents: 'none' } } }}
+                    slotProps={TOOLTIP_PROPS}
                 >
-                    <IconButton onClick={() => setReload(reload + 1)}>
-                        <IconRefresh />
+                    <IconButton
+                        size="small"
+                        onClick={() => setReload(reload + 1)}
+                    >
+                        <IconRefresh fontSize="small" />
                     </IconButton>
                 </Tooltip>
             </div>
             {list}
             <Typography
-                variant="body2"
+                variant="caption"
                 component="div"
-                style={styles.hint}
+                sx={{ mt: 1.5, color: 'text.secondary', display: 'flex', flexDirection: 'column', gap: 0.5 }}
             >
-                <div>{t('Checked: %s', [t('aliases, categories and custom settings'), ...checked].join(', '))}</div>
-                {notChecked.length ? <div>{t('Not checked: %s', notChecked.join(', '))}</div> : null}
-                <div>
-                    {asked.length
-                        ? t('Only adapters that report their usages are checked.')
-                        : t('No adapter reports its usages yet.')}
-                </div>
+                {legend}
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5 }}>
+                    <Tooltip
+                        title={
+                            asked.length
+                                ? t('Only adapters that report their usages are checked.')
+                                : t('No adapter reports its usages yet.')
+                        }
+                        slotProps={TOOLTIP_PROPS}
+                    >
+                        <IconInfo sx={{ fontSize: 16 }} />
+                    </Tooltip>
+                    <span>
+                        {t('Checked: %s', [t('aliases, categories and custom settings'), ...checked].join(', '))}
+                    </span>
+                </Box>
+                {notChecked.length ? (
+                    <Box sx={{ color: 'warning.main' }}>{t('Not checked: %s', notChecked.join(', '))}</Box>
+                ) : null}
             </Typography>
         </Box>
     );
