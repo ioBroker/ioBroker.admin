@@ -98,6 +98,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 -->
 ### **WORK IN PROGRESS**
 - (@GermanBluefox) Shows where states and objects are used (tab "Usage", markers and filter in the objects tab, warning before deleting)
+- (@GermanBluefox) Sentry no longer sends a session on every page load (session tracking off, only errors are reported)
 
 ### 8.3.27 (2026-12-10)
 - (@GermanBluefox) Symbol in the menu while an AI client accesses ioBroker over MCP (#3783)
