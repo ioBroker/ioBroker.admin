@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "admin",
-    "version": "8.3.27",
+    "version": "8.3.28",
     "titleLang": {
       "en": "Admin",
       "de": "Admin",
@@ -18,6 +18,19 @@
     "connectionType": "local",
     "dataSource": "push",
     "news": {
+      "8.3.28": {
+        "en": "Shows where states and objects are used (tab \"Usage\", markers and filter in the objects tab, warning before deleting)\nSentry no longer sends a session on every page load (session tracking off, only errors are reported)\nThe filter of the quick access tab stays at the top while the cards scroll",
+        "de": "Zeigt, wo Staaten und Objekte verwendet werden (Tab „Nutzung“, Marker und Filter, Warnung vor dem Löschen)\nSentry sendet nicht mehr bei jedem Seitenaufruf eine Sitzung (nur Fehler werden gemeldet)\nDer Schnellzugriffsfilter bleibt beim Scrollen der Karten oben",
+        "ru": "Показывает, где используются состояния и объекты (вкладка «Использование», маркеры и фильтр на вкладке объектов, предупреждение перед удалением)\nSentry больше не отправляет сеанс при каждой загрузке страницы (отслеживание сеанса отключено, сообщается только об ошибках)\nФильтр вкладки быстрого доступа остается вверху, пока карточки прокручиваются",
+        "pt": "Mostra onde estados e objetos são usados (aba “Uso”, marcadores e filtro, aviso antes de excluir)\nO Sentry não envia mais uma sessão a cada carregamento de página (só são relatados erros)\nO filtro de acesso rápido fica no topo enquanto as cartas rolam",
+        "nl": "Geeft aan waar staten en objecten worden gebruikt (tabblad „Gebruik”, markeringen en filters op het tabblad Objecten, waarschuwing voordat u ze verwijdert)\nSentry verstuurt niet langer een sessie bij elke pagina die wordt geladen (sessietracking is uitgeschakeld, er worden alleen fouten gerapporteerd)\nHet filter van het tabblad Snelle toegang blijft bovenaan staan terwijl de kaarten scrollen",
+        "fr": "Indique où les états et les objets sont utilisés (onglet « Utilisation », marqueurs et filtres, avertissement avant suppression)\nSentry n'envoie plus de session à chaque chargement de page (suivi des sessions, seules les erreurs sont signalées)\nLe filtre de l'onglet Accès rapide reste en haut lorsque les cartes défilent",
+        "it": "Mostra dove vengono usati stati e oggetti (scheda «Uso», marcatori e filtri, avviso prima dell'eliminazione)\nSentry non invia più una sessione a ogni caricamento di pagina (segnala solo errori)\nIl filtro della scheda Quick Access rimane in alto mentre le carte scorrono",
+        "es": "Muestra dónde se utilizan los estados y los objetos (pestaña «Uso», marcadores y filtro en la pestaña objetos, aviso antes de borrar)\nSentry ya no envía una sesión cada vez que se carga la página (se rastrea, solo se informa de los errores)\nEl filtro de la pestaña de acceso rápido permanece en la parte superior",
+        "pl": "Pokazuje, gdzie używane są stany i obiekty (karta „Użycie”, znaczniki i filtr na karcie Obiekty, ostrzeżenie przed usunięciem)\nSentry nie wysyła już sesji przy każdym ładowaniu strony (śledzenie sesji wyłączone, zgłaszane są tylko błędy)\nFiltr karty szybkiego dostępu pozostaje u góry podczas przewijania kart",
+        "uk": "Показує, де використовуються стани та об'єкти (вкладка «Використання», маркери та фільтр у вкладці об'єктів, попередження перед видаленням)\nSentry більше не надсилає сеанс при кожному завантаженні сторінки (відстеження сеансу вимкнено, повідомляються лише про помилки)\nФільтр вкладки швидкого доступу залишається вгорі, поки картки прокручуються",
+        "zh-cn": "显示状态和对象的使用位置（“用法” 选项卡，对象选项卡中的标记和过滤器，删除前警告）\nSentry 不再在每次加载页面时发送会话（会话跟踪关闭，只报告错误）\n当卡片滚动时，快速访问选项卡的过滤器保持在顶部"
+      },
       "8.3.27": {
         "en": "Symbol in the menu while an AI client accesses ioBroker over MCP (#3783)\nNo backup hint in Docker if BackItUp is not installed\nWarn and require confirmation when installing a listed adapter from a different GitHub repository (fork) (#3774)\nBooleans show the texts of `common.states` with the keys \"0\"/\"1\" in the objects tab and in the value editor (#3771, #3772)\nFixed German translation of \"Create a copy\" (#3788)\nLog search: a compressed log file that disappears while it is read no longer crashes the adapter\nRole `indicator.maintenance.unreach` in the object editor (#3792)",
         "de": "Symbol im Menü, wenn ein KI-Client ioBroker über MCP nutzt (#3783)\nKein Backup-Tipp in Docker ohne BackItUp\nWarnung und Bestätigung bei Installation eines Adapters aus einem anderen GitHub-Repository (Fork) einholen (#3774)\nBoolesche Werte zeigen die Texte von „common.states“ mit den Tasten „0\"/\"1\" im Objekt- und Werteditor (#3771, #3772)\nDeutsche Übersetzung von „Kopie erstellen“ (#3788)\nLogsuche: Eine komprimierte Logdatei, die beim Lesen verschwindet, stürzt den Adapter nicht mehr ab\nRolle `indicator.maintenance.unreach` im Objekteditor (#3792)",

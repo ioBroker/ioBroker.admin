@@ -1,4 +1,13 @@
 # Older changes
+## 8.3.23 (2026-12-01)
+- (@muetze303) The width of the title column in the instance list can be changed and is remembered (#3773)
+- (@GermanBluefox) "Install a specific version" marks the version installed before as "(previous)", with js-controller 8 (#3751)
+- (@GermanBluefox) The data points of the overview chart can be chosen from `system.*` also without expert mode (#3768)
+- (@GermanBluefox) The "System status" tile shows "Attention" with open system notifications of the host, e.g. an OS without security updates; a click shows them (#3535)
+- (@oweitman) Object edit dialog: a dialog edits `common.states` of number, string and boolean states, checked against `min`, `max` and `step` (#3770)
+- (@GermanBluefox) Improved authentication
+- (@GermanBluefox) New tab "Audit log": installed, updated and deleted adapters and instances and their changed settings, from the js-controller with audit log (#3775)
+
 ## 8.3.22 (2026-11-29)
 - (@GermanBluefox) Updated `@iobroker/legacy-testing` to 4.0.2: the GUI tests work again with js-controller 8 (8.3.20 and 8.3.21 were not published because of the tests)
 

@@ -96,7 +96,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 8.3.28 (2026-12-11)
 - (@GermanBluefox) Shows where states and objects are used (tab "Usage", markers and filter in the objects tab, warning before deleting)
 - (@GermanBluefox) Sentry no longer sends a session on every page load (session tracking off, only errors are reported)
 - (@GermanBluefox) The filter of the quick access tab stays at the top while the cards scroll
@@ -127,15 +127,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Audit log: changes made over MCP are shown as "MCP via <instance>"
 - (@GermanBluefox) Audit log: restarts of instances are shown, with a filter of their own (with a js-controller that logs them)
 - (@GermanBluefox) The AI chat marks what it changes with `from` = `system.adapter.admin.0.mcp` (`@iobroker/mcp-server` 1.10.3)
-
-### 8.3.23 (2026-12-01)
-- (@muetze303) The width of the title column in the instance list can be changed and is remembered (#3773)
-- (@GermanBluefox) "Install a specific version" marks the version installed before as "(previous)", with js-controller 8 (#3751)
-- (@GermanBluefox) The data points of the overview chart can be chosen from `system.*` also without expert mode (#3768)
-- (@GermanBluefox) The "System status" tile shows "Attention" with open system notifications of the host, e.g. an OS without security updates; a click shows them (#3535)
-- (@oweitman) Object edit dialog: a dialog edits `common.states` of number, string and boolean states, checked against `min`, `max` and `step` (#3770)
-- (@GermanBluefox) Improved authentication
-- (@GermanBluefox) New tab "Audit log": installed, updated and deleted adapters and instances and their changed settings, from the js-controller with audit log (#3775)
 
 ## License
 

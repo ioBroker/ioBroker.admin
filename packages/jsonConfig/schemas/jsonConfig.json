@@ -1967,8 +1967,7 @@
       },
       "additionalProperties": false,
       "required": [
-        "type",
-        "adapter"
+        "type"
       ]
     },
     "objectIdProps": {
