@@ -70,6 +70,7 @@ import InstanceCategory from '../components/Instances/InstanceCategory';
 import {
     collectUsedResources,
     getDeclareUsedResources,
+    hostOfUsedResourcesId,
     readUsedResourceStates,
     USED_RESOURCES_PATTERN,
     type HostUsedResource,
@@ -217,6 +218,8 @@ interface InstancesState {
     reverseProxy?: ReverseProxyItem[] | null;
     /** The resources each instance registered on its host, by instance (`mqtt.0`) */
     usedResources: Record<string, HostUsedResource[]>;
+    /** The hosts that keep the registry (js-controller 8), e.g. `system.host.MSI` */
+    usedResourcesHosts: string[];
 }
 
 // every tab should get their data itself from server
@@ -317,6 +320,7 @@ class Instances extends Component<InstancesProps, InstancesState> {
             sortColumn: (this.localStorage.getItem('Instances.sortColumn') as SortColumn) || null,
             sortDirection: (this.localStorage.getItem('Instances.sortDirection') as SortDirection) || 'asc',
             usedResources: {},
+            usedResourcesHosts: [],
         };
 
         // this.columns = {
@@ -444,8 +448,17 @@ class Instances extends Component<InstancesProps, InstancesState> {
             usedResources[resource.instance] ||= [];
             usedResources[resource.instance].push(resource);
         }
+        // a host keeps the registry as soon as one of its states exists, even an empty list
+        const usedResourcesHosts = [
+            ...new Set(
+                Object.keys(this.usedResourcesStates)
+                    .filter(id => this.usedResourcesStates[id])
+                    .map(id => hostOfUsedResourcesId(id))
+                    .filter((hostId): hostId is string => !!hostId),
+            ),
+        ];
         this._cacheList = null;
-        this.setState({ usedResources });
+        this.setState({ usedResources, usedResourcesHosts });
     }
 
     getStates(update?: boolean): Promise<Record<string, ioBroker.State>> {
@@ -1055,8 +1068,14 @@ class Instances extends Component<InstancesProps, InstancesState> {
             const usedResources = this.state.usedResources[instance.id] || [];
             const declareUsedResources = getDeclareUsedResources(instance.obj);
             const registeredPort = usedResources.find(r => r.type === 'tcpPort' || r.type === 'udpPort')?.data.port;
-            // an adapter that declares to occupy nothing has a native.port that it does not listen on
-            const rawPort = registeredPort ?? (declareUsedResources === false ? undefined : instance.obj.native?.port);
+            // An adapter that declares to occupy nothing has a native.port that it does not listen on. One that
+            // reports its resources itself listens on nothing it did not register, as long as its host keeps the
+            // registry: e.g. sonoff with an external broker keeps the port of its own broker in native.port.
+            const configuredPortCounts =
+                declareUsedResources === undefined ||
+                (declareUsedResources === true &&
+                    !this.state.usedResourcesHosts.includes(`system.host.${instance.host}`));
+            const rawPort = registeredPort ?? (configuredPortCounts ? instance.obj.native?.port : undefined);
             const port: number | null =
                 rawPort === undefined || rawPort === null || rawPort === ''
                     ? null
