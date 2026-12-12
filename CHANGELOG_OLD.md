@@ -1,4 +1,10 @@
 # Older changes
+## 8.3.24 (2026-12-02)
+- (@GermanBluefox) Shorter name of the tab "Audit log" in the other languages, e.g. "Änderungen" in German
+- (@GermanBluefox) Audit log: changes made over MCP are shown as "MCP via <instance>"
+- (@GermanBluefox) Audit log: restarts of instances are shown, with a filter of their own (with a js-controller that logs them)
+- (@GermanBluefox) The AI chat marks what it changes with `from` = `system.adapter.admin.0.mcp` (`@iobroker/mcp-server` 1.10.3)
+
 ## 8.3.23 (2026-12-01)
 - (@muetze303) The width of the title column in the instance list can be changed and is remembered (#3773)
 - (@GermanBluefox) "Install a specific version" marks the version installed before as "(previous)", with js-controller 8 (#3751)
