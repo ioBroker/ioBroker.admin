@@ -98,6 +98,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 -->
 ### **WORK IN PROGRESS**
 - (@GermanBluefox) Instances: no port from the configuration for adapters that report their ports themselves, e.g. sonoff with an external broker (sonoff#650)
+- (@GermanBluefox) Hosts: the information of a host that comes online is read again instead of staying "offline" (#3795)
 
 ### 8.3.28 (2026-12-11)
 - (@GermanBluefox) Shows where states and objects are used (tab "Usage", markers and filter in the objects tab, warning before deleting)

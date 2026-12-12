@@ -216,6 +216,52 @@ export default class Hosts extends Component<HostsProps, HostsState> {
             .catch((e: unknown) => console.warn(`Cannot read the repository: ${e as Error}`));
     };
 
+    /**
+     * The information of one running host, or the error text if it does not answer
+     *
+     * @param hostId the host, e.g. `system.host.MSI`
+     * @param update read it anew instead of from the cache of the connection, e.g. after the host restarted
+     */
+    readHostData(hostId: `system.host.${string}`, update?: boolean): Promise<Record<string, any> | string> {
+        return this.props.socket.getHostInfo(hostId, update, this.state.readTimeoutMs).then(
+            (data: Record<string, any>) => {
+                preprocessHostData(data);
+                return data;
+            },
+            (error: unknown) => {
+                console.error(`Cannot get getHostInfo: ${error as string}`);
+                if (String(error).includes('timeout')) {
+                    this.setState({ showSlowConnectionWarning: true });
+                }
+                return String(error);
+            },
+        );
+    }
+
+    /**
+     * Read the information of the hosts that came online or were added and drop it of the ones that went
+     * offline: it is read once when the tab opens, and without this a host that starts later stays "offline"
+     *
+     * @param hostIds the hosts whose alive state changed
+     */
+    refreshHostsData(hostIds: `system.host.${string}`[]): void {
+        for (const hostId of hostIds) {
+            if (!this.state.alive[hostId]) {
+                if (this.state.hostsData[hostId] !== 'offline') {
+                    this.setState(prev => ({ hostsData: { ...prev.hostsData, [hostId]: 'offline' } }));
+                }
+                continue;
+            }
+            // a restart may have brought e.g. a new version or Node.js
+            void this.readHostData(hostId, true).then(data => {
+                // it may have gone offline again in the meantime
+                if (this.state.alive[hostId]) {
+                    this.setState(prev => ({ hostsData: { ...prev.hostsData, [hostId]: data } }));
+                }
+            });
+        }
+    }
+
     getHostsData(
         hosts: ioBroker.HostObject[],
         _alive: Record<string, boolean>,
@@ -223,24 +269,12 @@ export default class Hosts extends Component<HostsProps, HostsState> {
         const promises: Promise<{ id: `system.host.${string}`; data: Record<string, any> | string }>[] = [];
 
         for (let h = 0; h < hosts.length; h++) {
-            if (_alive[hosts[h]._id]) {
-                const promise = this.props.socket
-                    .getHostInfo(hosts[h]._id, undefined, this.state.readTimeoutMs)
-                    .catch((error: string) => {
-                        console.error(`Cannot get getHostInfo: ${error}`);
-                        if (error.toString().includes('timeout')) {
-                            this.setState({ showSlowConnectionWarning: true });
-                        }
-                        return { id: hosts[h]._id, data: error.toString() };
-                    })
-                    .then((data: Record<string, any>) => {
-                        preprocessHostData(data);
-                        return { id: hosts[h]._id, data };
-                    });
-                promises.push(promise);
-            } else {
-                promises.push(Promise.resolve({ id: hosts[h]._id, data: 'offline' }));
-            }
+            const id = hosts[h]._id;
+            promises.push(
+                _alive[id]
+                    ? this.readHostData(id).then(data => ({ id, data }))
+                    : Promise.resolve({ id, data: 'offline' }),
+            );
         }
 
         return Promise.all(promises).then(results => {
@@ -283,6 +317,7 @@ export default class Hosts extends Component<HostsProps, HostsState> {
     updateHosts = (events: HostEvent[]): void => {
         const hosts: ioBroker.HostObject[] = JSON.parse(JSON.stringify(this.state.hosts));
         const alive: Record<`system.host.${string}`, boolean> = JSON.parse(JSON.stringify(this.state.alive));
+        const added: `system.host.${string}`[] = [];
 
         void Promise.all(
             events.map(async event => {
@@ -300,6 +335,7 @@ export default class Hosts extends Component<HostsProps, HostsState> {
                     alive[event.id] = !!state?.val;
                     // new
                     hosts.push(event.obj as ioBroker.HostObject);
+                    added.push(event.id);
                 }
             }),
         ).then(() => {
@@ -309,13 +345,15 @@ export default class Hosts extends Component<HostsProps, HostsState> {
                 newState.filterText = '';
             }
 
-            this.setState(newState as HostsState);
+            this.setState(newState as HostsState, () => this.refreshHostsData(added));
         });
     };
 
     updateHostsAlive = (events: HostAliveEvent[]): void => {
         const alive: Record<`system.host.${string}`, boolean> = JSON.parse(JSON.stringify(this.state.alive));
         let changed = false;
+        // the hosts that came online or went offline
+        const switched: `system.host.${string}`[] = [];
 
         events.forEach(event => {
             if (event.type === 'deleted') {
@@ -326,11 +364,12 @@ export default class Hosts extends Component<HostsProps, HostsState> {
             } else if (!!alive[event.id] !== !!event.alive) {
                 alive[event.id] = event.alive;
                 changed = true;
+                switched.push(event.id);
             }
         });
 
         if (changed) {
-            this.setState({ alive });
+            this.setState({ alive }, () => this.refreshHostsData(switched));
         }
     };
 
