@@ -2,7 +2,8 @@
  * Where states and objects are used: in scripts, views, scenes, aliases, enums, ...
  *
  * The admin backend collects it (`admin:getStateUsages`): it asks every running instance with
- * `common.supportedMessages.stateUsages` the message `getStateUsages` and adds the aliases, enums and custom settings.
+ * `common.supportedMessages.stateUsages` the message `getStateUsages`, the host of an instance with
+ * `common.stateUsagesCollector` that does not run, and adds the aliases, enums and custom settings.
  */
 import type { AdminConnection, ObjectBrowserUsage, Translate } from '@iobroker/gui-components';
 

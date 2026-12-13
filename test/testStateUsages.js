@@ -178,3 +178,83 @@ describe('stateUsages: collectStateUsages', () => {
         assert.strictEqual(result.sources.system.usages.length, 2);
     });
 });
+
+describe('stateUsages: collectStateUsages through the collector of the host', () => {
+    /**
+     * An admin with the hosts `nova` (runs the collectors) and `old` (js-controller 7.0)
+     *
+     * @param {Record<string, object>} instances the instance objects by ID
+     * @param {Record<string, boolean>} [alive] the alive state of instances and hosts by ID
+     */
+    function createAdapter(instances, alive = {}) {
+        const hostCalls = [];
+        const hosts = {
+            'system.host.nova': { type: 'host', common: { installedVersion: '8.0.1-alpha.1-20261213-27c7c6d64' } },
+            'system.host.old': { type: 'host', common: { installedVersion: '7.0.7' } },
+        };
+        return {
+            hostCalls,
+            getObjectViewAsync: async (_design, search) => ({
+                rows: search === 'instance' ? Object.entries(instances).map(([id, value]) => ({ id, value })) : [],
+            }),
+            getForeignObjectAsync: async id => hosts[id] || null,
+            getForeignStateAsync: async id => ({ val: id.startsWith('system.host.') || !!alive[id] }),
+            sendTo: (instance, command, message, callback) =>
+                callback({ version: 1, usages: [{ id: 'a.0.b', where: [`asked ${instance}`] }] }),
+            sendToHost: (host, command, message, callback) => {
+                hostCalls.push({ host, command, message });
+                if (command === 'checkFeatureSupported') {
+                    callback({ result: message === 'CONTROLLER_STATE_USAGES' });
+                } else {
+                    callback({ version: 1, usages: [{ id: 'a.0.b', where: [`collected ${message.instance}`] }] });
+                }
+            },
+        };
+    }
+
+    it('asks the host of an instance that has a collector, once per host for the feature', async () => {
+        const adapter = createAdapter({
+            'system.adapter.flow.0': { common: { host: 'nova', stateUsagesCollector: 'lib/stateUsages.mjs' } },
+            'system.adapter.flow.1': { common: { host: 'nova', stateUsagesCollector: 'lib/stateUsages.mjs' } },
+        });
+        const result = await collectStateUsages(adapter, { ids: ['a.0.b'], lang: 'de' }, translate);
+        assert.deepStrictEqual(result.asked, ['flow.0', 'flow.1']);
+        assert.deepStrictEqual(result.sources['flow.0'].usages, [{ id: 'a.0.b', where: ['collected flow.0'] }]);
+        assert.deepStrictEqual(result.sources['flow.1'].usages, [{ id: 'a.0.b', where: ['collected flow.1'] }]);
+        assert.deepStrictEqual(
+            adapter.hostCalls.map(call => call.command),
+            ['checkFeatureSupported', 'getStateUsages', 'getStateUsages'],
+        );
+        assert.deepStrictEqual(adapter.hostCalls[1], {
+            host: 'system.host.nova',
+            command: 'getStateUsages',
+            message: { ids: ['a.0.b'], lang: 'de', instance: 'flow.0' },
+        });
+    });
+
+    it('asks a running instance itself, and its host only while it does not run', async () => {
+        const instances = {
+            'system.adapter.vis.0': {
+                common: { host: 'nova', supportedMessages: { stateUsages: true }, stateUsagesCollector: 'lib/c.js' },
+            },
+        };
+        const running = await collectStateUsages(
+            createAdapter(instances, { 'system.adapter.vis.0.alive': true }),
+            { lang: 'en' },
+            translate,
+        );
+        assert.deepStrictEqual(running.sources['vis.0'].usages[0].where, ['asked vis.0']);
+        const stopped = await collectStateUsages(createAdapter(instances), { lang: 'en' }, translate);
+        assert.deepStrictEqual(stopped.sources['vis.0'].usages[0].where, ['collected vis.0']);
+    });
+
+    it('marks the instance as not running if the js-controller of its host is too old', async () => {
+        const adapter = createAdapter({
+            'system.adapter.flow.0': { common: { host: 'old', stateUsagesCollector: 'lib/stateUsages.mjs' } },
+        });
+        const result = await collectStateUsages(adapter, { lang: 'en' }, translate);
+        assert.deepStrictEqual(result.sources['flow.0'], { usages: [], notRunning: true });
+        // a js-controller older than 7.2.0 is not even asked whether it supports the feature
+        assert.deepStrictEqual(adapter.hostCalls, []);
+    });
+});

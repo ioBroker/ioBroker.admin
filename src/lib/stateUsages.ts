@@ -2,9 +2,12 @@
  * Where states and objects are used: in scripts, views, scenes, ... ("used in" of the objects tab).
  *
  * Every running instance with `common.supportedMessages.stateUsages` is asked with the message `getStateUsages`:
- * only the adapter knows how it stores its configuration. What the objects themselves tell - aliases, enums and
- * the custom settings of history, sql, ... - admin adds here.
+ * only the adapter knows how it stores its configuration. An instance with `common.stateUsagesCollector` is asked
+ * through the js-controller of its host instead, when it does not run (or has no process at all, like flow): the
+ * host starts that file of the adapter, which reads the configuration. What the objects themselves tell - aliases,
+ * enums and the custom settings of history, sql, ... - admin adds here.
  */
+import * as semver from 'semver';
 
 /** How a state is used: `read` - its value is read or shown, `write` - it is written or controlled, `trigger` - its change starts something */
 export type StateUsageAccess = 'read' | 'write' | 'trigger';
@@ -52,6 +55,15 @@ export const SYSTEM_SOURCE = 'system';
 
 /** How long an instance has to answer */
 export const STATE_USAGES_TIMEOUT_MS = 10_000;
+
+/** How long a host has to answer for an instance: it starts the collector of the adapter first, at most two at a time */
+export const STATE_USAGES_HOST_TIMEOUT_MS = 25_000;
+
+/** How long a host has to answer whether it supports a feature */
+const FEATURE_CHECK_TIMEOUT_MS = 5_000;
+
+/** The feature of the js-controller that runs `common.stateUsagesCollector` (host command `getStateUsages`) */
+export const STATE_USAGES_FEATURE = 'CONTROLLER_STATE_USAGES';
 
 const ACCESS: StateUsageAccess[] = ['read', 'write', 'trigger'];
 
@@ -259,6 +271,92 @@ function askInstance(
 }
 
 /**
+ * Send a command to a host and wait for its answer, `null` after the timeout: a host that does not know a command
+ * never answers
+ *
+ * @param adapter this admin instance
+ * @param host name of the host without `system.host.`
+ * @param command the host command
+ * @param message its message
+ * @param timeout how long to wait
+ */
+function requestHost(
+    adapter: ioBroker.Adapter,
+    host: string,
+    command: string,
+    message: unknown,
+    timeout: number,
+): Promise<unknown> {
+    return new Promise(resolve => {
+        const timer = setTimeout(() => resolve(null), timeout);
+        try {
+            adapter.sendToHost(`system.host.${host}`, command, message, (answer: unknown) => {
+                clearTimeout(timer);
+                resolve(answer);
+            });
+        } catch {
+            clearTimeout(timer);
+            resolve(null);
+        }
+    });
+}
+
+/**
+ * True if the host runs and its js-controller can run the collectors (`getStateUsages`)
+ *
+ * @param adapter this admin instance
+ * @param host name of the host without `system.host.`
+ */
+async function hostRunsCollectors(adapter: ioBroker.Adapter, host: string): Promise<boolean> {
+    const [obj, alive] = await Promise.all([
+        adapter.getForeignObjectAsync(`system.host.${host}`),
+        adapter.getForeignStateAsync(`system.host.${host}.alive`),
+    ]);
+    if (obj?.type !== 'host' || !alive?.val) {
+        return false;
+    }
+    // only a js-controller from 7.2.0 on answers `checkFeatureSupported`
+    const version = semver.coerce((obj.common as { installedVersion?: string }).installedVersion);
+    if (!version || semver.lt(version, '7.2.0')) {
+        return false;
+    }
+    const answer = (await requestHost(
+        adapter,
+        host,
+        'checkFeatureSupported',
+        STATE_USAGES_FEATURE,
+        FEATURE_CHECK_TIMEOUT_MS,
+    )) as { result?: boolean } | null;
+    return answer?.result === true;
+}
+
+/**
+ * Ask the js-controller of a host for the usages of an instance: it runs the collector of the adapter
+ *
+ * @param adapter this admin instance
+ * @param host name of the host of the instance
+ * @param instance e.g. `flow.0`
+ * @param request IDs and language
+ * @param request.ids only the usages of these IDs, all if not set
+ * @param request.lang language of the texts
+ */
+async function askHost(
+    adapter: ioBroker.Adapter,
+    host: string,
+    instance: string,
+    request: { ids?: string[]; lang: ioBroker.Languages },
+): Promise<StateUsagesSource> {
+    const answer = await requestHost(
+        adapter,
+        host,
+        'getStateUsages',
+        { ...request, instance },
+        STATE_USAGES_HOST_TIMEOUT_MS,
+    );
+    return answer === null ? { usages: [], timeout: true } : normalizeStateUsagesAnswer(answer);
+}
+
+/**
  * Read the aliases, enums and custom settings
  *
  * @param adapter this admin instance
@@ -281,7 +379,8 @@ async function readSystemObjects(adapter: ioBroker.Adapter): Promise<SystemObjec
 }
 
 /**
- * Collect the usages from all instances that support `getStateUsages` and from the objects
+ * Collect the usages from all instances that support `getStateUsages` (themselves, or through the collector that
+ * their host runs) and from the objects
  *
  * @param adapter this admin instance
  * @param request what to collect
@@ -299,20 +398,48 @@ export async function collectStateUsages(
         startkey: 'system.adapter.',
         endkey: 'system.adapter.\u9999',
     });
-    const supporting = (instances?.rows || [])
-        // `stateUsages` is in the types of js-controller 8.x only
-        .filter(row => (row.value?.common?.supportedMessages as { stateUsages?: boolean })?.stateUsages === true)
-        .map(row => row.id.replace(/^system\.adapter\./, ''));
+    const supporting: { instance: string; answers: boolean; host?: string }[] = [];
+    for (const row of instances?.rows || []) {
+        // `stateUsages` and `stateUsagesCollector` are in the types of newer js-controllers only
+        const common = row.value?.common as
+            | { supportedMessages?: { stateUsages?: boolean }; stateUsagesCollector?: unknown; host?: string }
+            | undefined;
+        const answers = common?.supportedMessages?.stateUsages === true;
+        const collector = typeof common?.stateUsagesCollector === 'string' && !!common.stateUsagesCollector;
+        if (answers || collector) {
+            supporting.push({
+                instance: row.id.replace(/^system\.adapter\./, ''),
+                answers,
+                host: collector && typeof common?.host === 'string' ? common.host : undefined,
+            });
+        }
+    }
+
+    // every host is asked only once whether it can run the collectors
+    const hostChecks = new Map<string, Promise<boolean>>();
+    const canRunCollector = (host: string): Promise<boolean> => {
+        let check = hostChecks.get(host);
+        if (!check) {
+            check = hostRunsCollectors(adapter, host).catch(() => false);
+            hostChecks.set(host, check);
+        }
+        return check;
+    };
 
     const message = request.ids ? { ids: request.ids, lang: request.lang } : { lang: request.lang };
     const [answers, systemObjects] = await Promise.all([
         Promise.all(
-            supporting.map(async (instance): Promise<[string, StateUsagesSource]> => {
-                const alive = await adapter.getForeignStateAsync(`system.adapter.${instance}.alive`);
-                if (!alive?.val) {
-                    return [instance, { usages: [], notRunning: true }];
+            supporting.map(async ({ instance, answers, host }): Promise<[string, StateUsagesSource]> => {
+                if (answers) {
+                    const alive = await adapter.getForeignStateAsync(`system.adapter.${instance}.alive`);
+                    if (alive?.val) {
+                        return [instance, await askInstance(adapter, instance, message, request.user)];
+                    }
                 }
-                return [instance, await askInstance(adapter, instance, message, request.user)];
+                if (host && (await canRunCollector(host))) {
+                    return [instance, await askHost(adapter, host, instance, message)];
+                }
+                return [instance, { usages: [], notRunning: true }];
             }),
         ),
         readSystemObjects(adapter),
@@ -327,7 +454,7 @@ export async function collectStateUsages(
             sources[source] = { usages };
         }
     }
-    return { sources, asked: supporting };
+    return { sources, asked: supporting.map(item => item.instance) };
 }
 
 /**
