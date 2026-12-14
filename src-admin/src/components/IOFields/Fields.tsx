@@ -15,6 +15,8 @@ interface IOTextFieldProps {
     type?: string;
     icon?: React.FC<{ style: React.CSSProperties }>;
     autoComplete?: string;
+    /** Grey text while the field is empty */
+    placeholder?: string;
     styles: Record<string, React.CSSProperties>;
     t: Translate;
 }
@@ -33,6 +35,7 @@ export function IOTextField(props: IOTextFieldProps): JSX.Element {
                     variant="standard"
                     label={props.t(props.label)}
                     autoComplete={props.autoComplete}
+                    placeholder={props.placeholder}
                     error={!!props.error}
                     helperText={props.error || ''}
                     value={props.value}
@@ -45,17 +48,19 @@ export function IOTextField(props: IOTextFieldProps): JSX.Element {
                         },
                         input: {
                             readOnly: false,
-                            endAdornment: props.value ? (
-                                <InputAdornment position="end">
-                                    <IconButton
-                                        tabIndex={-1}
-                                        size="small"
-                                        onClick={() => props.onChange?.('')}
-                                    >
-                                        <CloseIcon />
-                                    </IconButton>
-                                </InputAdornment>
-                            ) : null,
+                            // nothing to clear in a read-only field
+                            endAdornment:
+                                props.value && !props.disabled && props.onChange ? (
+                                    <InputAdornment position="end">
+                                        <IconButton
+                                            tabIndex={-1}
+                                            size="small"
+                                            onClick={() => props.onChange?.('')}
+                                        >
+                                            <CloseIcon />
+                                        </IconButton>
+                                    </InputAdornment>
+                                ) : null,
                         },
                     }}
                 />

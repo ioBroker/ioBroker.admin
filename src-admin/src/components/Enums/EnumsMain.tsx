@@ -290,6 +290,8 @@ interface EnumsListState {
     currentCategory: string;
     filter: string;
     enumEditDialog: EnumEditDialogProps | null;
+    /** A member (device, channel or state), whose name, description, icon and color are edited */
+    objectEditDialog: { original: ioBroker.Object; item: ioBroker.Object } | null;
     enumTemplateDialog: string | null;
     enumDeleteDialog: ioBroker.EnumObject | null;
     members: Record<string, ioBroker.Object>;
@@ -350,6 +352,7 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
             currentCategory: getStorage().getItem('enumCurrentCategory') || '',
             filter: '',
             enumEditDialog: null,
+            objectEditDialog: null,
             enumTemplateDialog: null,
             enumDeleteDialog: null,
             members: {},
@@ -784,6 +787,49 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
 
     showEnumDeleteDialog = (enumItem: ioBroker.EnumObject): void => this.setState({ enumDeleteDialog: enumItem });
 
+    showObjectEditDialog = (id: string): void => {
+        const obj = this.state.members[id] || this.state.parents[id];
+        if (obj) {
+            this.setState({
+                objectEditDialog: { original: obj, item: JSON.parse(JSON.stringify(obj)) },
+            });
+        }
+    };
+
+    /** Writes the name, description, icon and color of the edited member into the current object */
+    saveObject = async (): Promise<void> => {
+        const item = this.state.objectEditDialog?.item;
+        if (!item) {
+            return;
+        }
+        try {
+            // the object may have changed meanwhile (e.g., by the adapter): only these attributes come from the dialog
+            const obj = await this.props.socket.getObject(item._id);
+            if (!obj) {
+                throw new Error(this.props.t('Object does not exist any more'));
+            }
+            const common = obj.common as Record<string, any>;
+            common.name = item.common.name || '';
+            for (const attr of ['desc', 'icon', 'color'] as const) {
+                const value = (item.common as Record<string, any>)[attr];
+                if (value) {
+                    common[attr] = value;
+                } else {
+                    delete common[attr];
+                }
+            }
+            await this.props.socket.setObject(obj._id, obj);
+            // the members are read with the enums only: show the change at once
+            if (this.state.members[obj._id]) {
+                this.setState({ members: { ...this.state.members, [obj._id]: obj }, objectEditDialog: null });
+            } else {
+                this.setState({ parents: { ...this.state.parents, [obj._id]: obj }, objectEditDialog: null });
+            }
+        } catch (e) {
+            window.alert(`Cannot save object: ${errorText(e)}`);
+        }
+    };
+
     getEnumName(enumId: string): string {
         return this.getName(this.state.enums?.[enumId]?.common?.name) || enumId.split('.').pop() || enumId;
     }
@@ -910,6 +956,28 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
                 changed={this.state.enumEditDialog.changed}
                 onChange={this.changeEnumFormData}
                 saveData={this.saveEnum}
+                innerWidth={window.innerWidth}
+            />
+        ) : null;
+    }
+
+    renderObjectEditDialog(): JSX.Element | null {
+        const dialog = this.state.objectEditDialog;
+        return dialog ? (
+            <EnumEditDialog
+                objectMode
+                onClose={() => this.setState({ objectEditDialog: null })}
+                enums={[]}
+                enum={dialog.item as unknown as ioBroker.EnumObject}
+                getName={this.getName}
+                isNew={false}
+                t={this.props.t}
+                lang={this.props.lang}
+                changed={JSON.stringify(dialog.item.common) !== JSON.stringify(dialog.original.common)}
+                onChange={item =>
+                    this.setState({ objectEditDialog: { ...dialog, item: item as unknown as ioBroker.Object } })
+                }
+                saveData={this.saveObject}
                 innerWidth={window.innerWidth}
             />
         ) : null;
@@ -1370,6 +1438,7 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
                 onAddChild={() => this.addEnum(selectedId)}
                 onAddObjects={() => this.setState({ addObjectsDialog: selectedId })}
                 onRemoveMember={memberId => this.removeMemberFromEnum(memberId, selectedId)}
+                onEditMember={this.showObjectEditDialog}
                 onMoveMember={(memberId, toEnumId, copy) => void this.moveMember(memberId, selectedId, toEnumId, copy)}
                 locked={this.getEnumLocked(enumItem)}
             />
@@ -1475,6 +1544,7 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
                     </Box>
                 </DndProvider>
                 {this.renderEditDialog()}
+                {this.renderObjectEditDialog()}
                 {this.renderDeleteDialog()}
                 {this.renderTemplateDialog()}
                 {this.renderAddObjectsDialog()}
