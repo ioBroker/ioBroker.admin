@@ -180,6 +180,11 @@ const styles: Record<string, any> = {
         width: 16,
         height: 16,
     },
+    editButton: {
+        flexShrink: 0,
+        opacity: 0.6,
+        '&:hover': { opacity: 1 },
+    },
     removePlaceholder: {
         width: 30,
         flexShrink: 0,
@@ -365,6 +370,8 @@ interface MemberRowProps {
     getName: (name: ioBroker.StringOrTranslated | undefined) => string;
     onSelect: (enumId: string) => void;
     onRemove: (memberId: string) => void;
+    /** Edit the name, description, icon and color of the object */
+    onEdit: (memberId: string) => void;
     onMove: (memberId: string, toEnumId: string, copy: boolean) => void;
     /** The user may not change enums: no dragging, no removing */
     locked: boolean;
@@ -442,7 +449,12 @@ function MemberRow(props: MemberRowProps): JSX.Element {
                 }
             }}
             sx={props.header ? styles.groupHeader : styles.row}
-            style={{ opacity: isDragging ? 0.4 : 1, cursor: draggable && !isTouch ? 'grab' : undefined }}
+            style={{
+                opacity: isDragging ? 0.4 : 1,
+                cursor: draggable && !isTouch ? 'grab' : undefined,
+                // the color of the object as a bar on the left
+                boxShadow: obj?.common?.color ? `inset 4px 0 0 ${obj.common.color}` : undefined,
+            }}
         >
             <span
                 style={styles.rowIconWrapper}
@@ -492,6 +504,20 @@ function MemberRow(props: MemberRowProps): JSX.Element {
                 >
                     {value}
                 </Typography>
+            ) : null}
+            {obj ? (
+                <Tooltip
+                    title={t('Edit object')}
+                    slotProps={{ popper: { sx: { pointerEvents: 'none' } } }}
+                >
+                    <IconButton
+                        size="small"
+                        sx={styles.editButton}
+                        onClick={() => props.onEdit(obj._id)}
+                    >
+                        <IconEdit fontSize="small" />
+                    </IconButton>
+                </Tooltip>
             ) : null}
             <Box sx={styles.chips}>
                 {props.chips.map(chip => (
@@ -553,6 +579,8 @@ interface EnumDetailsProps {
     onAddChild: () => void;
     onAddObjects: () => void;
     onRemoveMember: (memberId: string) => void;
+    /** Edit the name, description, icon and color of a member or of the device of members */
+    onEditMember: (memberId: string) => void;
     onMoveMember: (memberId: string, toEnumId: string, copy: boolean) => void;
     /** Why the user may not change enums - the entry is only shown then. `null` if he may */
     locked: string | null;
@@ -625,6 +653,7 @@ export default function EnumDetails(props: EnumDetailsProps): JSX.Element {
         getName: props.getName,
         onSelect: props.onSelect,
         onRemove: props.onRemoveMember,
+        onEdit: props.onEditMember,
         onMove: props.onMoveMember,
         locked: !!props.locked,
     };

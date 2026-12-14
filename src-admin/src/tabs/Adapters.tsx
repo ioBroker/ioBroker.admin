@@ -208,6 +208,8 @@ interface AdaptersState extends AdapterInstallDialogState {
     ratings: Ratings | null;
     categoriesExpanded: { [categoryName: string]: boolean };
     adminUpgradeTo: string;
+    /** The .tgz file on the host of admin to update admin from, instead of adminUpgradeTo of the repository */
+    adminUpgradeFrom: string;
 }
 
 export default class Adapters extends AdapterInstallDialog<AdaptersProps, AdaptersState> {
@@ -312,6 +314,7 @@ export default class Adapters extends AdapterInstallDialog<AdaptersProps, Adapte
             ratings: null,
             categoriesExpanded: {},
             adminUpgradeTo: '',
+            adminUpgradeFrom: '',
         };
 
         this.inputRef = createRef();
@@ -1915,6 +1918,10 @@ export default class Adapters extends AdapterInstallDialog<AdaptersProps, Adapte
                 createInstance={(adapterName, host) =>
                     AdapterInstallDialog.createInstanceIfNotExists({ adapterName, context, host })
                 }
+                adminHost={this.props.adminHost}
+                upgradeAdminFromFile={(filePath, version) =>
+                    this.setState({ adminUpgradeTo: version, adminUpgradeFrom: filePath })
+                }
                 installFromUrl={(adapterName, debug, customUrl, options) =>
                     this.addInstance({
                         adapterName,
@@ -2343,9 +2350,10 @@ export default class Adapters extends AdapterInstallDialog<AdaptersProps, Adapte
                 host={this.props.adminHost}
                 onClose={() => {
                     console.log('Close dialog');
-                    this.setState({ adminUpgradeTo: '', showDialog: false });
+                    this.setState({ adminUpgradeTo: '', adminUpgradeFrom: '', showDialog: false });
                 }}
                 version={this.state.adminUpgradeTo}
+                url={this.state.adminUpgradeFrom || undefined}
                 adminInstance={this.props.adminInstance}
                 onUpdating={isUpdating => {
                     this.props.onUpdating(isUpdating);
