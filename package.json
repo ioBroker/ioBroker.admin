@@ -27,7 +27,7 @@
     "@iobroker/ai-core": "^0.0.6",
     "@iobroker/mcp-server": "^1.11.0",
     "@iobroker/plugin-docker": "^1.4.0",
-    "@iobroker/socket-classes": "^2.13.1",
+    "@iobroker/socket-classes": "^2.13.2",
     "@iobroker/webserver": "^3.5.0",
     "@iobroker/ws-server": "^4.6.0",
     "@tsconfig/node22": "^22.0.7",
