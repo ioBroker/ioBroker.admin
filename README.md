@@ -98,6 +98,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 -->
 ### **WORK IN PROGRESS**
 - (@GermanBluefox) Objects: usages also from adapters without a running instance, e.g. flow (`common.stateUsagesCollector`)
+- (@GermanBluefox) Device manager: media players as one player, cameras with a big view, PTZ and events (dm-gui-components 10.2.0)
 
 ### 8.3.29 (2026-12-12)
 - (@GermanBluefox) Instances: no port from the configuration for adapters that report their ports themselves, e.g. sonoff with an external broker (sonoff#650)
