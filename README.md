@@ -101,6 +101,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Device manager: media players as one player, cameras with a big view, PTZ and events (dm-gui-components 10.2.0)
 - (@GermanBluefox) Categories: names and descriptions in all languages at once (switch "All languages")
 - (@GermanBluefox) Categories: name, description, icon and color of the members can be edited
+- (@GermanBluefox) Adapters: admin updates itself from a `.tgz` file with the progress page of its host (js-controller with `CONTROLLER_UPGRADE_FROM_FILE`)
 
 ### 8.3.29 (2026-12-12)
 - (@GermanBluefox) Instances: no port from the configuration for adapters that report their ports themselves, e.g. sonoff with an external broker (sonoff#650)

@@ -215,6 +215,13 @@ interface GitHubInstallDialogProps {
     upload: (adapter: string) => Promise<void>;
     /** Create the first instance of the adapter, but only if it does not have any instance yet */
     createInstance: (adapter: string, host?: string) => Promise<void>;
+    /** Host of this admin, e.g. `system.host.raspberrypi` */
+    adminHost?: string;
+    /**
+     * Updates this admin from the uploaded file with the progress page of its host, as an update from the repository.
+     * Admin cannot install itself with a command: it stops during the installation, and with it the answer.
+     */
+    upgradeAdminFromFile?: (filePath: string, version: string) => void;
 }
 
 interface AutoCompleteValue {
@@ -247,6 +254,8 @@ interface GitHubInstallDialogState {
     selectedHost: string;
     /** Whether the controller supports sending files with cmdExec (feature CONTROLLER_CMD_EXEC_FILES) */
     cmdExecFilesSupported: boolean;
+    /** Whether the host of admin can update admin from a file with its progress page (feature CONTROLLER_UPGRADE_FROM_FILE) */
+    upgradeFromFileSupported: boolean;
     /** Whether a file is dragged over the file tab */
     dragOver: boolean;
     /** The text in the adapter field of the npm tab: a listed adapter or the name of an adapter on npm */
@@ -344,6 +353,7 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
             // Default target host is the currently selected host
             selectedHost: props.currentHost,
             cmdExecFilesSupported: false,
+            upgradeFromFileSupported: false,
             dragOver: false,
         };
     }
@@ -353,7 +363,13 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
         // If not supported, the file is uploaded to the admin host and installed there (old behavior).
         try {
             const cmdExecFilesSupported = await this.props.socket.checkFeatureSupported('CONTROLLER_CMD_EXEC_FILES');
-            this.setState({ cmdExecFilesSupported: !!cmdExecFilesSupported });
+            // the feature of the host of admin: this admin runs there and is updated by it
+            const upgradeFromFileSupported =
+                await this.props.socket.checkFeatureSupported('CONTROLLER_UPGRADE_FROM_FILE');
+            this.setState({
+                cmdExecFilesSupported: !!cmdExecFilesSupported,
+                upgradeFromFileSupported: !!upgradeFromFileSupported,
+            });
         } catch (e) {
             console.error(`Cannot read feature: ${e}`);
         }
@@ -529,6 +545,21 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
     }
 
     /**
+     * True if the selected file is admin and goes to the host of this admin: admin would update itself.
+     * Without the host selection (old controller), a file is always installed on the host of admin.
+     */
+    isOwnAdminFile(): boolean {
+        if (!this.state.selectedFile || extractAdapterName(this.state.selectedFile.name) !== 'admin') {
+            return false;
+        }
+        return (
+            !this.state.cmdExecFilesSupported ||
+            !this.props.adminHost ||
+            this.state.selectedHost === this.props.adminHost
+        );
+    }
+
+    /**
      * Installs the selected .tgz file.
      * - If the controller supports `CONTROLLER_CMD_EXEC_FILES`, the file is sent (base64) directly to the
      *   selected target host via cmdExec, so it can be installed on a host other than where admin runs.
@@ -540,6 +571,18 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
         }
         // Extract adapter name from filename like "ioBroker.admin-7.8.6.tgz" or "ioBroker.spotify-premium-1.6.0.tgz"
         const adapterName = extractAdapterName(this.state.selectedFile.name) || '';
+
+        // admin updates itself as from the repository: its host stops it, shows the progress and starts it again
+        if (this.isOwnAdminFile() && this.state.upgradeFromFileSupported && this.props.upgradeAdminFromFile) {
+            const filePath = await this.uploadFileToServer();
+            if (filePath) {
+                const version =
+                    this.state.selectedFile.name.match(/-(\d+\.\d+\.\d+[^/\\]*?)\.tgz$/i)?.[1] ||
+                    this.state.selectedFile.name;
+                this.props.upgradeAdminFromFile(filePath, version);
+            }
+            return;
+        }
 
         if (this.state.cmdExecFilesSupported) {
             // New way: send the file along with the command to the (possibly remote) target host
@@ -1247,7 +1290,22 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                     )}
                     {this.state.uploading && <CircularProgress size={24} />}
                 </div>
-                {this.state.selectedFile && (
+                {this.isOwnAdminFile() ? (
+                    <Alert
+                        severity={this.state.upgradeFromFileSupported ? 'info' : 'warning'}
+                        style={{ marginTop: 8 }}
+                    >
+                        {this.state.upgradeFromFileSupported
+                            ? this.props.t(
+                                  'admin stops for the update from the file. Its host shows the progress and starts admin again.',
+                              )
+                            : this.props.t(
+                                  'The js-controller of this host cannot update admin from a file. Install the file on the host with: iobroker url %s',
+                                  this.state.selectedFile?.name || '',
+                              )}
+                    </Alert>
+                ) : null}
+                {this.state.selectedFile && !(this.isOwnAdminFile() && this.state.upgradeFromFileSupported) && (
                     <FormControlLabel
                         control={
                             <Checkbox
@@ -1264,7 +1322,7 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                         label={this.props.t('Restart adapter after install')}
                     />
                 )}
-                {this.renderCreateInstance()}
+                {this.isOwnAdminFile() && this.state.upgradeFromFileSupported ? null : this.renderCreateInstance()}
                 {/* Host selection is only possible when the controller can receive the file directly (cross-host install) */}
                 {this.state.cmdExecFilesSupported && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>

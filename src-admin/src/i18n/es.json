@@ -2163,6 +2163,8 @@
     "Equivalent CLI command": "Comando CLI equivalente",
     "cli_file_note": "Para el comando CLI, el archivo debe estar en el host de ioBroker.",
     "or drop the .tgz file here": "o suelte el archivo .tgz aquí",
+    "admin stops for the update from the file. Its host shows the progress and starts admin again.": "admin se detiene para la actualización desde el archivo. Su host muestra el progreso y vuelve a iniciar admin.",
+    "The js-controller of this host cannot update admin from a file. Install the file on the host with: iobroker url %s": "El js-controller de este host no puede actualizar admin desde un archivo. Instale el archivo en el host con: iobroker url %s",
     "Show the log of this instance": "Mostrar el registro de esta instancia",
     "Log of %s": "Registro de %s",
     "Since the last start": "Desde el último inicio",

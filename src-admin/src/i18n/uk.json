@@ -2163,6 +2163,8 @@
     "Equivalent CLI command": "Відповідна команда CLI",
     "cli_file_note": "Для команди CLI файл має знаходитися на хості ioBroker.",
     "or drop the .tgz file here": "або перетягніть сюди файл .tgz",
+    "admin stops for the update from the file. Its host shows the progress and starts admin again.": "admin зупиняється на час оновлення з файлу. Його хост показує хід оновлення і знову запускає admin.",
+    "The js-controller of this host cannot update admin from a file. Install the file on the host with: iobroker url %s": "js-controller цього хоста не може оновити admin з файлу. Встановіть файл на хості командою: iobroker url %s",
     "Show the log of this instance": "Показати журнал цього екземпляра",
     "Log of %s": "Журнал %s",
     "Since the last start": "З останнього запуску",

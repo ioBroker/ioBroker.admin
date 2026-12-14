@@ -33,6 +33,8 @@ interface AdminUpdaterProps {
     host: string;
     onClose: () => void;
     version: string;
+    /** The .tgz file on the host to install instead of the version of the repository */
+    url?: string;
     adminInstance: string;
     onUpdating: (updating: boolean) => void;
     themeType: ThemeType;
@@ -105,14 +107,27 @@ class AdminUpdater extends Component<AdminUpdaterProps, AdminUpdaterState> {
         // remember the current version
         this.oldVersion = this.props.currentAdminVersion;
 
-        await this.props.socket.upgradeAdapterWithWebserver(this.props.host, {
+        const options: Parameters<AdminConnection['upgradeAdapterWithWebserver']>[1] & { url?: string } = {
             version: this.props.version,
             adapterName: 'admin',
             port,
             useHttps,
             certPublicName,
             certPrivateName,
-        });
+        };
+        if (this.props.url) {
+            // needs the feature CONTROLLER_UPGRADE_FROM_FILE of the host
+            options.url = this.props.url;
+        }
+        const result: { result?: boolean; error?: string } = await this.props.socket.upgradeAdapterWithWebserver(
+            this.props.host,
+            options,
+        );
+        if (result?.error) {
+            // the host refused, e.g. the file: admin keeps running
+            this.setState({ error: result.error, starting: false });
+            return;
+        }
 
         this.setUpdating(true);
         this.interval = setInterval(() => this.checkStatus(), 1_000); // poll every second
