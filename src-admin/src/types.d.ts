@@ -60,6 +60,7 @@ export interface AdminGuiConfig {
             'tab-echarts'?: false; // Hide echarts item
             'tab-devicemanager'?: false; // Hide device manager
             'tab-auditlog'?: false; // Hide the audit log
+            'tab-health'?: false; // Hide the health page with Mio
             [tabName: string]: false | undefined;
         };
         appBar?: {

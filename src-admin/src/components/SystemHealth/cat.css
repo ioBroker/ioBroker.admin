@@ -1,0 +1,111 @@
+.mio-figure {
+    display: block;
+    width: 100%;
+    overflow: visible;
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 18%));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .mio-figure:not(.mio-icon) .eyes {
+        transform-origin: 0 0;
+        animation: mio-blink 5s infinite;
+    }
+
+    .mio-figure .tail {
+        transform-box: fill-box;
+        transform-origin: 10% 85%;
+        animation: mio-sway 1.8s ease-in-out infinite alternate;
+    }
+
+    .mio-walking .tail {
+        transform-origin: 95% 85%;
+    }
+
+    .mio-figure .head {
+        transform-origin: 52px 83px;
+    }
+
+    .mio-alert .head {
+        animation: mio-sway 0.5s ease-in-out 2 alternate;
+    }
+
+    .mio-happy {
+        animation: mio-hop 0.44s ease-in-out 2;
+    }
+
+    .mio-sleeping .head {
+        animation: mio-breathe 2.4s ease-in-out infinite alternate;
+    }
+
+    .mio-walking .stride {
+        animation: mio-step 0.6s linear infinite;
+    }
+
+    .mio-walking .opposite {
+        animation-delay: -0.3s;
+    }
+
+    .mio-walking .head {
+        animation: mio-bob 0.15s ease-in-out infinite alternate;
+    }
+
+    .mio-track {
+        transition: transform 1.8s linear;
+    }
+}
+
+@keyframes mio-blink {
+    0%,
+    90%,
+    94%,
+    100% {
+        transform: scaleY(1);
+    }
+    92% {
+        transform: scaleY(0.05);
+    }
+}
+
+@keyframes mio-sway {
+    to {
+        transform: rotate(9deg);
+    }
+}
+
+@keyframes mio-breathe {
+    to {
+        transform: scaleY(1.05);
+    }
+}
+
+@keyframes mio-hop {
+    45% {
+        transform: translateY(-9px) rotate(-5deg);
+    }
+}
+
+@keyframes mio-step {
+    0%,
+    100% {
+        transform: rotate(-17deg);
+    }
+    50% {
+        transform: rotate(17deg);
+    }
+    75% {
+        transform: translateY(-8px);
+    }
+}
+
+@keyframes mio-bob {
+    to {
+        transform: translateY(-3px);
+    }
+}
+
+@media (update: slow) {
+    .mio-figure,
+    .mio-figure * {
+        animation: none !important;
+    }
+}

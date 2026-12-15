@@ -1,0 +1,265 @@
+import type { Fix, Finding, Lens, Severity } from './audit';
+import type { Issue } from './checks';
+
+export type Translate = (key: string, ...args: string[]) => string;
+
+/** A finding of the report or of the deep check, as the health page shows it */
+export interface Item {
+    id: string;
+    lens: Lens;
+    severity: Severity;
+    check: string;
+    /** What the finding is about, e.g. the instance */
+    subject: string;
+    message: string;
+    ids?: string[];
+    link?: string;
+    fix?: Fix;
+    /** The finding is a system notification of the host, acknowledged in its dialog */
+    notification?: boolean;
+}
+
+/** Mio repairs an unsupported mode by taking the mode of the adapter */
+export function modeFix(issue: Issue): Fix | undefined {
+    return issue.kind === 'mode'
+        ? { type: 'extend', id: `system.adapter.${issue.subject}`, patch: { common: { mode: issue.expected } } }
+        : undefined;
+}
+
+export function issueMessage(issue: Issue, t: Translate): string {
+    switch (issue.kind) {
+        case 'offline':
+            return t('Host %s is offline', issue.subject);
+        case 'notification':
+            return issue.subject;
+        case 'mode':
+            return t(
+                '%s has an unsupported mode "%s". The adapter specifies "%s".',
+                issue.subject,
+                issue.actual,
+                issue.expected,
+            );
+        case 'stopped':
+            return t('%s is not running', issue.subject);
+        case 'controller':
+            return t('%s lost its connection to the controller', issue.subject);
+        case 'device':
+            return t('%s lost its connection to the device or service', issue.subject);
+    }
+}
+
+export function issueItem(issue: Issue, t: Translate): Item {
+    return {
+        id: issue.id,
+        lens: 'running',
+        severity: issue.severity,
+        check: issue.kind,
+        subject: issue.subject,
+        message: issueMessage(issue, t),
+        link: issue.tab === 'tab-hosts' ? '#tab-hosts' : `#tab-instances/instance/${issue.subject}`,
+        fix: modeFix(issue),
+        notification: issue.kind === 'notification',
+    };
+}
+
+export function findingMessage(finding: Finding, names: Record<string, string>, t: Translate): string {
+    const name = names[finding.subject] || finding.subject;
+    const value = finding.value || '';
+    switch (finding.check) {
+        case 'aliasNoTarget':
+            return t('Alias %s has no target', finding.subject);
+        case 'aliasMissingTarget':
+            return t('Alias %s points to an object that does not exist', finding.subject);
+        case 'missingUsage':
+            return t('%s (%s) uses objects that do not exist', name, value);
+        case 'sceneMissingMember':
+            return t('Scene %s contains objects that do not exist', name);
+        case 'enumMissingMember':
+            return t('"%s" lists objects that do not exist', name);
+        case 'enumEmpty':
+            return t('"%s" is empty', name);
+        case 'orphanObjects':
+            return value === '1'
+                ? t('One object of the deleted instance %s is left', finding.subject)
+                : t('%s objects of the deleted instance %s are left', value, finding.subject);
+        case 'customMissingInstance':
+            return value === '1'
+                ? t('One object still has settings for the deleted instance %s', finding.subject)
+                : t('%s objects still have settings for the deleted instance %s', value, finding.subject);
+        case 'instanceNoAdapter':
+            return t('The adapter of instance %s is not installed', finding.subject);
+        case 'instanceUnknownHost':
+            return t('Instance %s should run on host "%s", which does not exist', finding.subject, value);
+        case 'scriptUnknownEngine':
+            return t('Script %s should run in %s, which does not exist', finding.subject, value);
+        case 'debugLog':
+            return t('%s logs at level "%s": this fills the log and the disk', finding.subject, value);
+        case 'portConflict':
+            return t('%s use the same port %s', finding.subject, value);
+        case 'noAuth':
+            return t('%s can be opened in the network without a password (port %s)', finding.subject, value);
+        case 'nodeOld':
+            return t('Node.js %s on %s no longer gets security updates', value, finding.subject);
+        case 'invalidIds':
+            return finding.subject === '1'
+                ? t('One object has characters in its ID that are not allowed')
+                : t('%s objects have characters in their ID that are not allowed', finding.subject);
+        case 'lowBattery':
+            return value
+                ? t('The battery of %s is almost empty (%s)', name, value)
+                : t('The battery of %s is almost empty', name);
+        case 'unreachable':
+            return t('%s cannot be reached', name);
+        case 'silent': {
+            // reported after 25 hours at the earliest, so the numbers are always plural
+            const hours = parseInt(value, 10) || 0;
+            return hours < 48
+                ? t('%s has not reported for %s hours', name, String(hours))
+                : t('%s has not reported for %s days', name, String(Math.floor(hours / 24)));
+        }
+        case 'noBackup':
+            return t('There is no backup of ioBroker');
+        case 'oldBackup':
+            return t('The last backup is %s days old', value);
+        case 'failedBackup':
+            return t('The last backup failed');
+    }
+}
+
+export function findingItem(finding: Finding, names: Record<string, string>, t: Translate): Item {
+    return {
+        id: finding.id,
+        lens: finding.lens,
+        severity: finding.severity,
+        check: finding.check,
+        subject: finding.subject,
+        message: findingMessage(finding, names, t),
+        ids: finding.ids,
+        link: finding.link,
+        fix: finding.fix,
+    };
+}
+
+/** What Mio is going to do, in one sentence for the question to the user */
+export function fixText(item: Item, t: Translate): string {
+    const fix = item.fix;
+    if (!fix) {
+        return '';
+    }
+    switch (fix.type) {
+        case 'extend': {
+            const common = (fix.patch.common || {}) as Record<string, string | undefined>;
+            const id = fix.id.replace(/^system\.adapter\./, '').replace(/^script\.js\./, '');
+            if (common.mode) {
+                return t('Set the mode of %s to "%s"', id, common.mode);
+            }
+            if (common.host) {
+                return t('Move %s to host %s', id, common.host);
+            }
+            if (common.loglevel) {
+                return t('Set the log level of %s to "%s"', id, common.loglevel);
+            }
+            if (common.engine) {
+                return t('Run script %s in %s', id, common.engine.replace(/^system\.adapter\./, ''));
+            }
+            return t('Change %s', fix.id);
+        }
+        case 'enumMembers':
+        case 'sceneMembers':
+            return t('Remove the objects that do not exist from %s', fix.id);
+        case 'customs':
+            return fix.ids.length === 1
+                ? t('Remove the settings of %s from one object', fix.instance)
+                : t('Remove the settings of %s from %s objects', fix.instance, String(fix.ids.length));
+        case 'delete': {
+            if (item.check === 'enumEmpty') {
+                return t('Delete %s', fix.ids[0]);
+            }
+            const count = item.ids?.length || fix.ids.length;
+            return count === 1
+                ? t('Delete one object of %s with its value', item.subject)
+                : t('Delete %s objects of %s with their values', String(count), item.subject);
+        }
+    }
+}
+
+/** What Mio says about the most important finding */
+export function quip(lens: Lens | null, t: Translate): string {
+    switch (lens) {
+        case 'running':
+            return t('Someone is taking a nap. That is actually my job.');
+        case 'config':
+            return t('Something points into the void. I chased it, there was nothing.');
+        case 'devices':
+            return t('A device does not answer. I already meowed.');
+        case 'security':
+            return t('The door is open. Not even I would leave it like that.');
+        case 'recovery':
+            return t('I have nine lives. Your ioBroker has only one.');
+        case 'tidy':
+            return t('Leftovers everywhere. I can tidy up if you let me.');
+        default:
+            return t('All is well. I will lie down again.');
+    }
+}
+
+export function mood(score: number, t: Translate): string {
+    if (score >= 100) {
+        return t('Mio purrs: everything is fine');
+    }
+    if (score >= 90) {
+        return t('Mio is relaxed');
+    }
+    if (score >= 75) {
+        return t('Mio keeps an eye on it');
+    }
+    if (score >= 50) {
+        return t('Mio is restless');
+    }
+    return t("Mio's fur is standing on end");
+}
+
+/**
+ * Every kind of finding, by area, with its title: the heading of the findings of one kind, and the switch in the
+ * settings. A host that is offline is always reported: without it, nothing else can be checked.
+ */
+export const CHECKS: { check: string; lens: Lens; title: string }[] = [
+    { check: 'stopped', lens: 'running', title: 'Instances that are not running' },
+    { check: 'controller', lens: 'running', title: 'Instances without a connection to the controller' },
+    { check: 'device', lens: 'running', title: 'Instances without a connection to their device or service' },
+    { check: 'mode', lens: 'running', title: 'Instances with an unsupported mode' },
+    { check: 'debugLog', lens: 'running', title: 'Instances that log at level debug' },
+    { check: 'notification', lens: 'running', title: 'System notifications of the host' },
+    { check: 'aliasNoTarget', lens: 'config', title: 'Aliases without a target' },
+    { check: 'aliasMissingTarget', lens: 'config', title: 'Aliases that point to objects that do not exist' },
+    { check: 'missingUsage', lens: 'config', title: 'Scripts and views that use objects that do not exist' },
+    { check: 'sceneMissingMember', lens: 'config', title: 'Scenes with objects that do not exist' },
+    { check: 'instanceNoAdapter', lens: 'config', title: 'Instances whose adapter is not installed' },
+    { check: 'instanceUnknownHost', lens: 'config', title: 'Instances on a host that does not exist' },
+    { check: 'scriptUnknownEngine', lens: 'config', title: 'Scripts in a javascript instance that does not exist' },
+    { check: 'portConflict', lens: 'config', title: 'Servers on the same port' },
+    { check: 'invalidIds', lens: 'config', title: 'IDs with characters that are not allowed' },
+    { check: 'unreachable', lens: 'devices', title: 'Devices that cannot be reached' },
+    { check: 'lowBattery', lens: 'devices', title: 'Almost empty batteries' },
+    { check: 'silent', lens: 'devices', title: 'Sensors that have not reported for more than a day' },
+    { check: 'noAuth', lens: 'security', title: 'Access in the network without a password' },
+    { check: 'nodeOld', lens: 'security', title: 'Node.js without security updates' },
+    { check: 'noBackup', lens: 'recovery', title: 'No backup' },
+    { check: 'oldBackup', lens: 'recovery', title: 'Old backup' },
+    { check: 'failedBackup', lens: 'recovery', title: 'Failed backup' },
+    { check: 'enumMissingMember', lens: 'tidy', title: 'Enums with objects that do not exist' },
+    { check: 'enumEmpty', lens: 'tidy', title: 'Empty rooms and functions' },
+    { check: 'orphanObjects', lens: 'tidy', title: 'Objects of deleted instances' },
+    { check: 'customMissingInstance', lens: 'tidy', title: 'Settings of deleted instances in objects' },
+];
+
+export const checkTitle = (check: string): string => CHECKS.find(item => item.check === check)?.title || check;
+
+export const LENS_TITLES: Record<Lens, string> = {
+    running: 'Operation',
+    config: 'Configuration',
+    devices: 'Devices',
+    security: 'Security',
+    recovery: 'Backup',
+    tidy: 'Tidiness',
+};

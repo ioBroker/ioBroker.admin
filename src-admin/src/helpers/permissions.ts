@@ -56,6 +56,8 @@ const TAB_PERMISSIONS: Record<string, Permission[]> = {
     // `readDir`
     'tab-files': [{ type: 'file', operation: 'list' }],
     // `readDir` and `readFile` of `system.auditLog`, whose files only administrators can read
+    // the objects for the deep check of the health page
+    'tab-health': [{ type: 'object', operation: 'list' }],
     'tab-auditlog': [
         { type: 'file', operation: 'list' },
         { type: 'file', operation: 'read' },

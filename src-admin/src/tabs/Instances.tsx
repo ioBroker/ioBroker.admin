@@ -1,6 +1,16 @@
 import React, { Component, createRef, type JSX } from 'react';
 
-import { IconButton, LinearProgress, Tooltip, Paper, InputAdornment, TextField, Box, alpha } from '@mui/material';
+import {
+    Button,
+    IconButton,
+    LinearProgress,
+    Tooltip,
+    Paper,
+    InputAdornment,
+    TextField,
+    Box,
+    alpha,
+} from '@mui/material';
 
 import {
     PlayArrow as PlayArrowIcon,
@@ -1031,11 +1041,10 @@ class Instances extends Component<InstancesProps, InstancesState> {
         return !!this.states[`${instanceId}.plugins.sentry.enabled`]?.val;
     }
 
-    cacheInstances(): InstanceItem[] {
-        const currentHostNoPrefix = this.state.currentHost.replace(/^system.host./, '');
-
+    private buildItems(focus?: string): InstanceItem[] {
         const stateInstances = this.state.instances || {};
-        this._cacheList = Object.keys(stateInstances).map(id => {
+        const ids = focus ? [`system.adapter.${focus}`].filter(id => stateInstances[id]) : Object.keys(stateInstances);
+        return ids.map(id => {
             const instance = stateInstances[id];
             const running = InstanceGeneric.isRunning(instance.obj);
             const compactGroup = InstanceGeneric.isCompactGroup(instance.obj);
@@ -1128,6 +1137,11 @@ class Instances extends Component<InstancesProps, InstancesState> {
 
             return item;
         });
+    }
+
+    cacheInstances(): InstanceItem[] {
+        const currentHostNoPrefix = this.state.currentHost.replace(/^system.host./, '');
+        this._cacheList = this.buildItems();
 
         if (this.state.playArrow) {
             this._cacheList = (this._cacheList || []).filter(({ running }) =>
@@ -1268,14 +1282,13 @@ class Instances extends Component<InstancesProps, InstancesState> {
         Instances.lastScrollPosition = (this.refTabContent.current?.parentNode as HTMLDivElement)?.scrollTop;
     };
 
-    getPanels(): JSX.Element[] | JSX.Element {
-        if (!this._cacheList) {
-            this.cacheInstances();
-        }
+    getPanels(focus?: string): JSX.Element[] | JSX.Element {
+        // A direct link must work even when the instance is hidden by the user's saved filters.
+        const items = focus ? this.buildItems(focus) : this._cacheList || this.cacheInstances();
 
         // If at least one shown instance has a port or registered a resource, the resources column is
         // displayed and all rows (even the empty ones) must reserve a placeholder to keep the columns aligned
-        const hasAnyResource = (this._cacheList || []).some(item => item.port !== null || !!item.usedResources.length);
+        const hasAnyResource = items.some(item => item.port !== null || !!item.usedResources.length);
 
         const context = {
             adminInstance: this.props.adminInstance,
@@ -1302,10 +1315,10 @@ class Instances extends Component<InstancesProps, InstancesState> {
         };
 
         // Only one visible handle enters the tab order, including when categories are collapsed.
-        const titleResizeIndex = (this._cacheList || []).findIndex(
-            item => !this.state.viewCategory || this.state.expandedFolder.includes(item.category),
+        const titleResizeIndex = items.findIndex(
+            item => !!focus || !this.state.viewCategory || this.state.expandedFolder.includes(item.category),
         );
-        const list = (this._cacheList || []).map((item, idx) => {
+        const list = items.map((item, idx) => {
             const id = item.id;
             const instance = (this.state.instances || {})[id];
 
@@ -1345,6 +1358,10 @@ class Instances extends Component<InstancesProps, InstancesState> {
                 ),
             };
         });
+
+        if (focus) {
+            return list[0]?.render || <Box sx={{ p: 2 }}>{this.t('No data')}</Box>;
+        }
 
         if (!list.length) {
             return (
@@ -1655,6 +1672,24 @@ class Instances extends Component<InstancesProps, InstancesState> {
                     }, 300);
                 }
             }
+        }
+
+        if (this.state.dialog === 'instance' && this.state.dialogProp) {
+            return (
+                <TabContainer>
+                    <TabHeader>
+                        {this.props.menuButtonSpace ? <Box sx={{ width: 40, flexShrink: 0 }} /> : null}
+                        <Button onClick={() => this.props.handleNavigation('tab-instances')}>
+                            {this.t('Back')} · {this.t('Instances')}
+                        </Button>
+                    </TabHeader>
+                    <TabContent overflow="auto">
+                        <div style={this.state.viewMode ? styles.cards : undefined}>
+                            {this.getPanels(this.state.dialogProp)}
+                        </div>
+                    </TabContent>
+                </TabContainer>
+            );
         }
 
         let hostInfo: JSX.Element | null = null;

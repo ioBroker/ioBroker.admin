@@ -1,0 +1,705 @@
+const assert = require('node:assert/strict');
+const { require: requireTs } = require('tsx/cjs/api');
+const { checkHealth, inspectInstances, notificationIssues, stateIds, withNotifications } = requireTs(
+    '../src-admin/src/components/SystemHealth/checks.ts',
+    __filename,
+);
+
+describe('System health', () => {
+    const host = 'system.host.local';
+    // long enough after the start of the host (lc 1) that its instances are judged
+    const now = 1_000_000;
+    const state = (val, lc = 1) => ({ val, lc });
+    let values;
+    beforeEach(() => {
+        values = new Map([
+            [host + '.alive', state(true)],
+            ['system.adapter.hue.0.alive', state(true)],
+            ['system.adapter.hue.0.connected', state(true)],
+        ]);
+    });
+
+    it('only watches enabled, stand-alone daemons on the selected host', () => {
+        const instance = (id, common, native = {}) => ({
+            _id: 'system.adapter.' + id,
+            common: { enabled: true, host: 'local', mode: 'daemon', ...common },
+            native,
+        });
+        const { daemons: ids } = inspectInstances(
+            host,
+            [
+                instance('hue.0'),
+                instance('hue.1', { host: 'remote' }),
+                instance('cron.0', { mode: 'schedule' }),
+                instance('once.0', { mode: 'once' }),
+                instance('zigbee.0', { enabled: false }),
+                instance('webext.0', { webExtension: true }, { webInstance: 'web.0' }),
+            ],
+            {},
+        );
+        assert.deepEqual(ids, ['hue.0']);
+        assert.deepEqual(stateIds(host, ids), [
+            host + '.alive',
+            host + '.uptime',
+            'system.adapter.hue.0.alive',
+            'system.adapter.hue.0.connected',
+            'hue.0.info.connection',
+        ]);
+    });
+
+    it('reports the vis.0 mode conflict instead of a stopped process, even without runtime readings', () => {
+        const vis = {
+            _id: 'system.adapter.vis.0',
+            common: { mode: 'daemon', enabled: true, host: 'local', version: '1.6.1' },
+        };
+        const adapters = { 'system.adapter.vis': { common: { mode: 'once', version: '1.6.1' } } };
+        const { daemons, modeIssues } = inspectInstances(host, [vis], adapters);
+        assert.deepEqual(daemons, []);
+        const result = checkHealth(host, daemons, values, now, modeIssues);
+        assert.equal(result.incomplete, false);
+        assert.equal(result.issues.length, 1);
+        assert.deepEqual(result.issues[0], {
+            id: 'system.host.local/mode/vis.0/daemon/once',
+            subject: 'vis.0',
+            kind: 'mode',
+            severity: 'error',
+            tab: 'tab-instances',
+            actual: 'daemon',
+            expected: 'once',
+        });
+        vis.common.mode = 'once';
+        assert.deepEqual(inspectInstances(host, [vis], adapters), { daemons: [], modeIssues: [] });
+    });
+
+    it('allows supported overrides and ignores adapter metadata for a different version', () => {
+        const instance = {
+            _id: 'system.adapter.example.0',
+            common: { mode: 'daemon', enabled: true, host: 'local', version: '2.0.0' },
+        };
+        for (const common of [
+            { mode: 'schedule', availableModes: ['schedule', 'daemon'] },
+            { mode: 'once', version: '1.0.0' },
+        ]) {
+            assert.deepEqual(inspectInstances(host, [instance], { 'system.adapter.example': { common } }), {
+                daemons: ['example.0'],
+                modeIssues: [],
+            });
+        }
+    });
+
+    it('distinguishes a missing optional indicator from missing required data', () => {
+        assert.deepEqual(checkHealth(host, ['hue.0'], values, now), { incomplete: false, issues: [] });
+        values.delete('system.adapter.hue.0.alive');
+        assert.deepEqual(checkHealth(host, ['hue.0'], values, now), { incomplete: true, issues: [] });
+    });
+
+    it('waits after a start of the host until its instances had time to start', () => {
+        const minute = 60_000;
+        // js-controller started a minute ago, hue.0 has not started yet
+        values.set(host + '.alive', state(true, now - minute));
+        values.set('system.adapter.hue.0.alive', state(false, now - 5 * minute));
+        let report = checkHealth(host, ['hue.0', 'zigbee.0'], values, now);
+        assert.deepEqual(report.issues, []);
+        assert.equal(report.startingUntil, now + minute, 'two minutes after the start');
+        assert.equal(report.retryAt, now + minute);
+
+        // an instance that starts late extends the wait by a minute
+        values.set('system.adapter.zigbee.0.alive', state(true, now + 80_000));
+        values.set('system.adapter.zigbee.0.connected', state(true, now + 80_000));
+        report = checkHealth(host, ['hue.0', 'zigbee.0'], values, now + 90_000);
+        assert.equal(report.startingUntil, now + 140_000);
+        // ... but not beyond ten minutes after the start
+        values.set('system.adapter.zigbee.0.alive', state(true, now + 8.9 * minute));
+        report = checkHealth(host, ['hue.0', 'zigbee.0'], values, now + 8.95 * minute);
+        assert.equal(report.startingUntil, now + 9 * minute);
+        // then the instance that did not start is reported
+        assert.deepEqual(
+            checkHealth(host, ['hue.0', 'zigbee.0'], values, now + 9 * minute).issues.map(
+                i => i.kind + ':' + i.subject,
+            ),
+            ['stopped:hue.0'],
+        );
+
+        // a quick restart may leave the host alive: its uptime tells the start
+        values.set(host + '.alive', state(true, 1));
+        values.set('system.adapter.zigbee.0.alive', state(true, 1));
+        values.set(host + '.uptime', state(30, now));
+        assert.equal(checkHealth(host, ['hue.0'], values, now).startingUntil, now + 90_000);
+        // a clock of the host ahead of the browser does not make the wait longer than its maximum
+        values.set(host + '.uptime', state(30, now + 20 * minute));
+        assert.equal(checkHealth(host, ['hue.0'], values, now).startingUntil, now + 2 * minute);
+        // the configuration is reported during the start too
+        const mode = { id: 'mode', subject: 'vis.0', kind: 'mode', severity: 'error', tab: 'tab-instances' };
+        assert.deepEqual(checkHealth(host, ['hue.0'], values, now, [mode]).issues, [mode]);
+    });
+
+    it('rechecks after restart grace time and clears recovered failures', () => {
+        values.set('system.adapter.hue.0.alive', state(false, now));
+        const report = checkHealth(host, ['hue.0'], values, now);
+        assert.equal(report.retryAt, now + 30_000);
+        assert.deepEqual(report.issues, []);
+        assert.equal(checkHealth(host, ['hue.0'], values, report.retryAt).issues[0].kind, 'stopped');
+        values.set('system.adapter.hue.0.alive', state(true));
+        assert.deepEqual(checkHealth(host, ['hue.0'], values, report.retryAt).issues, []);
+    });
+
+    it('orders errors before warnings and suppresses consequential failures', () => {
+        values.set('system.adapter.hue.0.alive', state(false));
+        values.set('system.adapter.hue.0.connected', state(false));
+        values.set('hue.0.info.connection', state(false));
+        const kinds = () => checkHealth(host, ['hue.0'], values, now).issues.map(i => i.kind);
+        assert.deepEqual(kinds(), ['stopped']);
+        values.set(host + '.alive', state(false));
+        assert.deepEqual(kinds(), ['offline']);
+        values.set(host + '.alive', state(true));
+        values.set('system.adapter.hue.0.alive', state(true));
+        assert.deepEqual(kinds(), ['controller']);
+        values.set('system.adapter.hue.0.connected', state(true));
+        assert.deepEqual(kinds(), ['device']);
+    });
+
+    it('takes the system notifications of the host instead of checking the disk itself', () => {
+        const category = (severity, messages, name) => ({
+            severity,
+            name,
+            instances: { 'system.host.local': { messages } },
+        });
+        const result = {
+            system: {
+                categories: {
+                    diskSpaceIssues: category('alert', [{ message: 'low' }], { en: 'Disk space', de: 'Speicherplatz' }),
+                    packageUpdates: category('notify', [{ message: '3 updates' }], 'OS updates'),
+                    restartLoop: category('alert', [], { en: 'Restart loop' }),
+                },
+            },
+            other: { categories: { x: category('alert', [{ message: 'not here' }], 'Bell') } },
+        };
+        const notes = notificationIssues(host, result, 'de');
+        assert.deepEqual(notes, [
+            {
+                id: host + '/notification/diskSpaceIssues',
+                subject: 'Speicherplatz',
+                kind: 'notification',
+                severity: 'error',
+                tab: 'tab-hosts',
+            },
+            {
+                id: host + '/notification/packageUpdates',
+                subject: 'OS updates',
+                kind: 'notification',
+                severity: 'info',
+                tab: 'tab-hosts',
+            },
+        ]);
+        assert.equal(notificationIssues(host, result, 'fr')[0].subject, 'Disk space');
+        assert.deepEqual(notificationIssues(host, null, 'en'), []);
+
+        values.set('hue.0.info.connection', state(false));
+        const merged = withNotifications(checkHealth(host, ['hue.0'], values, now), notes);
+        assert.deepEqual(
+            merged.issues.map(i => i.kind + ':' + i.severity),
+            ['notification:error', 'device:warning', 'notification:info'],
+        );
+        values.set(host + '.alive', state(false));
+        assert.deepEqual(
+            withNotifications(checkHealth(host, ['hue.0'], values, now), notes).issues.map(i => i.kind),
+            ['offline'],
+        );
+        assert.equal(withNotifications(null, notes), null);
+    });
+});
+
+describe('Deep check of the health page', () => {
+    const audit = requireTs('../src-admin/src/components/SystemHealth/audit.ts', __filename);
+    const { modeFix, findingMessage } = requireTs('../src-admin/src/components/SystemHealth/messages.ts', __filename);
+    const host = 'system.host.local';
+    const now = Date.UTC(2026, 11, 14);
+    const instance = (id, common = {}, native = {}) => ({
+        _id: `system.adapter.${id}`,
+        type: 'instance',
+        common: { name: id.replace(/\.\d+$/, ''), enabled: true, host: 'local', mode: 'daemon', ...common },
+        native,
+    });
+    const adapter = name => ({ _id: `system.adapter.${name}`, type: 'adapter', common: { name } });
+    const state = (id, common = {}, native = {}) => ({ _id: id, type: 'state', common, native });
+    let objects;
+    beforeEach(() => {
+        objects = {
+            [host]: { _id: host, type: 'host', common: {}, native: { process: { versions: { node: '22.12.0' } } } },
+            'system.adapter.hue': adapter('hue'),
+            'system.adapter.hue.0': instance('hue.0'),
+            'system.adapter.javascript': adapter('javascript'),
+            'system.adapter.javascript.0': instance('javascript.0'),
+            'hue.0.lamp.on': state('hue.0.lamp.on', { role: 'switch' }),
+        };
+    });
+    const checks = findings => findings.map(finding => finding.check).sort();
+
+    it('finds aliases without a target or with a missing one, and keeps the working ones', () => {
+        objects['alias.0.empty'] = state('alias.0.empty', { alias: {} });
+        objects['alias.0.gone'] = state('alias.0.gone', { alias: { id: 'hue.0.lamp.off' } });
+        objects['alias.0.split'] = state('alias.0.split', {
+            alias: { id: { read: 'hue.0.lamp.on', write: 'hue.0.lamp.missing' } },
+        });
+        objects['alias.0.ok'] = state('alias.0.ok', { alias: { id: 'hue.0.lamp.on' } });
+        const findings = audit.checkReferences(objects);
+        assert.deepEqual(checks(findings), ['aliasMissingTarget', 'aliasMissingTarget', 'aliasNoTarget']);
+        assert.deepEqual(findings.find(f => f.subject === 'alias.0.split').ids, ['hue.0.lamp.missing']);
+        assert.ok(
+            findings.every(f => !f.fix),
+            'Mio cannot know the right target',
+        );
+    });
+
+    it('removes missing members of enums and scenes, but never a missing scene trigger', () => {
+        objects['enum.rooms.kitchen'] = {
+            _id: 'enum.rooms.kitchen',
+            type: 'enum',
+            common: { members: ['hue.0.lamp.on', 'zigbee.0.gone'] },
+        };
+        objects['scene.0.evening'] = state(
+            'scene.0.evening',
+            { engine: 'system.adapter.scene.0' },
+            {
+                members: [{ id: 'hue.0.lamp.on' }, { id: 'hue.0.old' }],
+            },
+        );
+        objects['scene.0.night'] = state(
+            'scene.0.night',
+            { engine: 'system.adapter.scene.0' },
+            {
+                members: [{ id: 'hue.0.old' }],
+                onTrue: { trigger: { id: 'hue.0.button' } },
+            },
+        );
+        const findings = audit.checkReferences(objects);
+        assert.deepEqual(findings.find(f => f.subject === 'enum.rooms.kitchen').fix, {
+            type: 'enumMembers',
+            id: 'enum.rooms.kitchen',
+            remove: ['zigbee.0.gone'],
+        });
+        assert.deepEqual(findings.find(f => f.subject === 'scene.0.evening').fix.remove, ['hue.0.old']);
+        assert.equal(findings.find(f => f.subject === 'scene.0.night').fix, undefined);
+    });
+
+    it('reports the IDs that active scripts use but that do not exist, one finding per script', () => {
+        const usages = {
+            sources: {
+                'javascript.0': {
+                    usages: [
+                        { id: 'hue.0.lamp.on', where: ['Light'], objectId: 'script.js.Light' },
+                        {
+                            id: 'hue.0.lamp.off',
+                            where: ['Light', 'Line 3'],
+                            objectId: 'script.js.Light',
+                            link: '#tab-javascript/script/script.js.Light/3',
+                        },
+                        { id: 'hue.0.dimmer', where: ['Light', 'Line 9'], objectId: 'script.js.Light' },
+                        { id: 'hue.0.*', pattern: true, where: ['Light'], objectId: 'script.js.Light' },
+                        { id: 'hue.0.later', where: ['Old'], objectId: 'script.js.Old', active: false },
+                        { id: 'hue.0.computed', where: ['Light'], objectId: 'script.js.Light', runtime: true },
+                    ],
+                },
+                system: { usages: [{ id: 'gone.0.x', where: ['Rooms'], objectId: 'enum.rooms.x' }] },
+            },
+        };
+        const findings = audit.checkUsages(objects, usages);
+        assert.equal(findings.length, 1);
+        assert.equal(findings[0].subject, 'Light');
+        assert.equal(findings[0].value, 'javascript.0');
+        assert.deepEqual(findings[0].ids, ['hue.0.lamp.off', 'hue.0.dimmer']);
+        assert.equal(findings[0].link, '#tab-javascript/script/script.js.Light/3');
+        assert.deepEqual(audit.checkUsages(objects, null), []);
+    });
+
+    it('finds broken instances and offers the fixes only where they are unambiguous', () => {
+        objects['system.adapter.zigbee.0'] = instance('zigbee.0');
+        objects['system.adapter.hue.1'] = instance('hue.1', { host: 'old-pi' });
+        objects['system.adapter.hue.0'].common.loglevel = 'debug';
+        objects['script.js.Light'] = {
+            _id: 'script.js.Light',
+            type: 'script',
+            common: { enabled: true, engine: 'system.adapter.javascript.1' },
+        };
+        const findings = audit.checkInstances(objects, host);
+        assert.deepEqual(checks(findings), [
+            'debugLog',
+            'instanceNoAdapter',
+            'instanceUnknownHost',
+            'scriptUnknownEngine',
+        ]);
+        assert.deepEqual(findings.find(f => f.check === 'instanceUnknownHost').fix.patch, {
+            common: { host: 'local' },
+        });
+        assert.deepEqual(findings.find(f => f.check === 'debugLog').fix.patch, { common: { loglevel: 'info' } });
+        assert.deepEqual(findings.find(f => f.check === 'scriptUnknownEngine').fix.patch, {
+            common: { engine: 'system.adapter.javascript.0' },
+        });
+        // with a second host Mio cannot know where the instance belongs
+        objects['system.host.other'] = { _id: 'system.host.other', type: 'host', common: {}, native: {} };
+        assert.equal(audit.checkInstances(objects, host).find(f => f.check === 'instanceUnknownHost').fix, undefined);
+    });
+
+    it('finds two servers on one port and an admin without password, but not the port of a device', () => {
+        objects['system.adapter.admin'] = adapter('admin');
+        objects['system.adapter.admin.0'] = instance('admin.0', {}, { port: 8081, bind: '0.0.0.0', auth: false });
+        objects['system.adapter.web'] = adapter('web');
+        objects['system.adapter.web.0'] = instance('web.0', {}, { port: 8081, bind: '0.0.0.0', auth: true });
+        objects['system.adapter.hue.0'].native = { port: 8081 };
+        const findings = audit.checkInstances(objects, host);
+        assert.deepEqual(checks(findings), ['noAuth', 'portConflict']);
+        assert.equal(findings.find(f => f.check === 'portConflict').subject, 'admin.0, web.0');
+        objects['system.adapter.admin.0'].native.bind = '127.0.0.1';
+        assert.ok(!audit.checkInstances(objects, host).some(f => f.check === 'noAuth'));
+    });
+
+    it('collects the leftovers of deleted instances and deletes only the topmost objects', () => {
+        objects['zigbee.1.lamp'] = { _id: 'zigbee.1.lamp', type: 'device', common: {} };
+        objects['zigbee.1.lamp.on'] = state('zigbee.1.lamp.on');
+        objects['zigbee.1.info.connection'] = state('zigbee.1.info.connection');
+        objects['alias.0.x'] = state('alias.0.x', { alias: { id: 'hue.0.lamp.on' } });
+        objects['0_userdata.0.x'] = state('0_userdata.0.x');
+        objects['hue.0.lamp.on'].common.custom = { 'history.1': { enabled: true }, 'hue.0': null };
+        const findings = audit.checkLeftovers(objects);
+        assert.deepEqual(checks(findings), ['customMissingInstance', 'orphanObjects']);
+        const orphans = findings.find(f => f.check === 'orphanObjects');
+        assert.equal(orphans.value, '3');
+        assert.deepEqual(orphans.fix.ids.sort(), ['zigbee.1.info.connection', 'zigbee.1.lamp']);
+        assert.deepEqual(findings.find(f => f.check === 'customMissingInstance').fix, {
+            type: 'customs',
+            instance: 'history.1',
+            ids: ['hue.0.lamp.on'],
+        });
+    });
+
+    it('knows when a node.js version gets no security updates any more', () => {
+        assert.deepEqual(audit.checkHost(objects, host, now), []);
+        objects[host].native.process.versions.node = '20.18.0';
+        assert.equal(audit.checkHost(objects, host, now)[0].check, 'nodeOld');
+        assert.deepEqual(audit.checkHost(objects, host, Date.UTC(2026, 3, 1)), [], 'until the end of April 2026');
+        objects[host].native.process.versions.node = '23.1.0';
+        assert.equal(audit.checkHost(objects, host, now).length, 1);
+    });
+
+    it('reports empty batteries and unreachable devices of enabled instances only', () => {
+        objects['hue.0.lamp'] = { _id: 'hue.0.lamp', type: 'device', common: { name: { en: 'Lamp', de: 'Lampe' } } };
+        objects['hue.0.lamp.battery'] = state('hue.0.lamp.battery', { role: 'value.battery', unit: '%' });
+        objects['hue.0.door.lowbat'] = state('hue.0.door.lowbat', { role: 'indicator.lowbat' });
+        objects['hue.0.door.unreach'] = state('hue.0.door.unreach', { role: 'indicator.unreach' });
+        objects['system.adapter.zigbee.0'] = instance('zigbee.0', { enabled: false });
+        objects['zigbee.0.x.lowbat'] = state('zigbee.0.x.lowbat', { role: 'indicator.lowbat' });
+        // batteries that an adapter gives only the role `value`: a level in percent and a flag count, a voltage not
+        const device = (id, name) => (objects[id] = { _id: id, type: 'device', common: { name } });
+        device('hue.0.blu', 'BLU');
+        objects['hue.0.blu.battery'] = state('hue.0.blu.battery', { role: 'value', type: 'number', unit: '%' });
+        device('hue.0.volt', 'Volt');
+        objects['hue.0.volt.battery'] = state('hue.0.volt.battery', { role: 'value', type: 'number', unit: 'V' });
+        device('hue.0.flag', 'Flag');
+        objects['hue.0.flag.low_battery'] = state('hue.0.flag.low_battery', { role: 'indicator', type: 'boolean' });
+        assert.equal(audit.deviceRole('hue.0.blu.battery', objects['hue.0.blu.battery'].common), 'value.battery');
+        assert.equal(audit.deviceRole('hue.0.volt.battery', objects['hue.0.volt.battery'].common), '');
+        assert.equal(
+            audit.deviceRole('hue.0.flag.low_battery', objects['hue.0.flag.low_battery'].common),
+            'indicator.lowbat',
+        );
+        assert.equal(audit.deviceRole('x.0.y.Battery', { type: 'number', max: 100 }), 'value.battery');
+        assert.equal(
+            audit.deviceRole('x.0.y.battery', { type: 'number' }),
+            '',
+            'without unit and range it may be a voltage',
+        );
+        // the state of charge of a house battery and its settings have the role too, but are no device battery
+        assert.equal(audit.deviceRole('x.0.y.TargetSoc', { role: 'value.battery', type: 'number', unit: '%' }), '');
+        assert.equal(audit.deviceRole('x.0.y.battery_pct', { role: 'value.battery', unit: '%' }), 'value.battery');
+        assert.equal(
+            audit.deviceRole('x.0.y.BatteryPercent', { role: 'value', type: 'number', unit: '%' }),
+            'value.battery',
+        );
+        assert.deepEqual(audit.deviceStateIds(objects).sort(), [
+            'hue.0.blu.battery',
+            'hue.0.door.lowbat',
+            'hue.0.door.unreach',
+            'hue.0.flag.low_battery',
+            'hue.0.info.connection',
+            'hue.0.lamp.battery',
+            // not for the batteries, but for the last report of the device
+            'hue.0.volt.battery',
+            'system.adapter.hue.0.alive',
+        ]);
+        assert.deepEqual(audit.deviceStateIds(objects, false).sort(), [
+            'hue.0.blu.battery',
+            'hue.0.door.lowbat',
+            'hue.0.door.unreach',
+            'hue.0.flag.low_battery',
+            // whether the instance runs
+            'hue.0.info.connection',
+            'hue.0.lamp.battery',
+            'system.adapter.hue.0.alive',
+        ]);
+        const findings = audit.checkDevices(
+            objects,
+            {
+                'hue.0.lamp.battery': { val: 8 },
+                'hue.0.door.lowbat': { val: true },
+                'hue.0.door.unreach': { val: true },
+                'hue.0.blu.battery': { val: 9 },
+                'hue.0.volt.battery': { val: 3.1 },
+                'hue.0.flag.low_battery': { val: true },
+            },
+            'de',
+            now,
+        );
+        assert.deepEqual(
+            findings.map(f => [f.check, f.subject, f.value]),
+            [
+                ['unreachable', 'hue.0.door', 'hue.0.door'],
+                ['lowBattery', 'Lampe', '8 %'],
+                ['lowBattery', 'BLU', '9 %'],
+                ['lowBattery', 'Flag', ''],
+            ],
+        );
+    });
+
+    it('takes the connection of an instance for the instance, never for a device', () => {
+        const device = (id, name) => (objects[id] = { _id: id, type: 'device', common: { name } });
+        const info = instanceId =>
+            (objects[`${instanceId}.info`] = {
+                _id: `${instanceId}.info`,
+                type: 'channel',
+                common: { name: { en: 'Information', de: 'Information' } },
+            });
+        // some adapters give their connection the role of a device
+        objects['system.adapter.nmea.0'] = instance('nmea.0');
+        info('nmea.0');
+        objects['nmea.0.info.connection'] = state('nmea.0.info.connection', {
+            role: 'indicator.reachable',
+            type: 'boolean',
+        });
+        // the clients of a broker are states of the instance: each one stands for itself
+        objects['system.adapter.mqtt.0'] = instance('mqtt.0');
+        info('mqtt.0');
+        objects['mqtt.0.info.clients.esp32'] = state('mqtt.0.info.clients.esp32', {
+            name: 'esp32',
+            role: 'indicator.reachable',
+            type: 'boolean',
+        });
+        // the devices of a daemon without a connection cannot report: the runtime check reports the instance
+        objects['system.adapter.zigbee.0'] = instance('zigbee.0');
+        device('zigbee.0.door', 'Tür');
+        objects['zigbee.0.door.available'] = state('zigbee.0.door.available', { role: 'indicator.reachable' });
+        // an instance on a schedule does not run most of the time
+        objects['system.adapter.cloudy.0'] = instance('cloudy.0', { mode: 'schedule' });
+        device('cloudy.0.sensor', 'Sensor');
+        objects['cloudy.0.sensor.unreach'] = state('cloudy.0.sensor.unreach', { role: 'indicator.unreach' });
+
+        assert.equal(audit.deviceRole('nmea.0.info.connection', objects['nmea.0.info.connection'].common), '');
+        assert.deepEqual(audit.deviceStateIds(objects, false).sort(), [
+            'cloudy.0.info.connection',
+            'cloudy.0.sensor.unreach',
+            'mqtt.0.info.clients.esp32',
+            'mqtt.0.info.connection',
+            'system.adapter.cloudy.0.alive',
+            'system.adapter.mqtt.0.alive',
+            'system.adapter.zigbee.0.alive',
+            'zigbee.0.door.available',
+            'zigbee.0.info.connection',
+        ]);
+        const states = {
+            'nmea.0.info.connection': { val: false },
+            'system.adapter.mqtt.0.alive': { val: true },
+            // the list of the clients
+            'mqtt.0.info.connection': { val: 'esp32' },
+            'mqtt.0.info.clients.esp32': { val: false },
+            'system.adapter.zigbee.0.alive': { val: true },
+            'zigbee.0.info.connection': { val: false },
+            'zigbee.0.door.available': { val: false },
+            'system.adapter.cloudy.0.alive': { val: false },
+            'cloudy.0.info.connection': { val: false },
+            'cloudy.0.sensor.unreach': { val: true },
+        };
+        assert.deepEqual(
+            audit.checkDevices(objects, states, 'de', now).map(f => [f.check, f.subject, f.value]),
+            [
+                ['unreachable', 'esp32', 'mqtt.0.info.clients.esp32'],
+                ['unreachable', 'Sensor', 'cloudy.0.sensor'],
+            ],
+        );
+        // connected again, the instance tells of its devices
+        states['zigbee.0.info.connection'].val = true;
+        assert.deepEqual(
+            audit.checkDevices(objects, states, 'de', now).map(f => f.subject),
+            ['esp32', 'Tür', 'Sensor'],
+        );
+    });
+
+    it('checks in the background every so often, and not while another window checks', () => {
+        const minute = 60_000;
+        // never checked: at once, but not earlier than asked
+        assert.equal(audit.auditDue(0, 60, 0, now), 0);
+        assert.equal(audit.auditDue(0, 60, 0, now, minute), minute);
+        assert.equal(audit.auditDue(now - 20 * minute, 60, 0, now), 40 * minute);
+        // another window started a check three minutes ago, and gave up after the lock time
+        assert.equal(audit.auditDue(0, 60, now - 3 * minute, now), audit.AUDIT_LOCK - 3 * minute);
+        assert.equal(audit.auditDue(0, 60, now - audit.AUDIT_LOCK - 1, now), 0);
+    });
+
+    it('finds sensors that have not reported for more than a day', () => {
+        const hour = 3_600_000;
+        objects['system.adapter.zigbee.0'] = instance('zigbee.0');
+        objects['system.adapter.weather.0'] = instance('weather.0', { mode: 'schedule' });
+        const device = (id, name) => (objects[id] = { _id: id, type: 'device', common: { name } });
+        device('zigbee.0.temp', 'Temperatur');
+        objects['zigbee.0.temp.temperature'] = state('zigbee.0.temp.temperature', {
+            role: 'value.temperature',
+            write: false,
+        });
+        objects['zigbee.0.temp.link_quality'] = state('zigbee.0.temp.link_quality', { role: 'value', write: false });
+        device('zigbee.0.window', 'Fenster');
+        objects['zigbee.0.window.opened'] = state('zigbee.0.window.opened', { role: 'sensor.window', write: false });
+        // a battery that some adapters give only the role `value`
+        objects['zigbee.0.window.battery'] = state('zigbee.0.window.battery', { role: 'value', unit: '%' });
+        // a plug without a sensor is no sensor, a device that never reported is new
+        device('zigbee.0.plug', 'Steckdose');
+        objects['zigbee.0.plug.state'] = state('zigbee.0.plug.state', { role: 'switch' });
+        device('zigbee.0.new', 'Neu');
+        objects['zigbee.0.new.temperature'] = state('zigbee.0.new.temperature', { role: 'value.temperature' });
+        objects['zigbee.0.new.battery'] = state('zigbee.0.new.battery', { role: 'value.battery' });
+        // a folder of data without a battery or a radio keeps its values for days
+        objects['zigbee.0.groups'] = { _id: 'zigbee.0.groups', type: 'channel', common: { name: 'Gruppen' } };
+        objects['zigbee.0.groups.count'] = state('zigbee.0.groups.count', { role: 'value', write: false });
+        // computed values, a schedule and the info of the instance are not asked
+        device('javascript.0.calc', 'Rechnung');
+        objects['javascript.0.calc.sum'] = state('javascript.0.calc.sum', { role: 'value' });
+        device('weather.0.today', 'Heute');
+        objects['weather.0.today.temp'] = state('weather.0.today.temp', { role: 'value.temperature' });
+        objects['zigbee.0.info'] = { _id: 'zigbee.0.info', type: 'channel', common: { name: 'Information' } };
+        objects['zigbee.0.info.load'] = state('zigbee.0.info.load', { role: 'value', write: false });
+
+        assert.deepEqual(audit.deviceStateIds(objects).sort(), [
+            'system.adapter.zigbee.0.alive',
+            'zigbee.0.info.connection',
+            'zigbee.0.new.battery',
+            'zigbee.0.new.temperature',
+            'zigbee.0.temp.link_quality',
+            'zigbee.0.temp.temperature',
+            'zigbee.0.window.battery',
+            'zigbee.0.window.opened',
+        ]);
+        const states = {
+            'system.adapter.zigbee.0.alive': { val: true, ack: true, ts: now },
+            'zigbee.0.info.connection': { val: true, ack: true, ts: now },
+            'zigbee.0.temp.temperature': { val: 21, ack: true, ts: now - 30 * hour },
+            'zigbee.0.temp.link_quality': { val: 80, ack: true, ts: now - 26 * hour },
+            // a command of the user is no sign of life
+            'zigbee.0.window.opened': { val: false, ack: false, ts: now - hour },
+            'zigbee.0.info.load': { val: 1, ack: true, ts: now - 100 * hour },
+            'zigbee.0.groups.count': { val: 2, ack: true, ts: now - 100 * hour },
+            'weather.0.today.temp': { val: 3, ack: true, ts: now - 100 * hour },
+            'javascript.0.calc.sum': { val: 3, ack: true, ts: now - 100 * hour },
+        };
+        let findings = audit.checkDevices(objects, states, 'de', now);
+        assert.deepEqual(
+            findings.map(f => [f.check, f.subject, f.value, f.lens, f.severity]),
+            [['silent', 'Temperatur', '26', 'devices', 'warning']],
+        );
+        assert.equal(findings[0].id, 'silent/zigbee.0.temp');
+        assert.equal(findings[0].link, '#tab-objects/edit/zigbee.0.temp');
+        assert.equal(findings[0].fix, undefined, 'Mio cannot change a battery');
+
+        states['zigbee.0.window.opened'] = { val: false, ack: true, ts: now - 5 * 24 * hour };
+        findings = audit.checkDevices(objects, states, 'de', now);
+        assert.deepEqual(
+            findings.map(f => [f.subject, f.value]),
+            [
+                ['Temperatur', '26'],
+                ['Fenster', '120'],
+            ],
+        );
+        const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), key);
+        assert.deepEqual(
+            findings.map(f => findingMessage(f, {}, t)),
+            ['Temperatur has not reported for 26 hours', 'Fenster has not reported for 5 days'],
+        );
+
+        // a day is not yet silent: a device may report once a day
+        states['zigbee.0.temp.link_quality'].ts = now - 24 * hour;
+        assert.deepEqual(
+            audit.checkDevices(objects, states, 'de', now).map(f => f.subject),
+            ['Fenster'],
+        );
+
+        // an unreachable device is reported only as such
+        objects['zigbee.0.window.available'] = state('zigbee.0.window.available', {
+            role: 'indicator.reachable',
+            write: false,
+        });
+        states['zigbee.0.window.available'] = { val: false, ack: true, ts: now - 5 * 24 * hour };
+        assert.deepEqual(
+            audit.checkDevices(objects, states, 'de', now).map(f => f.check),
+            ['unreachable'],
+        );
+
+        // a stopped or disconnected instance is reported by the runtime check
+        delete states['zigbee.0.window.available'];
+        states['zigbee.0.info.connection'].val = false;
+        assert.deepEqual(audit.checkDevices(objects, states, 'de', now), []);
+        states['zigbee.0.info.connection'].val = true;
+        states['system.adapter.zigbee.0.alive'].val = false;
+        assert.deepEqual(audit.checkDevices(objects, states, 'de', now), []);
+    });
+
+    it('wants a recent and successful backup', () => {
+        assert.deepEqual(checks(audit.checkBackup(objects, {}, now)), ['noBackup']);
+        objects['system.adapter.backitup'] = adapter('backitup');
+        objects['system.adapter.backitup.0'] = instance('backitup.0', { mode: 'daemon' });
+        const ids = audit.backupStateIds(objects);
+        assert.deepEqual(ids, ['backitup.0.history.iobrokerLastTime', 'backitup.0.history.iobrokerSuccess']);
+        assert.deepEqual(checks(audit.checkBackup(objects, { [ids[0]]: { val: 'No backups yet', lc: now } }, now)), [
+            'noBackup',
+        ]);
+        const day = 86_400_000;
+        assert.deepEqual(
+            audit.checkBackup(
+                objects,
+                { [ids[0]]: { val: '13.12.2026 03:00', lc: now - day }, [ids[1]]: { val: true } },
+                now,
+            ),
+            [],
+        );
+        assert.deepEqual(
+            checks(
+                audit.checkBackup(
+                    objects,
+                    { [ids[0]]: { val: '01.12.2026', lc: now - 13 * day }, [ids[1]]: { val: false } },
+                    now,
+                ),
+            ),
+            ['failedBackup', 'oldBackup'],
+        );
+    });
+
+    it('scores 100 without findings and keeps errors below 80, however few', () => {
+        assert.equal(audit.score([]).total, 100);
+        const info = { check: 'debugLog', lens: 'running', severity: 'info' };
+        const warning = { check: 'lowBattery', lens: 'devices', severity: 'warning' };
+        const error = { check: 'aliasMissingTarget', lens: 'config', severity: 'error' };
+        assert.equal(audit.score([info]).total, 99);
+        assert.equal(audit.score([warning]).total, 94);
+        assert.equal(audit.score([error]).total, 79);
+        assert.equal(audit.score([error], true).total, 20);
+        // a hundred leftovers of one kind cost no more than three
+        const many = Array.from({ length: 100 }, () => ({ check: 'orphanObjects', lens: 'tidy', severity: 'warning' }));
+        assert.equal(audit.score(many).total, audit.score(many.slice(0, 4)).total);
+        assert.equal(audit.score([warning]).lenses.config, 100);
+        assert.ok(audit.score([warning]).lenses.devices <= 94);
+    });
+
+    it('repairs an unsupported mode with the mode of the adapter', () => {
+        assert.deepEqual(modeFix({ kind: 'mode', subject: 'vis.0', expected: 'none', actual: 'once' }), {
+            type: 'extend',
+            id: 'system.adapter.vis.0',
+            patch: { common: { mode: 'none' } },
+        });
+        assert.equal(modeFix({ kind: 'stopped', subject: 'hue.0' }), undefined);
+    });
+});
