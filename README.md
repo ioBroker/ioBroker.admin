@@ -102,6 +102,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Categories: names and descriptions in all languages at once (switch "All languages")
 - (@GermanBluefox) Categories: name, description, icon and color of the members can be edited
 - (@GermanBluefox) Adapters: admin updates itself from a `.tgz` file with the progress page of its host (js-controller with `CONTROLLER_UPGRADE_FROM_FILE`)
+- (@GermanBluefox) Health: the cat Mio watches the host while Admin is open and pops up with stopped or disconnected instances; the new page "Health" scores the system, lists the findings by area (devices, batteries, aliases, backups, leftovers, ...) and repairs what the user allows. See [docs/systemHealth.md](docs/systemHealth.md)
 
 ### 8.3.29 (2026-12-12)
 - (@GermanBluefox) Instances: no port from the configuration for adapters that report their ports themselves, e.g. sonoff with an external broker (sonoff#650)

@@ -1,0 +1,954 @@
+/**
+ * The deep check of the health page: what the objects, the usages and a few states tell about the system.
+ * Everything here is a pure function of what was read, so it can be tested without a socket; `fixes.ts` applies the
+ * repairs that the user allowed.
+ */
+
+/** The areas of the score */
+export type Lens = 'running' | 'config' | 'devices' | 'tidy' | 'security' | 'recovery';
+
+export const LENSES: Lens[] = ['running', 'config', 'devices', 'security', 'recovery', 'tidy'];
+
+export type Severity = 'error' | 'warning' | 'info';
+
+/** A repair that Mio may do after the user allowed it */
+export type Fix =
+    /** Merge into an object, e.g. the mode or the host of an instance */
+    | { type: 'extend'; id: string; patch: ioBroker.PartialObject }
+    /** Remove members of an enum */
+    | { type: 'enumMembers'; id: string; remove: string[] }
+    /** Remove members of a scene */
+    | { type: 'sceneMembers'; id: string; remove: string[] }
+    /** Remove the custom settings of an instance from these objects */
+    | { type: 'customs'; instance: string; ids: string[] }
+    /** Delete objects (with their states), each with its children */
+    | { type: 'delete'; ids: string[] };
+
+export type CheckId =
+    | 'aliasNoTarget'
+    | 'aliasMissingTarget'
+    | 'missingUsage'
+    | 'sceneMissingMember'
+    | 'enumMissingMember'
+    | 'enumEmpty'
+    | 'orphanObjects'
+    | 'customMissingInstance'
+    | 'instanceNoAdapter'
+    | 'instanceUnknownHost'
+    | 'scriptUnknownEngine'
+    | 'debugLog'
+    | 'portConflict'
+    | 'noAuth'
+    | 'nodeOld'
+    | 'invalidIds'
+    | 'lowBattery'
+    | 'unreachable'
+    | 'silent'
+    | 'noBackup'
+    | 'oldBackup'
+    | 'failedBackup';
+
+/** One finding of the deep check */
+export interface Finding {
+    /** Stable, for "don't report again" */
+    id: string;
+    check: CheckId;
+    lens: Lens;
+    severity: Severity;
+    /** What it is about: an object or instance ID, or a name */
+    subject: string;
+    /** A second value for the message, e.g. the missing host or the number of objects */
+    value?: string;
+    /** The affected IDs, e.g. the missing ones */
+    ids?: string[];
+    /** Route inside admin (`#...`) */
+    link?: string;
+    fix?: Fix;
+}
+
+/** The answer of `admin:getStateUsages`, as far as it is read here */
+export interface UsageSources {
+    sources: Record<
+        string,
+        {
+            usages: {
+                id: string;
+                pattern?: boolean;
+                where: string[];
+                objectId?: string;
+                link?: string;
+                active?: boolean;
+                runtime?: boolean;
+            }[];
+        }
+    >;
+}
+
+export type Objects = Record<string, ioBroker.Object | undefined>;
+
+/** The source of the aliases and enums in the usages: they are checked here directly */
+const SYSTEM_SOURCE = 'system';
+
+/** Characters that js-controller does not accept in IDs */
+const FORBIDDEN_CHARS = /[^._\-/ :!#$%&()+=@^{}|~\p{Ll}\p{Lu}\p{Nd}]/u;
+
+/** Namespaces `<name>.<number>` that belong to no instance */
+const NOT_INSTANCES = ['alias', '0_userdata', 'system', 'enum', 'script', '_design'];
+
+const objectLink = (id: string): string => `#tab-objects/edit/${encodeURIComponent(id)}`;
+const instanceLink = (id: string): string => `#tab-instances/instance/${id}`;
+
+function aliasTargets(obj: ioBroker.Object): string[] {
+    const alias = (obj.common as ioBroker.StateCommon | undefined)?.alias;
+    const id = alias?.id;
+    if (!id) {
+        return [];
+    }
+    if (typeof id === 'string') {
+        return [id];
+    }
+    return [id.read, id.write].filter((target, i, list): target is string => !!target && list.indexOf(target) === i);
+}
+
+function instanceOfId(id: string): string | null {
+    const match = id.match(/^([^.]+)\.(\d+)(\.|$)/);
+    return match && !NOT_INSTANCES.includes(match[1]) ? `${match[1]}.${match[2]}` : null;
+}
+
+/** The IDs of the objects in the configuration: aliases, enums, scenes and what refers to missing objects */
+export function checkReferences(objects: Objects): Finding[] {
+    const findings: Finding[] = [];
+    for (const [id, obj] of Object.entries(objects)) {
+        if (!obj) {
+            continue;
+        }
+        if (id.startsWith('alias.') && obj.type === 'state') {
+            const targets = aliasTargets(obj);
+            if (!targets.length) {
+                findings.push({
+                    id: `aliasNoTarget/${id}`,
+                    check: 'aliasNoTarget',
+                    lens: 'config',
+                    severity: 'warning',
+                    subject: id,
+                    link: objectLink(id),
+                });
+            } else {
+                const missing = targets.filter(target => !objects[target]);
+                if (missing.length) {
+                    findings.push({
+                        id: `aliasMissingTarget/${id}`,
+                        check: 'aliasMissingTarget',
+                        lens: 'config',
+                        severity: 'error',
+                        subject: id,
+                        ids: missing,
+                        link: objectLink(id),
+                    });
+                }
+            }
+        } else if (obj.type === 'enum') {
+            const members = (obj.common as ioBroker.EnumCommon | undefined)?.members || [];
+            const missing = members.filter(member => !objects[member]);
+            if (missing.length) {
+                findings.push({
+                    id: `enumMissingMember/${id}`,
+                    check: 'enumMissingMember',
+                    lens: 'tidy',
+                    severity: 'warning',
+                    subject: id,
+                    ids: missing,
+                    link: '#tab-enums',
+                    fix: { type: 'enumMembers', id, remove: missing },
+                });
+            }
+        } else if (
+            obj.type === 'state' &&
+            typeof obj.common?.engine === 'string' &&
+            obj.common.engine.startsWith('system.adapter.scene.')
+        ) {
+            const native = obj.native as
+                | {
+                      members?: { id?: string }[];
+                      onTrue?: { trigger?: { id?: string } };
+                      onFalse?: { trigger?: { id?: string } };
+                  }
+                | undefined;
+            const missing = (native?.members || [])
+                .map(member => member?.id)
+                .filter((member): member is string => !!member && !objects[member]);
+            const triggers = [native?.onTrue?.trigger?.id, native?.onFalse?.trigger?.id].filter(
+                (trigger): trigger is string => !!trigger && !objects[trigger],
+            );
+            if (missing.length || triggers.length) {
+                findings.push({
+                    id: `sceneMissingMember/${id}`,
+                    check: 'sceneMissingMember',
+                    lens: 'config',
+                    severity: 'warning',
+                    subject: id,
+                    ids: [...new Set([...missing, ...triggers])],
+                    link: objectLink(id),
+                    // a missing trigger is not removed: the scene would not know when to run
+                    fix: missing.length && !triggers.length ? { type: 'sceneMembers', id, remove: missing } : undefined,
+                });
+            }
+        }
+    }
+    return findings;
+}
+
+/** Empty rooms and functions: nothing refers to them */
+export function checkEmptyEnums(objects: Objects): Finding[] {
+    const ids = Object.keys(objects).filter(id => objects[id]?.type === 'enum');
+    return ids
+        .filter(id => {
+            const parts = id.split('.');
+            // only the rooms and functions themselves, not enum.rooms or the categories of other adapters
+            if (parts.length !== 3 || (parts[1] !== 'rooms' && parts[1] !== 'functions')) {
+                return false;
+            }
+            const members = (objects[id]?.common as ioBroker.EnumCommon | undefined)?.members;
+            return !members?.length && !ids.some(other => other.startsWith(`${id}.`));
+        })
+        .map(id => ({
+            id: `enumEmpty/${id}`,
+            check: 'enumEmpty',
+            lens: 'tidy',
+            severity: 'info',
+            subject: id,
+            link: '#tab-enums',
+            fix: { type: 'delete', ids: [id] },
+        }));
+}
+
+/** IDs that the scripts, views, ... use, but that do not exist */
+export function checkUsages(objects: Objects, usages: UsageSources | null): Finding[] {
+    const byPlace = new Map<string, Finding>();
+    for (const [source, data] of Object.entries(usages?.sources || {})) {
+        if (source === SYSTEM_SOURCE) {
+            continue;
+        }
+        for (const usage of data.usages) {
+            // a disabled script may create its states when it runs; a pattern stands for many IDs
+            if (usage.pattern || usage.active === false || usage.runtime || objects[usage.id]) {
+                continue;
+            }
+            // one finding per script or view: the place of a usage ends with its lines
+            const place = usage.objectId || usage.where.slice(0, 2).join(' › ');
+            const key = `${source}/${place}`;
+            let finding = byPlace.get(key);
+            if (!finding) {
+                finding = {
+                    id: `missingUsage/${key}`,
+                    check: 'missingUsage',
+                    lens: 'config',
+                    severity: 'warning',
+                    subject: usage.objectId?.startsWith('script.js.') ? usage.objectId.slice(10) : place,
+                    value: source,
+                    ids: [],
+                    link: usage.link || (usage.objectId ? objectLink(usage.objectId) : undefined),
+                };
+                byPlace.set(key, finding);
+            }
+            if (!finding.ids!.includes(usage.id)) {
+                finding.ids!.push(usage.id);
+            }
+        }
+    }
+    return [...byPlace.values()];
+}
+
+/** Instances, hosts and scripts that refer to each other */
+export function checkInstances(objects: Objects, currentHost: string): Finding[] {
+    const findings: Finding[] = [];
+    const hosts = Object.keys(objects).filter(id => objects[id]?.type === 'host');
+    const instances = new Set<string>();
+    const ports = new Map<string, string[]>();
+
+    for (const [id, obj] of Object.entries(objects)) {
+        if (obj?.type !== 'instance') {
+            continue;
+        }
+        const common = obj.common as ioBroker.InstanceCommon;
+        const instance = id.replace(/^system\.adapter\./, '');
+        instances.add(instance);
+        if (!objects[id.replace(/\.\d+$/, '')]) {
+            findings.push({
+                id: `instanceNoAdapter/${instance}`,
+                check: 'instanceNoAdapter',
+                lens: 'config',
+                severity: common.enabled ? 'error' : 'warning',
+                subject: instance,
+                link: instanceLink(instance),
+            });
+        }
+        if (common.host && !objects[`system.host.${common.host}`]) {
+            findings.push({
+                id: `instanceUnknownHost/${instance}/${common.host}`,
+                check: 'instanceUnknownHost',
+                lens: 'config',
+                severity: common.enabled ? 'error' : 'warning',
+                subject: instance,
+                value: common.host,
+                link: instanceLink(instance),
+                // with one host there is only one place where the instance can run
+                fix:
+                    hosts.length === 1 && hosts[0] === currentHost
+                        ? {
+                              type: 'extend',
+                              id,
+                              patch: { common: { host: currentHost.replace(/^system\.host\./, '') } },
+                          }
+                        : undefined,
+            });
+        }
+        if (!common.enabled) {
+            continue;
+        }
+        if (common.loglevel === 'debug' || common.loglevel === 'silly') {
+            findings.push({
+                id: `debugLog/${instance}`,
+                check: 'debugLog',
+                lens: 'running',
+                severity: 'info',
+                subject: instance,
+                value: common.loglevel,
+                link: instanceLink(instance),
+                fix: { type: 'extend', id, patch: { common: { loglevel: 'info' } } },
+            });
+        }
+        const native = obj.native as { port?: unknown; bind?: unknown; auth?: unknown } | undefined;
+        // only servers have `bind`: other adapters keep the port of their device in `port`
+        const extension = !!common.webExtension && !!(obj.native as { webInstance?: unknown }).webInstance;
+        if (typeof native?.bind === 'string' && Number(native.port) > 0 && !extension) {
+            const key = `${common.host}:${Number(native.port)}`;
+            ports.set(key, [...(ports.get(key) || []), instance]);
+            const local = ['127.0.0.1', 'localhost', '::1'].includes(native.bind);
+            if ((common.name === 'admin' || common.name === 'web') && native.auth === false && !local) {
+                findings.push({
+                    id: `noAuth/${instance}`,
+                    check: 'noAuth',
+                    lens: 'security',
+                    severity: common.name === 'admin' ? 'warning' : 'info',
+                    subject: instance,
+                    value: String(native.port),
+                    link: `#tab-instances/config/system.adapter.${instance}`,
+                });
+            }
+        }
+    }
+
+    for (const [key, list] of ports) {
+        if (list.length > 1) {
+            findings.push({
+                id: `portConflict/${key}/${list.join(',')}`,
+                check: 'portConflict',
+                lens: 'config',
+                severity: 'error',
+                subject: list.join(', '),
+                value: key.split(':').pop(),
+                link: instanceLink(list[0]),
+            });
+        }
+    }
+
+    const engines = [...instances].filter(instance => instance.startsWith('javascript.'));
+    for (const [id, obj] of Object.entries(objects)) {
+        if (obj?.type !== 'script' || !obj.common?.enabled) {
+            continue;
+        }
+        const engine = String((obj.common as ioBroker.ScriptCommon).engine || '').replace(/^system\.adapter\./, '');
+        if (engine && !instances.has(engine)) {
+            findings.push({
+                id: `scriptUnknownEngine/${id}/${engine}`,
+                check: 'scriptUnknownEngine',
+                lens: 'config',
+                severity: 'error',
+                subject: id.replace(/^script\.js\./, ''),
+                value: engine,
+                link: `#tab-javascript/script/${encodeURIComponent(id)}`,
+                fix:
+                    engines.length === 1
+                        ? { type: 'extend', id, patch: { common: { engine: `system.adapter.${engines[0]}` } } }
+                        : undefined,
+            });
+        }
+    }
+    return findings;
+}
+
+/** Objects and settings that were left behind by deleted instances */
+export function checkLeftovers(objects: Objects): Finding[] {
+    const findings: Finding[] = [];
+    const orphans = new Map<string, string[]>();
+    const customs = new Map<string, string[]>();
+    const invalid: string[] = [];
+
+    for (const [id, obj] of Object.entries(objects)) {
+        if (!obj) {
+            continue;
+        }
+        const instance = instanceOfId(id);
+        if (instance && !objects[`system.adapter.${instance}`]) {
+            orphans.set(instance, [...(orphans.get(instance) || []), id]);
+        }
+        const custom = obj.common?.custom as Record<string, unknown> | undefined;
+        if (custom && typeof custom === 'object') {
+            for (const key of Object.keys(custom)) {
+                if (custom[key] && /^[^.]+\.\d+$/.test(key) && !objects[`system.adapter.${key}`]) {
+                    customs.set(key, [...(customs.get(key) || []), id]);
+                }
+            }
+        }
+        if (FORBIDDEN_CHARS.test(id)) {
+            invalid.push(id);
+        }
+    }
+
+    for (const [instance, ids] of orphans) {
+        // the topmost objects: their children are deleted with them
+        const roots = ids.filter(id => {
+            const parts = id.split('.');
+            return !parts.slice(2, -1).some((_, i) => objects[parts.slice(0, i + 3).join('.')]);
+        });
+        findings.push({
+            id: `orphanObjects/${instance}`,
+            check: 'orphanObjects',
+            lens: 'tidy',
+            severity: 'warning',
+            subject: instance,
+            value: String(ids.length),
+            ids: ids.sort(),
+            link: `#tab-objects/${encodeURIComponent(instance)}`,
+            fix: { type: 'delete', ids: objects[instance] ? [instance] : roots },
+        });
+    }
+    for (const [instance, ids] of customs) {
+        findings.push({
+            id: `customMissingInstance/${instance}`,
+            check: 'customMissingInstance',
+            lens: 'tidy',
+            severity: 'warning',
+            subject: instance,
+            value: String(ids.length),
+            ids: ids.sort(),
+            fix: { type: 'customs', instance, ids },
+        });
+    }
+    if (invalid.length) {
+        findings.push({
+            id: 'invalidIds',
+            check: 'invalidIds',
+            lens: 'config',
+            severity: 'info',
+            subject: String(invalid.length),
+            ids: invalid.sort(),
+        });
+    }
+    return findings;
+}
+
+/**
+ * The node.js version of the host: an even major version gets security updates until the end of April three years
+ * after its release (20 until 2026), an odd one until the end of June of the next year (23 until 2025).
+ */
+export function checkHost(objects: Objects, host: string, now: number): Finding[] {
+    const versions = (objects[host]?.native as { process?: { versions?: { node?: string } } } | undefined)?.process
+        ?.versions;
+    const major = parseInt(String(versions?.node || '').replace(/^v/, ''), 10);
+    if (!major) {
+        return [];
+    }
+    const endOfLife = major % 2 ? Date.UTC(2013 + (major + 1) / 2, 6, 1) : Date.UTC(2016 + major / 2, 4, 1);
+    if (endOfLife > now) {
+        return [];
+    }
+    return [
+        {
+            id: `nodeOld/${host}/${major}`,
+            check: 'nodeOld',
+            lens: 'security',
+            severity: 'warning',
+            subject: host.replace(/^system\.host\./, ''),
+            value: versions!.node!,
+            link: '#tab-hosts',
+        },
+    ];
+}
+
+/** Roles of the states read for the device checks */
+export const DEVICE_ROLES = [
+    'indicator.lowbat',
+    'indicator.maintenance.lowbat',
+    'value.battery',
+    'indicator.unreach',
+    'indicator.maintenance.unreach',
+    'indicator.reachable',
+];
+
+/** Names of battery levels and of low battery flags, for adapters that give such states only the role `value` */
+const BATTERY_NAMES = /^(batter(y|ie)(_?(level|percent(age)?|pct))?|batt?)$/i;
+const LOW_BATTERY_NAMES = /^(low_?bat(tery)?|battery_?low)$/i;
+
+const lastPart = (id: string): string => id.slice(id.lastIndexOf('.') + 1);
+
+/** `<adapter>.<n>.info.connection` is always the connection of the instance itself, whatever its role */
+const CONNECTION_STATE = /^[^.]+\.\d+\.info\.connection$/;
+
+/** The states of an instance about itself, e.g. the clients of an MQTT broker */
+const INFO_STATE = /^[^.]+\.\d+\.info\./;
+
+/**
+ * The role of a state for the device checks. Flags count by their role, or by their name if they are booleans. A
+ * battery level counts only by its name, whatever its role: `value.battery` is also used for the state of charge of
+ * house batteries and for their settings, e.g. a target of 0 %. Without the role it must be in percent (or go up to
+ * 100), so that a voltage is not taken for an empty battery. The connection of an instance is no device: the runtime
+ * check reports it as the instance without a connection.
+ */
+export function deviceRole(id: string, common: Partial<ioBroker.StateCommon> | undefined): string {
+    if (CONNECTION_STATE.test(id)) {
+        return '';
+    }
+    const role = common?.role || '';
+    const name = lastPart(id);
+    if (BATTERY_NAMES.test(name) && common?.type !== 'boolean') {
+        const unit = common?.unit;
+        const percent =
+            role === 'value.battery' ? !unit || unit === '%' : unit === '%' || (!unit && common?.max === 100);
+        return percent ? 'value.battery' : '';
+    }
+    if (role !== 'value.battery' && DEVICE_ROLES.includes(role)) {
+        return role;
+    }
+    if (LOW_BATTERY_NAMES.test(name) && (!common?.type || common.type === 'boolean')) {
+        return 'indicator.lowbat';
+    }
+    return '';
+}
+
+const HOUR = 3_600_000;
+
+/** A sensor that has not reported for this long is reported: a day, and an hour more for those that report daily */
+export const SILENT_AFTER = 25 * HOUR;
+
+/** Adapters that compute their states: a value there that stays the same is no silent device */
+const COMPUTING_ADAPTERS = [
+    'javascript',
+    'scene',
+    'statistics',
+    'sourceanalytix',
+    'linkeddevices',
+    'node-red',
+    'alias-manager',
+];
+
+const isSensorRole = (role: string | undefined): boolean => !!role && /^(value|sensor)(\.|$)/.test(role);
+
+/** Last parts of IDs that tell of a battery or a radio, for adapters that give such states only the role `value` */
+const RADIO_NAMES =
+    /^(batter(y|ie)(_?(level|low|percent(age)?))?|batt?|low_?bat(tery)?|rssi(_\w+)?|link_?quality|lqi|signal_?strength|available|reachable|unreach)$/i;
+
+/** A battery or radio state: what a device has that reports by itself, and not a folder of data or settings */
+const isRadio = (id: string, common: Partial<ioBroker.StateCommon> | undefined): boolean =>
+    !!deviceRole(id, common) || /^value\.(rssi|signal)/.test(common?.role || '') || RADIO_NAMES.test(lastPart(id));
+
+/** The nearest device above a state, else the nearest channel, else nothing: never the channel `info` of an instance */
+function deviceAbove(objects: Objects, id: string): string {
+    const parts = id.split('.');
+    let channel = '';
+    for (let i = parts.length - 1; i > 2; i--) {
+        const parent = parts.slice(0, i).join('.');
+        if (i === 3 && parts[2] === 'info') {
+            break;
+        }
+        if (objects[parent]?.type === 'device') {
+            return parent;
+        }
+        if (!channel && objects[parent]?.type === 'channel') {
+            channel = parent;
+        }
+    }
+    return channel;
+}
+
+/**
+ * The device of a state: the nearest device or channel above it, else its parent. A state about the instance itself,
+ * e.g. a client of an MQTT broker in `mqtt.0.info.clients`, stands for itself.
+ */
+function deviceOf(objects: Objects, id: string): string {
+    return deviceAbove(objects, id) || (INFO_STATE.test(id) ? id : id.split('.').slice(0, -1).join('.'));
+}
+
+/**
+ * The states that tell when a sensor last reported, with their device: the read-only states of every device that has
+ * a sensor (a state with a role `value.*` or `sensor.*`) and a battery or a radio. Without the latter, many adapters
+ * would count: their channels of events, playlists or settings keep their values for days. Only instances of enabled
+ * daemons are asked: an adapter that runs on a schedule writes only now and then, and one that computes its values
+ * reports nothing of a device.
+ */
+function reportStates(objects: Objects): Map<string, string> {
+    const sensors = new Set<string>();
+    const radios = new Set<string>();
+    const candidates = new Map<string, string>();
+    for (const [id, obj] of Object.entries(objects)) {
+        if (obj?.type !== 'state') {
+            continue;
+        }
+        const instance = instanceOfId(id);
+        const common = objects[`system.adapter.${instance}`]?.common as ioBroker.InstanceCommon | undefined;
+        if (
+            !instance ||
+            !common?.enabled ||
+            common.mode !== 'daemon' ||
+            COMPUTING_ADAPTERS.includes(common.name) ||
+            id.startsWith(`${instance}.info.`)
+        ) {
+            continue;
+        }
+        const device = deviceAbove(objects, id);
+        if (!device) {
+            continue;
+        }
+        const role = obj.common?.role;
+        const radio = isRadio(id, obj.common);
+        if (isSensorRole(role)) {
+            sensors.add(device);
+        }
+        if (radio) {
+            radios.add(device);
+        }
+        if (obj.common?.write === false || isSensorRole(role) || radio) {
+            candidates.set(id, device);
+        }
+    }
+    for (const [id, device] of candidates) {
+        if (!sensors.has(device) || !radios.has(device)) {
+            candidates.delete(id);
+        }
+    }
+    return candidates;
+}
+
+/** Whether the instance runs and is connected: a stopped or disconnected one is reported on its own */
+const runStateIds = (instance: string): string[] => [`system.adapter.${instance}.alive`, `${instance}.info.connection`];
+
+/**
+ * The states of the device checks: of enabled instances only, the others keep their last values, and whether these
+ * instances run. Without `silent`, only the batteries and the reachability: the last reports of all sensors are many
+ * states.
+ */
+export function deviceStateIds(objects: Objects, silent = true): string[] {
+    const ids = new Set(
+        Object.entries(objects)
+            .filter(([id, obj]) => {
+                if (obj?.type !== 'state' || !deviceRole(id, obj.common)) {
+                    return false;
+                }
+                const instance = instanceOfId(id);
+                return !!instance && !!objects[`system.adapter.${instance}`]?.common?.enabled;
+            })
+            .map(([id]) => id),
+    );
+    const instances = new Set([...ids].map(id => instanceOfId(id)!));
+    for (const [id, device] of silent ? reportStates(objects) : []) {
+        ids.add(id);
+        instances.add(instanceOfId(device)!);
+    }
+    for (const instance of instances) {
+        runStateIds(instance).forEach(id => ids.add(id));
+    }
+    return [...ids];
+}
+
+/**
+ * A daemon that is stopped or has no connection: the runtime check reports the instance, and what it tells of its
+ * devices is old. An instance that runs on a schedule is not running most of the time.
+ */
+function instanceDown(
+    objects: Objects,
+    states: Record<string, Pick<ioBroker.State, 'val'> | null | undefined>,
+    instance: string,
+): boolean {
+    if ((objects[`system.adapter.${instance}`]?.common as ioBroker.InstanceCommon | undefined)?.mode !== 'daemon') {
+        return false;
+    }
+    const [alive, connection] = runStateIds(instance).map(id => states[id]?.val);
+    return alive === false || connection === false;
+}
+
+function nameOf(obj: ioBroker.Object | undefined, lang: ioBroker.Languages): string {
+    const name = obj?.common?.name;
+    return (typeof name === 'object' ? name[lang] || name.en : name) || '';
+}
+
+/** The sensors that have not reported for longer than `SILENT_AFTER`, with the hours since their last report */
+function silentDevices(
+    objects: Objects,
+    states: Record<string, Pick<ioBroker.State, 'val' | 'ts' | 'ack'> | null | undefined>,
+    now: number,
+): Map<string, number> {
+    const last = new Map<string, number>();
+    for (const [id, device] of reportStates(objects)) {
+        const state = states[id];
+        // a command of the user is no report of the device
+        if (state?.ack && state.ts) {
+            last.set(device, Math.max(last.get(device) || 0, state.ts));
+        } else if (!last.has(device)) {
+            last.set(device, 0);
+        }
+    }
+    const silent = new Map<string, number>();
+    for (const [device, ts] of last) {
+        const [alive, connection] = runStateIds(instanceOfId(device)!).map(id => states[id]?.val);
+        // a device that never reported is not silent but new, or not used
+        if (ts && now - ts > SILENT_AFTER && alive === true && connection !== false) {
+            silent.set(device, Math.floor((now - ts) / HOUR));
+        }
+    }
+    return silent;
+}
+
+/** Empty batteries, devices that cannot be reached and sensors that are silent */
+export function checkDevices(
+    objects: Objects,
+    states: Record<string, Pick<ioBroker.State, 'val' | 'ts' | 'ack'> | null | undefined>,
+    lang: ioBroker.Languages,
+    now: number,
+): Finding[] {
+    const battery = new Map<string, string>();
+    const unreachable = new Set<string>();
+    const down = new Map<string, boolean>();
+    for (const [id, state] of Object.entries(states)) {
+        const common = objects[id]?.common as ioBroker.StateCommon | undefined;
+        const role = deviceRole(id, common);
+        const instance = instanceOfId(id);
+        if (!state || !common || !role || !instance) {
+            continue;
+        }
+        if (!down.has(instance)) {
+            down.set(instance, instanceDown(objects, states, instance));
+        }
+        if (down.get(instance)) {
+            continue;
+        }
+        const device = deviceOf(objects, id);
+        switch (role) {
+            case 'indicator.lowbat':
+            case 'indicator.maintenance.lowbat':
+                if (state.val === true || state.val === 1 || state.val === 'true') {
+                    battery.set(device, battery.get(device) || '');
+                }
+                break;
+            case 'value.battery':
+                // only percentages: a voltage cannot be judged without knowing the battery
+                if ((common.unit === '%' || !common.unit) && typeof state.val === 'number' && state.val < 15) {
+                    battery.set(device, `${Math.round(state.val)} %`);
+                }
+                break;
+            case 'indicator.unreach':
+            case 'indicator.maintenance.unreach':
+                if (state.val === true || state.val === 1 || state.val === 'true') {
+                    unreachable.add(device);
+                }
+                break;
+            case 'indicator.reachable':
+                if (state.val === false || state.val === 0 || state.val === 'false') {
+                    unreachable.add(device);
+                }
+                break;
+        }
+    }
+    const label = (device: string): string => nameOf(objects[device], lang) || device;
+    const silent = [...silentDevices(objects, states, now)]
+        // an unreachable device is reported as such
+        .filter(([device]) => !unreachable.has(device))
+        .map(([device, hours]): Finding => ({
+            id: `silent/${device}`,
+            check: 'silent',
+            lens: 'devices',
+            severity: 'warning',
+            subject: label(device),
+            value: String(hours),
+            link: objectLink(device),
+        }));
+    return [
+        ...[...unreachable].map((device): Finding => ({
+            id: `unreachable/${device}`,
+            check: 'unreachable',
+            lens: 'devices',
+            severity: 'warning',
+            subject: label(device),
+            value: device,
+            link: objectLink(device),
+        })),
+        ...[...battery]
+            // an unreachable device reports old values
+            .filter(([device]) => !unreachable.has(device))
+            .map(([device, level]): Finding => ({
+                id: `lowBattery/${device}`,
+                check: 'lowBattery',
+                lens: 'devices',
+                severity: 'warning',
+                subject: label(device),
+                value: level,
+                link: objectLink(device),
+            })),
+        ...silent,
+    ];
+}
+
+/** The states of backitup that tell about the last backup */
+export function backupStateIds(objects: Objects): string[] {
+    return Object.keys(objects)
+        .filter(id => /^system\.adapter\.backitup\.\d+$/.test(id) && objects[id]?.common?.enabled)
+        .flatMap(id => {
+            const instance = id.replace(/^system\.adapter\./, '');
+            return [`${instance}.history.iobrokerLastTime`, `${instance}.history.iobrokerSuccess`];
+        });
+}
+
+const DAY = 86_400_000;
+
+/** Is there a recent backup? Only backitup is known: other ways of a backup cannot be seen from here */
+export function checkBackup(
+    objects: Objects,
+    states: Record<string, Pick<ioBroker.State, 'val' | 'lc'> | null | undefined>,
+    now: number,
+): Finding[] {
+    const instances = Object.keys(objects)
+        .filter(id => /^system\.adapter\.backitup\.\d+$/.test(id))
+        .map(id => id.replace(/^system\.adapter\./, ''));
+    const enabled = instances.filter(instance => objects[`system.adapter.${instance}`]?.common?.enabled);
+    if (!enabled.length) {
+        return [
+            {
+                id: 'noBackup',
+                check: 'noBackup',
+                lens: 'recovery',
+                severity: 'warning',
+                subject: instances[0] || 'backitup',
+                link: instances.length ? instanceLink(instances[0]) : '#tab-adapters',
+            },
+        ];
+    }
+    const last = enabled
+        .map(instance => ({ instance, time: states[`${instance}.history.iobrokerLastTime`] }))
+        .filter(({ time }) => time && typeof time.val === 'string' && time.lc && !/^No backups/i.test(time.val))
+        .sort((a, b) => (b.time!.lc || 0) - (a.time!.lc || 0))[0];
+    if (!last) {
+        return [
+            {
+                id: `noBackup/${enabled[0]}`,
+                check: 'noBackup',
+                lens: 'recovery',
+                severity: 'warning',
+                subject: enabled[0],
+                link: instanceLink(enabled[0]),
+            },
+        ];
+    }
+    const findings: Finding[] = [];
+    const days = Math.floor((now - (last.time!.lc || 0)) / DAY);
+    if (days >= 8) {
+        findings.push({
+            id: `oldBackup/${last.instance}`,
+            check: 'oldBackup',
+            lens: 'recovery',
+            severity: days >= 30 ? 'error' : 'warning',
+            subject: last.instance,
+            value: String(days),
+            link: instanceLink(last.instance),
+        });
+    }
+    if (states[`${last.instance}.history.iobrokerSuccess`]?.val === false) {
+        findings.push({
+            id: `failedBackup/${last.instance}`,
+            check: 'failedBackup',
+            lens: 'recovery',
+            severity: 'error',
+            subject: last.instance,
+            link: instanceLink(last.instance),
+        });
+    }
+    return findings;
+}
+
+/** Everything that only needs the objects and the usages */
+export function auditObjects(objects: Objects, usages: UsageSources | null, host: string, now: number): Finding[] {
+    return [
+        ...checkInstances(objects, host),
+        ...checkReferences(objects),
+        ...checkUsages(objects, usages),
+        ...checkLeftovers(objects),
+        ...checkEmptyEnums(objects),
+        ...checkHost(objects, host, now),
+    ];
+}
+
+/** A deep check in the background that another window of Admin started is waited for at most this long */
+export const AUDIT_LOCK = 10 * 60_000;
+
+/**
+ * In how many ms the next deep check in the background is due: `minutes` after the last one, on the page or in any
+ * window, and not while another window is checking (`locked` is when it started). At least `min` from now.
+ */
+export function auditDue(last: number, minutes: number, locked: number, now: number, min = 0): number {
+    return Math.max(min, last + minutes * 60_000 - now, locked ? locked + AUDIT_LOCK - now : 0);
+}
+
+/** What a finding costs, by severity: many findings of one kind cost at most three times as much as one */
+const WEIGHT: Record<Severity, number> = { error: 8, warning: 3, info: 1 };
+
+export interface Score {
+    /** 0 - 100 */
+    total: number;
+    /** 0 - 100 per area */
+    lenses: Record<Lens, number>;
+}
+
+/** Errors keep the score below 80, warnings below 95, an offline host below 20 */
+export function score(findings: { check: string; lens: Lens; severity: Severity }[], offline = false): Score {
+    const groups = new Map<string, { lens: Lens; weight: number; count: number }>();
+    for (const finding of findings) {
+        const key = `${finding.lens}/${finding.check}`;
+        const group = groups.get(key);
+        const weight = WEIGHT[finding.severity];
+        if (group) {
+            group.count++;
+            group.weight = Math.max(group.weight, weight);
+        } else {
+            groups.set(key, { lens: finding.lens, weight, count: 1 });
+        }
+    }
+    const cost = (lens?: Lens): number =>
+        [...groups.values()]
+            .filter(group => !lens || group.lens === lens)
+            .reduce((sum, group) => sum + group.weight * Math.min(3, 1 + Math.log2(group.count)), 0);
+    const cap = (value: number, list: typeof findings): number => {
+        let result = Math.max(0, Math.round(100 - value));
+        if (list.some(finding => finding.severity === 'error')) {
+            result = Math.min(result, 79);
+        } else if (list.some(finding => finding.severity === 'warning')) {
+            result = Math.min(result, 94);
+        } else if (list.length) {
+            result = Math.min(result, 99);
+        }
+        return result;
+    };
+    const lenses = Object.fromEntries(
+        LENSES.map(lens => [
+            lens,
+            cap(
+                cost(lens) * 2,
+                findings.filter(finding => finding.lens === lens),
+            ),
+        ]),
+    ) as Record<Lens, number>;
+    let total = cap(cost(), findings);
+    if (offline) {
+        total = Math.min(total, 20);
+        lenses.running = Math.min(lenses.running, 20);
+    }
+    return { total, lenses };
+}

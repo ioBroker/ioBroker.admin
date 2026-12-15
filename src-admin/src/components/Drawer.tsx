@@ -74,6 +74,16 @@ import {
 import { retryDelay } from '@/helpers/retryDelay';
 import { isPermissionError, lockedText, missingTabPermissions } from '@/helpers/permissions';
 import { adminHref } from '@/helpers/utils';
+import Cat from './SystemHealth/Cat';
+
+/** Mio as the icon of the health page */
+function MioIcon(): JSX.Element {
+    return (
+        <span style={{ display: 'inline-block', width: 24, lineHeight: 0 }}>
+            <Cat pose="icon" />
+        </span>
+    );
+}
 
 export const DRAWER_FULL_WIDTH = 180;
 export const DRAWER_COMPACT_WIDTH = 50;
@@ -280,6 +290,7 @@ const tabsInfo: Record<string, { order: number; icon?: JSX.Element; host?: boole
     'tab-eventlist-1': { order: 81, instance: 1 },
     'tab-eventlist-2': { order: 82, instance: 2 },
     'tab-hosts': { order: 100, icon: <HostsIcon /> },
+    'tab-health': { order: 102, icon: <MioIcon />, host: true },
     'tab-auditlog': { order: 105, icon: <AuditLogIcon /> },
     'tab-files': { order: 110, icon: <FilesIcon /> },
     'tab-devicemanager': { order: 120, icon: <DeviceManagerIcon /> },
@@ -288,6 +299,7 @@ const tabsInfo: Record<string, { order: number; icon?: JSX.Element; host?: boole
 /** English titles (translation keys) of the built-in tabs whose name is not the title */
 const TAB_TITLES: Record<string, string> = {
     'tab-auditlog': 'Audit log',
+    'tab-health': 'Health',
 };
 
 export interface AdminTab {
@@ -341,6 +353,8 @@ interface DrawerProps {
     onSystemSettings: () => void;
     /** Global buttons (notifications, theme, expert mode, ...) shown at the lower edge of the menu */
     menuButtons?: JSX.Element;
+    /** The problems that Mio found on the current host: the number on the entry "Health" */
+    healthCount?: { count: number; error: boolean };
     /** Logged-in user. Shown at the lower edge of the menu, it used to sit in the app bar */
     user?: {
         id: string;
@@ -768,6 +782,7 @@ class Drawer extends Component<DrawerProps, DrawerState> {
             if (await this.isAuditLogVisible()) {
                 READY_TO_USE.push('tab-auditlog');
             }
+            READY_TO_USE.push('tab-health');
 
             // DEV ONLY
             const tabNames = Object.keys(tabsInfo).filter(name => READY_TO_USE.includes(name));
@@ -1443,6 +1458,12 @@ class Drawer extends Component<DrawerProps, DrawerState> {
 
             case 'tab-adapters':
                 return { content: this.state.adaptersUpdate || 0, color: 'primary' };
+
+            case 'tab-health':
+                return {
+                    content: this.props.healthCount?.count || 0,
+                    color: this.props.healthCount?.error ? 'error' : 'warn',
+                };
 
             case 'tab-hosts':
                 return {

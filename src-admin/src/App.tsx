@@ -108,6 +108,7 @@ import SlowConnectionWarningDialog, { SlowConnectionWarningDialogClass } from '.
 import TipsDialog from './dialogs/TipsDialog';
 import IsVisible from './components/IsVisible';
 import ChatPanel from './components/Chat/ChatPanel';
+import SystemHealth from './components/SystemHealth';
 import McpActivity from './components/McpActivity';
 import type { CompactInstanceInfo } from './components/Adapters/AdapterUpdateDialog';
 import { adminHref } from './helpers/utils';
@@ -148,6 +149,7 @@ const ADMIN_OWN_TABS = [
     'tab-files',
     'tab-devicemanager',
     'tab-auditlog',
+    'tab-health',
 ];
 
 /**
@@ -169,6 +171,7 @@ const CustomTab = lazyWithReload(() => import('./tabs/CustomTab'));
 const DeviceManagerTab = lazyWithReload(() => import('./tabs/ConfigManager'));
 const Hosts = lazyWithReload(() => import('./tabs/Hosts'));
 const AuditLog = lazyWithReload(() => import('./tabs/AuditLog'));
+const HealthPage = lazyWithReload(() => import('./components/SystemHealth/HealthPage'));
 const EasyMode = lazyWithReload(() => import('./tabs/EasyMode'));
 
 declare global {
@@ -486,6 +489,8 @@ interface AppState {
     showGuiSettings?: HTMLButtonElement | null;
     /** Px reserved on the right for the docked chat assistant (0 = overlay/closed). */
     chatDockWidth: number;
+    /** The problems that Mio found on the current host, for the menu entry "Health" */
+    healthCount: { count: number; error: boolean };
     /** MCP/AI assistant disabled in admin settings (`native.disableMcp`); `undefined` until read, so the launcher stays hidden until the value is known. */
     disableMcp?: boolean;
     hosts: CompactHost[];
@@ -761,6 +766,7 @@ class App extends Router<AppProps, AppState> {
 
                 expertMode: false,
                 chatDockWidth: 0,
+                healthCount: { count: 0, error: false },
 
                 hosts: [],
                 currentHost: '',
@@ -2841,6 +2847,35 @@ class App extends Router<AppProps, AppState> {
                     </Suspense>
                 );
             }
+            if (
+                this.state.currentTab.tab === 'tab-health' &&
+                this.instancesWorker &&
+                this.adaptersWorker &&
+                this.state.currentHost
+            ) {
+                return (
+                    <Suspense fallback={<Connecting loading />}>
+                        <HealthPage
+                            key={`health/${this.state.currentHost}`}
+                            socket={this.socket}
+                            worker={this.instancesWorker}
+                            adaptersWorker={this.adaptersWorker}
+                            hostsWorker={this.hostsWorker}
+                            host={this.state.currentHost}
+                            user={this.state.user?.id || 'admin'}
+                            lang={I18n.getLanguage()}
+                            canFix={hasPermission(this.socket, { type: 'object', operation: 'write' })}
+                            showNotifications={() => {
+                                const host = this.state.currentHost;
+                                void this.hostsWorker
+                                    ?.getNotifications(host)
+                                    .then(notifications => this.showAdaptersWarning(notifications, host));
+                            }}
+                            t={I18n.t}
+                        />
+                    </Suspense>
+                );
+            }
             if (this.state.currentTab.tab === 'tab-auditlog') {
                 return (
                     <Suspense fallback={<Connecting loading />}>
@@ -3562,6 +3597,13 @@ class App extends Router<AppProps, AppState> {
         ) : null;
     }
 
+    /** Mio tells how many problems it found: shown on the menu entry "Health" */
+    onHealthCount = (count: number, error: boolean): void => {
+        if (count !== this.state.healthCount.count || error !== this.state.healthCount.error) {
+            this.setState({ healthCount: { count, error } });
+        }
+    };
+
     /**
      * The global buttons that used to sit in the app bar: notifications, discovery, theme, expert
      * mode and the settings synchronisation.
@@ -4135,9 +4177,50 @@ class App extends Router<AppProps, AppState> {
                                 }}
                                 onSystemSettings={() => Router.doNavigate(null, 'system')}
                                 menuButtons={this.renderMenuButtons()}
+                                healthCount={this.state.healthCount}
                                 user={this.state.user}
                             />
                         </DndProvider>
+                        {this.state.connected &&
+                        this.socket &&
+                        this.instancesWorker &&
+                        this.adaptersWorker &&
+                        this.state.currentHost &&
+                        hasPermission(this.socket, { type: 'state', operation: 'read' }) &&
+                        hasPermission(this.socket, { type: 'object', operation: 'list' }) ? (
+                            <SystemHealth
+                                key={`${this.state.currentHost}/${this.state.user?.id || ''}`}
+                                socket={this.socket}
+                                worker={this.instancesWorker}
+                                adaptersWorker={this.adaptersWorker}
+                                hostsWorker={this.hostsWorker}
+                                host={this.state.currentHost}
+                                user={this.state.user?.id || 'admin'}
+                                lang={I18n.getLanguage()}
+                                overview={this.state.currentTab.tab === 'tab-overview'}
+                                showOverlay={
+                                    App.isAdminTab(this.state.currentTab.tab) &&
+                                    this.state.currentTab.tab !== 'tab-health' &&
+                                    !this.state.currentTab.dialog
+                                }
+                                dockWidth={this.state.chatDockWidth}
+                                allowHosts={
+                                    this.adminGuiConfig.admin?.menu?.['tab-hosts'] !== false &&
+                                    !missingTabPermissions(this.socket, 'tab-hosts').length
+                                }
+                                allowInstances={this.adminGuiConfig.admin?.menu?.['tab-instances'] !== false}
+                                canFix={hasPermission(this.socket, { type: 'object', operation: 'write' })}
+                                navigate={this.handleNavigation}
+                                showNotifications={() => {
+                                    const host = this.state.currentHost;
+                                    void this.hostsWorker
+                                        ?.getNotifications(host)
+                                        .then(notifications => this.showAdaptersWarning(notifications, host));
+                                }}
+                                onCount={this.onHealthCount}
+                                t={I18n.t}
+                            />
+                        ) : null}
                         <Paper
                             elevation={0}
                             square
