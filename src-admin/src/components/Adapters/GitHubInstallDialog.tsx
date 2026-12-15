@@ -363,15 +363,32 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
         // If not supported, the file is uploaded to the admin host and installed there (old behavior).
         try {
             const cmdExecFilesSupported = await this.props.socket.checkFeatureSupported('CONTROLLER_CMD_EXEC_FILES');
-            // the feature of the host of admin: this admin runs there and is updated by it
-            const upgradeFromFileSupported =
-                await this.props.socket.checkFeatureSupported('CONTROLLER_UPGRADE_FROM_FILE');
-            this.setState({
-                cmdExecFilesSupported: !!cmdExecFilesSupported,
-                upgradeFromFileSupported: !!upgradeFromFileSupported,
-            });
+            this.setState({ cmdExecFilesSupported: !!cmdExecFilesSupported });
         } catch (e) {
             console.error(`Cannot read feature: ${e}`);
+        }
+        this.setState({ upgradeFromFileSupported: await this.checkUpgradeFromFile() });
+    }
+
+    /**
+     * Whether the host of admin can update admin from a file. Asks the running js-controller of that host and not
+     * the library in the process of admin: after an update of js-controller without its restart, the files are new,
+     * but the host still runs the old code, which would ignore the file and install admin from npm.
+     */
+    async checkUpgradeFromFile(): Promise<boolean> {
+        try {
+            if (this.props.adminHost) {
+                return !!(await this.props.socket.checkFeatureSupportedByHost(
+                    this.props.adminHost,
+                    'CONTROLLER_UPGRADE_FROM_FILE',
+                    true,
+                ));
+            }
+            return !!(await this.props.socket.checkFeatureSupported('CONTROLLER_UPGRADE_FROM_FILE'));
+        } catch (e) {
+            // an old host does not know the command, or it is offline
+            console.error(`Cannot read feature: ${e}`);
+            return false;
         }
     }
 
@@ -1527,7 +1544,11 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                             (this.state.currentTab === 'npm' && !this.isNpmInstallPossible()) ||
                             (this.state.currentTab === 'URL' && !this.state.url) ||
                             (!!this.getForeignSourceInfo() && !this.state.foreignSourceConfirmed) ||
-                            (this.state.currentTab === 'File' && !this.state.selectedFile)
+                            (this.state.currentTab === 'File' && !this.state.selectedFile) ||
+                            // admin cannot install its own file with a command: it would stop itself in the middle
+                            (this.state.currentTab === 'File' &&
+                                this.isOwnAdminFile() &&
+                                !(this.state.upgradeFromFileSupported && this.props.upgradeAdminFromFile))
                         }
                         autoFocus
                         onClick={async () => {
