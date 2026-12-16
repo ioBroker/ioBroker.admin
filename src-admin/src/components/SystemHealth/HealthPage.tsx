@@ -766,7 +766,7 @@ export default function HealthPage({
                                         sx={{ justifyContent: 'space-between', alignItems: 'baseline' }}
                                     >
                                         <Typography variant="body2">{t(LENS_TITLES[name])}</Typography>
-                                        <Typography sx={{ fontWeight: 700 }}>{loading ? '…' : value}</Typography>
+                                        <Typography sx={{ fontWeight: 700 }}>{loading ? '…' : `${value}%`}</Typography>
                                     </Stack>
                                     <LinearProgress
                                         variant={loading ? 'indeterminate' : 'determinate'}
