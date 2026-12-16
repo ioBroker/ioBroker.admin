@@ -100,6 +100,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: the admin adapter checks all hosts, also without an open browser, writes the result to `admin.0.health.*` and reports new errors as a notification; what Mio checks and what is not reported applies to the whole system and can be changed by administrators only. See [docs/systemHealth.md](docs/systemHealth.md)
 - (@GermanBluefox) Health: a picture for every kind of finding, small cards for batteries and sensors, points per repair and "Wake up" for stopped instances
 - (@GermanBluefox) Health: the score of an area shows a percent sign (#3804)
+- (@GermanBluefox) Log: "requesting/received all objects" only at level debug (#3801)
 
 ### 8.3.30 (2026-12-15)
 - (@GermanBluefox) Objects: usages also from adapters without a running instance, e.g. flow (`common.stateUsagesCollector`)

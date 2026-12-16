@@ -2856,10 +2856,10 @@ class Admin extends Adapter {
     }
 
     getData(callback: (adapter: typeof this) => void): void {
-        this.log.info('requesting all objects');
+        this.log.debug('requesting all objects');
 
         this.getObjectList({ include_docs: true }, (_err, res): void => {
-            this.log.info('received all objects');
+            this.log.debug('received all objects');
             if (res) {
                 objects = {};
                 let tmpPath = '';
