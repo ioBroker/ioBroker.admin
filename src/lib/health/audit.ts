@@ -95,7 +95,8 @@ const FORBIDDEN_CHARS = /[^._\-/ :!#$%&()+=@^{}|~\p{Ll}\p{Lu}\p{Nd}]/u;
 /** Namespaces `<name>.<number>` that belong to no instance */
 const NOT_INSTANCES = ['alias', '0_userdata', 'system', 'enum', 'script', '_design'];
 
-const objectLink = (id: string): string => `#tab-objects/edit/${encodeURIComponent(id)}`;
+/** Shows the object in the tree of the object browser, where the user sees it with its states (not as JSON) */
+const objectLink = (id: string): string => `#tab-objects/select/${encodeURIComponent(id)}`;
 const instanceLink = (id: string): string => `#tab-instances/instance/${id}`;
 
 function aliasTargets(obj: ioBroker.Object): string[] {
@@ -420,7 +421,7 @@ export function checkLeftovers(objects: Objects): Finding[] {
             subject: instance,
             value: String(ids.length),
             ids: ids.sort(),
-            link: `#tab-objects/${encodeURIComponent(instance)}`,
+            link: objectLink(instance),
             fix: { type: 'delete', ids: objects[instance] ? [instance] : roots },
         });
     }

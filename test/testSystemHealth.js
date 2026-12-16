@@ -596,7 +596,7 @@ describe('Deep check of the system health', () => {
             [['silent', 'zigbee.0.temp', '26', 'devices', 'warning']],
         );
         assert.equal(findings[0].id, 'silent/zigbee.0.temp');
-        assert.equal(findings[0].link, '#tab-objects/edit/zigbee.0.temp');
+        assert.equal(findings[0].link, '#tab-objects/select/zigbee.0.temp', 'in the tree, not as JSON');
         assert.equal(findings[0].fix, undefined, 'Mio cannot change a battery');
 
         states['zigbee.0.window.opened'] = { val: false, ack: true, ts: now - 5 * 24 * hour };

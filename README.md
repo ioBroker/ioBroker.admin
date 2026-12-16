@@ -103,6 +103,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Log: "requesting/received all objects" only at level debug (#3801)
 - (@GermanBluefox) Health: removing the settings of a deleted instance from objects works with js-controller (#3798)
 - (@GermanBluefox) Health: the dialog of a repair lists the IDs of the objects that are deleted or changed (#3800)
+- (@GermanBluefox) Health: "Open" shows a device or object in the tree of the object browser instead of its JSON (#3802)
 
 ### 8.3.30 (2026-12-15)
 - (@GermanBluefox) Objects: usages also from adapters without a running instance, e.g. flow (`common.stateUsagesCollector`)
