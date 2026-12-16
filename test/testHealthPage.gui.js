@@ -9,6 +9,8 @@ describe('Health page with Mio (isolated browser)', function () {
     const errors = [];
     const score = () => page.evaluate(() => Number(document.querySelector('[aria-label^="Gesundheit"]')?.textContent));
     const text = () => page.evaluate(() => document.body.textContent);
+    /** A setting of the system health in the admin adapter */
+    const settings = key => page.evaluate(k => window.backend.monitor.details(true).settings[k], key);
     const click = async label => {
         const [button] = await page.$$(`xpath/.//button[contains(., "${label}")]`);
         assert.ok(button, `button "${label}"`);
@@ -28,7 +30,7 @@ describe('Health page with Mio (isolated browser)', function () {
                         path.join(__dirname, '../src-admin/node_modules', name),
                     ]),
                 ),
-                '@/helpers/stateUsages': path.join(__dirname, 'fixtures/stateUsagesStub.js'),
+                '@/helpers/pushRequest': path.join(__dirname, 'fixtures/pushRequestStub.js'),
             },
             define: { 'process.env.NODE_ENV': '"production"' },
             minify: true,
@@ -67,18 +69,21 @@ describe('Health page with Mio (isolated browser)', function () {
         );
         const before = await score();
         assert.ok(before < 80, `an error keeps the score below 80, got ${before}`);
-        // what the page found counts on the menu entry "Health" at once
-        const summary = JSON.parse(
-            await page.evaluate(() => localStorage.getItem('SystemHealth.tester.system.host.home.audit')),
-        );
+        // the admin adapter checked: what counts is in its state, for the menu entry "Health", scripts and views
+        const summary = JSON.parse(await page.evaluate(() => window.states['admin.0.health.report'].val));
         assert.ok(summary.findings.some(finding => finding.id === 'aliasMissingTarget/alias.0.light'));
         assert.ok(summary.findings.every(finding => !finding.fix && !finding.ids));
+        assert.equal(summary.score, before);
         const report = await text();
         assert.match(report, /vis\.0 ist „once“/);
         assert.match(report, /Alias alias\.0\.light zeigt auf ein Objekt, das es nicht gibt/);
         assert.match(report, /Rollladen \(javascript\.0\) benutzt Objekte, die es nicht gibt/);
         assert.match(report, /2 Objekte der gelöschten Instanz zigbee\.1 sind übrig/);
-        assert.match(report, /Bewegungsmelder Flur hat sich seit 3 Tagen nicht gemeldet/);
+        // the silent sensors are small cards: the name and the days, the whole sentence on hover
+        assert.ok(await page.$('[title="Bewegungsmelder Flur hat sich seit 3 Tagen nicht gemeldet"]'));
+        // every finding has its picture, and Mio tells how many points a repair brings
+        assert.match(report, /Für vis\.0 ist „once“ eingestellt\..*\+8/);
+        assert.ok((await page.$$('svg.mio-icon')).length >= 10);
 
         await click('Mio kann');
         await page.waitForSelector('[aria-labelledby="mio-fix-title"]');
@@ -114,10 +119,8 @@ describe('Health page with Mio (isolated browser)', function () {
         await ignore.evaluate(button => button.click());
         await page.waitForFunction(() => /Nicht gemeldet: 1/.test(document.body.textContent));
         assert.ok((await score()) > before);
-        assert.deepEqual(
-            JSON.parse(await page.evaluate(() => localStorage.getItem('SystemHealth.tester.system.host.home.ignored'))),
-            ['aliasMissingTarget/alias.0.light'],
-        );
+        // for the whole system, in the admin adapter
+        assert.deepEqual(await settings('ignored'), ['aliasMissingTarget/alias.0.light']);
         const [again] = await page.$$('xpath/.//button[contains(., "Wieder melden")]');
         await again.evaluate(button => button.click());
         await page.waitForFunction(() => !/Nicht gemeldet/.test(document.body.textContent));
@@ -129,8 +132,9 @@ describe('Health page with Mio (isolated browser)', function () {
         const has = pattern => page.waitForFunction(p => new RegExp(p).test(document.body.textContent), {}, pattern);
         const report = await text();
         assert.ok(report.includes(title), 'one card for both silent sensors');
-        assert.match(report, /Bewegungsmelder Flur hat sich seit 3 Tagen nicht gemeldet/);
-        assert.match(report, /Fenster Bad hat sich seit 2 Tagen nicht gemeldet/);
+        assert.match(report, /Bewegungsmelder Flur3 Tagehue\.0\.motion/);
+        assert.match(report, /Fenster Bad2 Tagehue\.0\.window/);
+        assert.ok(await page.$('[title="Fenster Bad hat sich seit 2 Tagen nicht gemeldet"]'));
         // a battery that the adapter gives only the role `value`
         assert.match(report, /Die Batterie von Fenster Bad ist fast leer \(10 %\)/);
         const before = await score();
@@ -139,12 +143,7 @@ describe('Health page with Mio (isolated browser)', function () {
         const [hide] = await page.$$(`${card}//button[contains(., "Diese nicht mehr melden")]`);
         await hide.evaluate(button => button.click());
         await has('Nicht gemeldet: 2');
-        assert.deepEqual(
-            JSON.parse(
-                await page.evaluate(() => localStorage.getItem('SystemHealth.tester.system.host.home.ignored')),
-            ).sort(),
-            ['silent/hue.0.motion', 'silent/hue.0.window'],
-        );
+        assert.deepEqual((await settings('ignored')).sort(), ['silent/hue.0.motion', 'silent/hue.0.window']);
         assert.ok((await score()) >= before);
         const [again] = await page.$$('xpath/.//button[contains(., "Diese wieder melden")]');
         await again.evaluate(button => button.click());
@@ -166,12 +165,12 @@ describe('Health page with Mio (isolated browser)', function () {
         assert.equal(await page.$eval(every, element => element.textContent), 'Jede Stunde');
         await page.click(every);
         await page.click('xpath/.//li[@role="option"][contains(., "Alle 3 Stunden")]');
-        await page.waitForFunction(() => localStorage.getItem('SystemHealth.tester.auditEvery') === '180');
+        await page.waitForFunction(() => window.backend.monitor.details(true).settings.every === 180);
         await page.waitForSelector('[role="option"]', { hidden: true });
         const [toggle] = await page.$$(`xpath/.//label[contains(., "${title}")]//input`);
         await toggle.click();
         await page.waitForFunction(
-            () => localStorage.getItem('SystemHealth.tester.checksOff') === JSON.stringify(['silent']),
+            () => JSON.stringify(window.backend.monitor.details(true).settings.checksOff) === '["silent"]',
         );
         const [close] = await page.$$('xpath/.//div[@role="dialog"]//button[contains(., "Schließen")]');
         await close.click();
@@ -186,6 +185,61 @@ describe('Health page with Mio (isolated browser)', function () {
         const [done] = await page.$$('xpath/.//div[@role="dialog"]//button[contains(., "Schließen")]');
         await done.click();
         await has(title);
-        assert.equal(await page.evaluate(() => localStorage.getItem('SystemHealth.tester.checksOff')), '[]');
+        assert.deepEqual(await settings('checksOff'), []);
+    });
+
+    it('lets only administrators change what Mio checks and reports', async () => {
+        await page.evaluate(() => {
+            window.backend.canChange = false;
+            // the page reads again when the report changes
+            void window.backend.monitor.change({ checksOff: ['silent'] });
+        });
+        await page.waitForFunction(() => !/Nicht mehr melden/.test(document.body.textContent));
+        assert.match(await text(), /Alias alias\.0\.light/);
+        await click('Was Mio prüft');
+        await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
+        assert.match(await text(), /Nur Administratoren dürfen das ändern/);
+        // the switches of the browser stay with the user
+        await page.waitForSelector('xpath/.//label[contains(., "Systemzustand überwachen")]//input[not(@disabled)]');
+        await page.waitForSelector(
+            'xpath/.//label[contains(., "Neue Fehler als Benachrichtigung melden")]//input[@disabled]',
+        );
+        const [close] = await page.$$('xpath/.//div[@role="dialog"]//button[contains(., "Schließen")]');
+        await close.click();
+        await page.evaluate(() => {
+            window.backend.canChange = true;
+            void window.backend.monitor.change({ checksOff: [] });
+        });
+        await page.waitForFunction(() => /Nicht mehr melden/.test(document.body.textContent));
+    });
+
+    it('wakes up an instance that is not running', async () => {
+        await page.evaluate(() => {
+            window.woken = [];
+            const socket = window.backend.socket;
+            const extend = socket.extendObject.bind(socket);
+            socket.extendObject = (id, patch) => {
+                window.woken.push([id, JSON.stringify(patch)]);
+                return extend(id, patch);
+            };
+            // stopped long ago: reported at once
+            window.states['system.adapter.javascript.0.alive'] = { val: false, lc: 1 };
+            return window.backend.tick();
+        });
+        await page.waitForFunction(() => /javascript\.0 läuft nicht/.test(document.body.textContent));
+        // the card has the picture of the sleeping instance
+        const card = 'xpath/.//div[contains(@class, "MuiPaper-outlined")][.//p[contains(., "javascript.0 läuft nicht")]]';
+        const [wake] = await page.$$(`${card}//button[contains(., "Wecken")]`);
+        assert.ok(wake, 'button "Wecken"');
+        await wake.evaluate(button => button.click());
+        // restarted as the list of instances does it: the object is written unchanged
+        await page.waitForFunction(() => /Mio weckt javascript\.0 auf/.test(document.body.textContent));
+        assert.deepEqual(await page.evaluate(() => window.woken), [['system.adapter.javascript.0', '{}']]);
+        assert.ok(await page.$(`${card}//button[contains(., "Wecken")][@disabled]`));
+        await page.evaluate(() => {
+            window.states['system.adapter.javascript.0.alive'] = { val: true, lc: Date.now() };
+            return window.backend.tick();
+        });
+        await page.waitForFunction(() => !/javascript\.0 läuft nicht/.test(document.body.textContent));
     });
 });

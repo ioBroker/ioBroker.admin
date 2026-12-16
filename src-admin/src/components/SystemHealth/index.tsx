@@ -1,37 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Box, Button, IconButton, Paper, Portal, Stack, Typography, useMediaQuery } from '@mui/material';
-import { AutoFixHigh, Close, NotificationsOffOutlined, VisibilityOffOutlined } from '@mui/icons-material';
+import { AlarmOn, AutoFixHigh, Close, NotificationsOffOutlined, VisibilityOffOutlined } from '@mui/icons-material';
 import type { AdminConnection } from '@iobroker/gui-components';
-import type { AdaptersWorker } from '@/Workers/AdaptersWorker';
-import type { InstancesWorker } from '@/Workers/InstancesWorker';
-import { score } from './audit';
+import { requestHealth, useHealthReport } from './api';
+import CheckIcon from './CheckIcon';
 import Companion from './Companion';
-import type { Issue } from './checks';
 import FixDialog from './FixDialog';
 import { issueItem, issueMessage, quip, type Item } from './messages';
-import {
-    auditEveryKey,
-    auditKey,
-    catKey,
-    checksOffKey,
-    strollKey,
-    useStoredAudit,
-    useStoredEvery,
-    useStoredFlag,
-    useStoredList,
-    watchKey,
-} from './storage';
+import { catKey, moveLocalSettings, muteKey, readMuted, strollKey, useStoredFlag, watchKey } from './storage';
 import Stroll from './Stroll';
-import { useBackgroundAudit } from './useAudit';
-import { useHealth, type NotificationSource } from './useHealth';
+import type { Issue } from './types';
 
 interface Props {
     socket: AdminConnection;
-    worker: InstancesWorker;
-    adaptersWorker: AdaptersWorker;
-    /** Reads the system notifications of js-controller on the host */
-    hostsWorker?: NotificationSource | null;
-    host: string;
     user: string;
     lang: ioBroker.Languages;
     overview: boolean;
@@ -42,8 +23,8 @@ interface Props {
     /** May the user change objects: then Mio offers to repair what it can */
     canFix?: boolean;
     navigate: (tab: string, subTab?: string, param?: string) => void;
-    /** Opens the dialog with the system notifications of the host, where they can be acknowledged */
-    showNotifications?: () => void;
+    /** Opens the dialog with the system notifications of a host, where they can be acknowledged */
+    showNotifications?: (host: string) => void;
     /** Gets the number of the problems for the menu entry "Health", and whether one of them is an error */
     onCount?: (count: number, error: boolean) => void;
     t: (key: string, ...args: string[]) => string;
@@ -59,28 +40,13 @@ function between([min, max]: number[]): number {
     return min + Math.random() * (max - min);
 }
 
-function readMuted(key: string): Record<string, number> {
-    try {
-        const saved = JSON.parse(window.localStorage.getItem(key) || '{}');
-        return Object.fromEntries(
-            Object.entries(saved).filter(([, until]) => typeof until === 'number' && until > Date.now()),
-        ) as Record<string, number>;
-    } catch {
-        return {};
-    }
-}
-
 /**
- * Mio in the background while Admin is open: checks the instances and the system notifications of the host and pops up
- * with the first problem, runs the deep check of the health page now and then, and gives the number of all problems
- * to the menu entry "Health". The page itself is `HealthPage`.
+ * Mio while Admin is open: the admin adapter watches the hosts and instances and checks the system; here Mio pops up
+ * with the first problem of a host or an instance, gives the number of all problems to the menu entry "Health" and
+ * walks across the screen now and then. The page itself is `HealthPage`.
  */
 export default function SystemHealth({
     socket,
-    worker,
-    adaptersWorker,
-    hostsWorker,
-    host,
     user,
     lang,
     overview,
@@ -94,47 +60,43 @@ export default function SystemHealth({
     onCount,
     t,
 }: Props): React.JSX.Element {
-    const key = watchKey(user);
-    const muteKey = `${key}.${host}.muted`;
-    // issues the user does not want to hear about at all, e.g. an adapter whose device is switched off for good
-    const ignoreKey = `${key}.${host}.ignored`;
-    // both switches are on the health page, in "What Mio checks"
-    const [enabled] = useStoredFlag(key);
+    const mutedKey = muteKey(user);
+    // the switches are on the health page, in "What Mio checks"
+    const [enabled] = useStoredFlag(watchKey(user));
     const [showCat] = useStoredFlag(catKey(user));
-    const [muted, setMuted] = useState(() => readMuted(muteKey));
-    const [ignored, setIgnored] = useStoredList(ignoreKey);
-    // the checks switched off on the health page: a host that is offline is always reported
-    const [checksOff] = useStoredList(checksOffKey(user));
+    const [muted, setMuted] = useState(() => readMuted(mutedKey));
+    // may the user say "Don't report again": known when Mio pops up the first time
+    const [canChange, setCanChange] = useState<boolean | null>(null);
     const [closed, setClosed] = useState('');
     const [fixing, setFixing] = useState<Item[]>([]);
     const [strollOn] = useStoredFlag(strollKey(user));
     const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
     const [stroll, setStroll] = useState<{ message: string; fromLeft: boolean } | null>(null);
     const [nextStroll, setNextStroll] = useState(() => Date.now() + between(FIRST_STROLL));
-    const report = useHealth(socket, worker, adaptersWorker, hostsWorker, host, lang, enabled);
-    // the deep check of the health page, also in the background: its findings count, but do not pop up
-    const [auditEvery] = useStoredEvery(auditEveryKey(user));
-    const audit = useStoredAudit(auditKey(user, host));
-    useBackgroundAudit(socket, host, user, lang, enabled ? auditEvery : 0, !!report && !report.startingUntil);
-    // notifications that only inform and ignored issues neither count nor pop up
-    const active = (report?.issues || []).filter(
-        issue =>
-            (issue.kind === 'offline' || !checksOff.includes(issue.kind)) &&
-            issue.severity !== 'info' &&
-            !ignored.includes(issue.id),
-    );
-    const findings = (audit?.findings || []).filter(
-        finding => !checksOff.includes(finding.check) && !ignored.includes(finding.id),
-    );
-    // without checks in the background, only what the page found the last time it was open: not counted
-    const counted = auditEvery ? findings.filter(finding => finding.severity !== 'info') : [];
+    // what counts, from the admin adapter: what is switched off or not reported again is not in it
+    const report = useHealthReport(socket, enabled, lang);
+    // the problems of the hosts and instances pop up, the findings of the deep check only count
+    const active = (report?.issues || []).filter(issue => issue.severity !== 'info');
     const alert = active.find(issue => !muted[issue.id]);
     const title = t('System status');
     const pet = t('Pet Mio');
-    const count = enabled ? active.length + counted.length : 0;
-    const error =
-        enabled &&
-        (active.some(issue => issue.severity === 'error') || counted.some(finding => finding.severity === 'error'));
+    const count = enabled ? report?.problems || 0 : 0;
+    const error = enabled && !!report?.errors;
+
+    // what Admin 8.3.30 kept in the browser goes to the admin adapter
+    useEffect(() => {
+        moveLocalSettings(socket, user, lang).catch(() => {
+            // tried again when Admin is opened the next time
+        });
+    }, [socket, user, lang]);
+
+    useEffect(() => {
+        if (alert && canChange === null) {
+            requestHealth(socket, { cmd: 'get' }, lang)
+                .then(details => setCanChange(details.canChange))
+                .catch(() => setCanChange(false));
+        }
+    }, [alert, canChange, socket, lang]);
 
     useEffect(() => onCount?.(count, error), [count, error, onCount]);
     // nothing to count any more when Mio is gone, e.g. for another host
@@ -143,10 +105,10 @@ export default function SystemHealth({
     useEffect(() => {
         const next = Math.min(...Object.values(muted));
         if (Number.isFinite(next)) {
-            const timer = setTimeout(() => setMuted(readMuted(muteKey)), Math.max(0, next - Date.now()));
+            const timer = setTimeout(() => setMuted(readMuted(mutedKey)), Math.max(0, next - Date.now()));
             return () => clearTimeout(timer);
         }
-    }, [muted, muteKey]);
+    }, [muted, mutedKey]);
 
     useEffect(() => {
         if (closed && !report?.issues.some(issue => issue.id === closed)) {
@@ -156,14 +118,27 @@ export default function SystemHealth({
 
     function mute(issue: Issue): void {
         const updated = { ...muted, [issue.id]: Date.now() + 86_400_000 };
-        window.localStorage.setItem(muteKey, JSON.stringify(updated));
+        window.localStorage.setItem(mutedKey, JSON.stringify(updated));
         setMuted(updated);
         setClosed('');
     }
 
     function ignore(issue: Issue): void {
-        setIgnored([...ignored, issue.id]);
-        setClosed('');
+        // gone at once: the admin adapter reports without it in a moment
+        setClosed(issue.id);
+        requestHealth(socket, { cmd: 'settings', change: { ignore: [issue.id] } }, lang).catch(() => {
+            // still reported: the user may try again
+            setClosed('');
+        });
+    }
+
+    /** Restart an instance that is not running, as the button in the list of instances does */
+    function wake(issue: Issue): void {
+        setClosed(issue.id);
+        socket.extendObject(`system.adapter.${issue.subject}`, {}).catch(() => {
+            // still reported: the user may try again
+            setClosed('');
+        });
     }
 
     function actions(issue: Issue): React.JSX.Element {
@@ -175,6 +150,17 @@ export default function SystemHealth({
                 useFlexGap
                 sx={{ mt: 1, flexWrap: 'wrap' }}
             >
+                {issue.kind === 'stopped' && canFix ? (
+                    <Button
+                        size="small"
+                        variant="contained"
+                        disableElevation
+                        startIcon={<AlarmOn />}
+                        onClick={() => wake(issue)}
+                    >
+                        {t('Wake up')}
+                    </Button>
+                ) : null}
                 {issue.kind === 'mode' && canFix ? (
                     <Button
                         size="small"
@@ -193,7 +179,7 @@ export default function SystemHealth({
                         disableElevation
                         onClick={() => {
                             setClosed(issue.id);
-                            showNotifications();
+                            showNotifications(issue.host);
                         }}
                     >
                         {t('Notifications')}
@@ -224,7 +210,7 @@ export default function SystemHealth({
                 >
                     {t('Mute for 24 hours')}
                 </Button>
-                {issue.tab === 'tab-instances' ? (
+                {issue.tab === 'tab-instances' && canChange ? (
                     <Button
                         size="small"
                         color="inherit"
@@ -239,7 +225,7 @@ export default function SystemHealth({
     }
 
     const showAlert = alert && alert.id !== closed;
-    const showIdle = !alert && overview && showCat && report && !report.incomplete && !report.retryAt && !active.length;
+    const showIdle = !alert && overview && showCat && !!report?.settled && !active.length;
     // on the overview Mio sits there anyway, and a pop-up is more important than a walk
     const canStroll = enabled && strollOn && showOverlay && !reduced && !!report && !showAlert && !showIdle;
 
@@ -250,12 +236,12 @@ export default function SystemHealth({
                 ? t('One problem is waiting for you under "Health".')
                 : t('%s problems are waiting for you under "Health".', String(count));
         }
-        const total = audit && Date.now() - audit.at < SCORE_AGE ? score(findings).total : 100;
+        const total = report?.checkedAt && Date.now() - report.checkedAt < SCORE_AGE ? report.score : 100;
         if (total < 95) {
             return t('The last check gave %s of 100. Shall I show you?', String(total));
         }
         const lines = [
-            t('Just checking on %s. All quiet.', host.replace(/^system\.host\./, '')),
+            t('Just checking on %s. All quiet.', 'ioBroker'),
             t('Nothing to report. I will do another round.'),
             quip(null, t),
         ];
@@ -338,14 +324,34 @@ export default function SystemHealth({
                                             variant="caption"
                                             color="text.secondary"
                                         >
-                                            {title} · {host.replace(/^system\.host\./, '')}
+                                            {title} · {alert.host.replace(/^system\.host\./, '')}
                                         </Typography>
-                                        <Typography
-                                            variant="body2"
-                                            sx={{ fontWeight: 600 }}
+                                        <Stack
+                                            direction="row"
+                                            spacing={1}
+                                            sx={{ alignItems: 'center', mt: 0.25 }}
                                         >
-                                            {issueMessage(alert, t)}
-                                        </Typography>
+                                            <Box
+                                                sx={{
+                                                    p: 0.25,
+                                                    borderRadius: 1.5,
+                                                    bgcolor: alert.severity === 'error' ? '#fde7ea' : '#fff1d6',
+                                                    lineHeight: 0,
+                                                    flexShrink: 0,
+                                                }}
+                                            >
+                                                <CheckIcon
+                                                    check={alert.kind}
+                                                    size={28}
+                                                />
+                                            </Box>
+                                            <Typography
+                                                variant="body2"
+                                                sx={{ fontWeight: 600 }}
+                                            >
+                                                {issueMessage(alert, t)}
+                                            </Typography>
+                                        </Stack>
                                     </Box>
                                     <IconButton
                                         size="small"

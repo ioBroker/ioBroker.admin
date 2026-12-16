@@ -1,5 +1,4 @@
-import type { Fix, Finding, Lens, Severity } from './audit';
-import type { Issue } from './checks';
+import type { Fix, Finding, Issue, Lens, Severity } from './types';
 
 export type Translate = (key: string, ...args: string[]) => string;
 
@@ -11,12 +10,18 @@ export interface Item {
     check: string;
     /** What the finding is about, e.g. the instance */
     subject: string;
+    /** The name of the subject, e.g. of the device, else the subject */
+    name: string;
+    /** A second value, e.g. the level of the battery or the hours since a sensor reported */
+    value?: string;
     message: string;
     ids?: string[];
     link?: string;
     fix?: Fix;
     /** The finding is a system notification of the host, acknowledged in its dialog */
     notification?: boolean;
+    /** The host of a problem of a host or an instance */
+    host?: string;
 }
 
 /** Mio repairs an unsupported mode by taking the mode of the adapter */
@@ -55,10 +60,12 @@ export function issueItem(issue: Issue, t: Translate): Item {
         severity: issue.severity,
         check: issue.kind,
         subject: issue.subject,
+        name: issue.subject,
         message: issueMessage(issue, t),
         link: issue.tab === 'tab-hosts' ? '#tab-hosts' : `#tab-instances/instance/${issue.subject}`,
         fix: modeFix(issue),
         notification: issue.kind === 'notification',
+        host: issue.host,
     };
 }
 
@@ -123,6 +130,9 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
             return t('The last backup is %s days old', value);
         case 'failedBackup':
             return t('The last backup failed');
+        default:
+            // a check of a newer admin adapter
+            return `${finding.check}: ${name}`;
     }
 }
 
@@ -133,6 +143,8 @@ export function findingItem(finding: Finding, names: Record<string, string>, t: 
         severity: finding.severity,
         check: finding.check,
         subject: finding.subject,
+        name: names[finding.subject] || finding.subject,
+        value: finding.value,
         message: findingMessage(finding, names, t),
         ids: finding.ids,
         link: finding.link,
@@ -200,6 +212,70 @@ export function quip(lens: Lens | null, t: Translate): string {
             return t('Leftovers everywhere. I can tidy up if you let me.');
         default:
             return t('All is well. I will lie down again.');
+    }
+}
+
+/** What Mio says about a kind of finding */
+export function checkQuip(check: string, t: Translate): string {
+    switch (check) {
+        case 'offline':
+            return t('Even with cat eyes I see nothing over there.');
+        case 'stopped':
+            return t('Fast asleep. Wake it up, or I will sit on its keyboard.');
+        case 'controller':
+            return t('The line to the controller is cut. I did not chew on it, promise.');
+        case 'device':
+            return t('No answer from the device. I meowed twice.');
+        case 'mode':
+            return t('It runs in a mode the adapter does not know. Like a cat that barks.');
+        case 'debugLog':
+            return t('Chatty as a bird. The log grows and grows.');
+        case 'notification':
+            return t('The host has something to say. Listen to it.');
+        case 'aliasNoTarget':
+            return t('An alias that points at nothing. Not even I chase that.');
+        case 'aliasMissingTarget':
+            return t('This alias chases a ghost.');
+        case 'missingUsage':
+            return t('Somebody talks to ghosts here.');
+        case 'sceneMissingMember':
+            return t('Some actors have left the scene.');
+        case 'instanceNoAdapter':
+            return t('A puzzle with a missing piece.');
+        case 'instanceUnknownHost':
+            return t('It wants to live in a house that does not exist.');
+        case 'scriptUnknownEngine':
+            return t('A script without an engine goes nowhere.');
+        case 'portConflict':
+            return t('Two want the same seat. Like me and the dog on the sofa.');
+        case 'invalidIds':
+            return t('Odd characters in the name. Even I do not walk on the keyboard like that.');
+        case 'unreachable':
+            return t('Out of reach, like the top shelf.');
+        case 'lowBattery':
+            return t('Hungry batteries. Feed them before they faint.');
+        case 'silent':
+            return t('Quiet as a mouse. Suspicious.');
+        case 'noAuth':
+            return t('The door is wide open. Even the cat from next door could walk in.');
+        case 'nodeOld':
+            return t('Old cats are cute. Old Node.js is not.');
+        case 'noBackup':
+            return t('The box is empty, only a moth flies out.');
+        case 'oldBackup':
+            return t('The backup is so old that a spider lives in it.');
+        case 'failedBackup':
+            return t('The last backup fell off the table. Not my fault this time.');
+        case 'enumMissingMember':
+            return t('The list counts ghosts.');
+        case 'enumEmpty':
+            return t('Empty. Only tumbleweed rolls through.');
+        case 'orphanObjects':
+            return t('Leftovers of a deleted instance. Only the bones are left.');
+        case 'customMissingInstance':
+            return t('Notes for someone who has moved out.');
+        default:
+            return '';
     }
 }
 

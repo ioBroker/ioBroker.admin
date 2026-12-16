@@ -3,7 +3,7 @@
  * object again just before it changes it: the report may be some minutes old.
  */
 import type { AdminConnection } from '@iobroker/gui-components';
-import type { Fix } from './audit';
+import type { Fix } from './types';
 
 /** How many objects are deleted or written at the same time */
 const PARALLEL = 10;

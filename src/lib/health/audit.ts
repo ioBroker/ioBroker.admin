@@ -1,7 +1,7 @@
 /**
- * The deep check of the health page: what the objects, the usages and a few states tell about the system.
- * Everything here is a pure function of what was read, so it can be tested without a socket; `fixes.ts` applies the
- * repairs that the user allowed.
+ * The deep check of the system health: what the objects, the usages and a few states tell about the system.
+ * Everything here is a pure function of what was read, so it can be tested without a database; `runAudit` reads it
+ * through an `AuditSource`. The repairs that the user allows are done by the GUI, with the rights of the user.
  */
 
 /** The areas of the score */
@@ -260,7 +260,7 @@ export function checkUsages(objects: Objects, usages: UsageSources | null): Find
 }
 
 /** Instances, hosts and scripts that refer to each other */
-export function checkInstances(objects: Objects, currentHost: string): Finding[] {
+export function checkInstances(objects: Objects): Finding[] {
     const findings: Finding[] = [];
     const hosts = Object.keys(objects).filter(id => objects[id]?.type === 'host');
     const instances = new Set<string>();
@@ -294,11 +294,11 @@ export function checkInstances(objects: Objects, currentHost: string): Finding[]
                 link: instanceLink(instance),
                 // with one host there is only one place where the instance can run
                 fix:
-                    hosts.length === 1 && hosts[0] === currentHost
+                    hosts.length === 1
                         ? {
                               type: 'extend',
                               id,
-                              patch: { common: { host: currentHost.replace(/^system\.host\./, '') } },
+                              patch: { common: { host: hosts[0].replace(/^system\.host\./, '') } },
                           }
                         : undefined,
             });
@@ -450,31 +450,34 @@ export function checkLeftovers(objects: Objects): Finding[] {
 }
 
 /**
- * The node.js version of the host: an even major version gets security updates until the end of April three years
+ * The node.js version of the hosts: an even major version gets security updates until the end of April three years
  * after its release (20 until 2026), an odd one until the end of June of the next year (23 until 2025).
  */
-export function checkHost(objects: Objects, host: string, now: number): Finding[] {
-    const versions = (objects[host]?.native as { process?: { versions?: { node?: string } } } | undefined)?.process
-        ?.versions;
-    const major = parseInt(String(versions?.node || '').replace(/^v/, ''), 10);
-    if (!major) {
-        return [];
+export function checkHosts(objects: Objects, now: number): Finding[] {
+    const findings: Finding[] = [];
+    for (const [host, obj] of Object.entries(objects)) {
+        if (obj?.type !== 'host') {
+            continue;
+        }
+        const versions = (obj.native as { process?: { versions?: { node?: string } } } | undefined)?.process?.versions;
+        const major = parseInt(String(versions?.node || '').replace(/^v/, ''), 10);
+        if (!major) {
+            continue;
+        }
+        const endOfLife = major % 2 ? Date.UTC(2013 + (major + 1) / 2, 6, 1) : Date.UTC(2016 + major / 2, 4, 1);
+        if (endOfLife <= now) {
+            findings.push({
+                id: `nodeOld/${host}/${major}`,
+                check: 'nodeOld',
+                lens: 'security',
+                severity: 'warning',
+                subject: host.replace(/^system\.host\./, ''),
+                value: versions!.node!,
+                link: '#tab-hosts',
+            });
+        }
     }
-    const endOfLife = major % 2 ? Date.UTC(2013 + (major + 1) / 2, 6, 1) : Date.UTC(2016 + major / 2, 4, 1);
-    if (endOfLife > now) {
-        return [];
-    }
-    return [
-        {
-            id: `nodeOld/${host}/${major}`,
-            check: 'nodeOld',
-            lens: 'security',
-            severity: 'warning',
-            subject: host.replace(/^system\.host\./, ''),
-            value: versions!.node!,
-            link: '#tab-hosts',
-        },
-    ];
+    return findings;
 }
 
 /** Roles of the states read for the device checks */
@@ -677,11 +680,6 @@ function instanceDown(
     return alive === false || connection === false;
 }
 
-function nameOf(obj: ioBroker.Object | undefined, lang: ioBroker.Languages): string {
-    const name = obj?.common?.name;
-    return (typeof name === 'object' ? name[lang] || name.en : name) || '';
-}
-
 /** The sensors that have not reported for longer than `SILENT_AFTER`, with the hours since their last report */
 function silentDevices(
     objects: Objects,
@@ -709,11 +707,10 @@ function silentDevices(
     return silent;
 }
 
-/** Empty batteries, devices that cannot be reached and sensors that are silent */
+/** Empty batteries, devices that cannot be reached and sensors that are silent: the subject is the ID of the device */
 export function checkDevices(
     objects: Objects,
     states: Record<string, Pick<ioBroker.State, 'val' | 'ts' | 'ack'> | null | undefined>,
-    lang: ioBroker.Languages,
     now: number,
 ): Finding[] {
     const battery = new Map<string, string>();
@@ -759,7 +756,6 @@ export function checkDevices(
                 break;
         }
     }
-    const label = (device: string): string => nameOf(objects[device], lang) || device;
     const silent = [...silentDevices(objects, states, now)]
         // an unreachable device is reported as such
         .filter(([device]) => !unreachable.has(device))
@@ -768,7 +764,7 @@ export function checkDevices(
             check: 'silent',
             lens: 'devices',
             severity: 'warning',
-            subject: label(device),
+            subject: device,
             value: String(hours),
             link: objectLink(device),
         }));
@@ -778,8 +774,7 @@ export function checkDevices(
             check: 'unreachable',
             lens: 'devices',
             severity: 'warning',
-            subject: label(device),
-            value: device,
+            subject: device,
             link: objectLink(device),
         })),
         ...[...battery]
@@ -790,7 +785,7 @@ export function checkDevices(
                 check: 'lowBattery',
                 lens: 'devices',
                 severity: 'warning',
-                subject: label(device),
+                subject: device,
                 value: level,
                 link: objectLink(device),
             })),
@@ -875,26 +870,88 @@ export function checkBackup(
 }
 
 /** Everything that only needs the objects and the usages */
-export function auditObjects(objects: Objects, usages: UsageSources | null, host: string, now: number): Finding[] {
+export function auditObjects(objects: Objects, usages: UsageSources | null, now: number): Finding[] {
     return [
-        ...checkInstances(objects, host),
+        ...checkInstances(objects),
         ...checkReferences(objects),
         ...checkUsages(objects, usages),
         ...checkLeftovers(objects),
         ...checkEmptyEnums(objects),
-        ...checkHost(objects, host, now),
+        ...checkHosts(objects, now),
     ];
 }
 
-/** A deep check in the background that another window of Admin started is waited for at most this long */
-export const AUDIT_LOCK = 10 * 60_000;
+/** The result of a deep check */
+export interface Audit {
+    findings: Finding[];
+    /** When the check finished */
+    checkedAt: number;
+    /** Why the scripts and views could not be asked, if so */
+    usagesError?: string;
+    /** The names of the subjects that are objects, e.g. of the devices and enums, for the messages */
+    names: Record<string, ioBroker.StringOrTranslated>;
+    /** The checks that were switched off, so their data was not read: switched on again, they need a new check */
+    skipped: string[];
+    /** Taken from the report before a restart of admin: without the IDs, the repairs and what was not reported */
+    restored?: boolean;
+}
+
+/** Where the deep check reads the system from */
+export interface AuditSource {
+    /** All objects */
+    getObjects(): Promise<Objects>;
+    /** The states with these IDs, missing ones may be left out */
+    getStates(ids: string[]): Promise<Record<string, ioBroker.State | null | undefined>>;
+    /** What the scripts, views, ... use (see `collectStateUsages`) */
+    getUsages(): Promise<UsageSources>;
+}
+
+/** Checks that need data of their own: switched off, it is not read */
+export const COSTLY_CHECKS = ['missingUsage', 'lowBattery', 'unreachable', 'silent'];
 
 /**
- * In how many ms the next deep check in the background is due: `minutes` after the last one, on the page or in any
- * window, and not while another window is checking (`locked` is when it started). At least `min` from now.
+ * The deep check: all objects, the usages that the instances report and the states of batteries and backups. What
+ * the checks in `off` would need is not read; their other findings are left to the caller.
+ *
+ * @param source where the system is read from
+ * @param off the checks that are switched off
+ * @param now the clock, for the age of the reports and backups
  */
-export function auditDue(last: number, minutes: number, locked: number, now: number, min = 0): number {
-    return Math.max(min, last + minutes * 60_000 - now, locked ? locked + AUDIT_LOCK - now : 0);
+export async function runAudit(source: AuditSource, off: string[], now: () => number = Date.now): Promise<Audit> {
+    const objects = await source.getObjects();
+    const devices = ['lowBattery', 'unreachable', 'silent'].some(check => !off.includes(check));
+    const stateIds = [...(devices ? deviceStateIds(objects, !off.includes('silent')) : []), ...backupStateIds(objects)];
+    let usagesError: string | undefined;
+    const [usages, states] = await Promise.all([
+        off.includes('missingUsage')
+            ? null
+            : source.getUsages().catch((error: unknown): null => {
+                  usagesError = error instanceof Error ? error.message : String(error);
+                  return null;
+              }),
+        source.getStates(stateIds),
+    ]);
+    const checkedAt = now();
+    const findings = [
+        ...auditObjects(objects, usages, checkedAt),
+        ...checkDevices(objects, states, checkedAt),
+        ...checkBackup(objects, states, checkedAt),
+    ];
+    const names: Record<string, ioBroker.StringOrTranslated> = {};
+    for (const finding of findings) {
+        const name = objects[finding.subject]?.common?.name;
+        if (name) {
+            names[finding.subject] = name;
+        }
+    }
+    return {
+        // the caller leaves out the findings of the checks that are switched off
+        findings,
+        checkedAt,
+        usagesError,
+        names,
+        skipped: COSTLY_CHECKS.filter(check => off.includes(check)),
+    };
 }
 
 /** What a finding costs, by severity: many findings of one kind cost at most three times as much as one */

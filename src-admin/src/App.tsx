@@ -2847,30 +2847,15 @@ class App extends Router<AppProps, AppState> {
                     </Suspense>
                 );
             }
-            if (
-                this.state.currentTab.tab === 'tab-health' &&
-                this.instancesWorker &&
-                this.adaptersWorker &&
-                this.state.currentHost
-            ) {
+            if (this.state.currentTab.tab === 'tab-health') {
                 return (
                     <Suspense fallback={<Connecting loading />}>
                         <HealthPage
-                            key={`health/${this.state.currentHost}`}
                             socket={this.socket}
-                            worker={this.instancesWorker}
-                            adaptersWorker={this.adaptersWorker}
-                            hostsWorker={this.hostsWorker}
-                            host={this.state.currentHost}
                             user={this.state.user?.id || 'admin'}
                             lang={I18n.getLanguage()}
                             canFix={hasPermission(this.socket, { type: 'object', operation: 'write' })}
-                            showNotifications={() => {
-                                const host = this.state.currentHost;
-                                void this.hostsWorker
-                                    ?.getNotifications(host)
-                                    .then(notifications => this.showAdaptersWarning(notifications, host));
-                            }}
+                            showNotifications={this.showHostNotifications}
                             t={I18n.t}
                         />
                     </Suspense>
@@ -3597,6 +3582,13 @@ class App extends Router<AppProps, AppState> {
         ) : null;
     }
 
+    /** Opens the dialog with the system notifications of a host, from the health page or the pop-up of Mio */
+    showHostNotifications = (host: string): void => {
+        void this.hostsWorker
+            ?.getNotifications(host)
+            .then(notifications => this.showAdaptersWarning(notifications, host));
+    };
+
     /** Mio tells how many problems it found: shown on the menu entry "Health" */
     onHealthCount = (count: number, error: boolean): void => {
         if (count !== this.state.healthCount.count || error !== this.state.healthCount.error) {
@@ -4183,18 +4175,11 @@ class App extends Router<AppProps, AppState> {
                         </DndProvider>
                         {this.state.connected &&
                         this.socket &&
-                        this.instancesWorker &&
-                        this.adaptersWorker &&
-                        this.state.currentHost &&
                         hasPermission(this.socket, { type: 'state', operation: 'read' }) &&
                         hasPermission(this.socket, { type: 'object', operation: 'list' }) ? (
                             <SystemHealth
-                                key={`${this.state.currentHost}/${this.state.user?.id || ''}`}
+                                key={this.state.user?.id || ''}
                                 socket={this.socket}
-                                worker={this.instancesWorker}
-                                adaptersWorker={this.adaptersWorker}
-                                hostsWorker={this.hostsWorker}
-                                host={this.state.currentHost}
                                 user={this.state.user?.id || 'admin'}
                                 lang={I18n.getLanguage()}
                                 overview={this.state.currentTab.tab === 'tab-overview'}
@@ -4211,12 +4196,7 @@ class App extends Router<AppProps, AppState> {
                                 allowInstances={this.adminGuiConfig.admin?.menu?.['tab-instances'] !== false}
                                 canFix={hasPermission(this.socket, { type: 'object', operation: 'write' })}
                                 navigate={this.handleNavigation}
-                                showNotifications={() => {
-                                    const host = this.state.currentHost;
-                                    void this.hostsWorker
-                                        ?.getNotifications(host)
-                                        .then(notifications => this.showAdaptersWarning(notifications, host));
-                                }}
+                                showNotifications={this.showHostNotifications}
                                 onCount={this.onHealthCount}
                                 t={I18n.t}
                             />

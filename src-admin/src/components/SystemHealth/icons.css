@@ -1,0 +1,352 @@
+.mio-icon {
+    display: block;
+    flex-shrink: 0;
+}
+
+/* only what moves: a `transform` attribute keeps its origin at 0 0 */
+.mio-icon [class*='mio-i-'] {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+/* The pictures move only while the pointer is on their card, or where one picture stands alone (`.mio-run`) */
+@media (prefers-reduced-motion: no-preference) {
+    .mio-icon * {
+        animation-play-state: paused;
+    }
+
+    .mio-live:hover .mio-icon *,
+    .mio-run .mio-icon * {
+        animation-play-state: running;
+    }
+
+    .mio-icon .mio-i-z {
+        animation: mio-i-z 2s ease-in-out infinite;
+    }
+
+    .mio-icon .mio-i-later {
+        animation-delay: 0.6s;
+    }
+
+    .mio-icon .mio-i-nudge {
+        animation: mio-i-nudge 1.4s ease-in-out infinite;
+    }
+
+    .mio-icon .mio-i-blink {
+        animation: mio-i-blink 1.2s ease-in-out infinite;
+    }
+
+    .mio-icon .mio-i-march {
+        animation: mio-i-march 0.9s linear infinite;
+    }
+
+    .mio-icon .mio-i-turn {
+        animation: mio-i-turn 6s linear infinite;
+    }
+
+    .mio-icon .mio-i-back {
+        animation-direction: reverse;
+        animation-duration: 4s;
+    }
+
+    .mio-icon .mio-i-crawl {
+        animation: mio-i-crawl 0.5s ease-in-out infinite;
+    }
+
+    .mio-icon .mio-i-ring {
+        transform-origin: 50% 0;
+        animation: mio-i-ring 1.1s ease-in-out infinite;
+    }
+
+    .mio-icon .mio-i-float {
+        animation: mio-i-float 1.8s ease-in-out infinite;
+    }
+
+    .mio-icon .mio-i-clap {
+        transform-origin: 0 100%;
+        animation: mio-i-clap 1.2s ease-in-out infinite;
+    }
+
+    .mio-icon .mio-i-hover {
+        animation: mio-i-hover 2s ease-in-out infinite;
+    }
+
+    .mio-icon .mio-i-push {
+        animation: mio-i-push 1s ease-in-out infinite;
+    }
+
+    .mio-icon .mio-i-mirror {
+        animation-name: mio-i-push-back;
+        animation-delay: 0.5s;
+    }
+
+    .mio-icon .mio-i-swing {
+        animation: mio-i-swing 1.6s ease-in-out infinite;
+    }
+
+    .mio-icon .mio-i-dot {
+        animation: mio-i-dot 1.2s ease-in-out infinite;
+    }
+
+    .mio-icon .mio-i-dot1 {
+        animation-delay: 0.2s;
+    }
+
+    .mio-icon .mio-i-dot2 {
+        animation-delay: 0.4s;
+    }
+
+    .mio-icon .mio-i-lift {
+        animation: mio-i-lift 1.4s ease-in-out infinite;
+    }
+
+    .mio-icon .mio-i-shake {
+        animation: mio-i-shake 0.9s ease-in-out infinite;
+    }
+
+    .mio-icon .mio-i-flutter {
+        animation: mio-i-flutter 0.8s ease-in-out infinite;
+    }
+
+    .mio-icon .mio-i-dangle {
+        animation: mio-i-dangle 2s ease-in-out infinite;
+    }
+
+    .mio-icon .mio-i-pulse {
+        animation: mio-i-pulse 1s ease-in-out infinite;
+    }
+
+    .mio-icon .mio-i-roll {
+        animation: mio-i-roll 3s linear infinite;
+    }
+
+    .mio-icon .mio-i-beat {
+        animation: mio-i-beat 1.2s ease-in-out infinite;
+    }
+
+    .mio-icon .mio-i-sweep {
+        transform-origin: 90% 0;
+        animation: mio-i-sweep 1s ease-in-out infinite;
+    }
+}
+
+@keyframes mio-i-z {
+    50% {
+        transform: translate(2px, -3px);
+        opacity: 0.35;
+    }
+}
+
+@keyframes mio-i-nudge {
+    50% {
+        transform: translateX(3px);
+    }
+}
+
+@keyframes mio-i-blink {
+    50% {
+        opacity: 0.25;
+    }
+}
+
+@keyframes mio-i-march {
+    to {
+        stroke-dashoffset: -12;
+    }
+}
+
+@keyframes mio-i-turn {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes mio-i-crawl {
+    50% {
+        transform: translate(-1px, -2px);
+    }
+}
+
+@keyframes mio-i-ring {
+    25% {
+        transform: rotate(14deg);
+    }
+    75% {
+        transform: rotate(-14deg);
+    }
+}
+
+@keyframes mio-i-float {
+    50% {
+        transform: translateY(-2.5px);
+    }
+}
+
+@keyframes mio-i-clap {
+    50% {
+        transform: rotate(-16deg);
+    }
+}
+
+@keyframes mio-i-hover {
+    50% {
+        transform: translate(5px, 5px);
+    }
+}
+
+@keyframes mio-i-push {
+    50% {
+        transform: translateX(3px);
+    }
+}
+
+@keyframes mio-i-push-back {
+    50% {
+        transform: translateX(-3px);
+    }
+}
+
+@keyframes mio-i-swing {
+    25% {
+        transform: rotate(7deg);
+    }
+    75% {
+        transform: rotate(-7deg);
+    }
+}
+
+@keyframes mio-i-dot {
+    30% {
+        transform: translateY(-2.5px);
+        fill: #5aaee0;
+    }
+}
+
+@keyframes mio-i-lift {
+    50% {
+        transform: translateY(-3px);
+    }
+}
+
+@keyframes mio-i-shake {
+    25% {
+        transform: rotate(9deg);
+    }
+    75% {
+        transform: rotate(-9deg);
+    }
+}
+
+@keyframes mio-i-flutter {
+    25% {
+        transform: translate(-1px, -2px) scaleX(0.55);
+    }
+    50% {
+        transform: translate(1px, -4px);
+    }
+    75% {
+        transform: translate(0, -2px) scaleX(0.55);
+    }
+}
+
+@keyframes mio-i-dangle {
+    50% {
+        transform: translateY(5px);
+    }
+}
+
+@keyframes mio-i-pulse {
+    50% {
+        transform: scale(1.15);
+    }
+}
+
+@keyframes mio-i-roll {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes mio-i-beat {
+    15% {
+        transform: scale(1.1);
+    }
+    30% {
+        transform: scale(1);
+    }
+    45% {
+        transform: scale(1.06);
+    }
+    60% {
+        transform: scale(1);
+    }
+}
+
+@keyframes mio-i-sweep {
+    50% {
+        transform: rotate(-14deg);
+    }
+}
+
+@media (update: slow) {
+    .mio-icon * {
+        animation: none !important;
+    }
+}
+
+/* the ring of the score: the arc fills, the paw walks along */
+.mio-ring-arc,
+.mio-ring-paw {
+    transition:
+        stroke-dashoffset 1s ease,
+        transform 1s ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .mio-ring-loading .mio-ring-arc {
+        transform-origin: 70px 70px;
+        animation: mio-i-turn 1.2s linear infinite;
+    }
+
+    /* hearts when Mio is petted or has repaired something */
+    .mio-heart {
+        position: absolute;
+        left: 55%;
+        top: 25%;
+        width: 18px;
+        pointer-events: none;
+        opacity: 0;
+        animation: mio-heart 1.1s ease-out forwards;
+    }
+
+    .mio-heart:nth-child(2) {
+        --mio-dx: -28px;
+        animation-delay: 0.12s;
+    }
+
+    .mio-heart:nth-child(3) {
+        --mio-dx: 26px;
+        animation-delay: 0.24s;
+    }
+}
+
+.mio-heart {
+    display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .mio-heart {
+        display: block;
+    }
+}
+
+@keyframes mio-heart {
+    0% {
+        opacity: 1;
+        transform: translate(0, 0) scale(0.6);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(var(--mio-dx, 0), -64px) scale(1.15);
+    }
+}

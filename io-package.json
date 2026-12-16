@@ -492,6 +492,38 @@
           },
           "regex": [],
           "limit": 1
+        },
+        {
+          "category": "systemHealth",
+          "name": {
+            "en": "New errors in the system",
+            "de": "Neue Fehler im System",
+            "ru": "Новые ошибки в системе",
+            "pt": "Novos erros no sistema",
+            "nl": "Nieuwe fouten in het systeem",
+            "fr": "Nouvelles erreurs dans le système",
+            "it": "Nuovi errori nel sistema",
+            "es": "Nuevos errores en el sistema",
+            "pl": "Nowe błędy w systemie",
+            "uk": "Нові помилки в системі",
+            "zh-cn": "系统中的新错误"
+          },
+          "severity": "alert",
+          "description": {
+            "en": "The cat Mio, who watches the health of the system in Admin, found new errors. All findings are on the page \"Health\" in Admin.",
+            "de": "Die Katze Mio, die in Admin über die Gesundheit des Systems wacht, hat neue Fehler gefunden. Alle Befunde stehen auf der Seite „Gesundheit“ in Admin.",
+            "ru": "Кот Мио, который следит за состоянием системы в Admin, нашёл новые ошибки. Все находки — на странице «Здоровье» в Admin.",
+            "pt": "O gato Mio, que cuida da saúde do sistema no Admin, encontrou novos erros. Todas as descobertas estão na página \"Saúde\" do Admin.",
+            "nl": "De kat Mio, die in Admin over de gezondheid van het systeem waakt, heeft nieuwe fouten gevonden. Alle bevindingen staan op de pagina \"Gezondheid\" in Admin.",
+            "fr": "Le chat Mio, qui veille sur la santé du système dans Admin, a trouvé de nouvelles erreurs. Tous les résultats sont sur la page « Santé » d'Admin.",
+            "it": "Il gatto Mio, che controlla la salute del sistema in Admin, ha trovato nuovi errori. Tutti i risultati sono nella pagina \"Salute\" di Admin.",
+            "es": "El gato Mio, que vigila la salud del sistema en Admin, ha encontrado nuevos errores. Todos los hallazgos están en la página «Salud» de Admin.",
+            "pl": "Kot Mio, który w Adminie czuwa nad kondycją systemu, znalazł nowe błędy. Wszystkie ustalenia są na stronie „Zdrowie” w Adminie.",
+            "uk": "Кіт Міо, який стежить за станом системи в Admin, знайшов нові помилки. Усі знахідки — на сторінці «Здоров’я» в Admin.",
+            "zh-cn": "在 Admin 中守护系统健康的小猫 Mio 发现了新的错误。所有发现都在 Admin 的“健康”页面上。"
+          },
+          "regex": [],
+          "limit": 10
         }
       ]
     }
@@ -680,6 +712,226 @@
         "read": true,
         "write": false,
         "def": ""
+      },
+      "native": {}
+    },
+    {
+      "_id": "health",
+      "type": "channel",
+      "common": {
+        "name": {
+          "en": "System health",
+          "de": "Systemgesundheit",
+          "ru": "Состояние системы",
+          "pt": "Saúde do sistema",
+          "nl": "Systeemgezondheid",
+          "fr": "Santé du système",
+          "it": "Salute del sistema",
+          "es": "Salud del sistema",
+          "pl": "Kondycja systemu",
+          "uk": "Стан системи",
+          "zh-cn": "系统健康"
+        }
+      },
+      "native": {}
+    },
+    {
+      "_id": "health.report",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Report of the system health as JSON",
+          "de": "Bericht der Systemgesundheit als JSON",
+          "ru": "Отчёт о состоянии системы в формате JSON",
+          "pt": "Relatório da saúde do sistema em JSON",
+          "nl": "Rapport van de systeemgezondheid als JSON",
+          "fr": "Rapport de santé du système en JSON",
+          "it": "Rapporto sulla salute del sistema in JSON",
+          "es": "Informe de la salud del sistema en JSON",
+          "pl": "Raport kondycji systemu jako JSON",
+          "uk": "Звіт про стан системи у форматі JSON",
+          "zh-cn": "系统健康报告（JSON）"
+        },
+        "read": true,
+        "write": false,
+        "role": "json",
+        "type": "string",
+        "def": ""
+      },
+      "native": {}
+    },
+    {
+      "_id": "health.problems",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Number of errors and warnings",
+          "de": "Anzahl der Fehler und Warnungen",
+          "ru": "Количество ошибок и предупреждений",
+          "pt": "Número de erros e avisos",
+          "nl": "Aantal fouten en waarschuwingen",
+          "fr": "Nombre d'erreurs et d'avertissements",
+          "it": "Numero di errori e avvisi",
+          "es": "Número de errores y advertencias",
+          "pl": "Liczba błędów i ostrzeżeń",
+          "uk": "Кількість помилок і попереджень",
+          "zh-cn": "错误和警告的数量"
+        },
+        "read": true,
+        "write": false,
+        "role": "value",
+        "type": "number",
+        "def": 0
+      },
+      "native": {}
+    },
+    {
+      "_id": "health.errors",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Number of errors",
+          "de": "Anzahl der Fehler",
+          "ru": "Количество ошибок",
+          "pt": "Número de erros",
+          "nl": "Aantal fouten",
+          "fr": "Nombre d'erreurs",
+          "it": "Numero di errori",
+          "es": "Número de errores",
+          "pl": "Liczba błędów",
+          "uk": "Кількість помилок",
+          "zh-cn": "错误数量"
+        },
+        "read": true,
+        "write": false,
+        "role": "value",
+        "type": "number",
+        "def": 0
+      },
+      "native": {}
+    },
+    {
+      "_id": "health.warnings",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Number of warnings",
+          "de": "Anzahl der Warnungen",
+          "ru": "Количество предупреждений",
+          "pt": "Número de avisos",
+          "nl": "Aantal waarschuwingen",
+          "fr": "Nombre d'avertissements",
+          "it": "Numero di avvisi",
+          "es": "Número de advertencias",
+          "pl": "Liczba ostrzeżeń",
+          "uk": "Кількість попереджень",
+          "zh-cn": "警告数量"
+        },
+        "read": true,
+        "write": false,
+        "role": "value",
+        "type": "number",
+        "def": 0
+      },
+      "native": {}
+    },
+    {
+      "_id": "health.score",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Score of the system health",
+          "de": "Bewertung der Systemgesundheit",
+          "ru": "Оценка состояния системы",
+          "pt": "Pontuação da saúde do sistema",
+          "nl": "Score van de systeemgezondheid",
+          "fr": "Note de santé du système",
+          "it": "Punteggio della salute del sistema",
+          "es": "Puntuación de la salud del sistema",
+          "pl": "Ocena kondycji systemu",
+          "uk": "Оцінка стану системи",
+          "zh-cn": "系统健康评分"
+        },
+        "read": true,
+        "write": false,
+        "role": "value",
+        "type": "number",
+        "min": 0,
+        "max": 100,
+        "def": 100
+      },
+      "native": {}
+    },
+    {
+      "_id": "health.lastCheck",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Time of the last deep check",
+          "de": "Zeitpunkt der letzten gründlichen Prüfung",
+          "ru": "Время последней подробной проверки",
+          "pt": "Hora da última verificação completa",
+          "nl": "Tijdstip van de laatste grondige controle",
+          "fr": "Heure du dernier contrôle approfondi",
+          "it": "Ora dell'ultimo controllo approfondito",
+          "es": "Hora de la última revisión a fondo",
+          "pl": "Czas ostatniego dokładnego sprawdzania",
+          "uk": "Час останньої детальної перевірки",
+          "zh-cn": "上次深度检查的时间"
+        },
+        "read": true,
+        "write": false,
+        "role": "date",
+        "type": "number"
+      },
+      "native": {}
+    },
+    {
+      "_id": "health.running",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Deep check is running",
+          "de": "Gründliche Prüfung läuft",
+          "ru": "Идёт подробная проверка",
+          "pt": "Verificação completa em andamento",
+          "nl": "Grondige controle loopt",
+          "fr": "Contrôle approfondi en cours",
+          "it": "Controllo approfondito in corso",
+          "es": "Revisión a fondo en curso",
+          "pl": "Trwa dokładne sprawdzanie",
+          "uk": "Триває детальна перевірка",
+          "zh-cn": "正在进行深度检查"
+        },
+        "read": true,
+        "write": false,
+        "role": "indicator.working",
+        "type": "boolean",
+        "def": false
+      },
+      "native": {}
+    },
+    {
+      "_id": "health.check",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Start the deep check",
+          "de": "Gründliche Prüfung starten",
+          "ru": "Запустить подробную проверку",
+          "pt": "Iniciar a verificação completa",
+          "nl": "Grondige controle starten",
+          "fr": "Lancer le contrôle approfondi",
+          "it": "Avvia il controllo approfondito",
+          "es": "Iniciar la revisión a fondo",
+          "pl": "Uruchom dokładne sprawdzanie",
+          "uk": "Запустити детальну перевірку",
+          "zh-cn": "开始深度检查"
+        },
+        "read": false,
+        "write": true,
+        "role": "button",
+        "type": "boolean"
       },
       "native": {}
     }

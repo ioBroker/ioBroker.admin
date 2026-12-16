@@ -1,0 +1,242 @@
+const assert = require('node:assert/strict');
+const { require: requireTs } = require('tsx/cjs/api');
+const { HealthMonitor } = requireTs('../src/lib/health/monitor.ts', __filename);
+const { readSettings, changeSettings, buildReport } = requireTs('../src/lib/health/report.ts', __filename);
+const { fakeAdapter } = require('./fixtures/fakeAdapter');
+
+describe('System health in the admin adapter', () => {
+    const host = 'system.host.home';
+    const old = Date.now() - 3_600_000;
+    let objects;
+    let states;
+    let adapter;
+    let monitor;
+    const instance = (id, common = {}) => ({
+        _id: `system.adapter.${id}`,
+        type: 'instance',
+        common: { name: id.split('.')[0], enabled: true, host: 'home', mode: 'daemon', ...common },
+        native: {},
+    });
+    const adapterObject = name => ({ _id: `system.adapter.${name}`, type: 'adapter', common: { name } });
+    const report = () => JSON.parse(states['admin.0.health.report'].val);
+    const flush = () => new Promise(resolve => setImmediate(resolve));
+    const create = (options = {}) => {
+        monitor = new HealthMonitor(adapter, {
+            language: () => 'en',
+            translate: text => text,
+            getUsages: async () => ({ sources: {} }),
+            // everything at once: the tests call tick() themselves
+            timing: { tick: 1e9, firstAudit: 0, notifyAfter: 0, ...options },
+        });
+        return monitor;
+    };
+
+    beforeEach(() => {
+        objects = {};
+        states = {};
+        const add = obj => (objects[obj._id] = obj);
+        add({ _id: host, type: 'host', common: { name: 'home' }, native: {} });
+        for (const name of ['admin', 'hue', 'zigbee']) {
+            add(adapterObject(name));
+        }
+        add(instance('admin.0'));
+        add(instance('hue.0'));
+        add(instance('zigbee.0'));
+        add({ _id: 'alias.0.light', type: 'state', common: { alias: { id: 'hue.0.lamp.gone' } }, native: {} });
+        states[`${host}.alive`] = { val: true, lc: old };
+        for (const id of ['admin.0', 'hue.0', 'zigbee.0']) {
+            states[`system.adapter.${id}.alive`] = { val: true, lc: old };
+            states[`system.adapter.${id}.connected`] = { val: true, lc: old };
+        }
+        states['system.adapter.hue.0.alive'] = { val: false, lc: old };
+        states['zigbee.0.info.connection'] = { val: false, lc: old };
+        adapter = fakeAdapter(objects, states);
+    });
+    afterEach(() => monitor?.stop());
+
+    it('watches the instances of all hosts, checks the system and writes what counts', async () => {
+        await create().start();
+        await monitor.check();
+        await flush();
+        const result = report();
+        assert.deepEqual(
+            result.issues.map(issue => `${issue.kind}:${issue.subject}:${issue.host}`),
+            [`stopped:hue.0:${host}`, `device:zigbee.0:${host}`],
+        );
+        assert.ok(result.findings.some(finding => finding.id === 'aliasMissingTarget/alias.0.light'));
+        assert.ok(result.findings.every(finding => !('ids' in finding) && !('fix' in finding)));
+        assert.equal(states['admin.0.health.problems'].val, result.problems);
+        assert.equal(states['admin.0.health.errors'].val, result.errors);
+        assert.ok(result.errors >= 2 && result.score < 80, `errors keep the score below 80: ${result.score}`);
+        assert.equal(states['admin.0.health.lastCheck'].val, result.checkedAt);
+        assert.equal(states['admin.0.health.running'].val, false);
+        assert.equal(result.settled, true);
+
+        // the GUI gets everything, with the IDs and the repairs
+        const details = monitor.details(true);
+        assert.equal(details.canChange, true);
+        assert.equal(details.issues.length, 2);
+        assert.ok(details.audit.findings.find(finding => finding.check === 'aliasMissingTarget').ids);
+    });
+
+    it('keeps what is not reported and what is not checked for the whole system', async () => {
+        await create().start();
+        await monitor.check();
+        const before = report().problems;
+        await monitor.change({ ignore: [`${host}/stopped/hue.0`], checksOff: ['device'] });
+        assert.deepEqual(objects['admin.0.health'].native, {
+            every: 60,
+            checksOff: ['device'],
+            ignored: [`${host}/stopped/hue.0`],
+            notify: true,
+        });
+        assert.equal(report().problems, before - 2);
+        assert.deepEqual(report().issues, []);
+        // the page still lists them, as not reported
+        assert.equal(monitor.details(true).issues.length, 2);
+
+        // a new monitor, e.g. after a restart, reads them again, and what the last check found counts until the next
+        monitor.stop();
+        await create().start();
+        assert.equal(report().problems, before - 2);
+        assert.equal(monitor.details(true).audit.restored, true);
+        await monitor.change({ report: [`${host}/stopped/hue.0`] });
+        assert.deepEqual(
+            report().issues.map(issue => issue.kind),
+            ['stopped'],
+        );
+    });
+
+    it('tells new errors once in a notification, and again when they come back', async () => {
+        await create().start();
+        await monitor.check();
+        await flush();
+        const texts = () => adapter.notifications.map(note => note.text).join('\n');
+        assert.ok(adapter.notifications.every(note => note.scope === 'admin' && note.category === 'systemHealth'));
+        assert.match(texts(), /Instances that are not running: hue\.0/);
+        assert.match(texts(), /Aliases that point to objects that do not exist: alias\.0\.light/);
+        assert.doesNotMatch(texts(), /zigbee/, 'a warning is no notification');
+        const count = adapter.notifications.length;
+
+        await monitor.tick();
+        await monitor.check();
+        await flush();
+        assert.equal(adapter.notifications.length, count, 'nothing new');
+
+        states['system.adapter.hue.0.alive'] = { val: true, lc: old };
+        await monitor.tick();
+        states['system.adapter.hue.0.alive'] = { val: false, lc: old };
+        await monitor.tick();
+        assert.equal(adapter.notifications.length, count + 1);
+        assert.equal(adapter.notifications.at(-1).text, 'Instances that are not running: hue.0');
+    });
+
+    it('waits before it tells that an instance stopped: an update stops it for a while', async () => {
+        await create({ notifyAfter: 60_000 }).start();
+        assert.deepEqual(adapter.notifications, []);
+        assert.equal(report().issues[0].kind, 'stopped', 'but it counts at once');
+    });
+
+    it('notifies only from the first admin instance, and not when switched off', async () => {
+        objects['system.adapter.admin.1'] = instance('admin.1');
+        adapter = fakeAdapter(objects, states, 'admin.1');
+        await create().start();
+        await monitor.check();
+        await flush();
+        assert.deepEqual(adapter.notifications, []);
+        monitor.stop();
+
+        adapter = fakeAdapter(objects, states, 'admin.0');
+        objects['admin.0.health'] = { _id: 'admin.0.health', type: 'channel', common: {}, native: { notify: false } };
+        await create().start();
+        await monitor.check();
+        await flush();
+        assert.deepEqual(adapter.notifications, []);
+    });
+
+    it('does not tell again after a restart of admin what it told before', async () => {
+        await create().start();
+        await monitor.check();
+        await flush();
+        assert.ok(adapter.notifications.length);
+        monitor.stop();
+        adapter.notifications.length = 0;
+        await create().start();
+        await monitor.check();
+        await flush();
+        assert.deepEqual(adapter.notifications, []);
+    });
+
+    it('checks when the button is pressed, and not by itself while a host starts', async () => {
+        states[`${host}.alive`] = { val: true, lc: Date.now() };
+        await create().start();
+        await flush();
+        assert.ok(report().startingUntil > Date.now());
+        assert.equal(report().checkedAt, 0, 'no deep check while the host starts');
+
+        states['admin.0.health.check'] = { val: true, ack: false };
+        await monitor.tick();
+        await monitor.check();
+        await flush();
+        assert.ok(report().checkedAt > 0);
+        assert.deepEqual([states['admin.0.health.check'].val, states['admin.0.health.check'].ack], [false, true]);
+    });
+
+    it('answers the GUI, and lets only administrators change the settings', async () => {
+        await create().start();
+        const details = await monitor.handle({ cmd: 'check' }, false);
+        assert.ok(details.audit.checkedAt > 0);
+        assert.equal(details.canChange, false);
+        assert.match((await monitor.handle({ cmd: 'settings', change: { every: 0 } }, false)).error, /administrators/);
+        assert.equal((await monitor.handle({ cmd: 'settings', change: { every: 0 } }, true)).settings.every, 0);
+        assert.match((await monitor.handle({ cmd: 'nonsense' }, true)).error, /Unknown/);
+        // a repaired instance is gone at once after the check
+        states['system.adapter.hue.0.alive'] = { val: true, lc: old };
+        objects['system.adapter.zigbee.0'].common.enabled = false;
+        assert.deepEqual((await monitor.handle({ cmd: 'check' }, true)).issues, []);
+    });
+
+    it('reads the settings with defaults, and changes the lists without losing those of other pages', () => {
+        assert.deepEqual(readSettings(null), { every: 60, checksOff: [], ignored: [], notify: true });
+        assert.deepEqual(readSettings({ every: 7, checksOff: 'x', ignored: ['a', 'a', 3], notify: 0 }), {
+            every: 60,
+            checksOff: [],
+            ignored: ['a'],
+            notify: true,
+        });
+        const settings = readSettings({ every: 0, ignored: ['a', 'b'] });
+        assert.equal(settings.every, 0);
+        assert.deepEqual(changeSettings(settings, { ignore: ['c'], report: ['a'] }).ignored, ['b', 'c']);
+        assert.deepEqual(changeSettings(settings, { every: 180, notify: false }), {
+            every: 180,
+            checksOff: [],
+            ignored: ['a', 'b'],
+            notify: false,
+        });
+    });
+
+    it('scores an offline host low only if instances should run on it', () => {
+        const live = {
+            issues: [
+                {
+                    id: 'system.host.old/offline/old',
+                    host: 'system.host.old',
+                    subject: 'old',
+                    kind: 'offline',
+                    severity: 'error',
+                    tab: 'tab-hosts',
+                },
+            ],
+            incomplete: false,
+            pending: false,
+            startingUntil: 0,
+        };
+        const settings = readSettings(null);
+        assert.equal(buildReport(live, null, settings, new Set()).score, 79);
+        assert.equal(buildReport(live, null, settings, new Set(['system.host.old'])).score, 20);
+        assert.equal(
+            buildReport(live, null, readSettings({ ignored: ['system.host.old/offline/old'] }), new Set()).score,
+            100,
+        );
+    });
+});

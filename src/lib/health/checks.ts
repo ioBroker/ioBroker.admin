@@ -1,5 +1,13 @@
+/**
+ * What js-controller and the instances tell right now: hosts that are offline, instances that do not run or have no
+ * connection, and the system notifications of the hosts. Pure functions of what was read, so they can be tested without
+ * a database; `monitor.ts` reads the states.
+ */
+
 interface RuntimeIssue {
     id: string;
+    /** The host, e.g. `system.host.home` */
+    host: string;
     subject: string;
     kind: 'offline' | 'stopped' | 'controller' | 'device';
     severity: 'error' | 'warning';
@@ -8,6 +16,7 @@ interface RuntimeIssue {
 
 interface ModeIssue {
     id: string;
+    host: string;
     subject: string;
     kind: 'mode';
     severity: 'error';
@@ -19,8 +28,11 @@ interface ModeIssue {
 /** A system notification of js-controller on the host, e.g. low disk space or an instance in a restart loop */
 export interface NotificationIssue {
     id: string;
-    /** The translated name of the notification category */
+    host: string;
+    /** The English name of the notification category */
     subject: string;
+    /** The name of the notification category in all languages */
+    title?: ioBroker.StringOrTranslated;
     kind: 'notification';
     /** alert = error; notify only informs, e.g. about OS updates, and never pops up */
     severity: 'error' | 'info';
@@ -82,6 +94,7 @@ export function inspectInstances(
         ) {
             modeIssues.push({
                 id: `${host}/mode/${id}/${common.mode}/${adapter.mode}`,
+                host,
                 subject: id,
                 kind: 'mode',
                 severity: 'error',
@@ -101,17 +114,14 @@ export function inspectInstances(
  * itself and shows the same problem in the hosts tab, so it is not checked a second time here.
  * The other scopes are counted by the bell of the app bar.
  */
-export function notificationIssues(
-    host: string,
-    result: SystemNotifications | null | undefined,
-    lang: ioBroker.Languages,
-): NotificationIssue[] {
+export function notificationIssues(host: string, result: SystemNotifications | null | undefined): NotificationIssue[] {
     return Object.entries(result?.system?.categories || {})
         .filter(([, category]) => Object.values(category.instances || {}).some(instance => instance?.messages?.length))
         .map(([name, category]) => ({
             id: `${host}/notification/${name}`,
-            subject:
-                (typeof category.name === 'object' ? category.name[lang] || category.name.en : category.name) || name,
+            host,
+            subject: (typeof category.name === 'object' ? category.name.en : category.name) || name,
+            title: category.name,
             kind: 'notification',
             severity: category.severity === 'alert' ? 'error' : 'info',
             tab: 'tab-hosts',
@@ -194,7 +204,7 @@ export function checkHealth(
 
     function add(kind: RuntimeIssue['kind'], subject: string, severity: RuntimeIssue['severity']): void {
         const tab = kind === 'offline' ? 'tab-hosts' : 'tab-instances';
-        issues.push({ id: `${host}/${kind}/${subject}`, subject, kind, severity, tab });
+        issues.push({ id: `${host}/${kind}/${subject}`, host, subject, kind, severity, tab });
     }
 
     // One offline host explains its instances. Their last values may already be stale.

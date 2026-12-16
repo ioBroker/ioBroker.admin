@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Finding } from './audit';
+import type { AdminConnection } from '@iobroker/gui-components';
+import { requestHealth } from './api';
 
-/** Tells the pop-up and the page in the same window that a value changed: `storage` fires only in other windows */
+/**
+ * What each user decides for the browser: whether Mio pops up and counts on the menu entry, sits on the overview and
+ * walks across the screen. What Mio checks and reports is set for the whole system, in the admin adapter.
+ */
+
+/** Tells the other components in the same window that a value changed: `storage` fires only in other windows */
 const EVENT = 'SystemHealth.list';
 
 function changed(key: string): void {
     window.dispatchEvent(new CustomEvent(EVENT, { detail: key }));
 }
 
-/** The checks that the user switched off, for all hosts: the pop-up and the page leave them out */
-export const checksOffKey = (user: string): string => `SystemHealth.${user}.checksOff`;
-
-/** Mio watches the host in the background while Admin is open: the number on the menu entry and the pop-ups */
+/** Mio pops up with problems and gives their number to the menu entry while Admin is open */
 export const watchKey = (user: string): string => `SystemHealth.${user}`;
 
 /** Mio sits on the overview when all is well */
@@ -20,63 +23,8 @@ export const catKey = (user: string): string => `SystemHealth.${user}.cat`;
 /** Mio walks across the screen now and then */
 export const strollKey = (user: string): string => `SystemHealth.${user}.stroll`;
 
-/** The minutes between two deep checks in the background while Admin is open, 0 for never */
-export const auditEveryKey = (user: string): string => `SystemHealth.${user}.auditEvery`;
-
-export const AUDIT_EVERY = [0, 15, 30, 60, 180, 360, 1440];
-
-const DEFAULT_EVERY = 60;
-
-function readEvery(key: string): number {
-    const saved = window.localStorage.getItem(key);
-    return saved !== null && AUDIT_EVERY.includes(Number(saved)) ? Number(saved) : DEFAULT_EVERY;
-}
-
-function writeEvery(key: string, minutes: number): void {
-    window.localStorage.setItem(key, String(minutes));
-    changed(key);
-}
-
-/** What the last deep check of a host found, on the page or in the background: enough to count and to score it */
-export interface AuditSummary {
-    at: number;
-    findings: Pick<Finding, 'id' | 'check' | 'lens' | 'severity'>[];
-}
-
-export const auditKey = (user: string, host: string): string => `SystemHealth.${user}.${host}.audit`;
-
-export function readAudit(key: string): AuditSummary | null {
-    try {
-        const saved = JSON.parse(window.localStorage.getItem(key) || 'null');
-        return typeof saved?.at === 'number' && Array.isArray(saved.findings) ? (saved as AuditSummary) : null;
-    } catch {
-        return null;
-    }
-}
-
-export function writeAudit(key: string, summary: AuditSummary | null): void {
-    try {
-        window.localStorage.setItem(key, JSON.stringify(summary));
-    } catch {
-        // the storage is full: the number on the menu waits for the next check
-        return;
-    }
-    changed(key);
-}
-
-export function readList(key: string): string[] {
-    try {
-        const saved = JSON.parse(window.localStorage.getItem(key) || '[]');
-        return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : [];
-    } catch {
-        return [];
-    }
-}
-
-export function writeList(key: string, list: string[]): void {
-    window.localStorage.setItem(key, JSON.stringify(list));
-    changed(key);
-}
+/** The problems that the user muted for a day, with the time until when */
+export const muteKey = (user: string): string => `SystemHealth.${user}.muted`;
 
 /** A value in the browser storage, the same in every component that uses the key */
 function useStored<T>(
@@ -106,11 +54,6 @@ function useStored<T>(
     return [value, update];
 }
 
-/** A list of IDs in the browser storage, the same in every component that uses the key */
-export function useStoredList(key: string): [string[], (list: string[]) => void] {
-    return useStored(key, readList, writeList);
-}
-
 /** A switch that is on unless the user switched it off */
 function readFlag(key: string): boolean {
     return window.localStorage.getItem(key) !== 'false';
@@ -126,12 +69,73 @@ export function useStoredFlag(key: string): [boolean, (on: boolean) => void] {
     return useStored(key, readFlag, writeFlag);
 }
 
-/** The minutes between two deep checks in the background, every hour by default */
-export function useStoredEvery(key: string): [number, (minutes: number) => void] {
-    return useStored(key, readEvery, writeEvery);
+export function readMuted(key: string): Record<string, number> {
+    try {
+        const saved = JSON.parse(window.localStorage.getItem(key) || '{}');
+        return Object.fromEntries(
+            Object.entries(saved).filter(([, until]) => typeof until === 'number' && until > Date.now()),
+        ) as Record<string, number>;
+    } catch {
+        return {};
+    }
 }
 
-/** The result of the last deep check of a host, the same in every window */
-export function useStoredAudit(key: string): AuditSummary | null {
-    return useStored(key, readAudit, writeAudit)[0];
+function readList(key: string): string[] {
+    try {
+        const saved = JSON.parse(window.localStorage.getItem(key) || '[]');
+        return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : [];
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * Admin 8.3.30 kept what Mio checks and what he does not report again in the browser: an administrator takes it to
+ * the admin adapter once. The lists and the results that the browser kept are removed then.
+ *
+ * @param socket the connection
+ * @param user the ID of the user
+ * @param lang the language of the user
+ */
+export async function moveLocalSettings(
+    socket: AdminConnection,
+    user: string,
+    lang: ioBroker.Languages,
+): Promise<void> {
+    const prefix = `SystemHealth.${user}.`;
+    const keys = Object.keys(window.localStorage).filter(
+        key =>
+            key.startsWith(prefix) &&
+            (key === `${prefix}checksOff` ||
+                key === `${prefix}auditEvery` ||
+                /\.(ignored|audit|audit\.running|score|muted)$/.test(key.slice(prefix.length - 1))),
+    );
+    // the muted problems of the user stay, also in the new place
+    const oldMuted = keys.filter(key => key !== muteKey(user) && key.endsWith('.muted'));
+    if (!keys.some(key => key !== muteKey(user))) {
+        return;
+    }
+    const checksOff = readList(`${prefix}checksOff`);
+    const ignored = keys.filter(key => key.endsWith('.ignored')).flatMap(readList);
+    if (checksOff.length || ignored.length) {
+        const details = await requestHealth(socket, { cmd: 'get' }, lang);
+        if (details.canChange) {
+            await requestHealth(
+                socket,
+                {
+                    cmd: 'settings',
+                    change: {
+                        ignore: ignored,
+                        checksOff: [...new Set([...details.settings.checksOff, ...checksOff])],
+                    },
+                },
+                lang,
+            );
+        }
+    }
+    const muted = Object.assign(readMuted(muteKey(user)), ...oldMuted.map(readMuted)) as Record<string, number>;
+    if (Object.keys(muted).length) {
+        window.localStorage.setItem(muteKey(user), JSON.stringify(muted));
+    }
+    keys.filter(key => key !== muteKey(user)).forEach(key => window.localStorage.removeItem(key));
 }

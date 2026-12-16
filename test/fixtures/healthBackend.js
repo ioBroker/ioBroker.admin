@@ -1,0 +1,93 @@
+/**
+ * The admin adapter in the browser tests: the real monitor of the system health with objects and states in memory,
+ * and a socket that answers `admin:health`, delivers the state `admin.0.health.report` and does the repairs.
+ */
+import { HealthMonitor } from '../../src/lib/health/monitor';
+import { fakeAdapter } from './fakeAdapter';
+
+const copy = obj => JSON.parse(JSON.stringify(obj));
+
+/**
+ * @param {object} options
+ * @param {Record<string, any>} options.objects all objects, by ID
+ * @param {Record<string, any>} options.states all states, by ID
+ * @param {() => any} [options.usages] what the scripts and views use
+ */
+export function createBackend({ objects, states, usages }) {
+    const listeners = new Map();
+    const emit = (id, state) => listeners.get(id)?.forEach(cb => cb(id, state));
+    const adapter = fakeAdapter(objects, states, 'admin.0', emit);
+    const monitor = new HealthMonitor(adapter, {
+        language: () => 'de',
+        translate: text => text,
+        getUsages: async () => {
+            await new Promise(resolve => setTimeout(resolve, 20));
+            return usages?.() || { sources: {} };
+        },
+        // the tests look themselves: no timer, the objects are read every time, and no deep check by itself
+        timing: { tick: 1e9, objects: 0, firstAudit: 1e9, notifyAfter: 0 },
+    });
+    const backend = {
+        adapter,
+        monitor,
+        listeners,
+        /** Is the user an administrator */
+        canChange: true,
+        /** Read the hosts and instances again, as the admin adapter does every few seconds */
+        tick: () => monitor.tick(),
+    };
+    /** What a repair changed: the admin adapter would see it within a minute */
+    const changed = () => setTimeout(() => void monitor.tick(), 0);
+    backend.socket = {
+        async getCurrentInstance() {
+            return 'admin.0';
+        },
+        // no pushed answers: the plain answer of sendTo
+        async subscribeOnInstance() {
+            return null;
+        },
+        async sendTo(instance, command, message) {
+            if (instance !== 'admin.0' || command !== 'admin:health') {
+                return null;
+            }
+            return copy(await monitor.handle(message, backend.canChange));
+        },
+        async subscribeState(id, cb) {
+            for (const key of Array.isArray(id) ? id : [id]) {
+                if (!listeners.has(key)) {
+                    listeners.set(key, new Set());
+                }
+                listeners.get(key).add(cb);
+                if (states[key]) {
+                    cb(key, states[key]);
+                }
+            }
+        },
+        unsubscribeState(id, cb) {
+            for (const key of Array.isArray(id) ? id : [id]) {
+                listeners.get(key)?.delete(cb);
+                if (!listeners.get(key)?.size) {
+                    listeners.delete(key);
+                }
+            }
+        },
+        async getObject(id) {
+            return objects[id] ? copy(objects[id]) : null;
+        },
+        async setObject(id, obj) {
+            objects[id] = obj;
+            changed();
+        },
+        async extendObject(id, patch) {
+            objects[id] = { ...objects[id], common: { ...objects[id].common, ...patch.common } };
+            changed();
+        },
+        async delObjects(id) {
+            Object.keys(objects)
+                .filter(key => key === id || key.startsWith(`${id}.`))
+                .forEach(key => delete objects[key]);
+            changed();
+        },
+    };
+    return backend;
+}

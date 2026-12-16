@@ -15,44 +15,46 @@ import {
     Typography,
 } from '@mui/material';
 import {
+    AlarmOn,
     AutoFixHigh,
     Block,
-    ErrorOutlined,
     ExpandLess,
     ExpandMore,
-    InfoOutlined,
     NotificationsOutlined,
     OpenInNew,
     Refresh,
     Tune,
     VisibilityOffOutlined,
     VisibilityOutlined,
-    WarningAmber,
 } from '@mui/icons-material';
 import type { AdminConnection } from '@iobroker/gui-components';
-import type { AdaptersWorker } from '@/Workers/AdaptersWorker';
-import type { InstancesWorker } from '@/Workers/InstancesWorker';
-import { LENSES, score, type Lens } from './audit';
+import { useHealthDetails } from './api';
 import Cat, { type Pose } from './Cat';
+import CheckIcon, { Battery, LensIcon, Yarn } from './CheckIcon';
 import ChecksDialog from './ChecksDialog';
 import FixDialog from './FixDialog';
-import { checkTitle, findingItem, issueItem, LENS_TITLES, mood, quip, type Item, type Translate } from './messages';
-import { auditKey, checksOffKey, useStoredList, writeAudit } from './storage';
-import { summarize, useAudit } from './useAudit';
-import { useHealth, type NotificationSource } from './useHealth';
+import {
+    checkQuip,
+    checkTitle,
+    findingItem,
+    issueItem,
+    LENS_TITLES,
+    mood,
+    quip,
+    type Item,
+    type Translate,
+} from './messages';
+import ScoreRing from './ScoreRing';
+import { LENSES, type Lens, type Severity } from './types';
 
 interface Props {
     socket: AdminConnection;
-    worker: InstancesWorker;
-    adaptersWorker: AdaptersWorker;
-    hostsWorker?: NotificationSource | null;
-    host: string;
     user: string;
     lang: ioBroker.Languages;
     /** May the user change objects: without, Mio only reports */
     canFix: boolean;
-    /** Opens the dialog with the system notifications of the host */
-    showNotifications?: () => void;
+    /** Opens the dialog with the system notifications of a host */
+    showNotifications?: (host: string) => void;
     t: Translate;
 }
 
@@ -63,6 +65,19 @@ const SHOWN_IDS = 20;
 
 /** How many findings of a group are listed before "Show all" */
 const GROUP_PREVIEW = 5;
+
+/** The kinds of findings that are shown as small cards, each with its own picture: like devices on a shelf */
+const TILES = ['lowBattery', 'unreachable', 'silent', 'stopped'];
+
+/** How many small cards of a group are shown before "Show all" */
+const TILE_PREVIEW = 8;
+
+/** How long the button "Wake up" waits for the instance to run, in ms */
+const WAKE_TIME = 60_000;
+
+/** The light background behind a picture: the pictures are drawn for a light background, also in the dark theme */
+const PICTURE_BACKGROUND: Record<Severity, string> = { error: '#fde7ea', warning: '#fff1d6', info: '#e5f2fc' };
+const LENS_BACKGROUND = '#e9f4fc';
 
 /** The findings by kind, in the order of the first finding of each kind */
 function groupItems(list: Item[]): Item[][] {
@@ -82,58 +97,75 @@ function scoreColor(value: number): 'success' | 'info' | 'warning' | 'error' {
     return value >= 95 ? 'success' : value >= 80 ? 'info' : value >= 50 ? 'warning' : 'error';
 }
 
-function SeverityIcon({ severity, t }: { severity: Item['severity']; t: Translate }): React.JSX.Element {
-    if (severity === 'error') {
-        return (
-            <ErrorOutlined
-                color="error"
-                titleAccess={t('Error')}
-            />
-        );
-    }
-    if (severity === 'warning') {
-        return (
-            <WarningAmber
-                color="warning"
-                titleAccess={t('Warning!')}
-            />
-        );
-    }
+const SEVERITY_TITLES: Record<Severity, string> = { error: 'Error', warning: 'Warning!', info: 'Info' };
+
+/** The picture of a kind of finding on a light tile, colored by how bad it is */
+function Picture({
+    check,
+    severity,
+    size,
+    t,
+}: {
+    check: string;
+    severity: Severity;
+    size: number;
+    t: Translate;
+}): React.JSX.Element {
     return (
-        <InfoOutlined
-            color="info"
-            titleAccess={t('Info')}
-        />
+        <Box
+            role="img"
+            aria-label={t(SEVERITY_TITLES[severity])}
+            sx={{
+                p: size > 40 ? 0.75 : 0.5,
+                borderRadius: size > 40 ? 3 : 2,
+                bgcolor: PICTURE_BACKGROUND[severity],
+                lineHeight: 0,
+                flexShrink: 0,
+            }}
+        >
+            <CheckIcon
+                check={check}
+                size={size}
+            />
+        </Box>
     );
 }
 
-/** The health page: a score of 0 - 100, the findings by area, and Mio, who repairs what the user allows */
-export default function HealthPage({
-    socket,
-    worker,
-    adaptersWorker,
-    hostsWorker,
-    host,
-    user,
-    lang,
-    canFix,
-    showNotifications,
-    t,
-}: Props): React.JSX.Element {
-    // the same lists as Mio in the background: what is ignored or not checked here does not pop up either
-    const [ignored, setIgnored] = useStoredList(`SystemHealth.${user}.${host}.ignored`);
-    const [checksOff, setChecksOff] = useStoredList(checksOffKey(user));
+/** The level of a battery from the value of the finding, e.g. "8 %"; null if the device only says that it is low */
+function batteryLevel(value: string | undefined): number | null {
+    const level = parseInt(value || '', 10);
+    return Number.isFinite(level) ? level : null;
+}
+
+/** Since when a sensor is silent, short */
+function silentFor(value: string | undefined, t: Translate): string {
+    const hours = parseInt(value || '', 10) || 0;
+    return hours < 48 ? t('%s hours', String(hours)) : t('%s days', String(Math.floor(hours / 24)));
+}
+
+/**
+ * The health page: a score of 0 - 100, the findings by area, and Mio, who repairs what the user allows. The admin
+ * adapter checks the system; the page shows what it found and repairs with the rights of the user.
+ */
+export default function HealthPage({ socket, user, lang, canFix, showNotifications, t }: Props): React.JSX.Element {
+    const { details, error, checking: running, check: refresh, change } = useHealthDetails(socket, lang);
+    // for the whole system: what is ignored or not checked here does not pop up or count either
+    const ignored = details?.settings.ignored || [];
+    const checksOff = details?.settings.checksOff || [];
+    const canChange = !!details?.canChange;
     const [checksOpen, setChecksOpen] = useState(false);
     const [lens, setLens] = useState<Lens | null>(null);
     const [open, setOpen] = useState<string[]>([]);
     const [showIgnored, setShowIgnored] = useState(false);
     const [fixing, setFixing] = useState<Item[]>([]);
     const [result, setResult] = useState<{ fixed: number; errors: string[] } | null>(null);
+    const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
+    // the instances that Mio woke up: the button waits until the instance runs or the issue is gone
+    const [woken, setWoken] = useState<string[]>([]);
     const [pats, setPats] = useState(0);
-    const report = useHealth(socket, worker, adaptersWorker, hostsWorker, host, lang, true);
-    const { audit, running, error, refresh } = useAudit(socket, host, lang, checksOff);
-    // right after a start of the host, devices may not be reachable yet either: checked again when the start is over
-    const starting = report?.startingUntil || 0;
+    const audit = details?.audit || null;
+    // right after a start of a host, devices may not be reachable yet either: checked again when the start is over
+    const starting = details?.report.startingUntil || 0;
     const wasStarting = useRef(false);
     useEffect(() => {
         if (wasStarting.current && !starting) {
@@ -142,14 +174,16 @@ export default function HealthPage({
         wasStarting.current = !!starting;
     }, [starting, refresh]);
 
-    const items = useMemo(
-        () =>
-            [
-                ...(report?.issues || []).map(issue => issueItem(issue, t)),
-                ...(audit?.findings || []).map(finding => findingItem(finding, audit?.names || {}, t)),
-            ].sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || LENSES.indexOf(a.lens) - LENSES.indexOf(b.lens)),
-        [report, audit, t],
-    );
+    const items = useMemo(() => {
+        const names: Record<string, string> = {};
+        for (const [id, name] of Object.entries(audit?.names || {})) {
+            names[id] = typeof name === 'object' ? name[lang] || name.en : name;
+        }
+        return [
+            ...(details?.issues || []).map(issue => issueItem(issue, t)),
+            ...(audit?.findings || []).map(finding => findingItem(finding, names, t)),
+        ].sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || LENSES.indexOf(a.lens) - LENSES.indexOf(b.lens));
+    }, [details, audit, lang, t]);
     // a host that is offline cannot be switched off: without it, nothing else can be checked
     const checked = items.filter(
         item =>
@@ -157,12 +191,12 @@ export default function HealthPage({
             (!checksOff.includes(item.check) && !(starting && item.check === 'unreachable')),
     );
     const active = checked.filter(item => !ignored.includes(item.id));
-    const offline = !!report?.issues.some(issue => issue.kind === 'offline');
-    const health = score(active, offline);
-    const total = health.total;
+    // the admin adapter scores what counts, with the same lists
+    const total = details?.report.score ?? 100;
+    const lenses = details?.report.lenses;
     const fixable = canFix ? active.filter(item => item.fix) : [];
     const top = active.find(item => item.severity !== 'info') || null;
-    const loading = (!audit && running) || !report;
+    const loading = !details || (!audit && running);
     const counts = {
         error: active.filter(item => item.severity === 'error').length,
         warning: active.filter(item => item.severity === 'warning').length,
@@ -170,15 +204,6 @@ export default function HealthPage({
     };
     const shown = active.filter(item => !lens || item.lens === lens);
     const hidden = checked.filter(item => ignored.includes(item.id) && (!lens || item.lens === lens));
-
-    // what the page found counts on the menu entry "Health" at once, and Mio tells it on his walks through Admin
-    const startingNow = useRef(starting);
-    startingNow.current = starting;
-    useEffect(() => {
-        if (audit && !startingNow.current) {
-            writeAudit(auditKey(user, host), summarize(audit));
-        }
-    }, [audit, user, host]);
 
     const pose: Pose = pats
         ? 'happy'
@@ -190,13 +215,82 @@ export default function HealthPage({
               ? 'sleeping'
               : 'sitting';
 
+    const gains = details?.report.gains || {};
+
+    function pat(): void {
+        setPats(count => count + 1);
+        setTimeout(() => setPats(count => Math.max(0, count - 1)), 1100);
+    }
+
+    /** Restart an instance that is not running, as the button in the list of instances does */
+    function wake(item: Item): void {
+        setWoken(list => [...list, item.id]);
+        // an instance that stops again may be woken again, after it had a minute to start
+        setTimeout(() => setWoken(list => list.filter(id => id !== item.id)), WAKE_TIME);
+        socket.extendObject(`system.adapter.${item.subject}`, {}).then(
+            () => {
+                setNote({ text: t('Mio is waking up %s', item.subject), error: false });
+                pat();
+            },
+            (error: unknown) => {
+                setWoken(list => list.filter(id => id !== item.id));
+                setNote({ text: error instanceof Error ? error.message : String(error), error: true });
+            },
+        );
+    }
+
+    /** How many points the score gains when all findings of this kind are repaired */
+    function renderGain(check: string): React.JSX.Element | null {
+        const gain = gains[check];
+        return gain ? (
+            <Chip
+                size="small"
+                color="success"
+                variant="outlined"
+                label={`+${gain}`}
+                title={t('%s more points when this is repaired', String(gain))}
+                sx={{ fontWeight: 700 }}
+            />
+        ) : null;
+    }
+
+    function renderWake(item: Item, small: boolean): React.JSX.Element | null {
+        if (item.check !== 'stopped' || !canFix || ignored.includes(item.id)) {
+            return null;
+        }
+        const waking = woken.includes(item.id);
+        return small ? (
+            <IconButton
+                size="small"
+                color="primary"
+                disabled={waking}
+                title={t('Wake up')}
+                aria-label={t('Wake up')}
+                onClick={() => wake(item)}
+            >
+                <AlarmOn fontSize="small" />
+            </IconButton>
+        ) : (
+            <Button
+                size="small"
+                variant="contained"
+                disableElevation
+                disabled={waking}
+                startIcon={waking ? <CircularProgress size={14} /> : <AlarmOn />}
+                onClick={() => wake(item)}
+            >
+                {t('Wake up')}
+            </Button>
+        );
+    }
+
     function toggleIgnore(item: Item): void {
-        setIgnored(ignored.includes(item.id) ? ignored.filter(id => id !== item.id) : [...ignored, item.id]);
+        change(ignored.includes(item.id) ? { report: [item.id] } : { ignore: [item.id] });
     }
 
     function ignoreAll(group: Item[], ignore: boolean): void {
         const ids = group.map(item => item.id);
-        setIgnored(ignore ? [...new Set([...ignored, ...ids])] : ignored.filter(id => !ids.includes(id)));
+        change(ignore ? { ignore: ids } : { report: ids });
     }
 
     /** A finding in the list of its group: one line with small buttons */
@@ -233,6 +327,16 @@ export default function HealthPage({
                         </Typography>
                     ) : null}
                 </Box>
+                {renderActions(item, isIgnored)}
+            </Box>
+        );
+    }
+
+    /** The small buttons of a finding in a group */
+    function renderActions(item: Item, isIgnored: boolean): React.JSX.Element {
+        return (
+            <>
+                {renderWake(item, true)}
                 {!isIgnored && item.fix && canFix ? (
                     <IconButton
                         size="small"
@@ -244,12 +348,12 @@ export default function HealthPage({
                         <AutoFixHigh fontSize="small" />
                     </IconButton>
                 ) : null}
-                {item.notification && showNotifications ? (
+                {item.notification && item.host && showNotifications ? (
                     <IconButton
                         size="small"
                         title={t('Notifications')}
                         aria-label={t('Notifications')}
-                        onClick={showNotifications}
+                        onClick={() => showNotifications(item.host!)}
                     >
                         <NotificationsOutlined fontSize="small" />
                     </IconButton>
@@ -265,14 +369,123 @@ export default function HealthPage({
                         <OpenInNew fontSize="small" />
                     </IconButton>
                 ) : null}
-                <IconButton
-                    size="small"
-                    title={isIgnored ? t('Unmute') : t("Don't report again")}
-                    aria-label={isIgnored ? t('Unmute') : t("Don't report again")}
-                    onClick={() => toggleIgnore(item)}
+                {canChange ? (
+                    <IconButton
+                        size="small"
+                        title={isIgnored ? t('Unmute') : t("Don't report again")}
+                        aria-label={isIgnored ? t('Unmute') : t("Don't report again")}
+                        onClick={() => toggleIgnore(item)}
+                    >
+                        {isIgnored ? (
+                            <VisibilityOutlined fontSize="small" />
+                        ) : (
+                            <VisibilityOffOutlined fontSize="small" />
+                        )}
+                    </IconButton>
+                ) : null}
+            </>
+        );
+    }
+
+    /** A finding as a small card with its own picture, e.g. a battery that shows its level */
+    function renderTile(item: Item): React.JSX.Element {
+        const isIgnored = ignored.includes(item.id);
+        let picture: React.JSX.Element;
+        let detail = '';
+        if (item.check === 'lowBattery') {
+            picture = (
+                <Battery
+                    level={batteryLevel(item.value)}
+                    size={38}
+                />
+            );
+            detail = item.value || '';
+        } else {
+            picture = (
+                <CheckIcon
+                    check={item.check}
+                    size={32}
+                />
+            );
+            detail = item.check === 'silent' ? silentFor(item.value, t) : '';
+        }
+        return (
+            <Box
+                key={item.id}
+                title={item.message}
+                className="mio-live"
+                sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1,
+                    p: 1,
+                    minWidth: 0,
+                    borderRadius: 2.5,
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    bgcolor: 'background.default',
+                }}
+            >
+                <Box
+                    sx={{
+                        p: 0.5,
+                        borderRadius: 2,
+                        bgcolor: PICTURE_BACKGROUND[item.severity],
+                        lineHeight: 0,
+                        flexShrink: 0,
+                        width: 46,
+                        height: 46,
+                        boxSizing: 'border-box',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                    }}
                 >
-                    {isIgnored ? <VisibilityOutlined fontSize="small" /> : <VisibilityOffOutlined fontSize="small" />}
-                </IconButton>
+                    {picture}
+                </Box>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography
+                        variant="body2"
+                        sx={{
+                            fontWeight: 600,
+                            lineHeight: 1.25,
+                            overflowWrap: 'anywhere',
+                            display: '-webkit-box',
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden',
+                        }}
+                    >
+                        {item.name}
+                    </Typography>
+                    {detail ? (
+                        <Typography
+                            variant="caption"
+                            noWrap
+                            component="div"
+                            sx={{ fontWeight: 700, color: `${item.severity}.main` }}
+                        >
+                            {detail}
+                        </Typography>
+                    ) : null}
+                    {item.name !== item.subject ? (
+                        <Typography
+                            variant="caption"
+                            noWrap
+                            component="div"
+                            color="text.secondary"
+                            sx={{ fontFamily: 'monospace', fontSize: 11 }}
+                        >
+                            {item.subject}
+                        </Typography>
+                    ) : null}
+                </Box>
+                <Stack
+                    direction="row"
+                    sx={{ flexShrink: 0 }}
+                >
+                    {renderActions(item, isIgnored)}
+                </Stack>
             </Box>
         );
     }
@@ -285,28 +498,33 @@ export default function HealthPage({
         // a group is either reported or not: the ignored findings are listed apart
         const isIgnored = ignored.includes(first.id);
         const fixes = canFix && !isIgnored ? group.filter(item => item.fix) : [];
+        const tiles = TILES.includes(first.check);
+        const preview = tiles ? TILE_PREVIEW : GROUP_PREVIEW;
+        const members = expanded ? group : group.slice(0, preview);
         return (
             <Paper
                 key={key}
                 variant="outlined"
-                sx={{ p: 1.5, borderRadius: 2, opacity: isIgnored ? 0.6 : 1 }}
+                className="mio-live"
+                sx={cardStyle(first.severity, isIgnored)}
             >
                 <Stack
                     direction="row"
                     spacing={1.5}
                     sx={{ alignItems: 'flex-start' }}
                 >
-                    <Box sx={{ pt: 0.25 }}>
-                        <SeverityIcon
-                            severity={first.severity}
-                            t={t}
-                        />
-                    </Box>
+                    <Picture
+                        check={first.check}
+                        severity={first.severity}
+                        size={48}
+                        t={t}
+                    />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                         <Stack
                             direction="row"
                             spacing={1}
-                            sx={{ alignItems: 'center' }}
+                            useFlexGap
+                            sx={{ alignItems: 'center', flexWrap: 'wrap' }}
                         >
                             <Typography
                                 variant="body2"
@@ -318,20 +536,29 @@ export default function HealthPage({
                                 size="small"
                                 label={group.length}
                             />
+                            {isIgnored ? null : renderGain(first.check)}
                         </Stack>
-                        <Typography
-                            variant="caption"
-                            color="text.secondary"
-                        >
-                            {t(LENS_TITLES[first.lens])}
-                        </Typography>
-                        <Box
-                            component="ul"
-                            sx={{ listStyle: 'none', m: 0, mt: 1, p: 0 }}
-                        >
-                            {(expanded ? group : group.slice(0, GROUP_PREVIEW)).map(renderMember)}
-                        </Box>
-                        {group.length > GROUP_PREVIEW ? (
+                        {renderQuip(first)}
+                        {tiles ? (
+                            <Box
+                                sx={{
+                                    display: 'grid',
+                                    gap: 1,
+                                    mt: 1,
+                                    gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',
+                                }}
+                            >
+                                {members.map(renderTile)}
+                            </Box>
+                        ) : (
+                            <Box
+                                component="ul"
+                                sx={{ listStyle: 'none', m: 0, mt: 1, p: 0 }}
+                            >
+                                {members.map(renderMember)}
+                            </Box>
+                        )}
+                        {group.length > preview ? (
                             <Button
                                 size="small"
                                 color="inherit"
@@ -359,20 +586,22 @@ export default function HealthPage({
                                     {t('Let Mio fix all of them')}
                                 </Button>
                             ) : null}
-                            <Button
-                                size="small"
-                                color="inherit"
-                                startIcon={isIgnored ? <VisibilityOutlined /> : <VisibilityOffOutlined />}
-                                onClick={() => ignoreAll(group, !isIgnored)}
-                            >
-                                {isIgnored ? t('Report these again') : t("Don't report these again")}
-                            </Button>
-                            {first.check !== 'offline' ? (
+                            {canChange ? (
+                                <Button
+                                    size="small"
+                                    color="inherit"
+                                    startIcon={isIgnored ? <VisibilityOutlined /> : <VisibilityOffOutlined />}
+                                    onClick={() => ignoreAll(group, !isIgnored)}
+                                >
+                                    {isIgnored ? t('Report these again') : t("Don't report these again")}
+                                </Button>
+                            ) : null}
+                            {canChange && first.check !== 'offline' ? (
                                 <Button
                                     size="small"
                                     color="inherit"
                                     startIcon={<Block />}
-                                    onClick={() => setChecksOff([...checksOff, first.check])}
+                                    onClick={() => change({ checksOff: [...checksOff, first.check] })}
                                 >
                                     {t("Don't check this any more")}
                                 </Button>
@@ -382,6 +611,32 @@ export default function HealthPage({
                 </Stack>
             </Paper>
         );
+    }
+
+    /** The card of a finding: a colored edge on the left, by how bad it is */
+    function cardStyle(severity: Severity, isIgnored: boolean): object {
+        return {
+            p: 1.5,
+            borderRadius: 3,
+            opacity: isIgnored ? 0.6 : 1,
+            borderLeftWidth: 5,
+            borderLeftColor: `${severity}.main`,
+        };
+    }
+
+    /** What Mio says about a kind of finding, under its title */
+    function renderQuip(item: Item): React.JSX.Element | null {
+        const text = checkQuip(item.check, t);
+        return text ? (
+            <Typography
+                variant="caption"
+                color="text.secondary"
+                component="div"
+                sx={{ fontStyle: 'italic' }}
+            >
+                {text}
+            </Typography>
+        ) : null;
     }
 
     function renderList(list: Item[]): React.JSX.Element[] {
@@ -395,32 +650,36 @@ export default function HealthPage({
             <Paper
                 key={item.id}
                 variant="outlined"
-                sx={{ p: 1.5, borderRadius: 2, opacity: isIgnored ? 0.6 : 1 }}
+                className="mio-live"
+                sx={cardStyle(item.severity, isIgnored)}
             >
                 <Stack
                     direction="row"
                     spacing={1.5}
                     sx={{ alignItems: 'flex-start' }}
                 >
-                    <Box sx={{ pt: 0.25 }}>
-                        <SeverityIcon
-                            severity={item.severity}
-                            t={t}
-                        />
-                    </Box>
+                    <Picture
+                        check={item.check}
+                        severity={item.severity}
+                        size={48}
+                        t={t}
+                    />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography
-                            variant="body2"
-                            sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}
+                        <Stack
+                            direction="row"
+                            spacing={1}
+                            useFlexGap
+                            sx={{ alignItems: 'center', flexWrap: 'wrap' }}
                         >
-                            {item.message}
-                        </Typography>
-                        <Typography
-                            variant="caption"
-                            color="text.secondary"
-                        >
-                            {t(LENS_TITLES[item.lens])}
-                        </Typography>
+                            <Typography
+                                variant="body2"
+                                sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}
+                            >
+                                {item.message}
+                            </Typography>
+                            {isIgnored ? null : renderGain(item.check)}
+                        </Stack>
+                        {renderQuip(item)}
                         {item.ids?.length ? (
                             <>
                                 <Button
@@ -462,6 +721,7 @@ export default function HealthPage({
                             useFlexGap
                             sx={{ mt: 1, flexWrap: 'wrap' }}
                         >
+                            {renderWake(item, false)}
                             {!isIgnored && item.fix && canFix ? (
                                 <Button
                                     size="small"
@@ -473,11 +733,11 @@ export default function HealthPage({
                                     {t('Let Mio fix it')}
                                 </Button>
                             ) : null}
-                            {item.notification && showNotifications ? (
+                            {item.notification && item.host && showNotifications ? (
                                 <Button
                                     size="small"
                                     variant="outlined"
-                                    onClick={showNotifications}
+                                    onClick={() => showNotifications(item.host!)}
                                 >
                                     {t('Notifications')}
                                 </Button>
@@ -493,14 +753,16 @@ export default function HealthPage({
                                     {t('Open')}
                                 </Button>
                             ) : null}
-                            <Button
-                                size="small"
-                                color="inherit"
-                                startIcon={isIgnored ? <VisibilityOutlined /> : <VisibilityOffOutlined />}
-                                onClick={() => toggleIgnore(item)}
-                            >
-                                {isIgnored ? t('Unmute') : t("Don't report again")}
-                            </Button>
+                            {canChange ? (
+                                <Button
+                                    size="small"
+                                    color="inherit"
+                                    startIcon={isIgnored ? <VisibilityOutlined /> : <VisibilityOffOutlined />}
+                                    onClick={() => toggleIgnore(item)}
+                                >
+                                    {isIgnored ? t('Unmute') : t("Don't report again")}
+                                </Button>
+                            ) : null}
                         </Stack>
                     </Box>
                 </Stack>
@@ -528,20 +790,35 @@ export default function HealthPage({
                             <ButtonBase
                                 aria-label={t('Pet Mio')}
                                 title={t('Pet Mio')}
-                                sx={{ width: 150, flexShrink: 0, borderRadius: '50%' }}
-                                onClick={() => {
-                                    setPats(count => count + 1);
-                                    setTimeout(() => setPats(count => Math.max(0, count - 1)), 1100);
-                                }}
+                                sx={{ width: 150, flexShrink: 0, borderRadius: '50%', position: 'relative' }}
+                                onClick={pat}
                             >
                                 <Cat
                                     key={pats}
                                     pose={pose}
                                 />
+                                {pats ? (
+                                    <span key={pats}>
+                                        {[0, 1, 2].map(n => (
+                                            <svg
+                                                key={n}
+                                                className="mio-heart"
+                                                viewBox="0 0 40 36"
+                                                aria-hidden="true"
+                                            >
+                                                <path
+                                                    fill="#f05069"
+                                                    d="M20 34L5 20C-4 10 8-4 20 8 32-4 44 10 35 20z"
+                                                />
+                                            </svg>
+                                        ))}
+                                    </span>
+                                ) : null}
                             </ButtonBase>
                             <Paper
                                 variant="outlined"
                                 role="status"
+                                className="mio-run"
                                 sx={{
                                     position: 'relative',
                                     flex: 1,
@@ -573,12 +850,28 @@ export default function HealthPage({
                                 </Typography>
                                 {top && !loading ? (
                                     <>
-                                        <Typography
-                                            variant="body2"
-                                            sx={{ mt: 1, fontWeight: 600, overflowWrap: 'anywhere' }}
+                                        <Stack
+                                            direction="row"
+                                            spacing={1.5}
+                                            sx={{ mt: 1.5, alignItems: 'center' }}
                                         >
-                                            {top.message}
-                                        </Typography>
+                                            <Picture
+                                                check={top.check}
+                                                severity={top.severity}
+                                                size={36}
+                                                t={t}
+                                            />
+                                            <Typography
+                                                variant="body2"
+                                                sx={{ fontWeight: 600, overflowWrap: 'anywhere', flex: 1, minWidth: 0 }}
+                                            >
+                                                {top.message}
+                                            </Typography>
+                                            {renderGain(top.check)}
+                                        </Stack>
+                                        {renderWake(top, false) ? (
+                                            <Box sx={{ mt: 1 }}>{renderWake(top, false)}</Box>
+                                        ) : null}
                                         {top.fix && canFix ? (
                                             <Button
                                                 size="small"
@@ -599,45 +892,25 @@ export default function HealthPage({
                             spacing={1}
                             sx={{ alignItems: 'center', minWidth: 220 }}
                         >
-                            <Box sx={{ position: 'relative', width: 140, height: 140 }}>
-                                <CircularProgress
-                                    variant="determinate"
-                                    value={100}
-                                    size={140}
-                                    thickness={3.5}
-                                    sx={{ position: 'absolute', color: 'action.hover' }}
-                                />
-                                <CircularProgress
-                                    variant={loading ? 'indeterminate' : 'determinate'}
-                                    value={loading ? undefined : Math.max(total, 1)}
-                                    size={140}
-                                    thickness={3.5}
-                                    color={scoreColor(total)}
-                                    sx={{ position: 'absolute', '& circle': { strokeLinecap: 'round' } }}
-                                />
-                                <Stack
-                                    sx={{
-                                        position: 'absolute',
-                                        inset: 0,
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                    }}
+                            <ScoreRing
+                                value={total}
+                                loading={loading}
+                                color={scoreColor(total)}
+                            >
+                                <Typography
+                                    component="div"
+                                    sx={{ fontSize: 44, fontWeight: 700, lineHeight: 1 }}
+                                    aria-label={t('Health %s of 100', String(total))}
                                 >
-                                    <Typography
-                                        component="div"
-                                        sx={{ fontSize: 44, fontWeight: 700, lineHeight: 1 }}
-                                        aria-label={t('Health %s of 100', String(total))}
-                                    >
-                                        {loading ? '…' : total}
-                                    </Typography>
-                                    <Typography
-                                        variant="caption"
-                                        color="text.secondary"
-                                    >
-                                        {t('of 100')}
-                                    </Typography>
-                                </Stack>
-                            </Box>
+                                    {loading ? '…' : total}
+                                </Typography>
+                                <Typography
+                                    variant="caption"
+                                    color="text.secondary"
+                                >
+                                    {t('of 100')}
+                                </Typography>
+                            </ScoreRing>
                             <Typography
                                 variant="body2"
                                 sx={{ fontWeight: 600, textAlign: 'center' }}
@@ -739,17 +1012,18 @@ export default function HealthPage({
                     sx={{
                         display: 'grid',
                         gap: 1.5,
-                        gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
+                        gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' },
                     }}
                 >
                     {LENSES.map(name => {
-                        const value = health.lenses[name];
+                        const value = lenses?.[name] ?? 100;
                         const count = active.filter(item => item.lens === name).length;
                         const selected = lens === name;
                         return (
                             <Paper
                                 key={name}
                                 variant="outlined"
+                                className="mio-live"
                                 sx={{
                                     borderRadius: 3,
                                     borderColor: selected ? 'primary.main' : undefined,
@@ -759,27 +1033,61 @@ export default function HealthPage({
                                 <ButtonBase
                                     aria-pressed={selected}
                                     onClick={() => setLens(selected ? null : name)}
-                                    sx={{ width: '100%', p: 1.5, display: 'block', textAlign: 'left', borderRadius: 3 }}
+                                    sx={{
+                                        width: '100%',
+                                        p: 1.25,
+                                        display: 'flex',
+                                        gap: 1.25,
+                                        alignItems: 'center',
+                                        textAlign: 'left',
+                                        borderRadius: 3,
+                                    }}
                                 >
-                                    <Stack
-                                        direction="row"
-                                        sx={{ justifyContent: 'space-between', alignItems: 'baseline' }}
+                                    <Box
+                                        sx={{
+                                            width: 46,
+                                            height: 46,
+                                            borderRadius: '50%',
+                                            bgcolor: LENS_BACKGROUND,
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            flexShrink: 0,
+                                        }}
                                     >
-                                        <Typography variant="body2">{t(LENS_TITLES[name])}</Typography>
-                                        <Typography sx={{ fontWeight: 700 }}>{loading ? '…' : value}</Typography>
-                                    </Stack>
-                                    <LinearProgress
-                                        variant={loading ? 'indeterminate' : 'determinate'}
-                                        value={value}
-                                        color={scoreColor(value)}
-                                        sx={{ my: 1, height: 6, borderRadius: 3 }}
-                                    />
-                                    <Typography
-                                        variant="caption"
-                                        color="text.secondary"
-                                    >
-                                        {count ? `${t('Findings')}: ${count}` : t('All good')}
-                                    </Typography>
+                                        <LensIcon
+                                            lens={name}
+                                            size={34}
+                                        />
+                                    </Box>
+                                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                                        <Stack
+                                            direction="row"
+                                            sx={{ justifyContent: 'space-between', alignItems: 'baseline' }}
+                                        >
+                                            <Typography
+                                                variant="body2"
+                                                noWrap
+                                            >
+                                                {t(LENS_TITLES[name])}
+                                            </Typography>
+                                            <Typography sx={{ fontWeight: 700 }}>
+                                                {loading ? '…' : `${value}%`}
+                                            </Typography>
+                                        </Stack>
+                                        <LinearProgress
+                                            variant={loading ? 'indeterminate' : 'determinate'}
+                                            value={value}
+                                            color={scoreColor(value)}
+                                            sx={{ my: 0.75, height: 6, borderRadius: 3 }}
+                                        />
+                                        <Typography
+                                            variant="caption"
+                                            color="text.secondary"
+                                        >
+                                            {count ? `${t('Findings')}: ${count}` : t('All good')}
+                                        </Typography>
+                                    </Box>
                                 </ButtonBase>
                             </Paper>
                         );
@@ -812,7 +1120,35 @@ export default function HealthPage({
                         ) : null}
                     </Stack>
                     {!loading && !shown.length ? (
-                        <Typography color="success.main">{t('No errors and no warnings')}</Typography>
+                        <Paper
+                            variant="outlined"
+                            className="mio-run"
+                            sx={{
+                                p: 2,
+                                borderRadius: 3,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: 2,
+                            }}
+                        >
+                            <Yarn size={72} />
+                            <Box>
+                                <Typography
+                                    color="success.main"
+                                    sx={{ fontWeight: 600 }}
+                                >
+                                    {t('No errors and no warnings')}
+                                </Typography>
+                                <Typography
+                                    variant="body2"
+                                    color="text.secondary"
+                                    sx={{ fontStyle: 'italic' }}
+                                >
+                                    {t('Nothing to chase. Mio plays with his ball of yarn.')}
+                                </Typography>
+                            </Box>
+                        </Paper>
                     ) : null}
                     {renderList(shown)}
                     {hidden.length ? (
@@ -832,11 +1168,12 @@ export default function HealthPage({
                     ) : null}
                 </Stack>
             </Stack>
-            {checksOpen ? (
+            {checksOpen && details ? (
                 <ChecksDialog
                     user={user}
-                    off={checksOff}
-                    onChange={setChecksOff}
+                    settings={details.settings}
+                    canChange={canChange}
+                    onChange={change}
                     onClose={() => {
                         setChecksOpen(false);
                         // a check whose data was not read needs a new check
@@ -856,8 +1193,7 @@ export default function HealthPage({
                         setFixing([]);
                         if (fixed || errors.length) {
                             setResult({ fixed, errors });
-                            setPats(count => count + 1);
-                            setTimeout(() => setPats(count => Math.max(0, count - 1)), 1100);
+                            pat();
                             refresh();
                         }
                     }}
@@ -877,6 +1213,19 @@ export default function HealthPage({
                     {result?.errors.map(text => (
                         <div key={text}>{text}</div>
                     ))}
+                </Alert>
+            </Snackbar>
+            <Snackbar
+                open={!!note && !result}
+                autoHideDuration={note?.error ? null : 5000}
+                onClose={() => setNote(null)}
+            >
+                <Alert
+                    severity={note?.error ? 'error' : 'info'}
+                    onClose={() => setNote(null)}
+                    sx={{ maxWidth: 520 }}
+                >
+                    {note?.text}
                 </Alert>
             </Snackbar>
         </Box>

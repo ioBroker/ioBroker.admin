@@ -22,7 +22,7 @@ describe('System health in Admin (isolated browser)', function () {
                         path.join(__dirname, '../src-admin/node_modules', name),
                     ]),
                 ),
-                '@/helpers/stateUsages': path.join(__dirname, 'fixtures/stateUsagesStub.js'),
+                '@/helpers/pushRequest': path.join(__dirname, 'fixtures/pushRequestStub.js'),
             },
             define: { 'process.env.NODE_ENV': '"production"' },
             minify: true,
@@ -63,19 +63,24 @@ describe('System health in Admin (isolated browser)', function () {
             value,
         );
 
-    it('reacts to keyboard input, tracks live failures and respects per-issue mute and ignore', async () => {
-        const clickText = text =>
-            page.evaluate(
-                label => [...document.querySelectorAll('button')].find(el => el.textContent === label).click(),
-                text,
-            );
+    /** A change of the settings of the system health in the admin adapter */
+    const change = what => page.evaluate(w => window.backend.monitor.change(w), what);
+    const clickText = text =>
+        page.evaluate(
+            label => [...document.querySelectorAll('button')].find(el => el.textContent === label).click(),
+            text,
+        );
+    const buttons = () => page.evaluate(() => [...document.querySelectorAll('button')].map(el => el.textContent));
 
+    it('reacts to keyboard input, tracks live failures and respects per-issue mute and ignore', async () => {
+        const device = 'system.host.home/device/hue.0';
         await page.waitForSelector(pet);
         await count(0, false);
         await page.evaluate(() => window.visMode('daemon'));
         await page.waitForSelector('.mio-alert');
         const text = await page.evaluate(() => document.querySelector('[role=status]').textContent);
         assert.match(text, /vis\.0.*daemon.*once/);
+        assert.match(text, /home/, 'the host of the problem');
         assert.doesNotMatch(text, /läuft nicht/);
         // the number on the menu entry "Health"
         await count(1, true);
@@ -90,7 +95,7 @@ describe('System health in Admin (isolated browser)', function () {
         await page.setViewport({ width: 320, height: 560 });
         await page.evaluate(() => {
             window.draw('dark');
-            window.running(false);
+            return window.running(false);
         });
         await page.waitForSelector('.mio-alert');
         assert.equal(
@@ -124,24 +129,23 @@ describe('System health in Admin (isolated browser)', function () {
         await page.evaluate(() => window.running(true));
         await page.waitForSelector('.mio-sitting');
 
-        // an adapter whose device is off for good: not reported any more, until the user wants it back on the page
+        // an adapter whose device is off for good: not reported any more, for the whole system, until it is wanted back
         await page.evaluate(() => window.setValue('hue.0.info.connection', false));
         await page.waitForSelector('.mio-alert');
         await clickText('Nicht mehr melden');
         await page.waitForSelector('.mio-alert', { hidden: true });
         await page.waitForSelector('.mio-sitting');
         await count(0, false);
-        const ignored = 'SystemHealth.tester.system.host.home.ignored';
-        assert.ok((await page.evaluate(key => localStorage.getItem(key), ignored)).includes('hue.0'));
-        await store(ignored, '[]');
+        assert.deepEqual(await page.evaluate(() => window.backend.monitor.details(true).settings.ignored), [device]);
+        await change({ report: [device] });
         await page.waitForSelector('.mio-alert');
         await count(1, false);
 
         // a check switched off on the health page is not reported here either, and back on it is again
-        await store('SystemHealth.tester.checksOff', '["device"]');
+        await change({ checksOff: ['device'] });
         await page.waitForSelector('.mio-alert', { hidden: true });
         await count(0, false);
-        await store('SystemHealth.tester.checksOff', '[]');
+        await change({ checksOff: [] });
         await page.waitForSelector('.mio-alert');
 
         await page.evaluate(() => window.setValue('hue.0.info.connection', true));
@@ -157,7 +161,7 @@ describe('System health in Admin (isolated browser)', function () {
         );
         await count(1, true);
         await clickText('Benachrichtigungen');
-        await page.waitForFunction(() => window.notificationsShown === true);
+        await page.waitForFunction(() => window.notificationsShown === 'system.host.home');
         await page.waitForSelector('.mio-alert', { hidden: true });
         // "notify" only informs: listed on the page, but neither a pop-up nor a number
         await page.evaluate(() => window.notify('notify'));
@@ -171,80 +175,92 @@ describe('System health in Admin (isolated browser)', function () {
         await store('SystemHealth.tester.cat', 'true');
         await page.waitForSelector('.mio-sitting');
 
-        // monitoring switched off on the health page: Mio stops listening and counts nothing
+        // switched off in this browser: Mio stops listening and counts nothing
         await page.evaluate(() => window.running(false));
         await count(1, true);
         await store('SystemHealth.tester', 'false');
-        await page.waitForFunction(() => !window.listener && !window.handler);
+        await page.waitForFunction(() => !window.listening());
         await count(0, false);
         assert.ok(await page.evaluate(() => !document.querySelector('.mio-figure')));
         await store('SystemHealth.tester', 'true');
-        await page.waitForFunction(() => !!window.listener);
+        await page.waitForFunction(() => window.listening());
         await count(1, true);
         await page.evaluate(() => window.unmount());
         assert.ok(
             await page.evaluate(
-                () =>
-                    !window.listener &&
-                    !window.handler &&
-                    !window.adapterHandler &&
-                    !window.notificationHandlers.length &&
-                    !document.querySelector('.mio-figure') &&
-                    window.count === 0,
+                () => !window.listening() && !document.querySelector('.mio-figure') && window.count === 0,
             ),
         );
+        await page.evaluate(() => window.running(true));
     });
 
-    it('runs the deep check in the background and counts what it finds, without a pop-up', async () => {
-        const summary = 'SystemHealth.tester.system.host.home.audit';
-        const ignored = 'SystemHealth.tester.system.host.home.ignored';
-        // the first check waits a minute after Admin was opened: here only a moment
-        await page.evaluate(() => {
-            const original = window.setTimeout;
-            window.originalSetTimeout = original;
-            window.setTimeout = (fn, ms, ...args) => original(fn, ms === 60_000 ? 20 : ms, ...args);
-        });
-        await store('SystemHealth.tester.auditEvery', '60');
+    it('counts what the deep check of the admin adapter finds, without a pop-up', async () => {
         await page.evaluate(() => window.draw('light'));
-        await page.waitForFunction(() => !!window.listener);
-        await page.evaluate(() => window.running(true));
+        await page.evaluate(() => window.backend.monitor.check());
         // an alias without a target and no backup
         await count(2, false);
-        const saved = JSON.parse(await page.evaluate(key => localStorage.getItem(key), summary));
-        assert.deepEqual(saved.findings.map(finding => finding.check).sort(), ['aliasNoTarget', 'noBackup']);
-        assert.equal(await page.evaluate(key => localStorage.getItem(key), `${summary}.running`), null);
         await page.waitForSelector('.mio-sitting');
         assert.ok(await page.evaluate(() => !document.querySelector('.mio-alert')));
 
-        // what the user does not want to hear about any more, or does not check, does not count
-        await store(ignored, '["noBackup"]');
+        // what is not reported any more, or not checked, does not count
+        await change({ ignore: ['noBackup'] });
         await count(1, false);
-        await store('SystemHealth.tester.checksOff', '["aliasNoTarget"]');
+        await change({ checksOff: ['aliasNoTarget'] });
         await count(0, false);
-        await store('SystemHealth.tester.checksOff', '[]');
-        await count(1, false);
-        // without checks in the background, what the page found once does not count
-        await store('SystemHealth.tester.auditEvery', '0');
-        await count(0, false);
-        await store('SystemHealth.tester.auditEvery', '60');
-        await count(1, false);
-        // what the page finds counts at once, and the fresh result is not checked again
-        await store(
-            summary,
-            JSON.stringify({
-                at: Date.now(),
-                findings: [{ id: 'portConflict/home:80', check: 'portConflict', lens: 'config', severity: 'error' }],
-            }),
-        );
-        await count(1, true);
-        await new Promise(resolve => setTimeout(resolve, 300));
-        assert.equal(JSON.parse(await page.evaluate(key => localStorage.getItem(key), summary)).findings.length, 1);
+        await change({ checksOff: [], report: ['noBackup'] });
+        await count(2, false);
+        await page.evaluate(() => window.unmount());
+    });
 
+    it('takes what Admin 8.3.30 kept in the browser to the admin adapter', async () => {
         await page.evaluate(() => {
-            window.setTimeout = window.originalSetTimeout;
+            localStorage.setItem('SystemHealth.tester.system.host.home.ignored', '["noBackup"]');
+            localStorage.setItem('SystemHealth.tester.checksOff', '["silent"]');
+            localStorage.setItem('SystemHealth.tester.auditEvery', '60');
+            localStorage.setItem('SystemHealth.tester.system.host.home.audit', '{"at":1,"findings":[]}');
+            localStorage.setItem(
+                'SystemHealth.tester.system.host.home.muted',
+                JSON.stringify({ 'system.host.home/stopped/hue.0': Date.now() + 3_600_000 }),
+            );
+            window.draw('light');
+        });
+        await count(1, false);
+        const settings = await page.evaluate(() => window.backend.monitor.details(true).settings);
+        assert.deepEqual(settings.ignored, ['noBackup']);
+        assert.deepEqual(settings.checksOff, ['silent']);
+        await page.waitForFunction(() => !localStorage.getItem('SystemHealth.tester.checksOff'));
+        assert.deepEqual(
+            await page.evaluate(() =>
+                Object.keys(localStorage)
+                    .filter(key => key.startsWith('SystemHealth.'))
+                    .sort(),
+            ),
+            ['SystemHealth.tester', 'SystemHealth.tester.cat', 'SystemHealth.tester.muted'],
+        );
+        // muted stays muted
+        await page.evaluate(() => window.running(false));
+        await count(2, true);
+        assert.ok(await page.evaluate(() => !document.querySelector('.mio-alert')));
+        await page.evaluate(() => {
+            localStorage.removeItem('SystemHealth.tester.muted');
             window.unmount();
         });
-        await store(ignored, '[]');
+        await change({ report: ['noBackup'], checksOff: [] });
+    });
+
+    it('offers "Don\'t report again" only to administrators', async () => {
+        await page.evaluate(() => {
+            window.backend.canChange = false;
+            window.draw('light');
+        });
+        await page.waitForSelector('.mio-alert');
+        assert.ok((await buttons()).includes('24 Stunden stummschalten'));
+        assert.ok(!(await buttons()).includes('Nicht mehr melden'));
+        await page.evaluate(() => {
+            window.unmount();
+            window.backend.canChange = true;
+            return window.running(true);
+        });
     });
 
     it('lets Mio walk across the screen, talk and open the health page', async () => {

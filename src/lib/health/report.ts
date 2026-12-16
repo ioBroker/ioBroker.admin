@@ -1,0 +1,240 @@
+/**
+ * What the system health reports: the settings that an administrator made, which findings count, the score, and the
+ * texts of the notification. Pure functions, so they can be tested without a database.
+ */
+import { score, type Audit, type Finding, type Lens } from './audit';
+import type { Issue } from './checks';
+
+/** The settings of the system health, for the whole system. In `native` of the object `admin.X.health` */
+export interface HealthSettings {
+    /** Minutes between two deep checks, 0 for only on request */
+    every: number;
+    /** The checks that are switched off */
+    checksOff: string[];
+    /** The IDs of the issues and findings that are not to be reported again */
+    ignored: string[];
+    /** Send a notification when a new error is found */
+    notify: boolean;
+}
+
+/** The choices for the minutes between two deep checks */
+export const AUDIT_EVERY = [0, 15, 30, 60, 180, 360, 1440];
+
+export const DEFAULT_SETTINGS: HealthSettings = { every: 60, checksOff: [], ignored: [], notify: true };
+
+/** At most this many findings are kept as "don't report again": the oldest go first */
+const MAX_IGNORED = 5000;
+
+function strings(value: unknown): string[] {
+    return Array.isArray(value)
+        ? [...new Set(value.filter((item): item is string => typeof item === 'string' && !!item))]
+        : [];
+}
+
+/** The settings from `native` of the object, with the defaults for what is missing or wrong */
+export function readSettings(native: unknown): HealthSettings {
+    const saved = (native && typeof native === 'object' ? native : {}) as Partial<
+        Record<keyof HealthSettings, unknown>
+    >;
+    return {
+        every:
+            typeof saved.every === 'number' && AUDIT_EVERY.includes(saved.every) ? saved.every : DEFAULT_SETTINGS.every,
+        checksOff: strings(saved.checksOff),
+        ignored: strings(saved.ignored).slice(-MAX_IGNORED),
+        notify: saved.notify !== false,
+    };
+}
+
+/** A change of the settings. `ignore` and `report` add to and remove from the ignored IDs, so two pages do not undo each other */
+export interface SettingsChange {
+    every?: number;
+    notify?: boolean;
+    checksOff?: string[];
+    ignore?: string[];
+    report?: string[];
+}
+
+export function changeSettings(settings: HealthSettings, change: SettingsChange): HealthSettings {
+    const report = strings(change.report);
+    const ignore = strings(change.ignore);
+    return readSettings({
+        every: change.every ?? settings.every,
+        notify: change.notify ?? settings.notify,
+        checksOff: change.checksOff ?? settings.checksOff,
+        ignored: [...settings.ignored.filter(id => !report.includes(id) && !ignore.includes(id)), ...ignore],
+    });
+}
+
+/** What the states of the instances, the hosts and their notifications tell right now, for all hosts */
+export interface Live {
+    issues: Issue[];
+    /** Not all states could be read */
+    incomplete: boolean;
+    /** A problem is waiting for a second look, e.g. a short disconnect during a restart */
+    pending: boolean;
+    /** Until when a host is starting, 0 if none is: its instances are judged from then on */
+    startingUntil: number;
+}
+
+/** A finding as the state `health.report` lists it: without the IDs and the repair */
+export type FindingSummary = Pick<Finding, 'id' | 'check' | 'lens' | 'severity' | 'subject' | 'value'>;
+
+/** What counts now: the content of the state `health.report`, for the GUI, scripts and visualizations */
+export interface HealthReport {
+    /** When the deep check finished the last time, 0 if it did not run yet */
+    checkedAt: number;
+    /** 0 - 100 */
+    score: number;
+    /** 0 - 100 per area */
+    lenses: Record<Lens, number>;
+    /** How many points the score gains when all findings of one kind are repaired, by kind; only kinds that gain */
+    gains: Record<string, number>;
+    /** The number of errors and warnings */
+    problems: number;
+    errors: number;
+    warnings: number;
+    /** Until when a host is starting, 0 if none is */
+    startingUntil: number;
+    /** All states were read and no problem waits for a second look */
+    settled: boolean;
+    /** The problems of the hosts and instances right now */
+    issues: Issue[];
+    /** What the last deep check found */
+    findings: FindingSummary[];
+}
+
+/** The issues that count: a host that is offline cannot be switched off, without it nothing else can be checked */
+export function activeIssues(issues: Issue[], settings: HealthSettings): Issue[] {
+    return issues.filter(
+        issue =>
+            (issue.kind === 'offline' || !settings.checksOff.includes(issue.kind)) &&
+            !settings.ignored.includes(issue.id),
+    );
+}
+
+/** The findings that count: while a host starts, its devices may not be reachable yet */
+export function activeFindings(findings: Finding[], settings: HealthSettings, starting: boolean): Finding[] {
+    return findings.filter(
+        finding =>
+            !settings.checksOff.includes(finding.check) &&
+            !settings.ignored.includes(finding.id) &&
+            !(starting && finding.check === 'unreachable'),
+    );
+}
+
+/**
+ * The score and the numbers of what counts. An offline host keeps the score below 20 if instances should run on it:
+ * a host object that was left behind is an error, but no reason for that.
+ */
+export function buildReport(
+    live: Live,
+    audit: Audit | null,
+    settings: HealthSettings,
+    daemons: Set<string>,
+): HealthReport {
+    const issues = activeIssues(live.issues, settings);
+    const findings = activeFindings(audit?.findings || [], settings, !!live.startingUntil);
+    const all = [
+        ...issues.map((issue): Pick<Finding, 'lens' | 'severity'> & { check: string } => ({
+            check: issue.kind,
+            lens: 'running',
+            severity: issue.severity,
+        })),
+        ...findings,
+    ];
+    const offline = issues.some(issue => issue.kind === 'offline' && daemons.has(issue.host));
+    const health = score(all, offline);
+    const gains: Record<string, number> = {};
+    for (const check of new Set(all.map(item => item.check))) {
+        const rest = all.filter(item => item.check !== check);
+        const gain = score(rest, check !== 'offline' && offline).total - health.total;
+        if (gain > 0) {
+            gains[check] = gain;
+        }
+    }
+    const errors = all.filter(item => item.severity === 'error').length;
+    const warnings = all.filter(item => item.severity === 'warning').length;
+    return {
+        checkedAt: audit?.checkedAt || 0,
+        score: health.total,
+        lenses: health.lenses,
+        gains,
+        problems: errors + warnings,
+        errors,
+        warnings,
+        startingUntil: live.startingUntil,
+        settled: !live.incomplete && !live.pending,
+        issues,
+        findings: findings.map(({ id, check, lens, severity, subject, value }) => ({
+            id,
+            check,
+            lens,
+            severity,
+            subject,
+            value,
+        })),
+    };
+}
+
+/** The title of every kind of finding, in English: the key of its translation */
+export const CHECK_TITLES: Record<string, string> = {
+    offline: 'Hosts that are offline',
+    stopped: 'Instances that are not running',
+    controller: 'Instances without a connection to the controller',
+    device: 'Instances without a connection to their device or service',
+    mode: 'Instances with an unsupported mode',
+    debugLog: 'Instances that log at level debug',
+    notification: 'System notifications of the host',
+    aliasNoTarget: 'Aliases without a target',
+    aliasMissingTarget: 'Aliases that point to objects that do not exist',
+    missingUsage: 'Scripts and views that use objects that do not exist',
+    sceneMissingMember: 'Scenes with objects that do not exist',
+    instanceNoAdapter: 'Instances whose adapter is not installed',
+    instanceUnknownHost: 'Instances on a host that does not exist',
+    scriptUnknownEngine: 'Scripts in a javascript instance that does not exist',
+    portConflict: 'Servers on the same port',
+    invalidIds: 'IDs with characters that are not allowed',
+    unreachable: 'Devices that cannot be reached',
+    lowBattery: 'Almost empty batteries',
+    silent: 'Sensors that have not reported for more than a day',
+    noAuth: 'Access in the network without a password',
+    nodeOld: 'Node.js without security updates',
+    noBackup: 'No backup',
+    oldBackup: 'Old backup',
+    failedBackup: 'Failed backup',
+    enumMissingMember: 'Enums with objects that do not exist',
+    enumEmpty: 'Empty rooms and functions',
+    orphanObjects: 'Objects of deleted instances',
+    customMissingInstance: 'Settings of deleted instances in objects',
+};
+
+/** One error for the notification */
+export interface NewError {
+    id: string;
+    check: string;
+    subject: string;
+}
+
+/**
+ * The text of the notification about new errors: one line per error, with the kind and what it is about. The names
+ * of the objects are in the language of the system.
+ *
+ * @param errors the new errors
+ * @param names the names of the subjects that are objects
+ * @param lang the language of the system
+ * @param translate translates a title of `CHECK_TITLES` into the language of the system
+ */
+export function notificationText(
+    errors: NewError[],
+    names: Record<string, ioBroker.StringOrTranslated>,
+    lang: ioBroker.Languages,
+    translate: (text: string) => string,
+): string {
+    return errors
+        .map(error => {
+            const name = names[error.subject];
+            const label = (typeof name === 'object' ? name[lang] || name.en : name) || error.subject;
+            return `${translate(CHECK_TITLES[error.check] || error.check)}: ${label}`;
+        })
+        .join('\n');
+}

@@ -1,0 +1,156 @@
+/**
+ * What the admin adapter tells about the health of the system. The checks run there (`src/lib/health`): these are the
+ * same types, the GUI only shows and repairs.
+ */
+
+/** The areas of the score */
+export type Lens = 'running' | 'config' | 'devices' | 'tidy' | 'security' | 'recovery';
+
+export const LENSES: Lens[] = ['running', 'config', 'devices', 'security', 'recovery', 'tidy'];
+
+export type Severity = 'error' | 'warning' | 'info';
+
+/** A repair that Mio may do after the user allowed it */
+export type Fix =
+    /** Merge into an object, e.g. the mode or the host of an instance */
+    | { type: 'extend'; id: string; patch: ioBroker.PartialObject }
+    /** Remove members of an enum */
+    | { type: 'enumMembers'; id: string; remove: string[] }
+    /** Remove members of a scene */
+    | { type: 'sceneMembers'; id: string; remove: string[] }
+    /** Remove the custom settings of an instance from these objects */
+    | { type: 'customs'; instance: string; ids: string[] }
+    /** Delete objects (with their states), each with its children */
+    | { type: 'delete'; ids: string[] };
+
+/** One finding of the deep check */
+export interface Finding {
+    /** Stable, for "don't report again" */
+    id: string;
+    check: string;
+    lens: Lens;
+    severity: Severity;
+    /** What it is about: an object or instance ID, or a name */
+    subject: string;
+    /** A second value for the message, e.g. the missing host or the number of objects */
+    value?: string;
+    /** The affected IDs, e.g. the missing ones */
+    ids?: string[];
+    /** Route inside admin (`#...`) */
+    link?: string;
+    fix?: Fix;
+}
+
+interface RuntimeIssue {
+    id: string;
+    /** The host, e.g. `system.host.home` */
+    host: string;
+    subject: string;
+    kind: 'offline' | 'stopped' | 'controller' | 'device';
+    severity: 'error' | 'warning';
+    tab: 'tab-hosts' | 'tab-instances';
+}
+
+interface ModeIssue {
+    id: string;
+    host: string;
+    subject: string;
+    kind: 'mode';
+    severity: 'error';
+    tab: 'tab-instances';
+    actual: ioBroker.InstanceMode;
+    expected: ioBroker.InstanceMode;
+}
+
+/** A system notification of js-controller on the host, e.g. low disk space or an instance in a restart loop */
+interface NotificationIssue {
+    id: string;
+    host: string;
+    /** The English name of the notification category */
+    subject: string;
+    /** The name of the notification category in all languages */
+    title?: ioBroker.StringOrTranslated;
+    kind: 'notification';
+    /** alert = error; notify only informs, e.g. about OS updates, and never pops up */
+    severity: 'error' | 'info';
+    tab: 'tab-hosts';
+}
+
+/** What the hosts and instances tell right now */
+export type Issue = RuntimeIssue | ModeIssue | NotificationIssue;
+
+/** The result of a deep check */
+export interface Audit {
+    findings: Finding[];
+    /** When the check finished */
+    checkedAt: number;
+    /** Why the scripts and views could not be asked, if so */
+    usagesError?: string;
+    /** The names of the subjects that are objects, e.g. of the devices and enums */
+    names: Record<string, ioBroker.StringOrTranslated>;
+    /** The checks that were switched off, so their data was not read: switched on again, they need a new check */
+    skipped: string[];
+    /** Taken from the report before a restart of admin: without the IDs, the repairs and what was not reported */
+    restored?: boolean;
+}
+
+/** The settings of the system health, for the whole system */
+export interface HealthSettings {
+    /** Minutes between two deep checks, 0 for only on request */
+    every: number;
+    /** The checks that are switched off */
+    checksOff: string[];
+    /** The IDs of the issues and findings that are not to be reported again */
+    ignored: string[];
+    /** Send a notification when a new error is found */
+    notify: boolean;
+}
+
+/** The choices for the minutes between two deep checks */
+export const AUDIT_EVERY = [0, 15, 30, 60, 180, 360, 1440];
+
+/** A change of the settings: `ignore` and `report` add to and remove from the ignored IDs */
+export interface SettingsChange {
+    every?: number;
+    notify?: boolean;
+    checksOff?: string[];
+    ignore?: string[];
+    report?: string[];
+}
+
+/** What counts now: the content of the state `admin.X.health.report` */
+export interface HealthReport {
+    /** When the deep check finished the last time, 0 if it did not run yet */
+    checkedAt: number;
+    /** 0 - 100 */
+    score: number;
+    /** 0 - 100 per area */
+    lenses: Record<Lens, number>;
+    /** How many points the score gains when all findings of one kind are repaired, by kind. Missing before admin 8.3.31 */
+    gains?: Record<string, number>;
+    /** The number of errors and warnings */
+    problems: number;
+    errors: number;
+    warnings: number;
+    /** Until when a host is starting, 0 if none is */
+    startingUntil: number;
+    /** All states were read and no problem waits for a second look */
+    settled: boolean;
+    issues: Issue[];
+    findings: Pick<Finding, 'id' | 'check' | 'lens' | 'severity' | 'subject' | 'value'>[];
+}
+
+/** The answer of `admin:health` */
+export interface HealthDetails {
+    settings: HealthSettings;
+    /** May the user change the settings */
+    canChange: boolean;
+    /** All issues of the hosts and instances, the ignored ones too */
+    issues: Issue[];
+    /** The last deep check with all its findings, the ignored ones too */
+    audit: Audit | null;
+    /** A deep check is running */
+    running: boolean;
+    /** What counts */
+    report: HealthReport;
+}

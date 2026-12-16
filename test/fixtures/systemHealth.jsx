@@ -4,106 +4,74 @@ import { createTheme, ThemeProvider, CssBaseline } from '@mui/material';
 import SystemHealth from '../../src-admin/src/components/SystemHealth';
 import Stroll from '../../src-admin/src/components/SystemHealth/Stroll';
 import de from '../../src-admin/src/i18n/de.json';
+import { createBackend } from './healthBackend';
 
 const host = 'system.host.home';
-const id = 'system.adapter.hue.0';
 let root = createRoot(document.getElementById('root'));
-const states = { [host + '.alive']: true, [id + '.alive']: true, [id + '.connected']: true };
-const socket = {
-    async subscribeState(ids, cb) {
-        window.listener = cb;
-        ids.forEach(key => {
-            if (key in states) {
-                cb(key, { val: states[key], lc: 1 });
-            }
-        });
-    },
-    unsubscribeState(ids, cb) {
-        if (window.listener === cb) {
-            window.listener = null;
-        }
-    },
-    // for the deep check in the background: an alias without a target, and no backup
-    async getObjects() {
-        return {
-            'alias.0.empty': { _id: 'alias.0.empty', type: 'state', common: { alias: {} }, native: {} },
-        };
-    },
-    async getForeignStates() {
-        return {};
-    },
+const instance = (id, common = {}) => ({
+    _id: `system.adapter.${id}`,
+    type: 'instance',
+    common: { name: id.split('.')[0], enabled: true, host: 'home', mode: 'daemon', ...common },
+    native: {},
+});
+const objects = {
+    [host]: { _id: host, type: 'host', common: { name: 'home' }, native: {} },
+    'system.adapter.admin': { _id: 'system.adapter.admin', type: 'adapter', common: { name: 'admin' } },
+    'system.adapter.admin.0': instance('admin.0'),
+    'system.adapter.hue': { _id: 'system.adapter.hue', type: 'adapter', common: { name: 'hue' } },
+    'system.adapter.hue.0': instance('hue.0'),
+    'system.adapter.vis': { _id: 'system.adapter.vis', type: 'adapter', common: { name: 'vis', mode: 'once' } },
+    'system.adapter.vis.0': instance('vis.0', { mode: 'once' }),
+    // for the deep check: an alias without a target, and no backup
+    'alias.0.empty': { _id: 'alias.0.empty', type: 'state', common: { alias: {} }, native: {} },
 };
-// the deep check in the background has its own test
-localStorage.setItem('SystemHealth.tester.auditEvery', '0');
-const vis = { _id: 'system.adapter.vis.0', common: { mode: 'once', enabled: true, host: 'home' } };
-const adaptersWorker = {
-    registerHandler(cb) {
-        window.adapterHandler = cb;
-    },
-    unregisterHandler() {
-        window.adapterHandler = null;
-    },
-    async getObjects() {
-        return { 'system.adapter.vis': { common: { mode: 'once' } } };
-    },
+const states = {
+    [`${host}.alive`]: { val: true, lc: 1 },
+    'system.adapter.hue.0.alive': { val: true, lc: 1 },
+    'system.adapter.hue.0.connected': { val: true, lc: 1 },
+    'system.adapter.admin.0.alive': { val: true, lc: 1 },
+    'system.adapter.admin.0.connected': { val: true, lc: 1 },
+};
+const backend = createBackend({ objects, states });
+window.backend = backend;
+const ready = backend.monitor.start();
+/** The admin adapter looks again, as it does every few seconds */
+const update = async () => {
+    await ready;
+    await backend.tick();
 };
 window.visMode = mode => {
-    vis.common.mode = mode;
-    window.handler();
+    objects['system.adapter.vis.0'].common.mode = mode;
+    return update();
 };
-const worker = {
-    registerHandler(cb) {
-        window.handler = cb;
-    },
-    unregisterHandler() {
-        window.handler = null;
-    },
-    async getObjects() {
-        return { [vis._id]: vis, [id]: { _id: id, common: { mode: 'daemon', enabled: true, host: 'home' } } };
-    },
+window.running = val => {
+    states['system.adapter.hue.0.alive'] = { val, lc: 1 };
+    return update();
 };
-const notificationHandlers = [];
-let notifications = null;
-const hostsWorker = {
-    async getNotifications(hostId) {
-        return { [hostId]: notifications };
-    },
-    registerNotificationHandler(cb) {
-        notificationHandlers.push(cb);
-    },
-    unregisterNotificationHandler(cb) {
-        notificationHandlers.splice(notificationHandlers.indexOf(cb), 1);
-    },
+window.setValue = (key, val) => {
+    states[key] = { val, lc: 1 };
+    return update();
 };
 window.notify = severity => {
-    notifications = severity
+    backend.adapter.hostAnswers[host] = severity
         ? {
-              result: {
-                  system: {
-                      categories: {
-                          diskSpaceIssues: {
-                              severity,
-                              name: { en: 'Disk space', de: 'Wenig Speicherplatz' },
-                              instances: { [host]: { messages: [{ message: 'low' }] } },
-                          },
+              system: {
+                  categories: {
+                      diskSpaceIssues: {
+                          severity,
+                          name: { en: 'Disk space', de: 'Wenig Speicherplatz' },
+                          instances: { [host]: { messages: [{ message: 'low' }] } },
                       },
                   },
               },
           }
-        : null;
-    notificationHandlers.forEach(cb => cb({ [host]: notifications }));
+        : {};
+    return update();
 };
-window.notificationHandlers = notificationHandlers;
-window.running = val => {
-    states[id + '.alive'] = val;
-    window.listener(id + '.alive', { val, lc: 1 });
-};
-window.setValue = (key, val) => {
-    states[key] = val;
-    window.listener(key, { val, lc: 1 });
-};
+/** Does a component listen to the report of the admin adapter */
+window.listening = () => backend.listeners.has('admin.0.health.report');
 window.unmount = () => {
-    root.unmount();
+    root?.unmount();
     root = null;
 };
 window.draw = mode => {
@@ -112,19 +80,15 @@ window.draw = mode => {
         <ThemeProvider theme={createTheme({ palette: { mode } })}>
             <CssBaseline />
             <SystemHealth
-                socket={socket}
-                worker={worker}
-                adaptersWorker={adaptersWorker}
-                hostsWorker={hostsWorker}
+                socket={backend.socket}
                 user="tester"
-                host={host}
                 lang="de"
                 t={(key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), de[key] || key)}
                 navigate={(...route) => {
                     window.tab = route.join('/');
                 }}
-                showNotifications={() => {
-                    window.notificationsShown = true;
+                showNotifications={id => {
+                    window.notificationsShown = id;
                 }}
                 onCount={(count, error) => {
                     window.count = count;

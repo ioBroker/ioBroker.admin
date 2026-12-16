@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+    Alert,
     Box,
     Button,
     Dialog,
@@ -8,13 +9,15 @@ import {
     DialogTitle,
     FormControlLabel,
     MenuItem,
+    Stack,
     Switch,
     TextField,
     Typography,
 } from '@mui/material';
-import { LENSES } from './audit';
+import CheckIcon, { LensIcon } from './CheckIcon';
 import { CHECKS, LENS_TITLES, type Translate } from './messages';
-import { AUDIT_EVERY, auditEveryKey, catKey, strollKey, useStoredEvery, useStoredFlag, watchKey } from './storage';
+import { catKey, strollKey, useStoredFlag, watchKey } from './storage';
+import { AUDIT_EVERY, LENSES, type HealthSettings, type SettingsChange } from './types';
 
 /** The choices for the deep check in the background, by minutes */
 const EVERY_TITLES: Record<number, string> = {
@@ -29,19 +32,24 @@ const EVERY_TITLES: Record<number, string> = {
 
 interface Props {
     user: string;
-    /** The checks that are switched off */
-    off: string[];
-    onChange: (off: string[]) => void;
+    /** The settings for the whole system, from the admin adapter */
+    settings: HealthSettings;
+    /** May the user change them: only administrators */
+    canChange: boolean;
+    onChange: (change: SettingsChange) => void;
     onClose: () => void;
     t: Translate;
 }
 
-/** What Mio checks at all: whether it watches in the background, and a switch per kind of finding, by area */
-export default function ChecksDialog({ user, off, onChange, onClose, t }: Props): React.JSX.Element {
+/**
+ * What Mio checks: in this browser, whether he pops up, sits and walks; for the whole system, how often the admin
+ * adapter checks in the background, whether it sends notifications, and a switch per kind of finding, by area.
+ */
+export default function ChecksDialog({ user, settings, canChange, onChange, onClose, t }: Props): React.JSX.Element {
     const [watch, setWatch] = useStoredFlag(watchKey(user));
     const [cat, setCat] = useStoredFlag(catKey(user));
     const [stroll, setStroll] = useStoredFlag(strollKey(user));
-    const [every, setEvery] = useStoredEvery(auditEveryKey(user));
+    const off = settings.checksOff;
     return (
         <Dialog
             open
@@ -56,7 +64,7 @@ export default function ChecksDialog({ user, off, onChange, onClose, t }: Props)
                     variant="subtitle2"
                     color="text.secondary"
                 >
-                    {t('While Admin is open')}
+                    {t('In this browser')}
                 </Typography>
                 <Box>
                     <FormControlLabel
@@ -70,26 +78,6 @@ export default function ChecksDialog({ user, off, onChange, onClose, t }: Props)
                         label={t('Monitor system health')}
                     />
                 </Box>
-                <TextField
-                    select
-                    variant="standard"
-                    size="small"
-                    disabled={!watch}
-                    label={t('Deep check in the background')}
-                    helperText={t('What it finds counts on the menu entry "Health".')}
-                    value={every}
-                    onChange={event => setEvery(Number(event.target.value))}
-                    sx={{ ml: 1, my: 1, minWidth: 280 }}
-                >
-                    {AUDIT_EVERY.map(minutes => (
-                        <MenuItem
-                            key={minutes}
-                            value={minutes}
-                        >
-                            {t(EVERY_TITLES[minutes])}
-                        </MenuItem>
-                    ))}
-                </TextField>
                 <Box>
                     <FormControlLabel
                         disabled={!watch}
@@ -117,6 +105,54 @@ export default function ChecksDialog({ user, off, onChange, onClose, t }: Props)
                     />
                 </Box>
                 <Typography
+                    variant="subtitle2"
+                    color="text.secondary"
+                    sx={{ mt: 2 }}
+                >
+                    {t('For the whole system')}
+                </Typography>
+                {!canChange ? (
+                    <Alert
+                        severity="info"
+                        sx={{ my: 1 }}
+                    >
+                        {t('Only administrators may change this.')}
+                    </Alert>
+                ) : null}
+                <TextField
+                    select
+                    variant="standard"
+                    size="small"
+                    disabled={!canChange}
+                    label={t('Deep check in the background')}
+                    helperText={t('Admin checks also when no browser is open.')}
+                    value={settings.every}
+                    onChange={event => onChange({ every: Number(event.target.value) })}
+                    sx={{ ml: 1, my: 1, minWidth: 280 }}
+                >
+                    {AUDIT_EVERY.map(minutes => (
+                        <MenuItem
+                            key={minutes}
+                            value={minutes}
+                        >
+                            {t(EVERY_TITLES[minutes])}
+                        </MenuItem>
+                    ))}
+                </TextField>
+                <Box>
+                    <FormControlLabel
+                        disabled={!canChange}
+                        control={
+                            <Switch
+                                size="small"
+                                checked={settings.notify}
+                                onChange={(_event, checked) => onChange({ notify: checked })}
+                            />
+                        }
+                        label={t('Report new errors as a notification')}
+                    />
+                </Box>
+                <Typography
                     variant="body2"
                     color="text.secondary"
                     sx={{ mt: 2, mb: 1 }}
@@ -128,29 +164,58 @@ export default function ChecksDialog({ user, off, onChange, onClose, t }: Props)
                         key={lens}
                         sx={{ mt: 2 }}
                     >
-                        <Typography
-                            variant="subtitle2"
-                            color="text.secondary"
+                        <Stack
+                            direction="row"
+                            spacing={1}
+                            sx={{ alignItems: 'center' }}
                         >
-                            {t(LENS_TITLES[lens])}
-                        </Typography>
+                            <LensIcon
+                                lens={lens}
+                                size={26}
+                            />
+                            <Typography
+                                variant="subtitle2"
+                                color="text.secondary"
+                            >
+                                {t(LENS_TITLES[lens])}
+                            </Typography>
+                        </Stack>
                         {CHECKS.filter(item => item.lens === lens).map(item => (
                             <Box key={item.check}>
                                 <FormControlLabel
+                                    disabled={!canChange}
                                     control={
                                         <Switch
                                             size="small"
                                             checked={!off.includes(item.check)}
                                             onChange={(_event, checked) =>
-                                                onChange(
-                                                    checked
+                                                onChange({
+                                                    checksOff: checked
                                                         ? off.filter(check => check !== item.check)
                                                         : [...off, item.check],
-                                                )
+                                                })
                                             }
                                         />
                                     }
-                                    label={t(item.title)}
+                                    label={
+                                        <Stack
+                                            direction="row"
+                                            spacing={1}
+                                            component="span"
+                                            sx={{ alignItems: 'center' }}
+                                        >
+                                            <Box
+                                                component="span"
+                                                sx={{ p: 0.25, borderRadius: 1.5, bgcolor: '#e5f2fc', lineHeight: 0 }}
+                                            >
+                                                <CheckIcon
+                                                    check={item.check}
+                                                    size={24}
+                                                />
+                                            </Box>
+                                            <span>{t(item.title)}</span>
+                                        </Stack>
+                                    }
                                 />
                             </Box>
                         ))}
@@ -160,8 +225,8 @@ export default function ChecksDialog({ user, off, onChange, onClose, t }: Props)
             <DialogActions>
                 <Button
                     color="inherit"
-                    disabled={!off.length}
-                    onClick={() => onChange([])}
+                    disabled={!off.length || !canChange}
+                    onClick={() => onChange({ checksOff: [] })}
                 >
                     {t('Check everything')}
                 </Button>

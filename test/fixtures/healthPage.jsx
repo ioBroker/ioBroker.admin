@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { createTheme, ThemeProvider, CssBaseline } from '@mui/material';
 import HealthPage from '../../src-admin/src/components/SystemHealth/HealthPage';
 import de from '../../src-admin/src/i18n/de.json';
+import { createBackend } from './healthBackend';
 
 const host = 'system.host.home';
 const now = Date.now();
@@ -26,6 +27,8 @@ const objects = {
         common: { name: 'home' },
         native: { process: { versions: { node: '22.12.0' } } },
     },
+    'system.adapter.admin': adapter('admin'),
+    'system.adapter.admin.0': instance('admin.0'),
     'system.adapter.hue': adapter('hue'),
     'system.adapter.hue.0': instance('hue.0', { loglevel: 'debug' }),
     'system.adapter.vis': adapter('vis', { mode: 'none' }),
@@ -81,62 +84,20 @@ const states = {
     'hue.0.window.opened': { val: false, ack: true, ts: now - 2 * day - 3_600_000, lc: now - 3 * day },
     'hue.0.window.battery': { val: 10, ack: true, ts: now - 2 * day - 3_600_000, lc: now - 3 * day },
 };
-for (const id of ['hue.0', 'javascript.0', 'backitup.0']) {
+for (const id of ['admin.0', 'hue.0', 'javascript.0', 'backitup.0']) {
     states[`system.adapter.${id}.alive`] = { val: true, lc: 1 };
     states[`system.adapter.${id}.connected`] = { val: true, lc: 1 };
 }
-const handlers = new Set();
-const copy = obj => JSON.parse(JSON.stringify(obj));
-const socket = {
-    async subscribeState(ids, cb) {
-        ids.forEach(key => key in states && cb(key, states[key]));
-    },
-    unsubscribeState() {},
-    async getObjects() {
-        return copy(objects);
-    },
-    async getForeignStates(ids) {
-        return Object.fromEntries(ids.map(id => [id, states[id] || null]));
-    },
-    async getObject(id) {
-        return objects[id] ? copy(objects[id]) : null;
-    },
-    async setObject(id, obj) {
-        objects[id] = obj;
-    },
-    async extendObject(id, patch) {
-        objects[id] = { ...objects[id], common: { ...objects[id].common, ...patch.common } };
-        handlers.forEach(cb => cb());
-    },
-    async delObjects(id) {
-        Object.keys(objects)
-            .filter(key => key === id || key.startsWith(`${id}.`))
-            .forEach(key => delete objects[key]);
-    },
-};
-const ofType = type => () => Object.fromEntries(Object.entries(objects).filter(([, obj]) => obj.type === type));
-const workerOf = getObjects => ({
-    registerHandler: cb => handlers.add(cb),
-    unregisterHandler: cb => handlers.delete(cb),
-    getObjects: async () => copy(getObjects()),
-});
-const hostsWorker = {
-    async getNotifications(id) {
-        return { [id]: null };
-    },
-    registerNotificationHandler() {},
-    unregisterNotificationHandler() {},
-};
+const backend = createBackend({ objects, states, usages: () => window.usages });
+window.backend = backend;
+window.states = states;
+void backend.monitor.start();
 createRoot(document.getElementById('root')).render(
     <ThemeProvider theme={createTheme()}>
         <CssBaseline />
         <div style={{ height: '100vh' }}>
             <HealthPage
-                socket={socket}
-                worker={workerOf(ofType('instance'))}
-                adaptersWorker={workerOf(ofType('adapter'))}
-                hostsWorker={hostsWorker}
-                host={host}
+                socket={backend.socket}
                 user="tester"
                 lang="de"
                 canFix

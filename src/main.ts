@@ -67,6 +67,8 @@ import {
     type SearchLogFilesResult,
 } from './lib/logSearch';
 import { collectStateUsages, isAdministrator, type CollectedStateUsages } from './lib/stateUsages';
+import { HEALTH_CHANNEL, HealthMonitor, type HealthDetails } from './lib/health/monitor';
+import type { SettingsChange } from './lib/health/report';
 
 const adapterName = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), { encoding: 'utf-8' }))
     .name.split('.')
@@ -279,6 +281,9 @@ class Admin extends Adapter {
      * never by the caller: a page may only ever name a session it was given.
      */
     private readonly uiPushSessions = new Map<string, UiPushSession>();
+
+    /** Mio, who watches the health of the system */
+    private health: HealthMonitor | null = null;
 
     constructor(options: Partial<AdapterOptions> = {}) {
         options = {
@@ -529,6 +534,10 @@ class Admin extends Adapter {
                 void this.processStateUsages(obj);
                 return;
             }
+            if (obj.command === 'admin:health') {
+                void this.processHealth(obj);
+                return;
+            }
             if (obj.command.startsWith('admin:')) {
                 return this.processNotificationsGui(obj);
             }
@@ -649,6 +658,59 @@ class Admin extends Adapter {
         } catch (error) {
             respond({ error: (error as Error).message });
         }
+    }
+
+    /**
+     * Handle `admin:health` from the GUI: what Mio found, a new deep check, and the settings of the system health.
+     *
+     * The message holds `cmd`: `get` (the default) answers at once, `check` when the deep check is done, `settings`
+     * changes the settings with `change` (see `SettingsChange`). Only administrators may change them, so the user must
+     * come from a GUI session; reading is open to everyone who may send messages to admin, as the states are.
+     *
+     * @param obj the message object
+     */
+    private async processHealth(obj: ioBroker.Message): Promise<void> {
+        const respond = this.buildPushResponder<HealthDetails | { error: string }>(obj);
+        const monitor = this.health;
+        if (!monitor) {
+            respond({ error: 'The system health is not watched yet' });
+            return;
+        }
+        const message = (obj.message && typeof obj.message === 'object' ? obj.message : {}) as {
+            cmd?: string;
+            change?: SettingsChange;
+        };
+        try {
+            const user = this.getUiSession(obj)?.user;
+            const canChange = !!user && (await isAdministrator(this, user));
+            respond(await monitor.handle(message, canChange));
+        } catch (error) {
+            respond({ error: error instanceof Error ? error.message : String(error) });
+        }
+    }
+
+    /**
+     * Start Mio: the objects of `health` are created if they are missing, e.g. after an update from a file
+     */
+    private async startHealth(): Promise<void> {
+        const ioPackage = JSON.parse(readFileSync(`${__dirname}/../io-package.json`).toString('utf8')) as {
+            instanceObjects: ioBroker.AnyObject[];
+        };
+        for (const obj of ioPackage.instanceObjects) {
+            if (obj._id === HEALTH_CHANNEL || obj._id.startsWith(`${HEALTH_CHANNEL}.`)) {
+                await this.setObjectNotExistsAsync(obj._id, obj);
+            }
+        }
+        this.health = new HealthMonitor(this, {
+            language: () => systemLanguage,
+            translate: text => I18n.translate(text),
+            getUsages: () =>
+                collectStateUsages(this, { lang: systemLanguage, user: 'system.user.admin' }, text => {
+                    const translated = I18n.getTranslatedObject(text);
+                    return translated[systemLanguage] || translated.en || text;
+                }),
+        });
+        await this.health.start();
     }
 
     /**
@@ -1571,6 +1633,7 @@ class Admin extends Adapter {
             void manager.close();
         }
         this.mcpChats.clear();
+        this.health?.stop();
 
         try {
             this.log.info(`terminating http${this.config.secure ? 's' : ''} server on port ${this.config.port}`);
@@ -3211,6 +3274,7 @@ class Admin extends Adapter {
         void validateUserData0(this).catch(e => this.log.error(`Cannot validate 0_userdata: ${e}`));
         void updateDevicesObject(this).catch(e => this.log.error(`Cannot update devices objects: ${e}`));
         void this.checkWellKnownPasswords().catch(e => this.log.error(`Cannot check well known passwords: ${e}`));
+        void this.startHealth().catch(e => this.log.error(`Cannot watch the system health: ${e}`));
         this.subscribeForeignObjects(`system.adapter.${this.namespace}.plugins.sentry.enabled`);
     }
 
