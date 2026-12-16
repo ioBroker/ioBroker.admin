@@ -303,7 +303,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .mio-ring-loading .mio-ring-arc {
+    .mio-ring-loading .mio-ring-spin {
+        transform-box: view-box;
         transform-origin: 70px 70px;
         animation: mio-i-turn 1.2s linear infinite;
     }

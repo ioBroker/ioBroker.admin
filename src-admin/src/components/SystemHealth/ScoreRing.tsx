@@ -36,19 +36,22 @@ export default function ScoreRing({ value, loading, color, children }: Props): R
                     stroke={theme.palette.action.hover}
                     strokeWidth="11"
                 />
-                <circle
-                    className="mio-ring-arc"
-                    cx="70"
-                    cy="70"
-                    r={RADIUS}
-                    fill="none"
-                    stroke={stroke}
-                    strokeWidth="11"
-                    strokeLinecap="round"
-                    strokeDasharray={LENGTH}
-                    strokeDashoffset={LENGTH * (1 - Math.max(shown, 1) / 100)}
-                    transform="rotate(-90 70 70)"
-                />
+                {/* the spinning is on its own group: a CSS transform on the arc itself would replace its rotate(-90) and throw it off the ring */}
+                <g className="mio-ring-spin">
+                    <circle
+                        className="mio-ring-arc"
+                        cx="70"
+                        cy="70"
+                        r={RADIUS}
+                        fill="none"
+                        stroke={stroke}
+                        strokeWidth="11"
+                        strokeLinecap="round"
+                        strokeDasharray={LENGTH}
+                        strokeDashoffset={LENGTH * (1 - Math.max(shown, 1) / 100)}
+                        transform="rotate(-90 70 70)"
+                    />
+                </g>
                 {!loading ? (
                     <g
                         className="mio-ring-paw"
