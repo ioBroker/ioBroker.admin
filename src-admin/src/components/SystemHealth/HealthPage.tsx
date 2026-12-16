@@ -12,12 +12,19 @@ import {
     Paper,
     Snackbar,
     Stack,
+    TextField,
+    Tooltip,
     Typography,
 } from '@mui/material';
 import {
     AlarmOn,
     AutoFixHigh,
     Block,
+    ChatBubbleOutlined,
+    Close,
+    Mic,
+    Send,
+    SettingsVoice,
     ExpandLess,
     ExpandMore,
     NotificationsOutlined,
@@ -37,6 +44,7 @@ import {
     checkQuip,
     checkTitle,
     findingItem,
+    fixText,
     isCheckOff,
     openLink,
     issueItem,
@@ -47,7 +55,9 @@ import {
     type Translate,
 } from './messages';
 import ScoreRing from './ScoreRing';
-import { LENSES, type Lens, type Severity } from './types';
+import { DEFAULT_VOICE, LENSES, type Lens, type Severity } from './types';
+import { useMio, type MioPhase } from './useMio';
+import VoiceDialog from './VoiceDialog';
 
 interface Props {
     socket: AdminConnection;
@@ -204,6 +214,17 @@ function silentFor(value: string | undefined, t: Translate): string {
     return hours < 48 ? t('%s hours', String(hours)) : t('%s days', String(Math.floor(hours / 24)));
 }
 
+/** At most this many findings are told to the brain of Mio */
+const MIO_CONTEXT_ITEMS = 60;
+
+/** How Mio looks while the user talks with him */
+const TALK_POSES: Partial<Record<MioPhase, Pose>> = {
+    opening: 'listening',
+    listening: 'listening',
+    thinking: 'thinking',
+    speaking: 'speaking',
+};
+
 /**
  * The health page: a score of 0 - 100, the findings by area, and Mio, who repairs what the user allows. The admin
  * adapter checks the system; the page shows what it found and repairs with the rights of the user.
@@ -224,6 +245,8 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
     // the instances that Mio woke up: the button waits until the instance runs or the issue is gone
     const [woken, setWoken] = useState<string[]>([]);
     const [pats, setPats] = useState(0);
+    const [voiceOpen, setVoiceOpen] = useState(false);
+    const [question, setQuestion] = useState('');
     const audit = details?.audit || null;
     // right after a start of a host, devices may not be reachable yet either: checked again when the start is over
     const starting = details?.report.startingUntil || 0;
@@ -266,15 +289,44 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
     const shown = active.filter(item => !lens || item.lens === lens);
     const hidden = checked.filter(item => ignored.includes(item.id) && (!lens || item.lens === lens));
 
-    const pose: Pose = pats
-        ? 'happy'
-        : loading || running
-          ? 'walking'
-          : counts.error
-            ? 'alert'
-            : total >= 100
-              ? 'sleeping'
-              : 'sitting';
+    /** What the page shows, for the brain of Mio: the score, the areas and the findings, with the IDs of the repairs */
+    function mioContext(): string {
+        const lines = [
+            `Score ${total} of 100: ${counts.error} errors, ${counts.warning} warnings, ${counts.info} notes.`,
+            `Areas (0-100): ${LENSES.map(l => `${l} ${lenses?.[l] ?? 100}`).join(', ')}.`,
+            active.length ? 'Findings:' : 'No findings.',
+        ];
+        for (const item of active.slice(0, MIO_CONTEXT_ITEMS)) {
+            const repair = item.fix && canFix ? ` | repair: yes (${fixText(item, t)})` : '';
+            lines.push(`- id=${item.id} | ${item.severity} | ${item.lens} | ${item.message}${repair}`);
+        }
+        if (active.length > MIO_CONTEXT_ITEMS) {
+            lines.push(`... and ${active.length - MIO_CONTEXT_ITEMS} more`);
+        }
+        return lines.join('\n');
+    }
+
+    const talk = useMio({
+        socket,
+        lang,
+        t,
+        voice: details?.settings.voice || DEFAULT_VOICE,
+        context: mioContext,
+        fixable: ids => (canFix ? active.filter(item => ids.includes(item.id) && item.fix) : []),
+        onRepair: list => setFixing(list),
+    });
+
+    const pose: Pose = TALK_POSES[talk.phase]
+        ? TALK_POSES[talk.phase]!
+        : pats
+          ? 'happy'
+          : loading || running
+            ? 'walking'
+            : counts.error
+              ? 'alert'
+              : total >= 100
+                ? 'sleeping'
+                : 'sitting';
 
     const gains = details?.report.gains || {};
 
@@ -880,6 +932,169 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
         );
     }
 
+    /** The conversation with Mio, in his speech bubble */
+    function renderTalk(): React.JSX.Element {
+        const status =
+            talk.phase === 'opening'
+                ? t('Mio pricks up his ears...')
+                : talk.phase === 'listening'
+                  ? t('Mio is listening...')
+                  : talk.phase === 'thinking'
+                    ? t('Mio is thinking...')
+                    : '';
+        return (
+            <Stack spacing={1}>
+                {talk.heard ? (
+                    <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{ overflowWrap: 'anywhere' }}
+                    >
+                        {t('You: %s', talk.heard)}
+                    </Typography>
+                ) : null}
+                {status ? (
+                    <Typography
+                        variant="body1"
+                        sx={{ fontStyle: 'italic' }}
+                        aria-live="polite"
+                    >
+                        {status}
+                    </Typography>
+                ) : talk.answer ? (
+                    <Typography
+                        variant="body1"
+                        sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+                        aria-live="polite"
+                    >
+                        {talk.answer}
+                    </Typography>
+                ) : !talk.error ? (
+                    <Typography
+                        variant="body1"
+                        sx={{ fontStyle: 'italic' }}
+                    >
+                        {t('Ask me about your system. Tap the microphone or type.')}
+                    </Typography>
+                ) : null}
+                {talk.phase === 'thinking' ? <LinearProgress sx={{ borderRadius: 1 }} /> : null}
+                {talk.hint ? (
+                    <Alert
+                        severity="info"
+                        sx={{ py: 0 }}
+                    >
+                        {talk.hint}
+                    </Alert>
+                ) : null}
+                {talk.error ? (
+                    <Alert
+                        severity="warning"
+                        sx={{ py: 0 }}
+                        action={
+                            canChange ? (
+                                <Button
+                                    color="inherit"
+                                    size="small"
+                                    onClick={() => setVoiceOpen(true)}
+                                >
+                                    {t('Settings')}
+                                </Button>
+                            ) : undefined
+                        }
+                    >
+                        {talk.error}
+                    </Alert>
+                ) : null}
+                {talk.proposals.length ? (
+                    <Paper
+                        variant="outlined"
+                        sx={{ p: 1, borderRadius: 2 }}
+                    >
+                        {talk.proposals.map(item => (
+                            <Typography
+                                key={item.id}
+                                variant="body2"
+                                sx={{ overflowWrap: 'anywhere' }}
+                            >
+                                {fixText(item, t)}
+                            </Typography>
+                        ))}
+                        <Stack
+                            direction="row"
+                            spacing={1}
+                            sx={{ mt: 1 }}
+                        >
+                            <Button
+                                size="small"
+                                variant="contained"
+                                disableElevation
+                                startIcon={<AutoFixHigh />}
+                                onClick={() => talk.decide(true)}
+                            >
+                                {t('Yes, repair')}
+                            </Button>
+                            <Button
+                                size="small"
+                                color="inherit"
+                                onClick={() => talk.decide(false)}
+                            >
+                                {t('No')}
+                            </Button>
+                        </Stack>
+                    </Paper>
+                ) : null}
+                <Stack
+                    direction="row"
+                    spacing={0.5}
+                    sx={{ alignItems: 'center' }}
+                >
+                    <TextField
+                        size="small"
+                        fullWidth
+                        placeholder={t('Ask Mio...')}
+                        value={question}
+                        disabled={talk.phase === 'thinking'}
+                        onChange={event => setQuestion(event.target.value)}
+                        onKeyDown={event => {
+                            if (event.key === 'Enter' && question.trim()) {
+                                talk.ask(question);
+                                setQuestion('');
+                            }
+                        }}
+                        slotProps={{ htmlInput: { 'aria-label': t('Ask Mio...') } }}
+                    />
+                    <IconButton
+                        aria-label={t('Send')}
+                        disabled={!question.trim() || talk.phase === 'thinking'}
+                        onClick={() => {
+                            talk.ask(question);
+                            setQuestion('');
+                        }}
+                    >
+                        <Send />
+                    </IconButton>
+                    <IconButton
+                        aria-label={t('How Mio talks')}
+                        title={t('How Mio talks')}
+                        onClick={() => setVoiceOpen(true)}
+                    >
+                        <SettingsVoice />
+                    </IconButton>
+                    <IconButton
+                        aria-label={t('End the conversation')}
+                        title={t('End the conversation')}
+                        onClick={() => {
+                            talk.close();
+                            setQuestion('');
+                        }}
+                    >
+                        <Close />
+                    </IconButton>
+                </Stack>
+            </Stack>
+        );
+    }
+
     return (
         <Box sx={{ height: '100%', overflow: 'auto', p: { xs: 1.5, sm: 3 }, boxSizing: 'border-box' }}>
             <Stack
@@ -897,35 +1112,56 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                             spacing={2}
                             sx={{ alignItems: 'center', flex: 1, minWidth: 0 }}
                         >
-                            <ButtonBase
-                                aria-label={t('Pet Mio')}
-                                title={t('Pet Mio')}
-                                sx={{ width: 150, flexShrink: 0, borderRadius: '50%', position: 'relative' }}
-                                onClick={pat}
-                            >
-                                <Cat
-                                    key={pats}
-                                    pose={pose}
-                                />
-                                {pats ? (
-                                    // not the key of the cat: with the same key, React kept the happy Mio next to the new one
-                                    <span key={`hearts-${pats}`}>
-                                        {[0, 1, 2].map(n => (
-                                            <svg
-                                                key={n}
-                                                className="mio-heart"
-                                                viewBox="0 0 40 36"
-                                                aria-hidden="true"
-                                            >
-                                                <path
-                                                    fill="#f05069"
-                                                    d="M20 34L5 20C-4 10 8-4 20 8 32-4 44 10 35 20z"
-                                                />
-                                            </svg>
-                                        ))}
-                                    </span>
-                                ) : null}
-                            </ButtonBase>
+                            <Box sx={{ position: 'relative', width: 150, flexShrink: 0 }}>
+                                <ButtonBase
+                                    aria-label={t('Pet Mio')}
+                                    title={t('Pet Mio')}
+                                    sx={{ width: 150, borderRadius: '50%', position: 'relative' }}
+                                    onClick={pat}
+                                >
+                                    <Cat
+                                        key={pats}
+                                        pose={pose}
+                                    />
+                                    {pats ? (
+                                        // not the key of the cat: with the same key, React kept the happy Mio next to the new one
+                                        <span key={`hearts-${pats}`}>
+                                            {[0, 1, 2].map(n => (
+                                                <svg
+                                                    key={n}
+                                                    className="mio-heart"
+                                                    viewBox="0 0 40 36"
+                                                    aria-hidden="true"
+                                                >
+                                                    <path
+                                                        fill="#f05069"
+                                                        d="M20 34L5 20C-4 10 8-4 20 8 32-4 44 10 35 20z"
+                                                    />
+                                                </svg>
+                                            ))}
+                                        </span>
+                                    ) : null}
+                                </ButtonBase>
+                                <Tooltip title={talk.phase === 'listening' ? t('Stop listening') : t('Talk to Mio')}>
+                                    <IconButton
+                                        aria-label={talk.phase === 'listening' ? t('Stop listening') : t('Talk to Mio')}
+                                        color={talk.phase === 'listening' ? 'error' : 'primary'}
+                                        onClick={talk.talk}
+                                        disabled={talk.phase === 'thinking'}
+                                        className={talk.phase === 'listening' ? 'mio-mic-on' : undefined}
+                                        sx={{
+                                            position: 'absolute',
+                                            right: 0,
+                                            bottom: 4,
+                                            bgcolor: 'background.paper',
+                                            boxShadow: 2,
+                                            '&:hover': { bgcolor: 'background.paper' },
+                                        }}
+                                    >
+                                        <Mic />
+                                    </IconButton>
+                                </Tooltip>
+                            </Box>
                             <Paper
                                 variant="outlined"
                                 role="status"
@@ -951,53 +1187,80 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                                     },
                                 }}
                             >
-                                <Typography
-                                    variant="body1"
-                                    sx={{ fontStyle: 'italic' }}
-                                >
-                                    {loading
-                                        ? t('Mio is sniffing around your system...')
-                                        : quip(top ? top.lens : null, t)}
-                                </Typography>
-                                {top && !loading ? (
+                                {talk.open ? (
+                                    renderTalk()
+                                ) : (
                                     <>
                                         <Stack
                                             direction="row"
-                                            spacing={1.5}
-                                            sx={{ mt: 1.5, alignItems: 'center' }}
+                                            spacing={1}
+                                            sx={{ alignItems: 'flex-start' }}
                                         >
-                                            <Picture
-                                                check={top.check}
-                                                severity={top.severity}
-                                                size={36}
-                                                icon={top.icon}
-                                                t={t}
-                                            />
                                             <Typography
-                                                variant="body2"
-                                                sx={{ fontWeight: 600, overflowWrap: 'anywhere', flex: 1, minWidth: 0 }}
+                                                variant="body1"
+                                                sx={{ fontStyle: 'italic', flex: 1 }}
                                             >
-                                                {top.message}
+                                                {loading
+                                                    ? t('Mio is sniffing around your system...')
+                                                    : quip(top ? top.lens : null, t)}
                                             </Typography>
-                                            {renderGain(top.check)}
+                                            <Tooltip title={t('Write to Mio')}>
+                                                <IconButton
+                                                    size="small"
+                                                    aria-label={t('Write to Mio')}
+                                                    onClick={talk.write}
+                                                    sx={{ mt: -0.5, mr: -0.5 }}
+                                                >
+                                                    <ChatBubbleOutlined fontSize="small" />
+                                                </IconButton>
+                                            </Tooltip>
                                         </Stack>
-                                        {renderWake(top, false) ? (
-                                            <Box sx={{ mt: 1 }}>{renderWake(top, false)}</Box>
-                                        ) : null}
-                                        {top.fix && canFix ? (
-                                            <Button
-                                                size="small"
-                                                variant="contained"
-                                                disableElevation
-                                                startIcon={<AutoFixHigh />}
-                                                sx={{ mt: 1 }}
-                                                onClick={() => setFixing([top])}
-                                            >
-                                                {t('Let Mio fix it')}
-                                            </Button>
+                                        {top && !loading ? (
+                                            <>
+                                                <Stack
+                                                    direction="row"
+                                                    spacing={1.5}
+                                                    sx={{ mt: 1.5, alignItems: 'center' }}
+                                                >
+                                                    <Picture
+                                                        check={top.check}
+                                                        severity={top.severity}
+                                                        size={36}
+                                                        icon={top.icon}
+                                                        t={t}
+                                                    />
+                                                    <Typography
+                                                        variant="body2"
+                                                        sx={{
+                                                            fontWeight: 600,
+                                                            overflowWrap: 'anywhere',
+                                                            flex: 1,
+                                                            minWidth: 0,
+                                                        }}
+                                                    >
+                                                        {top.message}
+                                                    </Typography>
+                                                    {renderGain(top.check)}
+                                                </Stack>
+                                                {renderWake(top, false) ? (
+                                                    <Box sx={{ mt: 1 }}>{renderWake(top, false)}</Box>
+                                                ) : null}
+                                                {top.fix && canFix ? (
+                                                    <Button
+                                                        size="small"
+                                                        variant="contained"
+                                                        disableElevation
+                                                        startIcon={<AutoFixHigh />}
+                                                        sx={{ mt: 1 }}
+                                                        onClick={() => setFixing([top])}
+                                                    >
+                                                        {t('Let Mio fix it')}
+                                                    </Button>
+                                                ) : null}
+                                            </>
                                         ) : null}
                                     </>
-                                ) : null}
+                                )}
                             </Paper>
                         </Stack>
                         <Stack
@@ -1280,6 +1543,16 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                     ) : null}
                 </Stack>
             </Stack>
+            {voiceOpen && details ? (
+                <VoiceDialog
+                    socket={socket}
+                    voice={details.settings.voice}
+                    canChange={canChange}
+                    onChange={change}
+                    onClose={() => setVoiceOpen(false)}
+                    t={t}
+                />
+            ) : null}
             {checksOpen && details ? (
                 <ChecksDialog
                     user={user}

@@ -69,7 +69,20 @@ import {
 import { collectStateUsages, isAdministrator, type CollectedStateUsages } from './lib/stateUsages';
 import { collectAdapterHealth } from './lib/health/adapters';
 import { HEALTH_CHANNEL, HealthMonitor, type HealthDetails } from './lib/health/monitor';
-import type { SettingsChange } from './lib/health/report';
+import { DEFAULT_VOICE, type SettingsChange, type VoiceSettings } from './lib/health/report';
+import { VoiceServer } from './lib/health/voiceServer';
+import {
+    askAssistant,
+    askPiAgent,
+    cleanQuestion,
+    MAX_AUDIO,
+    mioInstructions,
+    parseAnswer,
+    transcribeWithAi,
+    transcribeWithAssistant,
+    type MioAnswer,
+    type MioQuestion,
+} from './lib/health/mio';
 
 const adapterName = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), { encoding: 'utf-8' }))
     .name.split('.')
@@ -285,6 +298,8 @@ class Admin extends Adapter {
 
     /** Mio, who watches the health of the system */
     private health: HealthMonitor | null = null;
+    /** The HTTPS page for the microphone of Mio, while somebody talks with him */
+    private voiceServer: VoiceServer | null = null;
 
     constructor(options: Partial<AdapterOptions> = {}) {
         options = {
@@ -539,6 +554,10 @@ class Admin extends Adapter {
                 void this.processHealth(obj);
                 return;
             }
+            if (obj.command === 'admin:mio') {
+                void this.processMio(obj);
+                return;
+            }
             if (obj.command.startsWith('admin:')) {
                 return this.processNotificationsGui(obj);
             }
@@ -688,6 +707,154 @@ class Admin extends Adapter {
         } catch (error) {
             respond({ error: error instanceof Error ? error.message : String(error) });
         }
+    }
+
+    /**
+     * Handle `admin:mio` from the health page: the user talks with Mio.
+     *
+     * - `server`: start the HTTPS page for the microphone (admin runs over HTTP), answers `{port}`.
+     * - `transcribe` `{audio, mime, lang}`: make text of a recording (base64), answers `{text}`.
+     * - `ask` `{text, history, context, lang}`: answers `{answer, fixes, language?, clientActions?}`.
+     *
+     * Only for a user of a GUI session: the AI answers with the rights of that user. Mio changes nothing; the
+     * repairs that he proposes are done by the page, after the user allowed them.
+     *
+     * @param obj the message object
+     */
+    private async processMio(obj: ioBroker.Message): Promise<void> {
+        const respond = this.buildPushResponder<Record<string, unknown>>(obj);
+        const fail = (error: unknown): void =>
+            respond({ error: error instanceof Error ? error.message : String(error) });
+        const user = this.getUiSession(obj)?.user as `system.user.${string}` | undefined;
+        if (!user) {
+            fail('Mio talks only with the user of an admin page');
+            return;
+        }
+        const message = (obj.message && typeof obj.message === 'object' ? obj.message : {}) as {
+            cmd?: string;
+            audio?: unknown;
+            mime?: unknown;
+            lang?: unknown;
+        };
+        const voice = this.health?.voice || DEFAULT_VOICE;
+        try {
+            if (message.cmd === 'server') {
+                this.voiceServer ||= new VoiceServer(this);
+                respond({ port: await this.voiceServer.start(voice.port) });
+            } else if (message.cmd === 'transcribe') {
+                respond({ text: await this.mioTranscribe(voice, message) });
+            } else if (message.cmd === 'ask') {
+                const question = cleanQuestion(obj.message);
+                if (!question) {
+                    fail('Empty question');
+                    return;
+                }
+                respond({ ...(await this.mioAsk(voice, question, user)) });
+            } else {
+                fail(`Unknown command of Mio: ${String(message.cmd)}`);
+            }
+        } catch (error) {
+            this.log.debug(`Mio: ${error instanceof Error ? error.message : String(error)}`);
+            fail(error);
+        }
+    }
+
+    /**
+     * Make text of a recording, with the speech recognition of the settings of Mio
+     *
+     * @param voice the settings of Mio
+     * @param message the recording
+     * @param message.audio base64
+     * @param message.mime the type, e.g. `audio/webm`
+     * @param message.lang the language of the speech
+     */
+    private async mioTranscribe(
+        voice: VoiceSettings,
+        message: { audio?: unknown; mime?: unknown; lang?: unknown },
+    ): Promise<string> {
+        const audio = typeof message.audio === 'string' ? Buffer.from(message.audio, 'base64') : null;
+        if (!audio?.length) {
+            throw new Error('No recording');
+        }
+        if (audio.length > MAX_AUDIO) {
+            throw new Error('The recording is too long');
+        }
+        const mime = typeof message.mime === 'string' ? message.mime.slice(0, 100) : 'audio/webm';
+        const lang = typeof message.lang === 'string' ? message.lang.slice(0, 10) : 'en';
+        if (voice.stt.startsWith('assistant.')) {
+            return transcribeWithAssistant(this, voice.stt, audio, mime, lang);
+        }
+        // `ai`: the endpoint of the system settings, if it is OpenAI compatible
+        const settings = await this.getChatSettings();
+        const provider = settings.provider || 'openai';
+        if (provider !== 'openai' && provider !== 'custom') {
+            throw new Error(
+                'The speech recognition by the AI needs an OpenAI compatible provider in the system settings',
+            );
+        }
+        const apiKey = settings.credentialId ? await this.aiCredentials.getKey(settings.credentialId) : '';
+        if (!apiKey && provider !== 'custom') {
+            throw new Error('No API key configured for the selected provider');
+        }
+        return transcribeWithAi({
+            baseUrl: (provider === 'custom' && settings.baseUrl) || 'https://api.openai.com/v1',
+            apiKey,
+            model: voice.sttModel || 'whisper-1',
+            audio,
+            mime,
+            lang,
+            allowSelfSignedCerts: settings.allowSelfSignedCerts,
+        });
+    }
+
+    /**
+     * Ask the brain of Mio
+     *
+     * @param voice the settings of Mio
+     * @param question what the user asks
+     * @param user the user of the page: the AI of admin reads with the rights of this user
+     */
+    private async mioAsk(
+        voice: VoiceSettings,
+        question: MioQuestion,
+        user: `system.user.${string}`,
+    ): Promise<MioAnswer & { clientActions?: unknown[] }> {
+        if (voice.brain.startsWith('assistant.')) {
+            return askAssistant(this, voice.brain, question);
+        }
+        if (voice.brain.startsWith('pi-agent.')) {
+            return askPiAgent(this, voice.brain, question);
+        }
+        const settings = await this.getChatSettings();
+        const provider = settings.provider || 'openai';
+        const model = (settings.model || '').trim();
+        if (!model) {
+            throw new Error('No AI is set up: choose a provider and a model in the system settings, tab AI');
+        }
+        const apiKey = settings.credentialId ? await this.aiCredentials.getKey(settings.credentialId) : '';
+        if (!apiKey && provider !== 'custom') {
+            throw new Error('No API key configured for the selected provider');
+        }
+        const system = buildSystemPromptMessage(question.lang, 'read', { hash: '#tab-health' });
+        const orchestrator = new ChatOrchestrator(this.getMcpChat(user), this);
+        const result = await orchestrator.run({
+            provider,
+            model,
+            apiKey,
+            baseUrl: settings.baseUrl,
+            messages: [
+                { role: 'system', content: `${system.content || ''}\n\n${mioInstructions(question.context)}` },
+                ...question.history,
+                { role: 'user', content: question.text },
+            ],
+            language: question.lang,
+            allowSelfSignedCerts: settings.allowSelfSignedCerts,
+            reasoningEffort: settings.reasoningEffort,
+            maxTokens: resolveMaxTokens(settings.maxTokens),
+            timeoutMs: resolveRequestTimeout(undefined),
+            mode: 'read',
+        });
+        return { ...parseAnswer(result.content), clientActions: result.clientActions };
     }
 
     /**
@@ -1636,6 +1803,7 @@ class Admin extends Adapter {
         }
         this.mcpChats.clear();
         this.health?.stop();
+        this.voiceServer?.stop();
 
         try {
             this.log.info(`terminating http${this.config.secure ? 's' : ''} server on port ${this.config.port}`);

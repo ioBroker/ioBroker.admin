@@ -52,6 +52,78 @@
     .mio-track {
         transition: transform 1.8s linear;
     }
+
+    .mio-listening .head {
+        animation: mio-tilt 0.6s ease-out forwards;
+    }
+
+    .mio-figure .mio-wave {
+        animation: mio-wave 1.2s ease-out infinite;
+    }
+
+    .mio-figure .mio-dot {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: mio-dot 1.2s ease-in-out infinite;
+    }
+
+    .mio-mic-on {
+        animation: mio-mic 1.2s infinite;
+    }
+
+    .mio-speaking .mouth {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: mio-talk 0.32s ease-in-out infinite alternate;
+    }
+}
+
+/* Mio looks up while he thinks */
+.mio-thinking .pupil {
+    transform: translate(2px, -4px);
+}
+
+@keyframes mio-tilt {
+    to {
+        transform: rotate(-6deg);
+    }
+}
+
+@keyframes mio-wave {
+    0% {
+        opacity: 0;
+    }
+    40% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+    }
+}
+
+@keyframes mio-dot {
+    50% {
+        transform: translateY(-3px);
+        opacity: 0.55;
+    }
+}
+
+@keyframes mio-mic {
+    from {
+        box-shadow: 0 0 0 0 rgb(224 67 79 / 55%);
+    }
+    to {
+        box-shadow: 0 0 0 14px rgb(224 67 79 / 0%);
+    }
+}
+
+@keyframes mio-talk {
+    from {
+        transform: scaleY(0.25);
+    }
+    to {
+        transform: scaleY(1);
+    }
 }
 
 @keyframes mio-blink {

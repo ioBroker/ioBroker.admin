@@ -30,6 +30,7 @@ import {
     type Live,
     type NewError,
     type SettingsChange,
+    type VoiceSettings,
 } from './report';
 
 /** What the GUI gets */
@@ -183,6 +184,11 @@ export class HealthMonitor {
     }
 
     /** What the GUI shows */
+    /** How the user talks with Mio */
+    get voice(): VoiceSettings {
+        return this.settings.voice;
+    }
+
     details(canChange: boolean): HealthDetails {
         return {
             settings: this.settings,

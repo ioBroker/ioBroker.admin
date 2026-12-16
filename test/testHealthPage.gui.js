@@ -307,6 +307,90 @@ describe('Health page with Mio (isolated browser)', function () {
         await page.evaluate(() => window.backend.monitor.handle({ cmd: 'settings', change: { checksOff: [] } }, true));
     });
 
+    it('talks with Mio, who proposes a repair and opens it after a yes', async () => {
+        // something Mio can repair: the repairs before left nothing
+        await page.evaluate(() => {
+            window.objects['system.adapter.hue.0'].common.loglevel = 'debug';
+            return window.backend.monitor.handle({ cmd: 'check' }, true);
+        });
+        await page.waitForFunction(() => /Mio kann \d+ davon beheben/.test(document.body.textContent));
+        await page.evaluate(() => {
+            window.spoken = [];
+            // the voice of the browser: the answer is "said" until something else happens
+            Object.defineProperty(window, 'speechSynthesis', {
+                configurable: true,
+                value: { speak: utterance => window.spoken.push(utterance.text), cancel() {}, getVoices: () => [] },
+            });
+            window.backend.mioSent.length = 0;
+            window.backend.mio = async message => {
+                const line = message.context.split('\n').find(row => row.includes('repair: yes'));
+                return {
+                    answer: 'Das kann ich **reparieren**. Soll ich?',
+                    fixes: [line.match(/id=(\S+)/)[1], 'unknown'],
+                };
+            };
+        });
+        await page.click('button[aria-label="Mio schreiben"]');
+        await page.type('input[aria-label="Frag Mio..."]', 'Was soll ich tun?');
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => document.body.textContent.includes('Das kann ich **reparieren**. Soll ich?'));
+        assert.ok((await text()).includes('Du: Was soll ich tun?'));
+        assert.deepEqual(await page.evaluate(() => window.spoken), ['Das kann ich reparieren. Soll ich?']);
+        const [sent] = await page.evaluate(() => window.backend.mioSent);
+        assert.equal(sent.cmd, 'ask');
+        assert.equal(sent.text, 'Was soll ich tun?');
+        assert.equal(sent.lang, 'de');
+        assert.deepEqual(sent.history, []);
+        assert.match(sent.context, /^Score \d+ of 100/);
+        assert.match(sent.context, /repair: yes/);
+        // only the finding that the page can repair is proposed
+        assert.ok(await page.$('xpath/.//button[contains(., "Ja, beheben")]'));
+
+        // a yes, typed or said, opens the repair: Mio is not asked again
+        await page.type('input[aria-label="Frag Mio..."]', 'Ja, bitte');
+        await page.keyboard.press('Enter');
+        await page.waitForSelector('[role="dialog"]');
+        assert.equal(await page.evaluate(() => window.backend.mioSent.length), 1);
+        await click('Abbrechen');
+        await page.waitForFunction(() => !document.querySelector('[role="dialog"]'));
+
+        // the next question goes with the conversation so far
+        await page.type('input[aria-label="Frag Mio..."]', 'Und sonst?');
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => window.backend.mioSent.length === 2);
+        assert.deepEqual(await page.evaluate(() => window.backend.mioSent[1].history), [
+            { role: 'user', content: 'Was soll ich tun?' },
+            { role: 'assistant', content: 'Das kann ich **reparieren**. Soll ich?' },
+        ]);
+        await page.waitForSelector('xpath/.//button[contains(., "Ja, beheben")]');
+        await click('Nein');
+        assert.equal(await page.$('xpath/.//button[contains(., "Ja, beheben")]'), null);
+
+        await page.click('button[aria-label="Gespräch beenden"]');
+        await page.waitForFunction(() => !document.querySelector('input[aria-label="Frag Mio..."]'));
+        await page.evaluate(() => {
+            window.objects['system.adapter.hue.0'].common.loglevel = 'info';
+            return window.backend.monitor.handle({ cmd: 'check' }, true);
+        });
+        await page.waitForFunction(() => !/Mio kann \d+ davon beheben/.test(document.body.textContent));
+    });
+
+    it('shows and changes how Mio talks', async () => {
+        await page.click('button[aria-label="Mio schreiben"]');
+        await page.click('button[aria-label="Wie Mio spricht"]');
+        await page.waitForFunction(() => document.body.textContent.includes('Port für das Mikrofon (HTTPS)'));
+        const port = await page.$('xpath/.//label[contains(., "Port für das Mikrofon")]/following-sibling::div//input');
+        await port.click();
+        await page.keyboard.down('Control');
+        await page.keyboard.press('KeyA');
+        await page.keyboard.up('Control');
+        await port.type('9443');
+        await click('Schließen');
+        await page.waitForFunction(() => !document.querySelector('[role="dialog"]'));
+        assert.deepEqual(await settings('voice'), { brain: 'admin', stt: 'browser', sttModel: '', port: 9443 });
+        await page.click('button[aria-label="Gespräch beenden"]');
+    });
+
     it('wakes up an instance that is not running', async () => {
         await page.evaluate(() => {
             window.woken = [];

@@ -16,12 +16,52 @@ export interface HealthSettings {
     ignored: string[];
     /** Send a notification when a new error is found */
     notify: boolean;
+    /** How the user talks with Mio. Missing before admin 8.4.0 */
+    voice: VoiceSettings;
+}
+
+/** How the user talks with Mio */
+export interface VoiceSettings {
+    /** Who answers: `admin` (the AI of the system settings), or an instance of `assistant` or `pi-agent` */
+    brain: string;
+    /**
+     * Who makes text of the speech: `browser` (the speech recognition of the browser), `ai` (the endpoint of the AI of
+     * the system settings, OpenAI compatible) or an instance of `assistant`
+     */
+    stt: string;
+    /** The model of the speech recognition for `ai`, empty for `whisper-1` */
+    sttModel: string;
+    /** The port of the HTTPS page for the microphone, when admin itself runs over HTTP */
+    port: number;
 }
 
 /** The choices for the minutes between two deep checks */
 export const AUDIT_EVERY = [0, 15, 30, 60, 180, 360, 1440];
 
-export const DEFAULT_SETTINGS: HealthSettings = { every: 60, checksOff: [], ignored: [], notify: true };
+export const DEFAULT_VOICE: VoiceSettings = { brain: 'admin', stt: 'browser', sttModel: '', port: 8444 };
+
+export const DEFAULT_SETTINGS: HealthSettings = {
+    every: 60,
+    checksOff: [],
+    ignored: [],
+    notify: true,
+    voice: DEFAULT_VOICE,
+};
+
+const BRAIN = /^(admin|assistant\.\d+|pi-agent\.\d+)$/;
+const STT = /^(browser|ai|assistant\.\d+)$/;
+
+/** The settings of the voice from `native`, with the defaults for what is missing or wrong */
+function readVoice(saved: unknown): VoiceSettings {
+    const voice = (saved && typeof saved === 'object' ? saved : {}) as Partial<Record<keyof VoiceSettings, unknown>>;
+    const port = Number(voice.port);
+    return {
+        brain: typeof voice.brain === 'string' && BRAIN.test(voice.brain) ? voice.brain : DEFAULT_VOICE.brain,
+        stt: typeof voice.stt === 'string' && STT.test(voice.stt) ? voice.stt : DEFAULT_VOICE.stt,
+        sttModel: typeof voice.sttModel === 'string' ? voice.sttModel.trim().slice(0, 100) : '',
+        port: Number.isInteger(port) && port > 0 && port < 65536 ? port : DEFAULT_VOICE.port,
+    };
+}
 
 /** At most this many findings are kept as "don't report again": the oldest go first */
 const MAX_IGNORED = 5000;
@@ -43,6 +83,7 @@ export function readSettings(native: unknown): HealthSettings {
         checksOff: strings(saved.checksOff),
         ignored: strings(saved.ignored).slice(-MAX_IGNORED),
         notify: saved.notify !== false,
+        voice: readVoice(saved.voice),
     };
 }
 
@@ -53,6 +94,7 @@ export interface SettingsChange {
     checksOff?: string[];
     ignore?: string[];
     report?: string[];
+    voice?: Partial<VoiceSettings>;
 }
 
 export function changeSettings(settings: HealthSettings, change: SettingsChange): HealthSettings {
@@ -63,6 +105,7 @@ export function changeSettings(settings: HealthSettings, change: SettingsChange)
         notify: change.notify ?? settings.notify,
         checksOff: change.checksOff ?? settings.checksOff,
         ignored: [...settings.ignored.filter(id => !report.includes(id) && !ignore.includes(id)), ...ignore],
+        voice: { ...settings.voice, ...(change.voice && typeof change.voice === 'object' ? change.voice : {}) },
     });
 }
 

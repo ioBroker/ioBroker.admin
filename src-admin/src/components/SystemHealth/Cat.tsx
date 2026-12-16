@@ -1,7 +1,9 @@
 import React, { useId } from 'react';
 import './cat.css';
 
-export type Pose = 'walking' | 'sitting' | 'sleeping' | 'happy' | 'alert' | 'icon';
+/** `listening`, `thinking` and `speaking`: while the user talks with Mio */
+export type Pose =
+    'walking' | 'sitting' | 'sleeping' | 'happy' | 'alert' | 'icon' | 'listening' | 'thinking' | 'speaking';
 
 /** The colors of Mio's fur, outline and eyes */
 const PALETTES = {
@@ -186,33 +188,35 @@ export default function Cat({ pose }: { pose: Pose }): React.JSX.Element {
                                             fill="#fff"
                                             strokeWidth="2.5"
                                         />
-                                        <ellipse
-                                            rx="9.5"
-                                            ry="12.5"
-                                            fill={colors.iris}
-                                            stroke="none"
-                                        />
-                                        <ellipse
-                                            cy="-2"
-                                            rx="8"
-                                            ry="10"
-                                            fill="#152636"
-                                            stroke="none"
-                                        />
-                                        <circle
-                                            cx="-3"
-                                            cy="-6"
-                                            r="4"
-                                            fill="white"
-                                            stroke="none"
-                                        />
-                                        <circle
-                                            cx="4"
-                                            cy="5"
-                                            r="1.8"
-                                            fill="#efffff"
-                                            stroke="none"
-                                        />
+                                        <g className="pupil">
+                                            <ellipse
+                                                rx="9.5"
+                                                ry="12.5"
+                                                fill={colors.iris}
+                                                stroke="none"
+                                            />
+                                            <ellipse
+                                                cy="-2"
+                                                rx="8"
+                                                ry="10"
+                                                fill="#152636"
+                                                stroke="none"
+                                            />
+                                            <circle
+                                                cx="-3"
+                                                cy="-6"
+                                                r="4"
+                                                fill="white"
+                                                stroke="none"
+                                            />
+                                            <circle
+                                                cx="4"
+                                                cy="5"
+                                                r="1.8"
+                                                fill="#efffff"
+                                                stroke="none"
+                                            />
+                                        </g>
                                     </g>
                                 )}
                                 <ellipse
@@ -229,6 +233,17 @@ export default function Cat({ pose }: { pose: Pose }): React.JSX.Element {
                             fill="#fb8791"
                             strokeWidth="1.6"
                         />
+                        {pose === 'speaking' ? (
+                            <ellipse
+                                className="mouth"
+                                cx="52"
+                                cy="77"
+                                rx="6"
+                                ry="5"
+                                fill="#8c2a3c"
+                                strokeWidth="2"
+                            />
+                        ) : null}
                         <path
                             d="M52 69Q47 77 42 71M52 69Q57 77 62 71M17 69L-2 67M18 73L1 78M87 69L106 67M86 73L103 78"
                             fill="none"
@@ -238,6 +253,45 @@ export default function Cat({ pose }: { pose: Pose }): React.JSX.Element {
                 </g>
                 {asleep ? <path d="M148 95Q166 134 76 129Q59 127 66 116Q70 111 80 112Q123 117 131 103" /> : null}
             </g>
+            {pose === 'listening' ? (
+                <g
+                    fill="none"
+                    stroke="#3184c4"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                >
+                    {['M138 22q8 11 0 22', 'M147 15q13 18 0 36', 'M156 8q18 25 0 50'].map((d, n) => (
+                        <path
+                            key={d}
+                            className="mio-wave"
+                            style={{ animationDelay: `${n * 0.25}s` }}
+                            d={d}
+                        />
+                    ))}
+                </g>
+            ) : null}
+            {pose === 'thinking' ? (
+                <g
+                    fill="#fff"
+                    stroke={colors.outline}
+                    strokeWidth="2"
+                >
+                    {[
+                        [134, 26, 4],
+                        [145, 14, 5.5],
+                        [158, 1, 7],
+                    ].map(([cx, cy, r], n) => (
+                        <circle
+                            key={n}
+                            className="mio-dot"
+                            style={{ animationDelay: `${n * 0.3}s` }}
+                            cx={cx}
+                            cy={cy}
+                            r={r}
+                        />
+                    ))}
+                </g>
+            ) : null}
             {pose === 'happy' ? (
                 <path
                     fill="#f05069"

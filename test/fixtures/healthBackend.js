@@ -41,6 +41,8 @@ export function createBackend({ objects, states, usages }) {
     };
     /** What a repair changed: the admin adapter would see it within a minute */
     const changed = () => setTimeout(() => void monitor.tick(), 0);
+    /** The messages of the page to Mio (`admin:mio`) */
+    backend.mioSent = [];
     backend.socket = {
         async getCurrentInstance() {
             return 'admin.0';
@@ -50,6 +52,11 @@ export function createBackend({ objects, states, usages }) {
             return null;
         },
         async sendTo(instance, command, message) {
+            if (instance === 'admin.0' && command === 'admin:mio') {
+                // what the test lets Mio answer: `backend.mio(message)`
+                backend.mioSent.push(copy(message));
+                return copy(backend.mio ? await backend.mio(message) : { error: 'Mio has no brain in this test' });
+            }
             if (instance !== 'admin.0' || command !== 'admin:health') {
                 return null;
             }
@@ -76,6 +83,11 @@ export function createBackend({ objects, states, usages }) {
         },
         async getObject(id) {
             return objects[id] ? copy(objects[id]) : null;
+        },
+        async getAdapterInstances(name) {
+            return Object.values(objects)
+                .filter(obj => obj.type === 'instance' && obj._id.startsWith(`system.adapter.${name}.`))
+                .map(copy);
         },
         async setObject(id, obj) {
             // as js-controller: the settings of an instance in `common.custom` are removed only with null, a

@@ -85,6 +85,24 @@ Default password: js-controller is asked whether `admin` can log in with the pas
 
 Certificates: only the ones that an enabled instance with `secure` uses are checked, the certificate named in `certPublic` (the default certificate if it is empty, as the web server of ioBroker does) and the collection in `leCollection` (all collections if it is `true`). acme renews its collections 30 days before they end, so one with 14 days left is not renewed. The default certificate `defaultPublic` is made for one year, and the js-controller renews it only on an upgrade after it has ended: Mio tells to renew it with `iobroker cert create`. A certificate given as a file is not checked, the file may be on another host.
 
+## Talking with Mio
+
+The microphone at Mio and the bubble in his speech bubble start a conversation: the user asks by voice or types, Mio answers in the bubble and reads the answer aloud with the voice of the browser. He knows what the page shows: the score, the areas and up to 60 findings with their IDs and whether he can repair them. He explains, and he reads the system with the tools of the AI chat (only reading), but he changes nothing himself.
+
+When a finding can be repaired, Mio asks whether he shall do it. A yes, said or typed ("yes", "ja", "da", "oui", ...), opens the dialog "May Mio do this?" of the page, which lists every change and asks once more; the repair runs in the browser with the rights of the user, as from the page. A no leaves it.
+
+"How Mio talks" (the button in the bubble) sets for the whole system, by administrators only, in `admin.<n>.health` (`native.voice`):
+
+| Setting                    | Values                                                                                                                                                                                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Who answers                | the AI of the system settings (default, tab "AI"), an instance of `assistant` or of `pi-agent`                                                                                                                                                                            |
+| Who understands the speech | the speech recognition of the browser (default; Chrome, Edge and Safari send the recording to Google or Apple), the AI of the system settings (OpenAI compatible, `/audio/transcriptions`, e.g. Whisper; model `whisper-1` if none is set), or an instance of `assistant` |
+| Port for the microphone    | the HTTPS port of the window of the microphone, default 8444                                                                                                                                                                                                              |
+
+`assistant` and `pi-agent` get the message `ask` with the question, the view of the page as instructions and the language, in a conversation of their own (`admin-mio`); they answer `{answer}`. A repair is proposed with the marker `[[fix:<ID of the finding>]]` in the answer, which the page takes out. The speech recognition of `assistant` needs the message `transcribe` (`{audio: base64, format: 'webm' | 'mp4' | ..., language}` → `{text}`); an assistant that does not know it is given up after 30 seconds.
+
+Browsers give the microphone only to secure pages: HTTPS or `localhost`. When admin runs over HTTP, the page asks the admin adapter for a small HTTPS server (message `admin:mio`, `{cmd: 'server'}`) and opens a window of its own on it, `https://<host>:<port>/mio-voice`. The window listens and sends the text, or the recording, to the page of admin with `postMessage`; the page asks Mio over its socket and sends the answer back to the window. The window accepts only a page of admin of the same host name, and the page only messages of its own window. The server has only this page and `/ping`, no login and no data: everything goes through the socket of the page of admin, with its user. It uses the certificate of admin, or the self-signed default certificate of ioBroker, whose warning the browser shows once ("Advanced", continue). It stops when no window used it for 15 minutes and is reported in the registry of used ports. In Docker, the port must be mapped as well.
+
 ## In the admin adapter
 
 The admin adapter writes the result to these states, for scripts, views and the history:

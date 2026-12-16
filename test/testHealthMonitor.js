@@ -89,6 +89,7 @@ describe('System health in the admin adapter', () => {
             checksOff: ['device'],
             ignored: [`${host}/stopped/hue.0`],
             notify: true,
+            voice: { brain: 'admin', stt: 'browser', sttModel: '', port: 8444 },
         });
         assert.equal(report().problems, before - 2);
         assert.deepEqual(report().issues, []);
@@ -197,12 +198,19 @@ describe('System health in the admin adapter', () => {
     });
 
     it('reads the settings with defaults, and changes the lists without losing those of other pages', () => {
-        assert.deepEqual(readSettings(null), { every: 60, checksOff: [], ignored: [], notify: true });
+        assert.deepEqual(readSettings(null), {
+            every: 60,
+            checksOff: [],
+            ignored: [],
+            notify: true,
+            voice: { brain: 'admin', stt: 'browser', sttModel: '', port: 8444 },
+        });
         assert.deepEqual(readSettings({ every: 7, checksOff: 'x', ignored: ['a', 'a', 3], notify: 0 }), {
             every: 60,
             checksOff: [],
             ignored: ['a'],
             notify: true,
+            voice: { brain: 'admin', stt: 'browser', sttModel: '', port: 8444 },
         });
         const settings = readSettings({ every: 0, ignored: ['a', 'b'] });
         assert.equal(settings.every, 0);
@@ -212,6 +220,7 @@ describe('System health in the admin adapter', () => {
             checksOff: [],
             ignored: ['a', 'b'],
             notify: false,
+            voice: { brain: 'admin', stt: 'browser', sttModel: '', port: 8444 },
         });
     });
 

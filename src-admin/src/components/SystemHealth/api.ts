@@ -5,7 +5,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AdminConnection } from '@iobroker/gui-components';
 import { sendPushRequest } from '@/helpers/pushRequest';
-import type { HealthDetails, HealthReport, HealthSettings, Issue, SettingsChange } from './types';
+import {
+    DEFAULT_VOICE,
+    type HealthDetails,
+    type HealthReport,
+    type HealthSettings,
+    type Issue,
+    type SettingsChange,
+} from './types';
 
 export type HealthRequest = { cmd: 'get' } | { cmd: 'check' } | { cmd: 'settings'; change: SettingsChange };
 
@@ -62,6 +69,7 @@ export function applyChange(settings: HealthSettings, change: SettingsChange): H
         notify: change.notify ?? settings.notify,
         checksOff: change.checksOff ?? settings.checksOff,
         ignored: [...ignored, ...(change.ignore || [])],
+        voice: change.voice ? { ...DEFAULT_VOICE, ...settings.voice, ...change.voice } : settings.voice,
     };
 }
 
