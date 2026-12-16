@@ -242,6 +242,7 @@ class HostCard extends HostGeneric<HostCardProps, HostCardState> {
             (this.props.isCurrentHost || this.props.alive) &&
             AdminUtils.updateAvailable(this.props.host.common.installedVersion, this.props.available);
         const description = this.getHostDescriptionAll();
+        const osIndicators = this.renderOsIndicators();
 
         return (
             <Card
@@ -389,6 +390,18 @@ class HostCard extends HostGeneric<HostCardProps, HostCardState> {
                         <span style={styles.label}>{this.props.t('Installed')} js-controller:</span>
                         <span style={styles.value}>{this.props.host.common.installedVersion}</span>
                     </Typography>
+                    {osIndicators ? (
+                        <Typography
+                            variant="body2"
+                            color="textSecondary"
+                            component="div"
+                        >
+                            <div style={{ ...styles.displayFlex, alignItems: 'center' }}>
+                                <span style={styles.label}>{this.props.t('Operating system')}:</span>
+                                <div style={styles.value}>{osIndicators}</div>
+                            </div>
+                        </Typography>
+                    ) : null}
                     <Typography
                         variant="body2"
                         color="textSecondary"
