@@ -93,6 +93,11 @@ describe('Health page with Mio (isolated browser)', function () {
         assert.match(question, /Modus von vis\.0 auf „none“ setzen/);
         assert.match(question, /Log-Stufe von hue\.0 auf „info“ setzen/);
         assert.match(question, /Gelöschte Objekte lassen sich nur aus einem Backup wiederherstellen/);
+        // what is deleted or changed, by ID
+        const listed = await page.$$eval('[aria-labelledby="mio-fix-title"] li', items => items.map(li => li.textContent));
+        for (const id of ['zigbee.1.plug', 'zigbee.1.plug.on', 'zigbee.0.plug', 'hue.0.lamp.on']) {
+            assert.ok(listed.includes(id), `${id} is listed`);
+        }
         await click('Erlauben');
         await page.waitForFunction(() => /Mio hat 6 Probleme behoben/.test(document.body.textContent));
 

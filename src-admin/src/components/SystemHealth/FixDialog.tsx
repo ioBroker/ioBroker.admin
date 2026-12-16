@@ -18,6 +18,21 @@ import Cat from './Cat';
 import { applyFix } from './fixes';
 import { fixText, type Item, type Translate } from './messages';
 
+/** How many IDs of a repair are listed before "Show all" */
+const SHOWN_IDS = 10;
+
+/** The IDs that a repair changes or deletes: the mode or the host of an instance stands in the text itself */
+function affectedIds(item: Item): string[] {
+    const fix = item.fix;
+    if (!fix || fix.type === 'extend') {
+        return [];
+    }
+    if (item.ids?.length) {
+        return item.ids;
+    }
+    return fix.type === 'enumMembers' || fix.type === 'sceneMembers' ? fix.remove : fix.ids;
+}
+
 interface Props {
     socket: AdminConnection;
     /** The findings that Mio may repair; nothing is shown without */
@@ -31,6 +46,7 @@ interface Props {
 export default function FixDialog({ socket, items, t, onClose }: Props): React.JSX.Element {
     const [selected, setSelected] = useState<string[]>(() => items.map(item => item.id));
     const [progress, setProgress] = useState(-1);
+    const [expanded, setExpanded] = useState<string[]>([]);
     const deletes = items.some(item => selected.includes(item.id) && item.fix?.type === 'delete');
     const chosen = items.filter(item => selected.includes(item.id));
 
@@ -80,40 +96,85 @@ export default function FixDialog({ socket, items, t, onClose }: Props): React.J
             </DialogTitle>
             <DialogContent dividers>
                 <Stack spacing={0.5}>
-                    {items.map(item => (
-                        <FormControlLabel
-                            key={item.id}
-                            sx={{ alignItems: 'flex-start', m: 0, py: 0.5 }}
-                            control={
-                                <Checkbox
-                                    sx={{ pt: 0.25 }}
-                                    disabled={running}
-                                    checked={selected.includes(item.id)}
-                                    onChange={(_, checked) =>
-                                        setSelected(
-                                            checked ? [...selected, item.id] : selected.filter(id => id !== item.id),
-                                        )
+                    {items.map(item => {
+                        const text = fixText(item, t);
+                        // one ID that the text names already is not listed again
+                        const ids = affectedIds(item).filter((id, _i, all) => all.length > 1 || !text.includes(id));
+                        const open = expanded.includes(item.id);
+                        return (
+                            <Box key={item.id}>
+                                <FormControlLabel
+                                    sx={{ alignItems: 'flex-start', m: 0, py: 0.5 }}
+                                    control={
+                                        <Checkbox
+                                            sx={{ pt: 0.25 }}
+                                            disabled={running}
+                                            checked={selected.includes(item.id)}
+                                            onChange={(_, checked) =>
+                                                setSelected(
+                                                    checked
+                                                        ? [...selected, item.id]
+                                                        : selected.filter(id => id !== item.id),
+                                                )
+                                            }
+                                        />
+                                    }
+                                    label={
+                                        <Box sx={{ overflowWrap: 'anywhere' }}>
+                                            <Typography
+                                                variant="body2"
+                                                sx={{ fontWeight: 600 }}
+                                            >
+                                                {text}
+                                            </Typography>
+                                            <Typography
+                                                variant="caption"
+                                                color="text.secondary"
+                                            >
+                                                {item.message}
+                                            </Typography>
+                                        </Box>
                                     }
                                 />
-                            }
-                            label={
-                                <Box sx={{ overflowWrap: 'anywhere' }}>
-                                    <Typography
-                                        variant="body2"
-                                        sx={{ fontWeight: 600 }}
-                                    >
-                                        {fixText(item, t)}
-                                    </Typography>
-                                    <Typography
-                                        variant="caption"
-                                        color="text.secondary"
-                                    >
-                                        {item.message}
-                                    </Typography>
-                                </Box>
-                            }
-                        />
-                    ))}
+                                {ids.length ? (
+                                    <Box sx={{ pl: 5.25 }}>
+                                        <Box
+                                            component="ul"
+                                            sx={{
+                                                m: 0,
+                                                pl: 2,
+                                                maxHeight: 220,
+                                                overflow: 'auto',
+                                                fontFamily: 'monospace',
+                                                fontSize: 12,
+                                                overflowWrap: 'anywhere',
+                                            }}
+                                        >
+                                            {(open ? ids : ids.slice(0, SHOWN_IDS)).map(id => (
+                                                <li key={id}>{id}</li>
+                                            ))}
+                                        </Box>
+                                        {ids.length > SHOWN_IDS ? (
+                                            <Button
+                                                size="small"
+                                                color="inherit"
+                                                sx={{ textTransform: 'none' }}
+                                                onClick={() =>
+                                                    setExpanded(
+                                                        open
+                                                            ? expanded.filter(id => id !== item.id)
+                                                            : [...expanded, item.id],
+                                                    )
+                                                }
+                                            >
+                                                {open ? t('Show less') : `${t('Show all')} (${ids.length})`}
+                                            </Button>
+                                        ) : null}
+                                    </Box>
+                                ) : null}
+                            </Box>
+                        );
+                    })}
                 </Stack>
                 {deletes ? (
                     <Alert
