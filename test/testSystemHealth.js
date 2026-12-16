@@ -613,6 +613,45 @@ describe('Deep check of the system health', () => {
         );
     });
 
+    it('shows the icon of a device as the object browser does', () => {
+        const list = {
+            'shelly.0.ble.38:39': { type: 'device', common: { name: 'Window', icon: 'icons/ble-door-window.png' } },
+            'shelly.0.ble.38:39.battery': { type: 'state', common: { name: 'Battery' } },
+            'hue.0.lamp': { type: 'device', common: { name: 'Lamp', icon: '/lamp.svg' } },
+            'web.0.cam': { type: 'device', common: { name: 'Camera', icon: 'data:image/png;base64,AAAA' } },
+            'web.0.far': { type: 'device', common: { name: 'Far', icon: 'https://example.com/far.png' } },
+            'x.0.emoji': { type: 'device', common: { name: 'Emoji', icon: '💡' } },
+            'x.0.big': { type: 'device', common: { name: 'Big', icon: `data:image/png;base64,${'A'.repeat(40_000)}` } },
+            'x.0': { type: 'meta', common: { name: 'x.0', icon: 'x.png' } },
+        };
+        assert.equal(audit.objectIcon(list, 'shelly.0.ble.38:39'), 'adapter/shelly/icons/ble-door-window.png');
+        // a state without an icon takes the one of its device
+        assert.equal(audit.objectIcon(list, 'shelly.0.ble.38:39.battery'), 'adapter/shelly/icons/ble-door-window.png');
+        assert.equal(audit.objectIcon(list, 'hue.0.lamp'), 'adapter/hue/lamp.svg');
+        assert.equal(audit.objectIcon(list, 'web.0.cam'), 'data:image/png;base64,AAAA');
+        assert.equal(audit.objectIcon(list, 'web.0.far'), 'https://example.com/far.png');
+        // an emoji, a picture that is too big and the instance itself are no icon of the device
+        assert.equal(audit.objectIcon(list, 'x.0.emoji'), null);
+        assert.equal(audit.objectIcon(list, 'x.0.big'), null);
+        assert.equal(audit.objectIcon(list, 'x.0.none'), null);
+    });
+
+    it('sends the icons of the reported devices with the result of the check', async () => {
+        objects['hue.0.door'] = { _id: 'hue.0.door', type: 'device', common: { name: 'Door', icon: 'icons/door.png' } };
+        objects['hue.0.door.unreach'] = state('hue.0.door.unreach', { role: 'indicator.unreach' });
+        const result = await audit.runAudit(
+            {
+                getObjects: async () => objects,
+                getStates: async () => ({ 'hue.0.door.unreach': { val: true } }),
+                getUsages: async () => ({ sources: {} }),
+            },
+            [],
+            () => now,
+        );
+        assert.ok(result.findings.some(f => f.check === 'unreachable' && f.subject === 'hue.0.door'));
+        assert.deepEqual(result.icons, { 'hue.0.door': 'adapter/hue/icons/door.png' });
+    });
+
     it('takes the connection of an instance for the instance, never for a device', () => {
         const device = (id, name) => (objects[id] = { _id: id, type: 'device', common: { name } });
         const info = instanceId =>

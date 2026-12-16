@@ -39,7 +39,11 @@ const objects = {
     'system.adapter.backitup.0': instance('backitup.0'),
     'hue.0.lamp': { _id: 'hue.0.lamp', type: 'device', common: { name: 'Lampe' } },
     'hue.0.lamp.on': state('hue.0.lamp.on', { role: 'switch', custom: { 'history.1': { enabled: true } } }),
-    'hue.0.motion': { _id: 'hue.0.motion', type: 'device', common: { name: 'Bewegungsmelder Flur' } },
+    'hue.0.motion': {
+        _id: 'hue.0.motion',
+        type: 'device',
+        common: { name: 'Bewegungsmelder Flur', icon: 'icons/motion.png' },
+    },
     'hue.0.motion.presence': state('hue.0.motion.presence', { role: 'sensor.motion', write: false }),
     'hue.0.motion.battery': state('hue.0.motion.battery', { role: 'value.battery', unit: '%', write: false }),
     'hue.0.window': { _id: 'hue.0.window', type: 'device', common: { name: 'Fenster Bad' } },

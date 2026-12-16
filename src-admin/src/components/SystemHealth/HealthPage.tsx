@@ -102,6 +102,50 @@ function scoreColor(value: number): 'success' | 'info' | 'warning' | 'error' {
 const SEVERITY_TITLES: Record<Severity, string> = { error: 'Error', warning: 'Warning!', info: 'Info' };
 
 /** The picture of a kind of finding on a light tile, colored by how bad it is */
+/**
+ * The icon of a device, as the object browser shows it, with the picture of what is wrong as a badge in the corner. An
+ * icon that cannot be loaded is left out: then the picture is shown as it is
+ */
+function DevicePicture({
+    icon,
+    badge,
+    children,
+}: {
+    icon: string;
+    badge: React.JSX.Element;
+    children: React.JSX.Element;
+}): React.JSX.Element {
+    const [broken, setBroken] = useState('');
+    if (broken === icon) {
+        return children;
+    }
+    return (
+        <Box sx={{ position: 'relative', width: 46, height: 46 }}>
+            <Box
+                component="img"
+                src={icon}
+                alt=""
+                onError={() => setBroken(icon)}
+                sx={{ width: 46, height: 46, objectFit: 'contain' }}
+            />
+            <Box
+                sx={{
+                    position: 'absolute',
+                    right: -5,
+                    bottom: -5,
+                    p: '2px',
+                    lineHeight: 0,
+                    borderRadius: '50%',
+                    bgcolor: 'background.paper',
+                    boxShadow: 1,
+                }}
+            >
+                {badge}
+            </Box>
+        </Box>
+    );
+}
+
 function Picture({
     check,
     severity,
@@ -198,7 +242,7 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
         }
         return [
             ...(details?.issues || []).map(issue => issueItem(issue, t)),
-            ...(audit?.findings || []).map(finding => findingItem(finding, names, t, lang)),
+            ...(audit?.findings || []).map(finding => findingItem(finding, names, t, lang, audit?.icons)),
         ].sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || LENSES.indexOf(a.lens) - LENSES.indexOf(b.lens));
     }, [details, audit, lang, t]);
     // a host that is offline cannot be switched off: without it, nothing else can be checked
@@ -436,6 +480,29 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
             );
             detail = item.check === 'silent' ? silentFor(item.value, t) : '';
         }
+        if (item.objectIcon) {
+            // the icon of the device, with what is wrong as a badge
+            picture = (
+                <DevicePicture
+                    icon={item.objectIcon}
+                    badge={
+                        item.check === 'lowBattery' ? (
+                            <Battery
+                                level={batteryLevel(item.value)}
+                                size={18}
+                            />
+                        ) : (
+                            <CheckIcon
+                                check={item.check}
+                                size={18}
+                            />
+                        )
+                    }
+                >
+                    {picture}
+                </DevicePicture>
+            );
+        }
         return (
             <Box
                 key={item.id}
@@ -455,7 +522,8 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
             >
                 <Box
                     sx={{
-                        p: 0.5,
+                        // the icon of a device uses the whole picture: most have a wide margin of their own
+                        p: item.objectIcon ? 0 : 0.5,
                         borderRadius: 2,
                         bgcolor: PICTURE_BACKGROUND[item.severity],
                         lineHeight: 0,

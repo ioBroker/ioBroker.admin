@@ -26,6 +26,8 @@ export interface Item {
     title?: string;
     /** The icon of the adapter that reported it, a path below admin */
     icon?: string;
+    /** The icon of the device it is about, as the object browser shows it */
+    objectIcon?: string;
 }
 
 /** A text of an adapter in the language, else in English, else in any */
@@ -195,7 +197,13 @@ function certificateMessage(finding: Finding, t: Translate): string {
     return text;
 }
 
-export function findingItem(finding: Finding, names: Record<string, string>, t: Translate, lang = 'en'): Item {
+export function findingItem(
+    finding: Finding,
+    names: Record<string, string>,
+    t: Translate,
+    lang = 'en',
+    icons: Record<string, string> = {},
+): Item {
     // only the adapter knows the texts of what it reports
     if (finding.instance && finding.message) {
         return {
@@ -222,6 +230,7 @@ export function findingItem(finding: Finding, names: Record<string, string>, t: 
         message: findingMessage(finding, names, t),
         // the instances that use a certificate are named in the message
         ids: finding.check.startsWith('certificate') ? undefined : finding.ids,
+        objectIcon: icons[finding.subject],
         link: finding.link,
         fix: finding.fix,
     };

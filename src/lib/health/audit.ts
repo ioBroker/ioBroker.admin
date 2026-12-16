@@ -1128,6 +1128,8 @@ export interface Audit {
     usagesError?: string;
     /** The names of the subjects that are objects, e.g. of the devices and enums, for the messages */
     names: Record<string, ioBroker.StringOrTranslated>;
+    /** The icons of the devices that are reported, as the object browser shows them (see `objectIcon`) */
+    icons?: Record<string, string>;
     /**
      * The checks that were switched off, so their data was not read: switched on again, they need a new check. Also
      * the adapters whose findings are switched off, `adapter:<name>`
@@ -1149,6 +1151,36 @@ export interface AuditSource {
     getUsages(): Promise<UsageSources>;
     /** What the adapters report about themselves (see `collectAdapterHealth`), not asked if not set */
     getAdapterHealth?(off: string[]): Promise<AdapterHealth>;
+}
+
+/** The findings about devices: they show the icon of the device */
+const DEVICE_CHECKS: CheckId[] = ['lowBattery', 'unreachable', 'silent'];
+
+/** A bigger icon (a data URL) is not sent to the browser */
+const MAX_ICON_LENGTH = 32_768;
+
+/**
+ * The icon of an object, as the object browser shows it: a data URL or a URL as it is, a file of the adapter as
+ * `adapter/<name>/<file>` (below admin). Without an icon of its own, the icon of the channel or device above it.
+ *
+ * @param objects all objects
+ * @param id the ID of the object, e.g. `shelly.0.ble.38:39:8f:73:8c:8b`
+ */
+export function objectIcon(objects: Objects, id: string): string | null {
+    const parts = id.split('.');
+    // not the instance itself (`shelly.0`)
+    for (let i = parts.length; i > 2; i--) {
+        const icon: unknown = objects[parts.slice(0, i).join('.')]?.common?.icon;
+        // one or two characters are an emoji, not a picture
+        if (typeof icon !== 'string' || icon.length <= 2 || icon.length > MAX_ICON_LENGTH) {
+            continue;
+        }
+        if (/^(data:image\/|https?:\/\/)/.test(icon)) {
+            return icon;
+        }
+        return `adapter/${parts[0]}/${icon.replace(/^\/+/, '')}`;
+    }
+    return null;
 }
 
 /** Checks that need data of their own: switched off, it is not read */
@@ -1191,10 +1223,15 @@ export async function runAudit(source: AuditSource, off: string[], now: () => nu
         ...(adapters?.findings || []),
     ];
     const names: Record<string, ioBroker.StringOrTranslated> = {};
+    const icons: Record<string, string> = {};
     for (const finding of findings) {
         const name = objects[finding.subject]?.common?.name;
         if (name) {
             names[finding.subject] = name;
+        }
+        const icon = DEVICE_CHECKS.includes(finding.check) ? objectIcon(objects, finding.subject) : null;
+        if (icon) {
+            icons[finding.subject] = icon;
         }
     }
     return {
@@ -1203,6 +1240,7 @@ export async function runAudit(source: AuditSource, off: string[], now: () => nu
         checkedAt,
         usagesError,
         names,
+        icons,
         skipped: [
             ...COSTLY_CHECKS.filter(check => off.includes(check)),
             // switched on again, the adapter has to be asked

@@ -111,6 +111,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: adapters report their own findings, e.g. a license that expires (`common.supportedMessages.health`, message `getHealth`, see [docs/systemHealth.md](docs/systemHealth.md))
 - (@GermanBluefox) Health: certificates of servers that end within 14 days or have ended
 - (@GermanBluefox) Health: after a repair, only one Mio is shown
+- (@GermanBluefox) Health: devices that are reported show their own icon, with the problem as a badge
 
 ### 8.3.30 (2026-12-15)
 - (@GermanBluefox) Objects: usages also from adapters without a running instance, e.g. flow (`common.stateUsagesCollector`)

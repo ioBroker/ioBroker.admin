@@ -157,6 +157,10 @@ describe('Health page with Mio (isolated browser)', function () {
         assert.match(report, /Bewegungsmelder Flur3 Tagehue\.0\.motion/);
         assert.match(report, /Fenster Bad2 Tagehue\.0\.window/);
         assert.ok(await page.$('[title="Fenster Bad hat sich seit 2 Tagen nicht gemeldet"]'));
+        // a device with an icon shows it, with what is wrong as a badge; one without shows the picture of Mio
+        const tile = name => `[title="${name} hat sich seit ${name === 'Fenster Bad' ? 2 : 3} Tagen nicht gemeldet"]`;
+        assert.ok(await page.$(`${tile('Bewegungsmelder Flur')} img[src="adapter/hue/icons/motion.png"]`));
+        assert.equal(await page.$(`${tile('Fenster Bad')} img`), null);
         // a battery that the adapter gives only the role `value`
         assert.match(report, /Die Batterie von Fenster Bad ist fast leer \(10 %\)/);
         // names need not be unique: the ID stands under the message

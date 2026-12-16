@@ -108,6 +108,8 @@ export interface Audit {
     usagesError?: string;
     /** The names of the subjects that are objects, e.g. of the devices and enums */
     names: Record<string, ioBroker.StringOrTranslated>;
+    /** The icons of the devices that are reported, a path below admin or a data URL. Missing before admin 8.4.0 */
+    icons?: Record<string, string>;
     /** The checks that were switched off, so their data was not read: switched on again, they need a new check */
     skipped: string[];
     /** Taken from the report before a restart of admin: without the IDs, the repairs and what was not reported */
