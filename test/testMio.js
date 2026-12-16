@@ -98,6 +98,13 @@ describe('Mio talks', () => {
             assert.match(text, /Mio/);
             assert.match(text, /\[\[fix:<ID>\]\]/);
             assert.match(text, /Score 80 of 100/);
+            // switched off, Mio is a plain assistant: the same rules, no cat and no jokes
+            const plain = mioInstructions('Score 80 of 100', true);
+            assert.doesNotMatch(plain, /Mio|tomcat|playful/);
+            assert.match(plain, /assistant on the system status page/);
+            assert.match(plain, /\[\[fix:<ID>\]\]/);
+            assert.equal(cleanQuestion({ text: 'x' }).plain, false);
+            assert.equal(cleanQuestion({ text: 'x', plain: true }).plain, true);
         });
     });
 
@@ -237,7 +244,15 @@ describe('Mio talks', () => {
             assert.deepEqual(mio.cleanSummaryRequest({ context: ' Score 70 ', lang: 'xx; drop' }), {
                 context: 'Score 70',
                 lang: 'en',
+                plain: false,
             });
+            // only a true switches Mio off
+            assert.equal(mio.cleanSummaryRequest({ context: 'x', plain: 'yes' }).plain, false);
+            assert.equal(mio.cleanSummaryRequest({ context: 'x', plain: true }).plain, true);
+            const plain = mio.summaryInstructions({ ...request, plain: true });
+            assert.doesNotMatch(plain, /Mio|tomcat/);
+            assert.match(plain, /no jokes/);
+            assert.match(plain, /hue\.0 does not run/);
             const text = mio.summaryInstructions(request);
             assert.match(text, /two to four short sentences/);
             assert.match(text, /"de"/);
@@ -250,6 +265,8 @@ describe('Mio talks', () => {
             assert.notEqual(mio.summaryKey('assistant.0', request), key);
             assert.notEqual(mio.summaryKey('admin', { ...request, lang: 'en' }), key);
             assert.notEqual(mio.summaryKey('admin', { ...request, context: `${request.context}.` }), key);
+            // said by Mio or in plain words
+            assert.notEqual(mio.summaryKey('admin', { ...request, plain: true }), key);
         });
 
         it('asks once for a state, again after a failure, and forgets the oldest', async () => {

@@ -17,6 +17,9 @@ function changed(key: string): void {
 /** Mio pops up with problems and gives their number to the menu entry while Admin is open */
 export const watchKey = (user: string): string => `SystemHealth.${user}`;
 
+/** Mio is there at all: without him, a help symbol and plain words (see `plain.tsx`) */
+export const mioKey = (user: string): string => `SystemHealth.${user}.mio`;
+
 /** Mio sits on the overview when all is well */
 export const catKey = (user: string): string => `SystemHealth.${user}.cat`;
 

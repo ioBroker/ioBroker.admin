@@ -46,6 +46,8 @@ export type VoiceListenMode = 'browser' | 'record';
 
 /** The texts of the voice mode, translated by admin: the HTTPS page has no translations of its own */
 export interface VoiceTexts {
+    /** Without Mio: a help symbol that does not move in his place (see `plain.tsx`) */
+    plain?: boolean;
     title: string;
     tapToTalk: string;
     listening: string;

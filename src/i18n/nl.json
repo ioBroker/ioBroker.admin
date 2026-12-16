@@ -57,5 +57,6 @@
     "Certificates that have ended": "Verlopen certificaten",
     "Logins without HTTPS": "Aanmeldingen zonder HTTPS",
     "Databases open in the network": "Databases die open zijn in het netwerk",
-    "The default password of the user admin": "Het standaardwachtwoord van de gebruiker admin"
+    "The default password of the user admin": "Het standaardwachtwoord van de gebruiker admin",
+    "Commands that the device has not confirmed": "Opdrachten die het apparaat niet heeft bevestigd"
 }

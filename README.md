@@ -117,6 +117,8 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: talk with Mio by voice or text; he explains the findings and proposes repairs (AI of the system settings, assistant or pi-agent)
 - (@GermanBluefox) Health: "Ask Mio" on every finding, and a short summary by the AI after each check
 - (@GermanBluefox) Health: a voice mode for Mio like a call; over HTTP he offers his own HTTPS page
+- (@GermanBluefox) Health: commands that the device has not confirmed (`ack`), also for unreachable devices and adapters that never confirm
+- (@GermanBluefox) Health: Mio can be switched off: a help symbol and plain words instead of the cat
 
 ### 8.3.30 (2026-12-15)
 - (@GermanBluefox) Objects: usages also from adapters without a running instance, e.g. flow (`common.stateUsagesCollector`)

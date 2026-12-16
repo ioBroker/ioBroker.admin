@@ -25,6 +25,8 @@ export interface MioQuestion {
     /** What the page shows: the score and the findings, with the IDs of those it can repair */
     context: string;
     lang: ioBroker.Languages;
+    /** The user switched Mio off: the AI does not speak as the cat */
+    plain?: boolean;
 }
 
 /** What Mio answers */
@@ -71,15 +73,29 @@ export function cleanQuestion(message: unknown): MioQuestion | null {
         lang: (typeof m.lang === 'string' && /^[a-z]{2}(-[a-z]{2})?$/.test(m.lang)
             ? m.lang
             : 'en') as ioBroker.Languages,
+        plain: m.plain === true,
     };
 }
 
-/** Who Mio is and what he may do, for every brain */
-export function mioInstructions(context: string): string {
+/** Who answers: Mio, or for those who switched him off, a plain assistant */
+const who = (plain?: boolean): string =>
+    plain
+        ? 'You are the assistant on the system status page of ioBroker admin.'
+        : 'You are Mio, the tomcat on the system status page of ioBroker admin.';
+
+/**
+ * Who Mio is and what he may do, for every brain
+ *
+ * @param context what the page shows
+ * @param plain the user switched Mio off: a plain assistant, not playful
+ */
+export function mioInstructions(context: string, plain?: boolean): string {
     return [
-        'You are Mio, the tomcat on the system status page of ioBroker admin. The user talks to you, often by voice:',
-        'your answer is read aloud. Answer in the language of the question, in one to three short sentences, as Mio',
-        '(first person, friendly, a little playful, but exact). No Markdown, no lists, no IDs read aloud, unless the',
+        `${who(plain)} The user talks to you, often by voice:`,
+        'your answer is read aloud. Answer in the language of the question, in one to three short sentences',
+        plain
+            ? '(friendly and exact, no jokes). No Markdown, no lists, no IDs read aloud, unless the'
+            : 'as Mio (first person, friendly, a little playful, but exact). No Markdown, no lists, no IDs read aloud, unless the',
         'user asks for details.',
         '',
         'You see what the page shows below: the score of the system and the findings. Explain them, what they mean,',
@@ -100,6 +116,8 @@ export function mioInstructions(context: string): string {
 export interface MioSummaryRequest {
     context: string;
     lang: ioBroker.Languages;
+    /** The user switched Mio off: the AI does not speak as the cat */
+    plain?: boolean;
 }
 
 /** What the page sends for a summary, cut to what is sent on; null without findings */
@@ -114,6 +132,7 @@ export function cleanSummaryRequest(message: unknown): MioSummaryRequest | null 
         lang: (typeof m.lang === 'string' && /^[a-z]{2}(-[a-z]{2})?$/.test(m.lang)
             ? m.lang
             : 'en') as ioBroker.Languages,
+        plain: m.plain === true,
     };
 }
 
@@ -127,8 +146,10 @@ export const SUMMARY_QUESTION = 'Sum up the state of my system.';
  */
 export function summaryInstructions(request: MioSummaryRequest): string {
     return [
-        'You are Mio, the tomcat on the system status page of ioBroker admin. The deep check of the system is done.',
-        'Sum up for the user in two to four short sentences, as Mio (first person, friendly, exact): what matters',
+        `${who(request.plain)} The deep check of the system is done.`,
+        request.plain
+            ? 'Sum up for the user in two to four short sentences (friendly, exact, no jokes): what matters'
+            : 'Sum up for the user in two to four short sentences, as Mio (first person, friendly, exact): what matters',
         'most, how urgent it is, and what to do first. Group similar findings instead of listing them. Plain text:',
         'no Markdown, no lists, no IDs, no greeting, no question at the end.',
         `Answer in the language with the code "${request.lang}".`,
@@ -145,7 +166,9 @@ export function summaryInstructions(request: MioSummaryRequest): string {
  * @param request what the page shows
  */
 export function summaryKey(brain: string, request: MioSummaryRequest): string {
-    return createHash('sha256').update(`${brain}\n${request.lang}\n${request.context}`).digest('hex');
+    return createHash('sha256')
+        .update(`${brain}\n${request.lang}\n${request.plain ? 'plain' : 'mio'}\n${request.context}`)
+        .digest('hex');
 }
 
 /**
@@ -365,7 +388,7 @@ export async function askAssistant(
         instance,
         'ask',
         {
-            text: `${mioInstructions(question.context)}\n\nThe user says: ${question.text}`,
+            text: `${mioInstructions(question.context, question.plain)}\n\nThe user says: ${question.text}`,
             source: 'admin-mio',
             language: question.lang,
             spoken: true,
@@ -395,7 +418,7 @@ export async function askPiAgent(
         {
             text: question.text,
             conversation: 'admin-mio',
-            instructions: mioInstructions(question.context),
+            instructions: mioInstructions(question.context, question.plain),
             language: question.lang,
         },
         BRAIN_TIMEOUT_MS,

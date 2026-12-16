@@ -69,6 +69,39 @@ function SendIcon(): React.JSX.Element {
     );
 }
 
+/** In the place of Mio for those who switched him off: a help symbol that does not move */
+function HelpMark(): React.JSX.Element {
+    return (
+        <svg
+            className="mio-figure"
+            viewBox="0 0 170 138"
+            aria-hidden="true"
+        >
+            <circle
+                cx="85"
+                cy="69"
+                r="50"
+                fill="#1d3550"
+                stroke="#5aaee0"
+                strokeWidth="5"
+            />
+            <path
+                d="M70 55a15 15 0 1 1 22 13c-5 3-7 6-7 11v3"
+                fill="none"
+                stroke="#ffffff"
+                strokeWidth="9"
+                strokeLinecap="round"
+            />
+            <circle
+                cx="85"
+                cy="97"
+                r="5.5"
+                fill="#ffffff"
+            />
+        </svg>
+    );
+}
+
 /**
  * The voice mode: Mio in the middle of a dark page, what was said and answered under him, and a bar with a field to
  * type, the microphone and the end of the conversation, like a call
@@ -127,7 +160,7 @@ export default function VoiceMode({ conversation: c, texts, onClose, page }: Pro
                         className="mio-vm-glow"
                         aria-hidden="true"
                     />
-                    <Cat pose={POSES[c.phase]} />
+                    {texts.plain ? <HelpMark /> : <Cat pose={POSES[c.phase]} />}
                 </button>
                 <div
                     className="mio-vm-status"

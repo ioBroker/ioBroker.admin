@@ -585,6 +585,8 @@ describe('Health page with Mio (isolated browser)', function () {
         );
         await browserOption.click();
         await page.waitForFunction(() => !document.body.textContent.includes('kann die Sprache noch nicht'));
+        // the list closes with a transition: until then, it covers the page
+        await page.waitForSelector('[role="option"]', { hidden: true });
         const port = await page.$('xpath/.//label[contains(., "Port für das Mikrofon")]/following-sibling::div//input');
         await port.click();
         await page.keyboard.down('Control');
@@ -612,6 +614,41 @@ describe('Health page with Mio (isolated browser)', function () {
                 Reflect.deleteProperty(window.objects, `system.adapter.assistant.${n}`);
             }
         });
+    });
+
+    it('does without Mio: a help symbol that does not move and plain words', async () => {
+        const mioSwitch = 'xpath/.//label[contains(., "Kater Mio")]//input';
+        await click('Was Mio prüft');
+        await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
+        await (await page.$(mioSwitch)).click();
+        await page.waitForFunction(() => localStorage.getItem('SystemHealth.tester.mio') === 'false');
+        // without him, he neither sits on the overview nor walks across the screen
+        await page.waitForSelector('xpath/.//label[contains(., "Katze Mio")]//input[@disabled]');
+        await page.waitForFunction(
+            () => document.getElementById('mio-checks-title').textContent === 'Was geprüft wird',
+        );
+        const [close] = await page.$$('xpath/.//div[@role="dialog"]//button[contains(., "Schließen")]');
+        await close.click();
+        await page.waitForSelector('[aria-labelledby="mio-checks-title"]', { hidden: true });
+
+        assert.equal(await page.$('.mio-figure'), null, 'no cat');
+        assert.ok(await page.$('.mio-help svg'), 'the help symbol');
+        const words = await text();
+        assert.doesNotMatch(words, /Mio/);
+        assert.match(words, /Was geprüft wird/);
+        assert.match(words, /Was zuerst Aufmerksamkeit braucht:/);
+        // and no jokes about the findings
+        assert.doesNotMatch(words, /still wie eine Maus/i);
+
+        // back on: Mio is there again
+        await click('Was geprüft wird');
+        await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
+        await (await page.$(mioSwitch)).click();
+        await page.waitForFunction(() => localStorage.getItem('SystemHealth.tester.mio') === 'true');
+        const [done] = await page.$$('xpath/.//div[@role="dialog"]//button[contains(., "Schließen")]');
+        await done.click();
+        await page.waitForSelector('.mio-figure');
+        assert.match(await text(), /Was Mio prüft/);
     });
 
     it('wakes up an instance that is not running', async () => {

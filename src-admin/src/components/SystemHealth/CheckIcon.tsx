@@ -3,7 +3,8 @@
  * light colors, so they can be read on a light and on a dark background. They move only while the pointer is on
  * their card (`.mio-live`), so a long list does not keep the processor busy.
  */
-import React from 'react';
+import React, { useContext } from 'react';
+import { PlainContext } from './plainContext';
 import type { Lens } from './types';
 import './icons.css';
 
@@ -779,6 +780,42 @@ const CHECK_PICTURES: Record<string, () => React.JSX.Element> = {
             />
         </>
     ),
+    // a switch that was flipped, and the clock that waits for the device to confirm it
+    unconfirmed: () => (
+        <>
+            <rect
+                x="3"
+                y="23"
+                width="30"
+                height="16"
+                rx="8"
+                fill={WHITE}
+            />
+            <circle
+                cx="25"
+                cy="31"
+                r="4.5"
+                fill={GREEN}
+            />
+            <circle
+                cx="34"
+                cy="14"
+                r="10"
+                fill={YELLOW}
+            />
+            <g className="mio-i-turn">
+                <circle
+                    cx="34"
+                    cy="14"
+                    r="10"
+                    fill="none"
+                    stroke="none"
+                />
+                <path d="M34 14V8" />
+            </g>
+            <path d="M34 14h4" />
+        </>
+    ),
     // a sensor that is quiet as a mouse
     silent: () => (
         <>
@@ -1243,6 +1280,48 @@ function Paw(): React.JSX.Element {
     );
 }
 
+/** For what has no picture, without Mio: an "i" in a circle */
+function Info(): React.JSX.Element {
+    return (
+        <>
+            <circle
+                cx="24"
+                cy="24"
+                r="17"
+                fill={BLUE}
+            />
+            <path
+                d="M24 22v11"
+                strokeWidth="3.5"
+            />
+            <circle
+                cx="24"
+                cy="15.5"
+                r="2.2"
+                fill={OUT}
+                stroke="none"
+            />
+        </>
+    );
+}
+
+/** The area "Security" without Mio: a shield with a check mark */
+function PlainShield(): React.JSX.Element {
+    return (
+        <>
+            <path
+                d="M24 4l17 6v11c0 11-7 18-17 23C14 39 7 32 7 21V10z"
+                fill={BLUE}
+            />
+            <path
+                d="M16 23l6 6 11-12"
+                stroke={WHITE}
+                strokeWidth="3.5"
+            />
+        </>
+    );
+}
+
 /** The pictures of the areas */
 const LENS_PICTURES: Record<Lens, () => React.JSX.Element> = {
     // a heart that beats
@@ -1439,7 +1518,8 @@ function Picture({ children, size }: { children: React.ReactNode; size: number |
 
 /** The picture of a kind of finding, e.g. a battery for `lowBattery` */
 export default function CheckIcon({ check, size = 40 }: { check: string; size?: number | string }): React.JSX.Element {
-    const Draw = CHECK_PICTURES[check] || Paw;
+    const plain = useContext(PlainContext);
+    const Draw = CHECK_PICTURES[check] || (plain ? Info : Paw);
     return (
         <Picture size={size}>
             <Draw />
@@ -1449,7 +1529,8 @@ export default function CheckIcon({ check, size = 40 }: { check: string; size?: 
 
 /** The picture of an area, e.g. a heart for "Operation" */
 export function LensIcon({ lens, size = 36 }: { lens: Lens; size?: number | string }): React.JSX.Element {
-    const Draw = LENS_PICTURES[lens];
+    const plain = useContext(PlainContext);
+    const Draw = plain && lens === 'security' ? PlainShield : LENS_PICTURES[lens];
     return (
         <Picture size={size}>
             <Draw />

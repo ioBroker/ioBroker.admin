@@ -57,5 +57,6 @@
     "Certificates that have ended": "Certificats expirés",
     "Logins without HTTPS": "Connexions sans HTTPS",
     "Databases open in the network": "Bases de données ouvertes sur le réseau",
-    "The default password of the user admin": "Le mot de passe par défaut de l'utilisateur admin"
+    "The default password of the user admin": "Le mot de passe par défaut de l'utilisateur admin",
+    "Commands that the device has not confirmed": "Commandes que l'appareil n'a pas confirmées"
 }

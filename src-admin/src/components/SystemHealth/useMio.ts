@@ -26,6 +26,8 @@ interface Options {
     fixable: (ids: string[]) => Item[];
     /** The user wants these repairs: the dialog of the repairs shows what changes and does them */
     onRepair: (items: Item[]) => void;
+    /** Without Mio: the AI does not speak as the cat */
+    plain?: boolean;
 }
 
 export interface MioTalk {
@@ -89,7 +91,7 @@ export async function requestMio<T>(
     return result;
 }
 
-export function useMio({ socket, lang, t, context, fixable, onRepair }: Options): MioTalk {
+export function useMio({ socket, lang, t, context, fixable, onRepair, plain }: Options): MioTalk {
     const [phase, setPhase] = useState<MioPhase>('idle');
     const [open, setOpen] = useState(false);
     const [heard, setHeard] = useState('');
@@ -99,8 +101,8 @@ export function useMio({ socket, lang, t, context, fixable, onRepair }: Options)
     const history = useRef<Turn[]>([]);
     const proposed = useRef<Item[]>([]);
     // the latest of everything the callbacks below use
-    const latest = useRef({ socket, lang, t, context, fixable, onRepair });
-    latest.current = { socket, lang, t, context, fixable, onRepair };
+    const latest = useRef({ socket, lang, t, context, fixable, onRepair, plain });
+    latest.current = { socket, lang, t, context, fixable, onRepair, plain };
     const mounted = useRef(true);
     // an answer to a conversation that was ended comes too late
     const conversation = useRef(0);
@@ -144,10 +146,17 @@ export function useMio({ socket, lang, t, context, fixable, onRepair }: Options)
             setAnswer('');
             setPhase('thinking');
             const id = conversation.current;
-            const { socket: s, context: ctx, fixable: canRepair, lang: l } = latest.current;
+            const { socket: s, context: ctx, fixable: canRepair, lang: l, plain: p } = latest.current;
             requestMio<{ answer: string; fixes?: string[]; clientActions?: { type?: string; hash?: string }[] }>(
                 s,
-                { cmd: 'ask', text: question, history: history.current.slice(-HISTORY), context: ctx(), lang: l },
+                {
+                    cmd: 'ask',
+                    text: question,
+                    history: history.current.slice(-HISTORY),
+                    context: ctx(),
+                    lang: l,
+                    plain: p,
+                },
                 ASK_TIMEOUT,
             ).then(
                 result => {
@@ -222,38 +231,44 @@ export interface MioSummary {
  * @param socket the connection
  * @param lang the language of the user
  * @param context what the page shows, as for the questions; null while it checks, without findings or when switched off
+ * @param plain without Mio: the AI does not speak as the cat
  */
-export function useMioSummary(socket: AdminConnection, lang: ioBroker.Languages, context: string | null): MioSummary {
-    const [result, setResult] = useState<{ context: string; text: string } | null>(null);
+export function useMioSummary(
+    socket: AdminConnection,
+    lang: ioBroker.Languages,
+    context: string | null,
+    plain = false,
+): MioSummary {
+    // said by Mio or in plain words, the same state is another summary
+    const key = context === null ? null : `${plain ? 'plain' : 'mio'}\n${context}`;
+    const [result, setResult] = useState<{ key: string; text: string } | null>(null);
     const [asked, setAsked] = useState('');
     // an answer for a state that is gone, e.g. after a repair, comes too late
-    const current = useRef(context);
-    current.current = context;
+    const current = useRef(key);
+    current.current = key;
 
     useEffect(() => {
-        if (!context || result?.context === context) {
+        if (!key || !context || result?.key === key) {
             return undefined;
         }
         const timer = setTimeout(() => {
-            setAsked(context);
-            requestMio<{ summary?: string }>(socket, { cmd: 'summary', context, lang }, ASK_TIMEOUT).then(
+            setAsked(key);
+            requestMio<{ summary?: string }>(socket, { cmd: 'summary', context, lang, plain }, ASK_TIMEOUT).then(
                 answer => {
-                    if (current.current === context) {
-                        setResult({ context, text: answer.summary || '' });
+                    if (current.current === key) {
+                        setResult({ key, text: answer.summary || '' });
                     }
                 },
                 () => {
                     // no AI, or it failed: Mio says what he always says
-                    if (current.current === context) {
-                        setResult({ context, text: '' });
+                    if (current.current === key) {
+                        setResult({ key, text: '' });
                     }
                 },
             );
         }, SUMMARY_DELAY);
         return () => clearTimeout(timer);
-    }, [socket, lang, context, result?.context]);
+    }, [socket, lang, key, context, plain, result?.key]);
 
-    return context && result?.context === context
-        ? { text: result.text, busy: false }
-        : { text: '', busy: !!context && asked === context };
+    return key && result?.key === key ? { text: result.text, busy: false } : { text: '', busy: !!key && asked === key };
 }

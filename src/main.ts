@@ -849,7 +849,10 @@ class Admin extends Adapter {
             apiKey,
             baseUrl: settings.baseUrl,
             messages: [
-                { role: 'system', content: `${system.content || ''}\n\n${mioInstructions(question.context)}` },
+                {
+                    role: 'system',
+                    content: `${system.content || ''}\n\n${mioInstructions(question.context, question.plain)}`,
+                },
                 ...question.history,
                 { role: 'user', content: question.text },
             ],

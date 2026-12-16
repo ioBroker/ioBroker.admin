@@ -57,5 +57,6 @@
   "Certificates that have ended": "Certificates that have ended",
   "Logins without HTTPS": "Logins without HTTPS",
   "Databases open in the network": "Databases open in the network",
-  "The default password of the user admin": "The default password of the user admin"
+  "The default password of the user admin": "The default password of the user admin",
+  "Commands that the device has not confirmed": "Commands that the device has not confirmed"
 }

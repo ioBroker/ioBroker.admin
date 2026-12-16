@@ -5,9 +5,11 @@ import type { VoiceTexts } from './types';
  * The texts of the voice mode in the language of the user
  *
  * @param t the translation of admin
+ * @param plain without Mio
  */
-export function voiceTexts(t: Translate): VoiceTexts {
+export function voiceTexts(t: Translate, plain = false): VoiceTexts {
     return {
+        plain,
         title: t('Talk to Mio'),
         tapToTalk: t('Tap Mio and talk'),
         listening: t('Mio is listening...'),

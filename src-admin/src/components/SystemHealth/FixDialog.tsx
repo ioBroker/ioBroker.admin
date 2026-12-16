@@ -15,6 +15,7 @@ import {
 } from '@mui/material';
 import type { AdminConnection } from '@iobroker/gui-components';
 import Cat from './Cat';
+import { HelpFigure } from './plain';
 import { applyFix } from './fixes';
 import { fixText, type Item, type Translate } from './messages';
 
@@ -38,12 +39,14 @@ interface Props {
     /** The findings that Mio may repair; nothing is shown without */
     items: Item[];
     t: Translate;
+    /** Without Mio: a help symbol in his place */
+    plain?: boolean;
     /** Called when the dialog closes, with the number of repairs done and the errors */
     onClose: (fixed: number, errors: string[]) => void;
 }
 
 /** Asks the user whether Mio may do the repairs, and does them */
-export default function FixDialog({ socket, items, t, onClose }: Props): React.JSX.Element {
+export default function FixDialog({ socket, items, t, plain, onClose }: Props): React.JSX.Element {
     const [selected, setSelected] = useState<string[]>(() => items.map(item => item.id));
     const [progress, setProgress] = useState(-1);
     const [expanded, setExpanded] = useState<string[]>([]);
@@ -80,9 +83,13 @@ export default function FixDialog({ socket, items, t, onClose }: Props): React.J
                     spacing={2}
                     sx={{ alignItems: 'center' }}
                 >
-                    <Box sx={{ width: 64, flexShrink: 0 }}>
-                        <Cat pose={running ? 'walking' : 'sitting'} />
-                    </Box>
+                    {plain ? (
+                        <HelpFigure size={48} />
+                    ) : (
+                        <Box sx={{ width: 64, flexShrink: 0 }}>
+                            <Cat pose={running ? 'walking' : 'sitting'} />
+                        </Box>
+                    )}
                     <Box>
                         {t('May Mio do this?')}
                         <Typography

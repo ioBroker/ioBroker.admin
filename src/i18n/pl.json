@@ -57,5 +57,6 @@
     "Certificates that have ended": "Wygasłe certyfikaty",
     "Logins without HTTPS": "Logowania bez HTTPS",
     "Databases open in the network": "Bazy danych otwarte w sieci",
-    "The default password of the user admin": "Domyślne hasło użytkownika admin"
+    "The default password of the user admin": "Domyślne hasło użytkownika admin",
+    "Commands that the device has not confirmed": "Polecenia, których urządzenie nie potwierdziło"
 }

@@ -16,7 +16,7 @@ import {
 } from '@mui/material';
 import CheckIcon, { LensIcon } from './CheckIcon';
 import { CHECKS, LENS_TITLES, type Translate } from './messages';
-import { catKey, strollKey, useStoredFlag, watchKey } from './storage';
+import { catKey, mioKey, strollKey, useStoredFlag, watchKey } from './storage';
 import { AUDIT_EVERY, LENSES, type AdapterHealthSource, type HealthSettings, type SettingsChange } from './types';
 
 /** The choices for the deep check in the background, by minutes */
@@ -77,6 +77,7 @@ export default function ChecksDialog({
     t,
 }: Props): React.JSX.Element {
     const [watch, setWatch] = useStoredFlag(watchKey(user));
+    const [mio, setMio] = useStoredFlag(mioKey(user));
     const [cat, setCat] = useStoredFlag(catKey(user));
     const [stroll, setStroll] = useStoredFlag(strollKey(user));
     const off = settings.checksOff;
@@ -232,11 +233,23 @@ export default function ChecksDialog({
                 </Box>
                 <Box>
                     <FormControlLabel
-                        disabled={!watch}
                         control={
                             <Switch
                                 size="small"
-                                checked={watch && cat}
+                                checked={mio}
+                                onChange={(_event, checked) => setMio(checked)}
+                            />
+                        }
+                        label={t('Show the cat Mio: without him, a help symbol and plain words')}
+                    />
+                </Box>
+                <Box>
+                    <FormControlLabel
+                        disabled={!watch || !mio}
+                        control={
+                            <Switch
+                                size="small"
+                                checked={watch && mio && cat}
                                 onChange={(_event, checked) => setCat(checked)}
                             />
                         }
@@ -245,11 +258,11 @@ export default function ChecksDialog({
                 </Box>
                 <Box>
                     <FormControlLabel
-                        disabled={!watch}
+                        disabled={!watch || !mio}
                         control={
                             <Switch
                                 size="small"
-                                checked={watch && stroll}
+                                checked={watch && mio && stroll}
                                 onChange={(_event, checked) => setStroll(checked)}
                             />
                         }

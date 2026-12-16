@@ -20,6 +20,8 @@ interface Options {
     fixable: (ids: string[]) => Item[];
     /** After repairs: the page shows the result and checks again */
     onRepaired: (fixed: number, errors: string[]) => void;
+    /** Without Mio: the AI does not speak as the cat */
+    plain?: boolean;
 }
 
 /**
@@ -48,10 +50,10 @@ export function useMioBackend(options: Options): MioBackend {
     return useMemo<MioBackend>(
         () => ({
             async ask(text, history) {
-                const { socket, context, lang, fixable, t } = latest.current;
+                const { socket, context, lang, fixable, t, plain } = latest.current;
                 const result = await requestMio<{ answer: string; fixes?: string[] }>(
                     socket,
-                    { cmd: 'ask', text, history, context: context(), lang },
+                    { cmd: 'ask', text, history, context: context(), lang, plain },
                     ASK_TIMEOUT,
                 );
                 return {

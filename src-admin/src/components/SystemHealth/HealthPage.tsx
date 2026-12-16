@@ -23,6 +23,7 @@ import {
     AutoFixHigh,
     Block,
     ChatBubbleOutlined,
+    CheckCircleOutlined,
     Close,
     Mic,
     Send,
@@ -46,6 +47,7 @@ import FixDialog from './FixDialog';
 import {
     checkQuip,
     checkTitle,
+    commandWaits,
     findingItem,
     fixText,
     isCheckOff,
@@ -57,6 +59,8 @@ import {
     type Item,
     type Translate,
 } from './messages';
+import { HelpFigure, plainTranslate, useMioShown } from './plain';
+import { PlainContext } from './plainContext';
 import ScoreRing from './ScoreRing';
 import { DEFAULT_VOICE, LENSES, type Lens, type Severity } from './types';
 import { speechLang, useMio, useMioSummary, type MioPhase } from './useMio';
@@ -87,7 +91,7 @@ const SHOWN_IDS = 20;
 const GROUP_PREVIEW = 5;
 
 /** The kinds of findings that are shown as small cards, each with its own picture: like devices on a shelf */
-const TILES = ['lowBattery', 'unreachable', 'silent', 'stopped'];
+const TILES = ['lowBattery', 'unreachable', 'silent', 'unconfirmed', 'stopped'];
 
 /** How many small cards of a group are shown before "Show all" */
 const TILE_PREVIEW = 8;
@@ -236,7 +240,10 @@ const TALK_POSES: Partial<Record<MioPhase, Pose>> = {
  * The health page: a score of 0 - 100, the findings by area, and Mio, who repairs what the user allows. The admin
  * adapter checks the system; the page shows what it found and repairs with the rights of the user.
  */
-export default function HealthPage({ socket, user, lang, canFix, showNotifications, t }: Props): React.JSX.Element {
+function HealthPageContent({ socket, user, lang, canFix, showNotifications, t: translate }: Props): React.JSX.Element {
+    // without Mio: a help symbol in his place, plain words and no jokes
+    const mio = useMioShown(user);
+    const t = useMemo(() => (mio ? translate : plainTranslate(translate)), [mio, translate]);
     const { details, error, checking: running, check: refresh, change } = useHealthDetails(socket, lang);
     // for the whole system: what is ignored or not checked here does not pop up or count either
     const ignored = details?.settings.ignored || [];
@@ -325,10 +332,11 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
         context: mioContext,
         fixable: fixableOf,
         onRepair: list => setFixing(list),
+        plain: !mio,
     });
 
     // talking with Mio: the voice mode above admin, or on his HTTPS page when admin runs over plain HTTP
-    const voiceTextsOfUser = useMemo(() => voiceTexts(t), [t]);
+    const voiceTextsOfUser = useMemo(() => voiceTexts(t, !mio), [t, mio]);
     const listenMode = (details?.settings.voice || DEFAULT_VOICE).stt === 'browser' ? 'browser' : 'record';
     const mioBackend = useMioBackend({
         socket,
@@ -343,6 +351,7 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                 refresh();
             }
         },
+        plain: !mio,
     });
     const relay = useVoiceRelay({ socket, backend: mioBackend, lang, mode: listenMode, texts: voiceTextsOfUser });
     const [calling, setCalling] = useState(false);
@@ -370,6 +379,7 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
         (details?.settings.voice?.summary ?? DEFAULT_VOICE.summary) && !loading && !running && active.length
             ? mioContext()
             : null,
+        !mio,
     );
     const bubble = useRef<HTMLDivElement>(null);
 
@@ -622,7 +632,12 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                     size={32}
                 />
             );
-            detail = item.check === 'silent' ? silentFor(item.value, t) : '';
+            detail =
+                item.check === 'silent'
+                    ? silentFor(item.value, t)
+                    : item.check === 'unconfirmed' || item.check === 'unreachable'
+                      ? commandWaits(item.value, t)
+                      : '';
         }
         if (item.objectIcon) {
             // the icon of the device, with what is wrong as a badge
@@ -881,7 +896,7 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
 
     /** What Mio says about a kind of finding, under its title */
     function renderQuip(item: Item): React.JSX.Element | null {
-        const text = checkQuip(item.check, t);
+        const text = mio ? checkQuip(item.check, t) : '';
         return text ? (
             <Typography
                 variant="caption"
@@ -1289,36 +1304,40 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                             spacing={2}
                             sx={{ alignItems: 'center', flex: 1, minWidth: 0 }}
                         >
-                            <Box sx={{ position: 'relative', width: 150, flexShrink: 0 }}>
-                                <ButtonBase
-                                    aria-label={t('Pet Mio')}
-                                    title={t('Pet Mio')}
-                                    sx={{ width: 150, borderRadius: '50%', position: 'relative' }}
-                                    onClick={pat}
-                                >
-                                    <Cat
-                                        key={pats}
-                                        pose={pose}
-                                    />
-                                    {pats ? (
-                                        // not the key of the cat: with the same key, React kept the happy Mio next to the new one
-                                        <span key={`hearts-${pats}`}>
-                                            {[0, 1, 2].map(n => (
-                                                <svg
-                                                    key={n}
-                                                    className="mio-heart"
-                                                    viewBox="0 0 40 36"
-                                                    aria-hidden="true"
-                                                >
-                                                    <path
-                                                        fill="#f05069"
-                                                        d="M20 34L5 20C-4 10 8-4 20 8 32-4 44 10 35 20z"
-                                                    />
-                                                </svg>
-                                            ))}
-                                        </span>
-                                    ) : null}
-                                </ButtonBase>
+                            <Box sx={{ position: 'relative', width: mio ? 150 : 112, flexShrink: 0 }}>
+                                {mio ? (
+                                    <ButtonBase
+                                        aria-label={t('Pet Mio')}
+                                        title={t('Pet Mio')}
+                                        sx={{ width: 150, borderRadius: '50%', position: 'relative' }}
+                                        onClick={pat}
+                                    >
+                                        <Cat
+                                            key={pats}
+                                            pose={pose}
+                                        />
+                                        {pats ? (
+                                            // not the key of the cat: with the same key, React kept the happy Mio next to the new one
+                                            <span key={`hearts-${pats}`}>
+                                                {[0, 1, 2].map(n => (
+                                                    <svg
+                                                        key={n}
+                                                        className="mio-heart"
+                                                        viewBox="0 0 40 36"
+                                                        aria-hidden="true"
+                                                    >
+                                                        <path
+                                                            fill="#f05069"
+                                                            d="M20 34L5 20C-4 10 8-4 20 8 32-4 44 10 35 20z"
+                                                        />
+                                                    </svg>
+                                                ))}
+                                            </span>
+                                        ) : null}
+                                    </ButtonBase>
+                                ) : (
+                                    <HelpFigure size={104} />
+                                )}
                                 <Tooltip title={t('Talk to Mio')}>
                                     <IconButton
                                         aria-label={t('Talk to Mio')}
@@ -1382,7 +1401,11 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                                             >
                                                 {loading
                                                     ? t('Mio is sniffing around your system...')
-                                                    : quip(top ? top.lens : null, t)}
+                                                    : mio
+                                                      ? quip(top ? top.lens : null, t)
+                                                      : top
+                                                        ? t('What needs attention first:')
+                                                        : t('No errors and no warnings')}
                                             </Typography>
                                             <Tooltip title={t('Write to Mio')}>
                                                 <IconButton
@@ -1713,7 +1736,14 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                                 gap: 2,
                             }}
                         >
-                            <Yarn size={72} />
+                            {mio ? (
+                                <Yarn size={72} />
+                            ) : (
+                                <CheckCircleOutlined
+                                    color="success"
+                                    sx={{ fontSize: 56 }}
+                                />
+                            )}
                             <Box>
                                 <Typography
                                     color="success.main"
@@ -1726,7 +1756,7 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                                     color="text.secondary"
                                     sx={{ fontStyle: 'italic' }}
                                 >
-                                    {t('Nothing to chase. Mio plays with his ball of yarn.')}
+                                    {mio ? t('Nothing to chase. Mio plays with his ball of yarn.') : ''}
                                 </Typography>
                             </Box>
                         </Paper>
@@ -1794,6 +1824,7 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                     socket={socket}
                     items={fixing}
                     t={t}
+                    plain={!mio}
                     onClose={(fixed, errors) => {
                         setFixing([]);
                         if (fixed || errors.length) {
@@ -1834,5 +1865,15 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                 </Alert>
             </Snackbar>
         </Box>
+    );
+}
+
+/** The health page, whose pictures leave out the paws of Mio when the user switched him off */
+export default function HealthPage(props: Props): React.JSX.Element {
+    const mio = useMioShown(props.user);
+    return (
+        <PlainContext.Provider value={!mio}>
+            <HealthPageContent {...props} />
+        </PlainContext.Provider>
     );
 }
