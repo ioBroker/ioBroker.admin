@@ -6,6 +6,7 @@
  * client unsubscribes a pattern, it would be gone for the monitor too. So the few states of the hosts and instances are
  * read every few seconds instead.
  */
+import type { AdapterHealth } from './adapters';
 import { runAudit, type Audit, type Objects, type UsageSources } from './audit';
 import {
     checkHealth,
@@ -69,6 +70,8 @@ export interface MonitorOptions {
     translate: (text: string) => string;
     /** What the scripts, views, ... use */
     getUsages: () => Promise<UsageSources>;
+    /** What the adapters report about themselves, not asked if not set */
+    getAdapterHealth?: (off: string[]) => Promise<AdapterHealth>;
     /** Other timing, for the tests */
     timing?: Partial<typeof TIMING>;
 }
@@ -209,6 +212,7 @@ export class HealthMonitor {
                     },
                     getStates: ids => readStates(this.adapter, ids),
                     getUsages: this.options.getUsages,
+                    getAdapterHealth: this.options.getAdapterHealth,
                 },
                 this.settings.checksOff,
             )
@@ -470,7 +474,12 @@ export class HealthMonitor {
                 if (finding.severity === 'error') {
                     findings.add(finding.id);
                     if (!this.notifiedFindings.has(finding.id)) {
-                        fresh.push({ id: finding.id, check: finding.check, subject: finding.subject });
+                        fresh.push({
+                            id: finding.id,
+                            check: finding.check,
+                            subject: finding.subject,
+                            title: finding.title,
+                        });
                         this.notifiedFindings.add(finding.id);
                     }
                 }

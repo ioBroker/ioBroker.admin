@@ -2445,5 +2445,13 @@
     "Wake up": "Wekken",
     "Enabled instances that are not running": "Ingeschakelde instanties die niet draaien",
     "%s is enabled, but not running": "%s is ingeschakeld, maar draait niet",
-    "Rooms and functions": "Ruimtes en functies"
+    "Rooms and functions": "Ruimtes en functies",
+    "What adapters report about themselves": "Wat adapters over zichzelf melden",
+    "not asked": "niet gevraagd",
+    "not running": "draait niet",
+    "did not answer": "heeft niet geantwoord",
+    "error: %s": "fout: %s",
+    "1 finding": "1 bevinding",
+    "%s findings": "%s bevindingen",
+    "%s reported this itself. I only carried it in, like a mouse.": "Dit meldt %s zelf. Ik heb het alleen binnengebracht, als een muis."
 }

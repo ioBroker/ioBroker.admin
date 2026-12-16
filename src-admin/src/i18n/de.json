@@ -2445,5 +2445,13 @@
     "Wake up": "Wecken",
     "Enabled instances that are not running": "Aktivierte Instanzen, die nicht laufen",
     "%s is enabled, but not running": "%s ist aktiviert, läuft aber nicht",
-    "Rooms and functions": "Räume und Funktionen"
+    "Rooms and functions": "Räume und Funktionen",
+    "What adapters report about themselves": "Was Adapter über sich selbst melden",
+    "not asked": "nicht gefragt",
+    "not running": "läuft nicht",
+    "did not answer": "hat nicht geantwortet",
+    "error: %s": "Fehler: %s",
+    "1 finding": "1 Befund",
+    "%s findings": "%s Befunde",
+    "%s reported this itself. I only carried it in, like a mouse.": "Das meldet %s selbst. Ich habe es nur hereingetragen, wie eine Maus."
 }

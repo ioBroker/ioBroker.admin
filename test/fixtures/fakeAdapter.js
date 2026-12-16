@@ -23,6 +23,10 @@ function fakeAdapter(objects, states, namespace = 'admin.0', onState) {
         namespace,
         notifications: [],
         hostAnswers: {},
+        /** What instances answer to `sendTo`, by instance: a value, or a function of the command and the message */
+        instanceAnswers: {},
+        /** The messages sent to instances: `[instance, command, message]` */
+        sent: [],
         log: { debug() {}, info() {}, warn() {}, error() {} },
         async getObjectAsync(id) {
             return objects[own(id)] || null;
@@ -41,6 +45,9 @@ function fakeAdapter(objects, states, namespace = 'admin.0', onState) {
                 set(id, val, ack);
             }
         },
+        async getForeignStateAsync(id) {
+            return states[id] || null;
+        },
         async getForeignStatesAsync(ids) {
             return Object.fromEntries(ids.filter(id => states[id]).map(id => [id, states[id]]));
         },
@@ -49,6 +56,14 @@ function fakeAdapter(objects, states, namespace = 'admin.0', onState) {
         },
         async getObjectListAsync() {
             return { rows: rows(() => true) };
+        },
+        sendTo(instance, command, message, callback) {
+            this.sent.push([instance, command, message]);
+            const answer = this.instanceAnswers[instance];
+            // an instance without an answer does not answer at all
+            if (answer !== undefined) {
+                setTimeout(() => callback(typeof answer === 'function' ? answer(command, message) : answer), 0);
+            }
         },
         sendToHost(host, _command, _message, callback) {
             callback({ result: this.hostAnswers[host] || {} });

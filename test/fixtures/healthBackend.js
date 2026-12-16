@@ -2,6 +2,7 @@
  * The admin adapter in the browser tests: the real monitor of the system health with objects and states in memory,
  * and a socket that answers `admin:health`, delivers the state `admin.0.health.report` and does the repairs.
  */
+import { collectAdapterHealth } from '../../src/lib/health/adapters';
 import { HealthMonitor } from '../../src/lib/health/monitor';
 import { fakeAdapter } from './fakeAdapter';
 
@@ -24,6 +25,8 @@ export function createBackend({ objects, states, usages }) {
             await new Promise(resolve => setTimeout(resolve, 20));
             return usages?.() || { sources: {} };
         },
+        // the answers of the instances are in `adapter.instanceAnswers`
+        getAdapterHealth: off => collectAdapterHealth(adapter, 'de', off),
         // the tests look themselves: no timer, the objects are read every time, and no deep check by itself
         timing: { tick: 1e9, objects: 0, firstAudit: 1e9, notifyAfter: 0 },
     });

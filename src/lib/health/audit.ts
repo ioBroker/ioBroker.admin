@@ -3,6 +3,7 @@
  * Everything here is a pure function of what was read, so it can be tested without a database; `runAudit` reads it
  * through an `AuditSource`. The repairs that the user allows are done by the GUI, with the rights of the user.
  */
+import type { AdapterHealth, AdapterHealthSource } from './adapters';
 
 /** The areas of the score */
 export type Lens = 'running' | 'config' | 'devices' | 'tidy' | 'security' | 'recovery';
@@ -46,7 +47,9 @@ export type CheckId =
     | 'silent'
     | 'noBackup'
     | 'oldBackup'
-    | 'failedBackup';
+    | 'failedBackup'
+    /** A finding that an adapter reports about itself: `<adapter>:<kind>`, e.g. `iot:licenseExpires` */
+    | `${string}:${string}`;
 
 /** One finding of the deep check */
 export interface Finding {
@@ -61,9 +64,16 @@ export interface Finding {
     value?: string;
     /** The affected IDs, e.g. the missing ones */
     ids?: string[];
-    /** Route inside admin (`#...`) */
+    /** Route inside admin (`#...`), or a URL for the findings of adapters */
     link?: string;
     fix?: Fix;
+    /** The instance that reported the finding, for the findings of adapters (see `adapters.ts`) */
+    instance?: string;
+    /** The heading of the findings of this kind and the message, from the adapter: admin does not know them */
+    title?: ioBroker.StringOrTranslated;
+    message?: ioBroker.StringOrTranslated;
+    /** The icon of the adapter, a path below admin */
+    icon?: string;
 }
 
 /** The answer of `admin:getStateUsages`, as far as it is read here */
@@ -1014,10 +1024,15 @@ export interface Audit {
     usagesError?: string;
     /** The names of the subjects that are objects, e.g. of the devices and enums, for the messages */
     names: Record<string, ioBroker.StringOrTranslated>;
-    /** The checks that were switched off, so their data was not read: switched on again, they need a new check */
+    /**
+     * The checks that were switched off, so their data was not read: switched on again, they need a new check. Also
+     * the adapters whose findings are switched off, `adapter:<name>`
+     */
     skipped: string[];
     /** Taken from the report before a restart of admin: without the IDs, the repairs and what was not reported */
     restored?: boolean;
+    /** The instances that report their own findings, and what they answered */
+    adapters?: AdapterHealthSource[];
 }
 
 /** Where the deep check reads the system from */
@@ -1028,6 +1043,8 @@ export interface AuditSource {
     getStates(ids: string[]): Promise<Record<string, ioBroker.State | null | undefined>>;
     /** What the scripts, views, ... use (see `collectStateUsages`) */
     getUsages(): Promise<UsageSources>;
+    /** What the adapters report about themselves (see `collectAdapterHealth`), not asked if not set */
+    getAdapterHealth?(off: string[]): Promise<AdapterHealth>;
 }
 
 /** Checks that need data of their own: switched off, it is not read */
@@ -1050,7 +1067,7 @@ export async function runAudit(source: AuditSource, off: string[], now: () => nu
         ...usedResourceStateIds(objects),
     ];
     let usagesError: string | undefined;
-    const [usages, states] = await Promise.all([
+    const [usages, states, adapters] = await Promise.all([
         off.includes('missingUsage')
             ? null
             : source.getUsages().catch((error: unknown): null => {
@@ -1058,12 +1075,16 @@ export async function runAudit(source: AuditSource, off: string[], now: () => nu
                   return null;
               }),
         source.getStates(stateIds),
+        source.getAdapterHealth
+            ? source.getAdapterHealth(off).catch((): AdapterHealth => ({ findings: [], sources: [] }))
+            : null,
     ]);
     const checkedAt = now();
     const findings = [
         ...auditObjects(objects, usages, checkedAt, states),
         ...checkDevices(objects, states, checkedAt),
         ...checkBackup(objects, states, checkedAt),
+        ...(adapters?.findings || []),
     ];
     const names: Record<string, ioBroker.StringOrTranslated> = {};
     for (const finding of findings) {
@@ -1078,7 +1099,12 @@ export async function runAudit(source: AuditSource, off: string[], now: () => nu
         checkedAt,
         usagesError,
         names,
-        skipped: COSTLY_CHECKS.filter(check => off.includes(check)),
+        skipped: [
+            ...COSTLY_CHECKS.filter(check => off.includes(check)),
+            // switched on again, the adapter has to be asked
+            ...new Set((adapters?.sources || []).filter(item => item.skipped).map(item => `adapter:${item.adapter}`)),
+        ],
+        adapters: adapters?.sources,
     };
 }
 

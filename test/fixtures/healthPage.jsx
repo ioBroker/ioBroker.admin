@@ -91,6 +91,7 @@ for (const id of ['admin.0', 'hue.0', 'javascript.0', 'backitup.0']) {
 const backend = createBackend({ objects, states, usages: () => window.usages });
 window.backend = backend;
 window.states = states;
+window.objects = objects;
 void backend.monitor.start();
 createRoot(document.getElementById('root')).render(
     <ThemeProvider theme={createTheme()}>

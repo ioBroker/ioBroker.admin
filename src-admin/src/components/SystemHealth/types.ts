@@ -36,9 +36,29 @@ export interface Finding {
     value?: string;
     /** The affected IDs, e.g. the missing ones */
     ids?: string[];
-    /** Route inside admin (`#...`) */
+    /** Route inside admin (`#...`), or a URL for the findings of adapters */
     link?: string;
     fix?: Fix;
+    /** The instance that reported the finding, for the findings that adapters report about themselves */
+    instance?: string;
+    /** The heading of the findings of this kind and the message, from the adapter */
+    title?: ioBroker.StringOrTranslated;
+    message?: ioBroker.StringOrTranslated;
+    /** The icon of the adapter, a path below admin */
+    icon?: string;
+}
+
+/** An instance that reports its own findings (`common.supportedMessages.health`), and what it answered */
+export interface AdapterHealthSource {
+    instance: string;
+    adapter: string;
+    icon?: string;
+    count: number;
+    /** The findings of the adapter are switched off, so it was not asked */
+    skipped?: boolean;
+    notRunning?: boolean;
+    timeout?: boolean;
+    error?: string;
 }
 
 interface RuntimeIssue {
@@ -92,6 +112,8 @@ export interface Audit {
     skipped: string[];
     /** Taken from the report before a restart of admin: without the IDs, the repairs and what was not reported */
     restored?: boolean;
+    /** The instances that report their own findings. Missing before admin 8.4.0 */
+    adapters?: AdapterHealthSource[];
 }
 
 /** The settings of the system health, for the whole system */
@@ -137,7 +159,10 @@ export interface HealthReport {
     /** All states were read and no problem waits for a second look */
     settled: boolean;
     issues: Issue[];
-    findings: Pick<Finding, 'id' | 'check' | 'lens' | 'severity' | 'subject' | 'value'>[];
+    findings: Pick<
+        Finding,
+        'id' | 'check' | 'lens' | 'severity' | 'subject' | 'value' | 'instance' | 'title' | 'message' | 'icon' | 'link'
+    >[];
 }
 
 /** The answer of `admin:health` */

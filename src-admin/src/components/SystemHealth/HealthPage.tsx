@@ -37,6 +37,8 @@ import {
     checkQuip,
     checkTitle,
     findingItem,
+    isCheckOff,
+    openLink,
     issueItem,
     LENS_TITLES,
     mood,
@@ -104,13 +106,18 @@ function Picture({
     check,
     severity,
     size,
+    icon,
     t,
 }: {
     check: string;
     severity: Severity;
     size: number;
+    /** The icon of the adapter that reported the finding: Mio has no picture for what adapters report */
+    icon?: string;
     t: Translate;
 }): React.JSX.Element {
+    // an icon that cannot be loaded is not shown broken: Mio's paw stands in for it
+    const [broken, setBroken] = useState('');
     return (
         <Box
             role="img"
@@ -123,10 +130,20 @@ function Picture({
                 flexShrink: 0,
             }}
         >
-            <CheckIcon
-                check={check}
-                size={size}
-            />
+            {icon && broken !== icon ? (
+                <Box
+                    component="img"
+                    src={icon}
+                    alt=""
+                    onError={() => setBroken(icon)}
+                    sx={{ width: size, height: size, objectFit: 'contain', p: `${Math.round(size / 8)}px` }}
+                />
+            ) : (
+                <CheckIcon
+                    check={check}
+                    size={size}
+                />
+            )}
         </Box>
     );
 }
@@ -181,14 +198,14 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
         }
         return [
             ...(details?.issues || []).map(issue => issueItem(issue, t)),
-            ...(audit?.findings || []).map(finding => findingItem(finding, names, t)),
+            ...(audit?.findings || []).map(finding => findingItem(finding, names, t, lang)),
         ].sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || LENSES.indexOf(a.lens) - LENSES.indexOf(b.lens));
     }, [details, audit, lang, t]);
     // a host that is offline cannot be switched off: without it, nothing else can be checked
     const checked = items.filter(
         item =>
             item.check === 'offline' ||
-            (!checksOff.includes(item.check) && !(starting && item.check === 'unreachable')),
+            (!isCheckOff(item.check, checksOff) && !(starting && item.check === 'unreachable')),
     );
     const active = checked.filter(item => !ignored.includes(item.id));
     // the admin adapter scores what counts, with the same lists
@@ -216,6 +233,17 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
               : 'sitting';
 
     const gains = details?.report.gains || {};
+
+    /** The kinds of findings that adapters reported, with their headings, for the switches in the settings */
+    const adapterChecks = useMemo(() => {
+        const list = new Map<string, string>();
+        for (const item of items) {
+            if (item.title && item.check.includes(':')) {
+                list.set(item.check, item.title);
+            }
+        }
+        return [...list].map(([check, title]) => ({ check, title }));
+    }, [items]);
 
     function pat(): void {
         setPats(count => count + 1);
@@ -363,9 +391,7 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                         size="small"
                         title={t('Open')}
                         aria-label={t('Open')}
-                        onClick={() => {
-                            window.location.hash = item.link!;
-                        }}
+                        onClick={() => openLink(item.link!)}
                     >
                         <OpenInNew fontSize="small" />
                     </IconButton>
@@ -518,6 +544,7 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                         check={first.check}
                         severity={first.severity}
                         size={48}
+                        icon={first.icon}
                         t={t}
                     />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -531,7 +558,7 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                                 variant="body2"
                                 sx={{ fontWeight: 600 }}
                             >
-                                {t(checkTitle(first.check))}
+                                {first.title || t(checkTitle(first.check))}
                             </Typography>
                             <Chip
                                 size="small"
@@ -677,6 +704,7 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                         check={item.check}
                         severity={item.severity}
                         size={48}
+                        icon={item.icon}
                         t={t}
                     />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -762,9 +790,7 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                                     size="small"
                                     variant="outlined"
                                     startIcon={<OpenInNew />}
-                                    onClick={() => {
-                                        window.location.hash = item.link!;
-                                    }}
+                                    onClick={() => openLink(item.link!)}
                                 >
                                     {t('Open')}
                                 </Button>
@@ -875,6 +901,7 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                                                 check={top.check}
                                                 severity={top.severity}
                                                 size={36}
+                                                icon={top.icon}
                                                 t={t}
                                             />
                                             <Typography
@@ -1190,6 +1217,8 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                     settings={details.settings}
                     canChange={canChange}
                     onChange={change}
+                    adapters={audit?.adapters}
+                    adapterChecks={adapterChecks}
                     onClose={() => {
                         setChecksOpen(false);
                         // a check whose data was not read needs a new check

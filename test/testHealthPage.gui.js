@@ -220,6 +220,71 @@ describe('Health page with Mio (isolated browser)', function () {
         await page.waitForFunction(() => /Nicht mehr melden/.test(document.body.textContent));
     });
 
+    it('shows what an adapter reports about itself, and lets the user switch it off', async () => {
+        await page.evaluate(() => {
+            window.objects['system.adapter.iot.0'] = {
+                _id: 'system.adapter.iot.0',
+                type: 'instance',
+                common: {
+                    name: 'iot',
+                    enabled: true,
+                    host: 'home',
+                    mode: 'daemon',
+                    icon: 'iot.png',
+                    supportedMessages: { health: true },
+                },
+                native: {},
+            };
+            window.states['system.adapter.iot.0.alive'] = { val: true, lc: 1 };
+            window.states['system.adapter.iot.0.connected'] = { val: true, lc: 1 };
+            window.backend.adapter.instanceAnswers['iot.0'] = [
+                {
+                    check: 'licenseExpires',
+                    severity: 'warning',
+                    title: { en: 'Licenses that expire soon', de: 'Lizenzen, die bald ablaufen' },
+                    message: { en: 'The Pro license expires in 5 days', de: 'Die Pro-Lizenz läuft in 5 Tagen ab' },
+                    link: 'https://iobroker.pro/accountLicenses',
+                },
+            ];
+            window.opened = [];
+            window.open = url => window.opened.push(url);
+            return window.backend.monitor.handle({ cmd: 'check' }, true);
+        });
+        const message = 'Die Pro-Lizenz läuft in 5 Tagen ab';
+        await page.waitForFunction(m => document.body.textContent.includes(m), {}, message);
+        // the icon of the adapter instead of a picture of Mio, and a line of Mio
+        assert.ok(await page.$('img[src="adapter/iot/iot.png"]'));
+        assert.match(await text(), /Das meldet iot selbst/);
+        // the link of the adapter opens its page in a new window
+        const card = `xpath/.//div[contains(@class, "MuiPaper-outlined")][.//p[contains(., "${message}")]]`;
+        const [open] = await page.$$(`${card}//button[contains(., "Öffnen")]`);
+        await open.evaluate(button => button.click());
+        assert.deepEqual(await page.evaluate(() => window.opened), ['https://iobroker.pro/accountLicenses']);
+
+        // the settings list the adapter, how it answered and what it reported
+        await click('Was Mio prüft');
+        await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
+        const dialog = await page.$eval('[aria-labelledby="mio-checks-title"]', element => element.textContent);
+        assert.match(dialog, /Was Adapter über sich selbst melden/);
+        assert.match(dialog, /iot\.0: 1 Befund/);
+        assert.match(dialog, /Lizenzen, die bald ablaufen/);
+        const [toggle] = await page.$$('xpath/.//label[contains(., "iot.0: 1 Befund")]//input');
+        await toggle.click();
+        await page.waitForFunction(
+            () => JSON.stringify(window.backend.monitor.details(true).settings.checksOff) === '["adapter:iot"]',
+        );
+        const [close] = await page.$$('xpath/.//div[@role="dialog"]//button[contains(., "Schließen")]');
+        await close.click();
+        await page.waitForFunction(m => !document.body.textContent.includes(m), {}, message);
+        // the next deep check does not ask it
+        await page.evaluate(() => {
+            window.backend.adapter.sent.length = 0;
+            return window.backend.monitor.handle({ cmd: 'check' }, true);
+        });
+        assert.deepEqual(await page.evaluate(() => window.backend.adapter.sent), []);
+        await page.evaluate(() => window.backend.monitor.handle({ cmd: 'settings', change: { checksOff: [] } }, true));
+    });
+
     it('wakes up an instance that is not running', async () => {
         await page.evaluate(() => {
             window.woken = [];

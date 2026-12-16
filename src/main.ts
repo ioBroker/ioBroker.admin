@@ -67,6 +67,7 @@ import {
     type SearchLogFilesResult,
 } from './lib/logSearch';
 import { collectStateUsages, isAdministrator, type CollectedStateUsages } from './lib/stateUsages';
+import { collectAdapterHealth } from './lib/health/adapters';
 import { HEALTH_CHANNEL, HealthMonitor, type HealthDetails } from './lib/health/monitor';
 import type { SettingsChange } from './lib/health/report';
 
@@ -709,6 +710,7 @@ class Admin extends Adapter {
                     const translated = I18n.getTranslatedObject(text);
                     return translated[systemLanguage] || translated.en || text;
                 }),
+            getAdapterHealth: off => collectAdapterHealth(this, systemLanguage, off),
         });
         await this.health.start();
     }

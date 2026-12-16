@@ -22,6 +22,39 @@ export interface Item {
     notification?: boolean;
     /** The host of a problem of a host or an instance */
     host?: string;
+    /** The heading of the findings of this kind, for the findings that adapters report about themselves */
+    title?: string;
+    /** The icon of the adapter that reported it, a path below admin */
+    icon?: string;
+}
+
+/** A text of an adapter in the language, else in English, else in any */
+export function textOf(value: ioBroker.StringOrTranslated | undefined, lang: string): string {
+    if (!value || typeof value === 'string') {
+        return value || '';
+    }
+    return (value as Record<string, string>)[lang] || value.en || Object.values(value)[0] || '';
+}
+
+/**
+ * Whether a kind of finding is switched off: by itself, or for a finding that an adapter reports (`<adapter>:<kind>`)
+ * with all findings of the adapter (`adapter:<adapter>`)
+ */
+export function isCheckOff(check: string, checksOff: string[]): boolean {
+    if (checksOff.includes(check)) {
+        return true;
+    }
+    const pos = check.indexOf(':');
+    return pos > 0 && checksOff.includes(`adapter:${check.substring(0, pos)}`);
+}
+
+/** Opens the link of a finding: a route inside admin, or the page of an adapter in a new window */
+export function openLink(link: string): void {
+    if (/^https?:\/\//.test(link)) {
+        window.open(link, '_blank', 'noopener');
+    } else {
+        window.location.hash = link;
+    }
 }
 
 /** Mio repairs an unsupported mode by taking the mode of the adapter */
@@ -136,7 +169,22 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
     }
 }
 
-export function findingItem(finding: Finding, names: Record<string, string>, t: Translate): Item {
+export function findingItem(finding: Finding, names: Record<string, string>, t: Translate, lang = 'en'): Item {
+    // only the adapter knows the texts of what it reports
+    if (finding.instance && finding.message) {
+        return {
+            id: finding.id,
+            lens: finding.lens,
+            severity: finding.severity,
+            check: finding.check,
+            subject: finding.subject,
+            name: names[finding.subject] || finding.subject,
+            message: textOf(finding.message, lang),
+            title: textOf(finding.title, lang) || finding.check,
+            icon: finding.icon,
+            link: finding.link,
+        };
+    }
     return {
         id: finding.id,
         lens: finding.lens,
@@ -275,7 +323,10 @@ export function checkQuip(check: string, t: Translate): string {
         case 'customMissingInstance':
             return t('Notes for someone who has moved out.');
         default:
-            return '';
+            // what an adapter reports about itself: `<adapter>:<kind>`
+            return check.includes(':')
+                ? t('%s reported this itself. I only carried it in, like a mouse.', check.split(':')[0])
+                : '';
     }
 }
 

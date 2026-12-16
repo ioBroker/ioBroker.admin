@@ -17,7 +17,7 @@ import {
 import CheckIcon, { LensIcon } from './CheckIcon';
 import { CHECKS, LENS_TITLES, type Translate } from './messages';
 import { catKey, strollKey, useStoredFlag, watchKey } from './storage';
-import { AUDIT_EVERY, LENSES, type HealthSettings, type SettingsChange } from './types';
+import { AUDIT_EVERY, LENSES, type AdapterHealthSource, type HealthSettings, type SettingsChange } from './types';
 
 /** The choices for the deep check in the background, by minutes */
 const EVERY_TITLES: Record<number, string> = {
@@ -38,18 +38,170 @@ interface Props {
     canChange: boolean;
     onChange: (change: SettingsChange) => void;
     onClose: () => void;
+    /** The instances that report their own findings, from the last deep check */
+    adapters?: AdapterHealthSource[];
+    /** The kinds of findings that adapters reported, `<adapter>:<kind>`, with their headings */
+    adapterChecks?: { check: string; title: string }[];
     t: Translate;
+}
+
+/** How an instance answered, in a few words */
+function answerText(source: AdapterHealthSource, t: Translate): string {
+    if (source.skipped) {
+        return t('not asked');
+    }
+    if (source.notRunning) {
+        return t('not running');
+    }
+    if (source.timeout) {
+        return t('did not answer');
+    }
+    if (source.error) {
+        return t('error: %s', source.error);
+    }
+    return source.count === 1 ? t('1 finding') : t('%s findings', String(source.count));
 }
 
 /**
  * What Mio checks: in this browser, whether he pops up, sits and walks; for the whole system, how often the admin
  * adapter checks in the background, whether it sends notifications, and a switch per kind of finding, by area.
  */
-export default function ChecksDialog({ user, settings, canChange, onChange, onClose, t }: Props): React.JSX.Element {
+export default function ChecksDialog({
+    user,
+    settings,
+    canChange,
+    onChange,
+    onClose,
+    adapters,
+    adapterChecks,
+    t,
+}: Props): React.JSX.Element {
     const [watch, setWatch] = useStoredFlag(watchKey(user));
     const [cat, setCat] = useStoredFlag(catKey(user));
     const [stroll, setStroll] = useStoredFlag(strollKey(user));
     const off = settings.checksOff;
+
+    /**
+     * The kinds of findings of an adapter: those it reported, and those that are switched off - without a finding
+     * now, only their name is known
+     */
+    function kindsOf(name: string): { check: string; title: string }[] {
+        const kinds = (adapterChecks || []).filter(kind => kind.check.startsWith(`${name}:`));
+        for (const check of off) {
+            if (check.startsWith(`${name}:`) && !kinds.some(kind => kind.check === check)) {
+                kinds.push({ check, title: check.substring(name.length + 1) });
+            }
+        }
+        return kinds;
+    }
+
+    /** One switch per adapter that reports its own findings, with how each instance answered */
+    function renderAdapters(list: AdapterHealthSource[]): React.JSX.Element {
+        const byAdapter = new Map<string, AdapterHealthSource[]>();
+        for (const source of list) {
+            byAdapter.set(source.adapter, [...(byAdapter.get(source.adapter) || []), source]);
+        }
+        return (
+            <Box sx={{ mt: 2 }}>
+                <Typography
+                    variant="subtitle2"
+                    color="text.secondary"
+                >
+                    {t('What adapters report about themselves')}
+                </Typography>
+                {[...byAdapter].map(([name, sources]) => {
+                    const key = `adapter:${name}`;
+                    return (
+                        <Box key={key}>
+                            <FormControlLabel
+                                disabled={!canChange}
+                                sx={{ alignItems: 'center' }}
+                                control={
+                                    <Switch
+                                        size="small"
+                                        checked={!off.includes(key)}
+                                        onChange={(_event, checked) =>
+                                            onChange({
+                                                checksOff: checked ? off.filter(check => check !== key) : [...off, key],
+                                            })
+                                        }
+                                    />
+                                }
+                                label={
+                                    <Stack
+                                        direction="row"
+                                        spacing={1}
+                                        component="span"
+                                        sx={{ alignItems: 'center' }}
+                                    >
+                                        <Box
+                                            component="span"
+                                            sx={{ p: 0.25, borderRadius: 1.5, bgcolor: '#e5f2fc', lineHeight: 0 }}
+                                        >
+                                            {sources[0].icon ? (
+                                                <Box
+                                                    component="img"
+                                                    src={sources[0].icon}
+                                                    alt=""
+                                                    onError={event => {
+                                                        event.currentTarget.style.visibility = 'hidden';
+                                                    }}
+                                                    sx={{ width: 24, height: 24, objectFit: 'contain', p: '3px' }}
+                                                />
+                                            ) : (
+                                                <CheckIcon
+                                                    check={key}
+                                                    size={24}
+                                                />
+                                            )}
+                                        </Box>
+                                        <span>
+                                            {name}
+                                            <Typography
+                                                component="span"
+                                                variant="caption"
+                                                color="text.secondary"
+                                                sx={{ ml: 1 }}
+                                            >
+                                                {sources
+                                                    .map(source => `${source.instance}: ${answerText(source, t)}`)
+                                                    .join(', ')}
+                                            </Typography>
+                                        </span>
+                                    </Stack>
+                                }
+                            />
+                            {kindsOf(name).map(kind => (
+                                <Box
+                                    key={kind.check}
+                                    sx={{ pl: 4 }}
+                                >
+                                    <FormControlLabel
+                                        disabled={!canChange || off.includes(key)}
+                                        control={
+                                            <Switch
+                                                size="small"
+                                                checked={!off.includes(kind.check) && !off.includes(key)}
+                                                onChange={(_event, checked) =>
+                                                    onChange({
+                                                        checksOff: checked
+                                                            ? off.filter(check => check !== kind.check)
+                                                            : [...off, kind.check],
+                                                    })
+                                                }
+                                            />
+                                        }
+                                        label={<Typography variant="body2">{kind.title}</Typography>}
+                                    />
+                                </Box>
+                            ))}
+                        </Box>
+                    );
+                })}
+            </Box>
+        );
+    }
+
     return (
         <Dialog
             open
@@ -221,6 +373,7 @@ export default function ChecksDialog({ user, settings, canChange, onChange, onCl
                         ))}
                     </Box>
                 ))}
+                {adapters?.length ? renderAdapters(adapters) : null}
             </DialogContent>
             <DialogActions>
                 <Button

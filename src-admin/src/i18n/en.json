@@ -2445,5 +2445,13 @@
     "Wake up": "Wake up",
     "Enabled instances that are not running": "Enabled instances that are not running",
     "%s is enabled, but not running": "%s is enabled, but not running",
-    "Rooms and functions": "Rooms and functions"
+    "Rooms and functions": "Rooms and functions",
+    "What adapters report about themselves": "What adapters report about themselves",
+    "not asked": "not asked",
+    "not running": "not running",
+    "did not answer": "did not answer",
+    "error: %s": "error: %s",
+    "1 finding": "1 finding",
+    "%s findings": "%s findings",
+    "%s reported this itself. I only carried it in, like a mouse.": "%s reported this itself. I only carried it in, like a mouse."
 }

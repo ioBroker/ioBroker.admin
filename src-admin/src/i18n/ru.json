@@ -2445,5 +2445,13 @@
     "Wake up": "Разбудить",
     "Enabled instances that are not running": "Включённые экземпляры, которые не работают",
     "%s is enabled, but not running": "%s включён, но не работает",
-    "Rooms and functions": "Комнаты и функции"
+    "Rooms and functions": "Комнаты и функции",
+    "What adapters report about themselves": "Что адаптеры сообщают о себе",
+    "not asked": "не опрошен",
+    "not running": "не работает",
+    "did not answer": "не ответил",
+    "error: %s": "ошибка: %s",
+    "1 finding": "1 находка",
+    "%s findings": "находок: %s",
+    "%s reported this itself. I only carried it in, like a mouse.": "Это сообщает сам %s. Я лишь принёс это, как мышку."
 }

@@ -92,12 +92,70 @@ A new error is reported as an ioBroker notification of admin (category "New erro
 
 The admin adapter does not subscribe to the states it checks, because the subscriptions of the browsers on the same IDs would end its own. It reads them instead: a change shows within 10 seconds, a change of an instance, adapter or host within a minute.
 
+## Findings of adapters
+
+What only an adapter knows it reports itself: that its license expires, that a token is no longer accepted, that a script was stopped because of errors. Admin does not read the states of an adapter for that, so that it does not depend on how each adapter stores them.
+
+An adapter that reports findings sets in `io-package.json`:
+
+```json
+"common": {
+    "supportedMessages": {
+        "health": true
+    }
+}
+```
+
+During every deep check, admin sends the message `getHealth` with `{ lang }` (the language of the system) to every enabled instance with this flag that runs. An instance that does not run is not asked: Mio reports it anyway. The instance answers within 10 seconds with a list of findings, or with `{ findings: [...] }`:
+
+```ts
+interface AdapterHealthFinding {
+    /** The kind of finding, e.g. `licenseExpires`. Letters, digits, `_` and `-`; findings of one kind are shown together */
+    check: string;
+    /** `error` - something does not work, `warning` - it will not work soon or works badly, `info` - good to know */
+    severity: 'error' | 'warning' | 'info';
+    /** The area of the score: `running`, `config` (default), `devices`, `security`, `recovery` or `tidy` */
+    lens?: string;
+    /** What it is about, e.g. `script.js.Heating`; the instance if not set. Two findings of one kind need different subjects */
+    subject?: string;
+    /** The heading of the findings of this kind, e.g. "Licenses that expire soon" */
+    title: ioBroker.StringOrTranslated;
+    /** What is wrong, e.g. "The license expires on 3 January" */
+    message: ioBroker.StringOrTranslated;
+    /** Where it is repaired: a route inside admin (`#tab-...`) or a URL; the settings of the instance if not set */
+    link?: string;
+}
+```
+
+```js
+// in the adapter
+this.on('message', obj => {
+    if (obj.command === 'getHealth') {
+        const findings = [];
+        if (this.licenseEndsSoon) {
+            findings.push({
+                check: 'licenseExpires',
+                severity: 'warning',
+                title: { en: 'Licenses that expire soon', de: 'Lizenzen, die bald ablaufen' },
+                message: { en: `The license expires on ${end}`, de: `Die Lizenz läuft am ${end} ab` },
+                link: 'https://iobroker.pro/accountLicenses',
+            });
+        }
+        this.sendTo(obj.from, obj.command, findings, obj.callback);
+    }
+});
+```
+
+A finding is a condition, not an event: it is reported as long as it is true, and it is gone when the adapter no longer reports it. The adapter does not have to remember what it reported. The answer has to be quick: a check that takes long (e.g. a request to a server) is done by the adapter on its own schedule, and `getHealth` answers from what it found then.
+
+Admin takes at most 20 findings of an instance and cuts texts that are too long. The texts are shown as they are, in the language of the user if the adapter gave it, else in English. A finding counts in the score like the findings of Mio, can be hidden ("Don't report again") and is reported as a notification if it is an error. In "What Mio checks", every adapter that reports findings has a switch, with one switch per kind of finding that it reported: an adapter that is switched off is not asked. The card shows the icon of the adapter and a link to the page it gave.
+
 ## Development
 
-The checks run in the admin adapter, in `src/lib/health`: `checks.ts` evaluates the readings and the notifications of the hosts, `audit.ts` holds the deep check and the score, `report.ts` the settings, the report and the text of the notification, and `monitor.ts` reads the system, runs the deep check, writes the states and sends the notification. `src/main.ts` starts it and answers the message `admin:health` (`get`, `check`, `settings`).
+The checks run in the admin adapter, in `src/lib/health`: `checks.ts` evaluates the readings and the notifications of the hosts, `audit.ts` holds the deep check and the score, `report.ts` the settings, the report and the text of the notification, `monitor.ts` reads the system, runs the deep check, writes the states and sends the notification, and `adapters.ts` asks the adapters for their own findings. `src/main.ts` starts it and answers the message `admin:health` (`get`, `check`, `settings`).
 
 The component `index.tsx` is mounted once by `src-admin/src/App.tsx`. It reads the state `admin.<n>.health.report`, shows the pop-up and the idle cat, sends Mio on his walks (`Stroll.tsx`) and gives the number of problems to the menu item of `Drawer.tsx`. In `src-admin/src/components/SystemHealth`, `api.ts` talks to the admin adapter and `types.ts` repeats the types of the backend. The health page is `HealthPage.tsx`: `fixes.ts` holds the repairs, `messages.ts` the texts and the list of checks, `ChecksDialog.tsx` the switches of the checks and of the browser, and `storage.ts` what stays in the browser and the move of the lists of Admin 8.3.30. The SVG and animation of Mio are in `Cat.tsx`, `Companion.tsx` and `cat.css`; the pictures of the kinds of findings and of the areas, the battery and the ball of yarn in `CheckIcon.tsx` and `icons.css`, the ring of the score in `ScoreRing.tsx`.
 
 With dependencies installed as described in [DEVELOPER.md](../DEVELOPER.md), run `npm run start` from the repository root with a local Admin instance on port 8081. Open the overview at [localhost:3000](http://localhost:3000/#tab-overview).
 
-Run `npx mocha test/testSystemHealth.js test/testHealthMonitor.js test/testSystemHealth.gui.js test/testHealthPage.gui.js --exit` from the repository root. The browser tests render the actual components with the actual monitor of the admin adapter on objects and states in memory (`test/fixtures/healthBackend.js`) and do not require a running ioBroker instance.
+Run `npx mocha test/testSystemHealth.js test/testHealthMonitor.js test/testHealthAdapters.js test/testSystemHealth.gui.js test/testHealthPage.gui.js --exit` from the repository root. The browser tests render the actual components with the actual monitor of the admin adapter on objects and states in memory (`test/fixtures/healthBackend.js`) and do not require a running ioBroker instance.

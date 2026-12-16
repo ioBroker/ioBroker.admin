@@ -2,6 +2,7 @@
  * What the system health reports: the settings that an administrator made, which findings count, the score, and the
  * texts of the notification. Pure functions, so they can be tested without a database.
  */
+import { ADAPTER_CHECK_PREFIX } from './adapters';
 import { score, type Audit, type Finding, type Lens } from './audit';
 import type { Issue } from './checks';
 
@@ -76,8 +77,11 @@ export interface Live {
     startingUntil: number;
 }
 
-/** A finding as the state `health.report` lists it: without the IDs and the repair */
-export type FindingSummary = Pick<Finding, 'id' | 'check' | 'lens' | 'severity' | 'subject' | 'value'>;
+/** A finding as the state `health.report` lists it: without the IDs and the repair, with the texts of an adapter */
+export type FindingSummary = Pick<
+    Finding,
+    'id' | 'check' | 'lens' | 'severity' | 'subject' | 'value' | 'instance' | 'title' | 'message' | 'icon' | 'link'
+>;
 
 /** What counts now: the content of the state `health.report`, for the GUI, scripts and visualizations */
 export interface HealthReport {
@@ -117,6 +121,11 @@ export function activeFindings(findings: Finding[], settings: HealthSettings, st
     return findings.filter(
         finding =>
             !settings.checksOff.includes(finding.check) &&
+            // an adapter switched off after the deep check
+            !(
+                finding.instance &&
+                settings.checksOff.includes(`${ADAPTER_CHECK_PREFIX}${finding.instance.replace(/\.\d+$/, '')}`)
+            ) &&
             !settings.ignored.includes(finding.id) &&
             !(starting && finding.check === 'unreachable'),
     );
@@ -165,14 +174,12 @@ export function buildReport(
         startingUntil: live.startingUntil,
         settled: !live.incomplete && !live.pending,
         issues,
-        findings: findings.map(({ id, check, lens, severity, subject, value }) => ({
-            id,
-            check,
-            lens,
-            severity,
-            subject,
-            value,
-        })),
+        findings: findings.map(({ id, check, lens, severity, subject, value, instance, title, message, icon, link }) =>
+            // only an adapter knows the texts of its findings: without them, they could not be shown after a restart
+            instance
+                ? { id, check, lens, severity, subject, value, instance, title, message, icon, link }
+                : { id, check, lens, severity, subject, value },
+        ),
     };
 }
 
@@ -213,6 +220,8 @@ export interface NewError {
     id: string;
     check: string;
     subject: string;
+    /** The heading of the findings of an adapter */
+    title?: ioBroker.StringOrTranslated;
 }
 
 /**
@@ -234,7 +243,11 @@ export function notificationText(
         .map(error => {
             const name = names[error.subject];
             const label = (typeof name === 'object' ? name[lang] || name.en : name) || error.subject;
-            return `${translate(CHECK_TITLES[error.check] || error.check)}: ${label}`;
+            const title =
+                typeof error.title === 'object'
+                    ? error.title[lang] || error.title.en || Object.values(error.title)[0]
+                    : error.title || translate(CHECK_TITLES[error.check] || error.check);
+            return `${title}: ${label}`;
         })
         .join('\n');
 }
