@@ -302,6 +302,11 @@ const TAB_TITLES: Record<string, string> = {
     'tab-health': 'Health',
 };
 
+/** A second line under the name of a built-in tab, where the name alone does not tell what is in it (English, translated) */
+const TAB_SUBTITLES: Record<string, string> = {
+    'tab-enums': 'Rooms and functions',
+};
+
 export interface AdminTab {
     name: string;
     order: number;
@@ -309,6 +314,9 @@ export interface AdminTab {
     title?: string;
     /** Title in English. The quick filter matches it too, so that the English name of a tab finds it in every language */
     englishTitle?: string;
+    /** Second line under the title, e.g. what the categories are; the quick filter matches it too, also in English */
+    subtitle?: string;
+    englishSubtitle?: string;
     visible?: boolean;
     color?: string;
     supportsLoadingMessage?: boolean;
@@ -799,6 +807,10 @@ class Drawer extends Component<DrawerProps, DrawerState> {
                             .replace(/-(\d+)$/, ' $1'),
                     );
                 obj.title = I18n.t(obj.englishTitle);
+                if (TAB_SUBTITLES[name]) {
+                    obj.englishSubtitle = TAB_SUBTITLES[name];
+                    obj.subtitle = I18n.t(obj.englishSubtitle);
+                }
                 obj.visible = true;
                 return obj;
             });
@@ -1107,6 +1119,8 @@ class Drawer extends Component<DrawerProps, DrawerState> {
         return (
             !!tab.title?.toLowerCase().includes(filter) ||
             !!tab.englishTitle?.toLowerCase().includes(filter) ||
+            !!tab.subtitle?.toLowerCase().includes(filter) ||
+            !!tab.englishSubtitle?.toLowerCase().includes(filter) ||
             tab.name.replace('tab-', '').toLowerCase().includes(filter)
         );
     }
@@ -1429,6 +1443,7 @@ class Drawer extends Component<DrawerProps, DrawerState> {
                         }}
                         icon={Drawer.tabIcon(tab)}
                         text={tab.title || ''}
+                        secondaryText={tab.subtitle}
                         selected={selected}
                         badgeContent={this.badge(tab).content}
                         badgeColor={this.badge(tab).color}

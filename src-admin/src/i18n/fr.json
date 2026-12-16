@@ -2444,5 +2444,6 @@
     "Two want the same seat. Like me and the dog on the sofa.": "Deux veulent la même place. Comme moi et le chien sur le canapé.",
     "Wake up": "Réveiller",
     "Enabled instances that are not running": "Instances activées qui ne tournent pas",
-    "%s is enabled, but not running": "%s est activée, mais ne tourne pas"
+    "%s is enabled, but not running": "%s est activée, mais ne tourne pas",
+    "Rooms and functions": "Pièces et fonctions"
 }

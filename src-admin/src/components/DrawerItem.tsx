@@ -116,7 +116,7 @@ interface DrawerItemProps {
     badgeAdditionalContent?: number;
     badgeAdditionalColor?: 'error' | '' | 'warn' | 'secondary';
     style?: Record<string, any>;
-    /** Second, quieter line below the label - used for the group of the logged-in user */
+    /** Second, quieter line below the label - the group of the logged-in user, what is in a tab */
     secondaryText?: string;
     /** The user may not use this entry: shows a lock, the text says which right is missing */
     locked?: string;
@@ -210,7 +210,15 @@ const DrawerItem = (props: DrawerItemProps): JSX.Element => {
                 onClick={onClick}
             >
                 <Tooltip
-                    title={compact ? (locked ? `${content}: ${locked}` : content) : locked || ''}
+                    title={
+                        compact
+                            ? locked
+                                ? `${content}: ${locked}`
+                                : props.secondaryText
+                                  ? `${content} (${props.secondaryText})`
+                                  : content
+                            : locked || ''
+                    }
                     slotProps={{ popper: { sx: { pointerEvents: 'none' } } }}
                 >
                     <Box sx={Utils.getStyle(props.theme, styles.row, compact && styles.rowCompact)}>

@@ -2444,5 +2444,6 @@
     "Two want the same seat. Like me and the dog on the sofa.": "Двоє хочуть одне місце. Як я і пес на дивані.",
     "Wake up": "Розбудити",
     "Enabled instances that are not running": "Увімкнені примірники, які не працюють",
-    "%s is enabled, but not running": "%s увімкнено, але не працює"
+    "%s is enabled, but not running": "%s увімкнено, але не працює",
+    "Rooms and functions": "Кімнати та функції"
 }

@@ -2444,5 +2444,6 @@
     "Two want the same seat. Like me and the dog on the sofa.": "Twee willen dezelfde plek. Zoals ik en de hond op de bank.",
     "Wake up": "Wekken",
     "Enabled instances that are not running": "Ingeschakelde instanties die niet draaien",
-    "%s is enabled, but not running": "%s is ingeschakeld, maar draait niet"
+    "%s is enabled, but not running": "%s is ingeschakeld, maar draait niet",
+    "Rooms and functions": "Ruimtes en functies"
 }

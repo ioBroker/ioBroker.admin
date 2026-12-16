@@ -107,6 +107,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: the ID stands under the name of a device or object, names need not be unique (#3803)
 - (@GermanBluefox) Health: "Enabled instances that are not running" instead of "Instances that are not running" (#3805)
 - (@GermanBluefox) Health: servers on the same port are taken from the registry of the host (js-controller 8) (#3799)
+- (@GermanBluefox) Menu: "Rooms and functions" under the categories, also found by the quick filter (#3810)
 
 ### 8.3.30 (2026-12-15)
 - (@GermanBluefox) Objects: usages also from adapters without a running instance, e.g. flow (`common.stateUsagesCollector`)

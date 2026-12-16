@@ -2444,5 +2444,6 @@
     "Two want the same seat. Like me and the dog on the sofa.": "Two want the same seat. Like me and the dog on the sofa.",
     "Wake up": "Wake up",
     "Enabled instances that are not running": "Enabled instances that are not running",
-    "%s is enabled, but not running": "%s is enabled, but not running"
+    "%s is enabled, but not running": "%s is enabled, but not running",
+    "Rooms and functions": "Rooms and functions"
 }

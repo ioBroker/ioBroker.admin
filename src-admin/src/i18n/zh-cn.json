@@ -2444,5 +2444,6 @@
     "Two want the same seat. Like me and the dog on the sofa.": "两个都想要同一个位置。就像我和狗抢沙发。",
     "Wake up": "唤醒",
     "Enabled instances that are not running": "已启用但未运行的实例",
-    "%s is enabled, but not running": "%s 已启用，但未运行"
+    "%s is enabled, but not running": "%s 已启用，但未运行",
+    "Rooms and functions": "房间和功能"
 }
