@@ -358,6 +358,83 @@ describe('Deep check of the system health', () => {
         assert.ok(!audit.checkInstances(objects).some(f => f.check === 'noAuth'));
     });
 
+    it('takes servers on one port from the registry of the host, if it has one', () => {
+        const conflicts = (states = {}) =>
+            audit
+                .checkInstances(objects, states)
+                .filter(f => f.check === 'portConflict')
+                .map(f => [f.subject, f.value]);
+        // telegram polls: its port is the one of the webhook, which it does not open, and it says so
+        for (const id of ['telegram.0', 'telegram.1']) {
+            objects[`system.adapter.${id}`] = instance(
+                id,
+                { declareUsedResources: true },
+                { port: 8443, bind: '0.0.0.0', server: false },
+            );
+        }
+        objects['system.adapter.mqtt.0'] = instance('mqtt.0', {}, { port: 1883, bind: '0.0.0.0' });
+        objects['system.adapter.mqtt.1'] = instance('mqtt.1', {}, { port: 1883, bind: '0.0.0.0' });
+        // without a registry (js-controller 7): only the instances that do not tell what they use
+        assert.deepEqual(conflicts(), [['mqtt.0, mqtt.1', '1883']]);
+
+        objects['system.adapter.simple-api.0'] = instance('simple-api.0');
+        objects['system.adapter.sonos.0'] = instance('sonos.0');
+        objects['system.adapter.sonos.1'] = instance('sonos.1', { enabled: false });
+        const entry = (instance, data, isBlocked = true) => ({ type: 'tcpPort', data, instance, ts: 1, isBlocked });
+        const registry = (tcp, udp) => ({
+            [`${host}.usedResources.tcpPort`]: { val: JSON.stringify(tcp) },
+            [`${host}.usedResources.udpPort`]: { val: JSON.stringify(udp) },
+        });
+        assert.deepEqual(
+            conflicts(
+                registry(
+                    [
+                        // one instance on two families never conflicts with itself
+                        entry('simple-api.0', { port: 8087, bind: '0.0.0.0', family: 4 }),
+                        entry('simple-api.0', { port: 8087, bind: '::', family: 6 }),
+                        entry('mqtt.0', { port: 1883, bind: '0.0.0.0' }),
+                        // not running, as it cannot get the port: it will try again
+                        entry('mqtt.1', { port: 1883, bind: '127.0.0.1' }, false),
+                        // a disabled instance does not start
+                        entry('sonos.1', { port: 1400, bind: '0.0.0.0' }, false),
+                    ],
+                    [
+                        { ...entry('sonos.0', { port: 1400 }), type: 'udpPort' },
+                        { ...entry('sonos.1', { port: 1400 }, false), type: 'udpPort' },
+                    ],
+                ),
+            ),
+            [['mqtt.0, mqtt.1', '1883']],
+        );
+        // two addresses are two sockets, and a host without entries has no conflict, even if native.port says so
+        assert.deepEqual(
+            conflicts(
+                registry(
+                    [
+                        entry('mqtt.0', { port: 1883, bind: '192.168.0.2' }),
+                        entry('mqtt.1', { port: 1883, bind: '127.0.0.1' }),
+                    ],
+                    [],
+                ),
+            ),
+            [],
+        );
+        // UDP
+        objects['system.adapter.sonos.1'].common.enabled = true;
+        assert.deepEqual(
+            conflicts(
+                registry(
+                    [],
+                    [
+                        { ...entry('sonos.0', { port: 1400 }), type: 'udpPort' },
+                        { ...entry('sonos.1', { port: 1400, bind: '0.0.0.0' }), type: 'udpPort' },
+                    ],
+                ),
+            ),
+            [['sonos.0, sonos.1', '1400 (UDP)']],
+        );
+    });
+
     it('collects the leftovers of deleted instances and deletes only the topmost objects', () => {
         objects['zigbee.1.lamp'] = { _id: 'zigbee.1.lamp', type: 'device', common: {} };
         objects['zigbee.1.lamp.on'] = state('zigbee.1.lamp.on');

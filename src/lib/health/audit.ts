@@ -260,12 +260,104 @@ export function checkUsages(objects: Objects, usages: UsageSources | null): Find
     return [...byPlace.values()];
 }
 
-/** Instances, hosts and scripts that refer to each other */
-export function checkInstances(objects: Objects): Finding[] {
+/** The kinds of ports in the registry of a host (js-controller 8, `system.host.<name>.usedResources.<type>`) */
+const PORT_TYPES = ['tcpPort', 'udpPort'] as const;
+
+/** Addresses a socket binds to when it wants every address of the host */
+const WILDCARD_BIND_ADDRESSES = new Set(['0.0.0.0', '::', '*', '']);
+
+/** One port in the registry of a host */
+interface PortEntry {
+    instance: string;
+    data: { port?: number | string; bind?: string; family?: number | string };
+}
+
+/**
+ * The ports of the registry of every host that has one, by host and type. js-controller 7 keeps no registry: its
+ * hosts are missing. Entries without the shape js-controller writes are left out.
+ *
+ * @param objects all objects, for the hosts
+ * @param states the registry states, see {@link usedResourceStateIds}
+ */
+function readPortRegistry(
+    objects: Objects,
+    states: Record<string, ioBroker.State | null | undefined>,
+): Map<string, Record<string, PortEntry[]>> {
+    const registry = new Map<string, Record<string, PortEntry[]>>();
+    for (const host of Object.keys(objects).filter(id => objects[id]?.type === 'host')) {
+        for (const type of PORT_TYPES) {
+            const val = states[`${host}.usedResources.${type}`]?.val;
+            if (typeof val !== 'string') {
+                continue;
+            }
+            let list: unknown;
+            try {
+                list = JSON.parse(val || '[]');
+            } catch {
+                continue;
+            }
+            const entries = (Array.isArray(list) ? list : []).filter(
+                (entry: unknown): entry is PortEntry =>
+                    typeof (entry as PortEntry | null)?.instance === 'string' &&
+                    typeof (entry as PortEntry).data === 'object' &&
+                    (entry as PortEntry).data !== null,
+            );
+            registry.set(host, { ...registry.get(host), [type]: entries });
+        }
+    }
+    return registry;
+}
+
+/** Whether two ports are one socket: by port, bind address and family, as js-controller (`usedResourcesOverlap`) */
+function portsOverlap(a: PortEntry['data'], b: PortEntry['data']): boolean {
+    if (a.port !== b.port) {
+        return false;
+    }
+    if (a.family !== undefined && b.family !== undefined && a.family !== b.family) {
+        return false;
+    }
+    if (a.bind === undefined || b.bind === undefined) {
+        return true;
+    }
+    const bindA = String(a.bind).trim();
+    const bindB = String(b.bind).trim();
+    return WILDCARD_BIND_ADDRESSES.has(bindA) || WILDCARD_BIND_ADDRESSES.has(bindB) || bindA === bindB;
+}
+
+/**
+ * The IDs of the states with the registry of the ports of all hosts. Read by ID: their objects may be missing, as
+ * js-controller deletes every object below its host that is none of its own when it starts.
+ *
+ * @param objects all objects, for the hosts
+ */
+export function usedResourceStateIds(objects: Objects): string[] {
+    return Object.keys(objects)
+        .filter(id => objects[id]?.type === 'host')
+        .flatMap(host => PORT_TYPES.map(type => `${host}.usedResources.${type}`));
+}
+
+/**
+ * Instances, hosts and scripts that refer to each other: adapters and hosts that do not exist, logs at debug, servers
+ * on one port, admin or web without a password and scripts without an engine.
+ *
+ * Servers on one port come from the registry of the host when it has one (js-controller 8). Then the ports of the
+ * instances that are enabled count, also when the instance does not run at the moment: it will try to. Without the
+ * registry, servers are the instances with `native.bind` and `native.port`, but not those whose adapter tells
+ * itself what it uses (`common.declareUsedResources`): their `native.port` may be the port of a device.
+ *
+ * @param objects all objects
+ * @param states the registry states of the hosts, see {@link usedResourceStateIds}
+ */
+export function checkInstances(
+    objects: Objects,
+    states: Record<string, ioBroker.State | null | undefined> = {},
+): Finding[] {
     const findings: Finding[] = [];
     const hosts = Object.keys(objects).filter(id => objects[id]?.type === 'host');
     const instances = new Set<string>();
+    /** The instances that want one port, by `<host>:<port>` and `<host>:<port>/udp` */
     const ports = new Map<string, string[]>();
+    const registry = readPortRegistry(objects, states);
 
     for (const [id, obj] of Object.entries(objects)) {
         if (obj?.type !== 'instance') {
@@ -323,8 +415,11 @@ export function checkInstances(objects: Objects): Finding[] {
         // only servers have `bind`: other adapters keep the port of their device in `port`
         const extension = !!common.webExtension && !!(obj.native as { webInstance?: unknown }).webInstance;
         if (typeof native?.bind === 'string' && Number(native.port) > 0 && !extension) {
-            const key = `${common.host}:${Number(native.port)}`;
-            ports.set(key, [...(ports.get(key) || []), instance]);
+            const declared = typeof (common as { declareUsedResources?: unknown }).declareUsedResources === 'boolean';
+            if (!registry.has(`system.host.${common.host}`) && !declared) {
+                const key = `${common.host}:${Number(native.port)}`;
+                ports.set(key, [...(ports.get(key) || []), instance]);
+            }
             const local = ['127.0.0.1', 'localhost', '::1'].includes(native.bind);
             if ((common.name === 'admin' || common.name === 'web') && native.auth === false && !local) {
                 findings.push({
@@ -340,6 +435,26 @@ export function checkInstances(objects: Objects): Finding[] {
         }
     }
 
+    // the registry: ports of two enabled instances that are one socket. One instance may register a port twice, e.g.
+    // on `0.0.0.0` and on `::`
+    const enabled = (instance: string): boolean =>
+        !!(objects[`system.adapter.${instance}`]?.common as ioBroker.InstanceCommon | undefined)?.enabled;
+    for (const [host, types] of registry) {
+        const name = host.replace(/^system\.host\./, '');
+        for (const [type, list] of Object.entries(types)) {
+            const entries = list.filter(entry => enabled(entry.instance));
+            for (const entry of entries) {
+                if (entries.some(other => other.instance !== entry.instance && portsOverlap(entry.data, other.data))) {
+                    const key = `${name}:${String(entry.data.port)}${type === 'udpPort' ? '/udp' : ''}`;
+                    const known = ports.get(key) || [];
+                    if (!known.includes(entry.instance)) {
+                        ports.set(key, [...known, entry.instance].sort());
+                    }
+                }
+            }
+        }
+    }
+
     for (const [key, list] of ports) {
         if (list.length > 1) {
             findings.push({
@@ -348,7 +463,10 @@ export function checkInstances(objects: Objects): Finding[] {
                 lens: 'config',
                 severity: 'error',
                 subject: list.join(', '),
-                value: key.split(':').pop(),
+                value: key
+                    .split(':')
+                    .pop()!
+                    .replace(/\/udp$/, ' (UDP)'),
                 link: instanceLink(list[0]),
             });
         }
@@ -871,9 +989,14 @@ export function checkBackup(
 }
 
 /** Everything that only needs the objects and the usages */
-export function auditObjects(objects: Objects, usages: UsageSources | null, now: number): Finding[] {
+export function auditObjects(
+    objects: Objects,
+    usages: UsageSources | null,
+    now: number,
+    states: Record<string, ioBroker.State | null | undefined> = {},
+): Finding[] {
     return [
-        ...checkInstances(objects),
+        ...checkInstances(objects, states),
         ...checkReferences(objects),
         ...checkUsages(objects, usages),
         ...checkLeftovers(objects),
@@ -921,7 +1044,11 @@ export const COSTLY_CHECKS = ['missingUsage', 'lowBattery', 'unreachable', 'sile
 export async function runAudit(source: AuditSource, off: string[], now: () => number = Date.now): Promise<Audit> {
     const objects = await source.getObjects();
     const devices = ['lowBattery', 'unreachable', 'silent'].some(check => !off.includes(check));
-    const stateIds = [...(devices ? deviceStateIds(objects, !off.includes('silent')) : []), ...backupStateIds(objects)];
+    const stateIds = [
+        ...(devices ? deviceStateIds(objects, !off.includes('silent')) : []),
+        ...backupStateIds(objects),
+        ...usedResourceStateIds(objects),
+    ];
     let usagesError: string | undefined;
     const [usages, states] = await Promise.all([
         off.includes('missingUsage')
@@ -934,7 +1061,7 @@ export async function runAudit(source: AuditSource, off: string[], now: () => nu
     ]);
     const checkedAt = now();
     const findings = [
-        ...auditObjects(objects, usages, checkedAt),
+        ...auditObjects(objects, usages, checkedAt, states),
         ...checkDevices(objects, states, checkedAt),
         ...checkBackup(objects, states, checkedAt),
     ];
