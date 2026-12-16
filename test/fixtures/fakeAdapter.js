@@ -31,6 +31,12 @@ function fakeAdapter(objects, states, namespace = 'admin.0', onState) {
         async getObjectAsync(id) {
             return objects[own(id)] || null;
         },
+        async getForeignObjectAsync(id) {
+            return objects[id] || null;
+        },
+        async setForeignObjectAsync(id, obj) {
+            objects[id] = { _id: id, ...JSON.parse(JSON.stringify(obj)) };
+        },
         async setObjectAsync(id, obj) {
             objects[own(id)] = { _id: own(id), ...JSON.parse(JSON.stringify(obj)) };
         },

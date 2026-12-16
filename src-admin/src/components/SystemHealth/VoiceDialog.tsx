@@ -15,9 +15,23 @@ import {
     TextField,
 } from '@mui/material';
 import type { AdminConnection } from '@iobroker/gui-components';
+import semver from 'semver';
 import type { Translate } from './messages';
 import { DEFAULT_VOICE, type SettingsChange, type VoiceSettings } from './types';
 import { recognitionOfBrowser } from './voice';
+
+/** The last version of `assistant` without the message `transcribe`, with which Mio gets the text of the speech */
+const ASSISTANT_WITHOUT_TRANSCRIBE = '1.20.0';
+
+/**
+ * The assistant can make text of the speech for Mio
+ *
+ * @param version its version; unknown: maybe
+ */
+function knowsTranscribe(version: string | undefined): boolean {
+    const valid = semver.valid(semver.coerce(version || ''));
+    return !valid || semver.gt(valid, ASSISTANT_WITHOUT_TRANSCRIBE);
+}
 
 interface Props {
     socket: AdminConnection;
@@ -41,7 +55,10 @@ interface SystemAi {
  */
 export default function VoiceDialog({ socket, voice, canChange, onChange, onClose, t }: Props): React.JSX.Element {
     const settings = { ...DEFAULT_VOICE, ...voice };
-    const [instances, setInstances] = useState<{ assistant: string[]; piAgent: string[] }>({
+    const [instances, setInstances] = useState<{
+        assistant: { id: string; version?: string }[];
+        piAgent: { id: string }[];
+    }>({
         assistant: [],
         piAgent: [],
     });
@@ -50,7 +67,8 @@ export default function VoiceDialog({ socket, voice, canChange, onChange, onClos
     const [model, setModel] = useState(settings.sttModel);
 
     useEffect(() => {
-        const ids = (list: { _id: string }[]): string[] => list.map(obj => obj._id.replace(/^system\.adapter\./, ''));
+        const ids = (list: ioBroker.InstanceObject[]): { id: string; version?: string }[] =>
+            list.map(obj => ({ id: obj._id.replace(/^system\.adapter\./, ''), version: obj.common?.version }));
         Promise.all([socket.getAdapterInstances('assistant'), socket.getAdapterInstances('pi-agent')])
             .then(([assistant, piAgent]) => setInstances({ assistant: ids(assistant), piAgent: ids(piAgent) }))
             .catch(() => {
@@ -64,17 +82,27 @@ export default function VoiceDialog({ socket, voice, canChange, onChange, onClos
 
     const brains = [
         { value: 'admin', label: t('The AI of the system settings') },
-        ...instances.assistant.map(id => ({ value: id, label: `ioBroker.assistant (${id})` })),
-        ...instances.piAgent.map(id => ({ value: id, label: `pi-agent (${id})` })),
+        ...instances.assistant.map(({ id }) => ({ value: id, label: `ioBroker.assistant (${id})` })),
+        ...instances.piAgent.map(({ id }) => ({ value: id, label: `pi-agent (${id})` })),
     ];
     if (!brains.some(brain => brain.value === settings.brain)) {
         brains.push({ value: settings.brain, label: settings.brain });
     }
-    const recognitions = [
+    const recognitions: { value: string; label: string; disabled?: boolean }[] = [
         { value: 'browser', label: t('The speech recognition of the browser') },
         { value: 'ai', label: t('The AI of the system settings (OpenAI compatible)') },
-        ...instances.assistant.map(id => ({ value: id, label: `ioBroker.assistant (${id})` })),
+        ...instances.assistant.map(({ id, version }) =>
+            knowsTranscribe(version)
+                ? { value: id, label: `ioBroker.assistant (${id})` }
+                : {
+                      value: id,
+                      label: `ioBroker.assistant (${id}): ${t('needs a version newer than %s', ASSISTANT_WITHOUT_TRANSCRIBE)}`,
+                      disabled: true,
+                  },
+        ),
     ];
+    // the chosen assistant cannot make text of the speech
+    const tooOld = instances.assistant.find(item => item.id === settings.stt && !knowsTranscribe(item.version));
     if (!recognitions.some(stt => stt.value === settings.stt)) {
         recognitions.push({ value: settings.stt, label: settings.stt });
     }
@@ -139,11 +167,22 @@ export default function VoiceDialog({ socket, voice, canChange, onChange, onClos
                             <MenuItem
                                 key={stt.value}
                                 value={stt.value}
+                                disabled={stt.disabled}
                             >
                                 {stt.label}
                             </MenuItem>
                         ))}
                     </TextField>
+                    {tooOld ? (
+                        <Alert severity="warning">
+                            {t(
+                                '%s %s cannot make text of the speech yet: it needs a version of assistant newer than %s. Choose another speech recognition.',
+                                tooOld.id,
+                                tooOld.version || '',
+                                ASSISTANT_WITHOUT_TRANSCRIBE,
+                            )}
+                        </Alert>
+                    ) : null}
                     {settings.stt === 'browser' && !recognitionOfBrowser() ? (
                         <Alert severity="warning">
                             {t('This browser has no speech recognition. Choose another one in the settings of Mio.')}

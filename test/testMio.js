@@ -196,6 +196,30 @@ describe('Mio talks', () => {
             );
         });
 
+        it('tells at once that an assistant up to 1.20.0 cannot make text of the speech', async () => {
+            adapter.instanceAnswers['assistant.0'] = () => ({ text: 'hallo' });
+            const audio = Buffer.from('rec');
+            const install = async version =>
+                adapter.setForeignObjectAsync('system.adapter.assistant.0', {
+                    type: 'instance',
+                    common: { name: 'assistant', version },
+                    native: {},
+                });
+            await install('1.20.0');
+            await assert.rejects(
+                mio.transcribeWithAssistant(adapter, 'assistant.0', audio, 'audio/webm', 'de'),
+                /assistant\.0 1\.20\.0 cannot make text of the speech yet: it needs a version of assistant newer than 1\.20\.0/,
+            );
+            assert.deepEqual(adapter.sent, [], 'not asked');
+            for (const version of ['1.20.1', '1.21.0-alpha.0', '2.0.0']) {
+                await install(version);
+                assert.equal(
+                    await mio.transcribeWithAssistant(adapter, 'assistant.0', audio, 'audio/webm', 'de'),
+                    'hallo',
+                );
+            }
+        });
+
         it('tells when the instance does not run or answers with an error', async () => {
             states['system.adapter.assistant.0.alive'] = { val: false };
             await assert.rejects(askAssistant(adapter, 'assistant.0', question), /assistant\.0 is not running/);

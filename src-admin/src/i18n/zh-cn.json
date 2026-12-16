@@ -2528,5 +2528,7 @@
     "Show the page": "显示页面",
     "The browser lets only secure pages use the microphone, and admin runs here without HTTPS. I open a secure page of my own, where we talk.": "浏览器只允许安全页面使用麦克风，而此处的 admin 未使用 HTTPS。我会打开一个我自己的安全页面，我们在那里对话。",
     "If the browser warns about the certificate: it is the self-signed certificate of ioBroker. Choose \"Advanced\" and continue.": "如果浏览器对证书发出警告：这是 ioBroker 的自签名证书。请选择“高级”并继续。",
-    "Open Mio with HTTPS": "通过 HTTPS 打开 Mio"
+    "Open Mio with HTTPS": "通过 HTTPS 打开 Mio",
+    "needs a version newer than %s": "需要高于 %s 的版本",
+    "%s %s cannot make text of the speech yet: it needs a version of assistant newer than %s. Choose another speech recognition.": "%s %s 还不能将语音转换为文字：需要高于 %s 的 assistant 版本。请选择其他语音识别。"
 }

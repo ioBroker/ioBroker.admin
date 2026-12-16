@@ -9,6 +9,7 @@
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { createHash, randomBytes } from 'node:crypto';
+import * as semver from 'semver';
 
 /** One turn of the conversation with Mio */
 export interface MioTurn {
@@ -273,6 +274,25 @@ export function askInstance(
 /** How long an assistant may take for the text of a recording: one that does not know `transcribe` never answers */
 export const TRANSCRIBE_TIMEOUT_MS = 30_000;
 
+/** The last version of `assistant` without the message `transcribe` */
+export const ASSISTANT_WITHOUT_TRANSCRIBE = '1.20.0';
+
+/**
+ * An assistant up to 1.20.0 does not know `transcribe` and would not answer: Mio says so at once
+ *
+ * @param adapter the admin adapter
+ * @param instance e.g. `assistant.0`
+ */
+async function checkTranscribe(adapter: ioBroker.Adapter, instance: string): Promise<void> {
+    const obj = await adapter.getForeignObjectAsync(`system.adapter.${instance}`);
+    const version = semver.valid(semver.coerce(obj?.common?.version || ''));
+    if (version && !semver.gt(version, ASSISTANT_WITHOUT_TRANSCRIBE)) {
+        throw new Error(
+            `${instance} ${obj!.common.version} cannot make text of the speech yet: it needs a version of assistant newer than ${ASSISTANT_WITHOUT_TRANSCRIBE}. Choose another speech recognition in the settings of Mio`,
+        );
+    }
+}
+
 /**
  * The text of a recording, from the speech recognition of an assistant (message `transcribe`)
  *
@@ -292,6 +312,7 @@ export async function transcribeWithAssistant(
     timeout = TRANSCRIBE_TIMEOUT_MS,
 ): Promise<string> {
     await checkInstance(adapter, instance);
+    await checkTranscribe(adapter, instance);
     const format = mime.split(';')[0].split('/')[1] || 'webm';
     try {
         const result = await askInstance(

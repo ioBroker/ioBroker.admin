@@ -539,9 +539,52 @@ describe('Health page with Mio (isolated browser)', function () {
     });
 
     it('shows and changes how Mio talks', async () => {
+        // two assistants: 1.20.0 does not know the message "transcribe" yet
+        await page.evaluate(() => {
+            for (const [n, version] of [
+                [0, '1.20.0'],
+                [1, '1.21.0'],
+            ]) {
+                window.objects[`system.adapter.assistant.${n}`] = {
+                    _id: `system.adapter.assistant.${n}`,
+                    type: 'instance',
+                    common: { name: 'assistant', version, enabled: false, mode: 'daemon' },
+                    native: {},
+                };
+            }
+            return window.backend.monitor.handle({ cmd: 'settings', change: { voice: { stt: 'assistant.0' } } }, true);
+        });
+        // the page reads the settings with the next report
+        await page.evaluate(() => window.backend.monitor.handle({ cmd: 'check' }, true));
         await page.click('button[aria-label="Mio schreiben"]');
         await page.click('button[aria-label="Wie Mio spricht"]');
         await page.waitForFunction(() => document.body.textContent.includes('Port für das Mikrofon (HTTPS)'));
+        await page.waitForFunction(() =>
+            document.body.textContent.includes(
+                'assistant.0 1.20.0 kann die Sprache noch nicht in Text umwandeln: Dafür braucht es eine Version von assistant neuer als 1.20.0.',
+            ),
+        );
+        const [recognition] = await page.$$(
+            'xpath/.//*[@role="combobox"][@aria-labelledby = //*[normalize-space(.)="Wer die Sprache versteht"]/@id]',
+        );
+        assert.ok(recognition, 'the choice of the speech recognition');
+        await recognition.click();
+        await page.waitForSelector('[role="option"]');
+        const options = await page.$$eval('[role="option"]', items =>
+            items.map(item => [item.textContent, item.getAttribute('aria-disabled') === 'true']),
+        );
+        assert.deepEqual(
+            options.filter(([label]) => label.includes('assistant')),
+            [
+                ['ioBroker.assistant (assistant.0): braucht eine Version neuer als 1.20.0', true],
+                ['ioBroker.assistant (assistant.1)', false],
+            ],
+        );
+        const [browserOption] = await page.$$(
+            'xpath/.//*[@role="option"][contains(., "Die Spracherkennung des Browsers")]',
+        );
+        await browserOption.click();
+        await page.waitForFunction(() => !document.body.textContent.includes('kann die Sprache noch nicht'));
         const port = await page.$('xpath/.//label[contains(., "Port für das Mikrofon")]/following-sibling::div//input');
         await port.click();
         await page.keyboard.down('Control');
@@ -564,6 +607,11 @@ describe('Health page with Mio (isolated browser)', function () {
         await page.click('button[aria-label="Gespräch beenden"]');
         await page.waitForSelector('button[aria-label="Mio schreiben"]');
         assert.ok(!(await text()).includes('Zwei Dinge sind wichtig'), 'no summary when it is switched off');
+        await page.evaluate(() => {
+            for (const n of [0, 1]) {
+                Reflect.deleteProperty(window.objects, `system.adapter.assistant.${n}`);
+            }
+        });
     });
 
     it('wakes up an instance that is not running', async () => {

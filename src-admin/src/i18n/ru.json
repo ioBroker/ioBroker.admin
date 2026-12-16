@@ -2528,5 +2528,7 @@
     "Show the page": "Показать страницу",
     "The browser lets only secure pages use the microphone, and admin runs here without HTTPS. I open a secure page of my own, where we talk.": "Браузер даёт микрофон только защищённым страницам, а admin здесь работает без HTTPS. Я открою свою защищённую страницу, где мы поговорим.",
     "If the browser warns about the certificate: it is the self-signed certificate of ioBroker. Choose \"Advanced\" and continue.": "Если браузер предупредит о сертификате: это самоподписанный сертификат ioBroker. Выберите «Дополнительно» и продолжите.",
-    "Open Mio with HTTPS": "Открыть Мио через HTTPS"
+    "Open Mio with HTTPS": "Открыть Мио через HTTPS",
+    "needs a version newer than %s": "нужна версия новее %s",
+    "%s %s cannot make text of the speech yet: it needs a version of assistant newer than %s. Choose another speech recognition.": "%s %s пока не умеет превращать речь в текст: для этого нужна версия assistant новее %s. Выберите другое распознавание речи."
 }
