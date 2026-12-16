@@ -2453,5 +2453,14 @@
     "error: %s": "errore: %s",
     "1 finding": "1 risultato",
     "%s findings": "%s risultati",
-    "%s reported this itself. I only carried it in, like a mouse.": "Lo ha segnalato %s. Io l'ho solo portato dentro, come un topo."
+    "%s reported this itself. I only carried it in, like a mouse.": "Lo ha segnalato %s. Io l'ho solo portato dentro, come un topo.",
+    "Certificates that end soon": "Certificati in scadenza",
+    "Certificates that have ended": "Certificati scaduti",
+    "The certificate %s of %s ends on %s": "Il certificato %s di %s scade il %s",
+    "The certificate %s of %s ended on %s": "Il certificato %s di %s è scaduto il %s",
+    "The certificate %s ends on %s": "Il certificato %s scade il %s",
+    "The certificate %s ended on %s": "Il certificato %s è scaduto il %s",
+    "Renew it in the shell with \"iobroker cert create\" and restart the instances that use it.": "Rinnovalo nella shell con \"iobroker cert create\" e riavvia le istanze che lo usano.",
+    "Its best-before date is near. I can smell it already.": "La data di scadenza si avvicina. La sento già.",
+    "Past its best-before date. Even I would not eat that.": "Scaduto. Nemmeno io lo mangerei."
 }

@@ -157,6 +157,9 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
                 ? t('%s has not reported for %s hours', name, String(hours))
                 : t('%s has not reported for %s days', name, String(Math.floor(hours / 24)));
         }
+        case 'certificateExpiring':
+        case 'certificateExpired':
+            return certificateMessage(finding, t);
         case 'noBackup':
             return t('There is no backup of ioBroker');
         case 'oldBackup':
@@ -167,6 +170,29 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
             // a check of a newer admin adapter
             return `${finding.check}: ${name}`;
     }
+}
+
+/** When the certificate of the finding ends, which instances use it, and for the default one how it is renewed */
+function certificateMessage(finding: Finding, t: Translate): string {
+    // noon, so that no time zone moves the day
+    const day = finding.value ? new Date(`${finding.value}T12:00:00`).toLocaleDateString() : '';
+    const users = finding.ids?.join(', ');
+    const ended = finding.check === 'certificateExpired';
+    let text: string;
+    if (users) {
+        text = ended
+            ? t('The certificate %s of %s ended on %s', finding.subject, users, day)
+            : t('The certificate %s of %s ends on %s', finding.subject, users, day);
+    } else {
+        // a report from before a restart of admin has no IDs
+        text = ended
+            ? t('The certificate %s ended on %s', finding.subject, day)
+            : t('The certificate %s ends on %s', finding.subject, day);
+    }
+    if (finding.subject === 'defaultPublic') {
+        text += `. ${t('Renew it in the shell with "iobroker cert create" and restart the instances that use it.')}`;
+    }
+    return text;
 }
 
 export function findingItem(finding: Finding, names: Record<string, string>, t: Translate, lang = 'en'): Item {
@@ -194,7 +220,8 @@ export function findingItem(finding: Finding, names: Record<string, string>, t: 
         name: names[finding.subject] || finding.subject,
         value: finding.value,
         message: findingMessage(finding, names, t),
-        ids: finding.ids,
+        // the instances that use a certificate are named in the message
+        ids: finding.check.startsWith('certificate') ? undefined : finding.ids,
         link: finding.link,
         fix: finding.fix,
     };
@@ -308,6 +335,10 @@ export function checkQuip(check: string, t: Translate): string {
             return t('The door is wide open. Even the cat from next door could walk in.');
         case 'nodeOld':
             return t('Old cats are cute. Old Node.js is not.');
+        case 'certificateExpiring':
+            return t('Its best-before date is near. I can smell it already.');
+        case 'certificateExpired':
+            return t('Past its best-before date. Even I would not eat that.');
         case 'noBackup':
             return t('The box is empty, only a moth flies out.');
         case 'oldBackup':
@@ -371,6 +402,8 @@ export const CHECKS: { check: string; lens: Lens; title: string }[] = [
     { check: 'silent', lens: 'devices', title: 'Sensors that have not reported for more than a day' },
     { check: 'noAuth', lens: 'security', title: 'Access in the network without a password' },
     { check: 'nodeOld', lens: 'security', title: 'Node.js without security updates' },
+    { check: 'certificateExpiring', lens: 'security', title: 'Certificates that end soon' },
+    { check: 'certificateExpired', lens: 'security', title: 'Certificates that have ended' },
     { check: 'noBackup', lens: 'recovery', title: 'No backup' },
     { check: 'oldBackup', lens: 'recovery', title: 'Old backup' },
     { check: 'failedBackup', lens: 'recovery', title: 'Failed backup' },

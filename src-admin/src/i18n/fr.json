@@ -2453,5 +2453,14 @@
     "error: %s": "erreur : %s",
     "1 finding": "1 constat",
     "%s findings": "%s constats",
-    "%s reported this itself. I only carried it in, like a mouse.": "C'est %s qui l'a signalé. Je l'ai seulement rapporté, comme une souris."
+    "%s reported this itself. I only carried it in, like a mouse.": "C'est %s qui l'a signalé. Je l'ai seulement rapporté, comme une souris.",
+    "Certificates that end soon": "Certificats qui expirent bientôt",
+    "Certificates that have ended": "Certificats expirés",
+    "The certificate %s of %s ends on %s": "Le certificat %s de %s expire le %s",
+    "The certificate %s of %s ended on %s": "Le certificat %s de %s a expiré le %s",
+    "The certificate %s ends on %s": "Le certificat %s expire le %s",
+    "The certificate %s ended on %s": "Le certificat %s a expiré le %s",
+    "Renew it in the shell with \"iobroker cert create\" and restart the instances that use it.": "Renouvelez-le dans le shell avec \"iobroker cert create\" et redémarrez les instances qui l'utilisent.",
+    "Its best-before date is near. I can smell it already.": "La date de péremption approche. Je le sens déjà.",
+    "Past its best-before date. Even I would not eat that.": "Périmé. Même moi, je ne mangerais pas ça."
 }

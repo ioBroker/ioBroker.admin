@@ -2453,5 +2453,14 @@
     "error: %s": "error: %s",
     "1 finding": "1 hallazgo",
     "%s findings": "%s hallazgos",
-    "%s reported this itself. I only carried it in, like a mouse.": "Esto lo ha informado %s. Yo solo lo he traído, como un ratón."
+    "%s reported this itself. I only carried it in, like a mouse.": "Esto lo ha informado %s. Yo solo lo he traído, como un ratón.",
+    "Certificates that end soon": "Certificados que caducan pronto",
+    "Certificates that have ended": "Certificados caducados",
+    "The certificate %s of %s ends on %s": "El certificado %s de %s caduca el %s",
+    "The certificate %s of %s ended on %s": "El certificado %s de %s caducó el %s",
+    "The certificate %s ends on %s": "El certificado %s caduca el %s",
+    "The certificate %s ended on %s": "El certificado %s caducó el %s",
+    "Renew it in the shell with \"iobroker cert create\" and restart the instances that use it.": "Renuévalo en la consola con \"iobroker cert create\" y reinicia las instancias que lo usan.",
+    "Its best-before date is near. I can smell it already.": "La fecha de caducidad se acerca. Ya lo huelo.",
+    "Past its best-before date. Even I would not eat that.": "Caducado. Ni yo me comería eso."
 }

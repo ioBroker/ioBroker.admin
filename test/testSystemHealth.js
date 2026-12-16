@@ -463,6 +463,78 @@ describe('Deep check of the system health', () => {
         assert.equal(audit.checkHosts(objects, now).length, 1);
     });
 
+    it('reports the certificates of servers that end within two weeks or have ended', () => {
+        // a self-signed certificate for 30 days; the clock is set from its end
+        const pem =
+            '-----BEGIN CERTIFICATE-----\nMIIDETCCAfmgAwIBAgIUZfaVwxR2EE75OVnABW+FV74hi6QwDQYJKoZIhvcNAQEL\nBQAwGDEWMBQGA1UEAwwNaW9icm9rZXItdGVzdDAeFw0yNjEyMTYxMDU5NDRaFw0y\nNzAxMTUxMDU5NDRaMBgxFjAUBgNVBAMMDWlvYnJva2VyLXRlc3QwggEiMA0GCSqG\nSIb3DQEBAQUAA4IBDwAwggEKAoIBAQCzUG+fTnNe3jKxkrYIZL0GL+xNLWBghDDo\ngl/Xw3HY4gAE/WWhL9C4wS0Phv/07/ijOu8uVDhEWCNLnHDJCy56bMYW4+lJU7G6\nSdhX3Ysop4sXaYMCvHAqs55z6+AennbJiw+ONEPOcHLGigdgzxynrRiSrD23pZW2\neciSHhp3ozEv57c8/FAHxzYZwYHfNS19eRtrUsP9cO0lcMt5vNxolrRiQSvvzQ2t\nfcmUNEtpjpqqcQnHyO8uBZUVm8ILIfipUoQuipzCGRGBHbO9a4XEZiHPq4hXuwgi\nwUj33xaqCXu5VPXEgfbYR6UZK6aDkJ5V/C85fitDgBgYxYpM7MdJAgMBAAGjUzBR\nMB0GA1UdDgQWBBSjTMmAlAepSTYvBMaxgN4i55AEMjAfBgNVHSMEGDAWgBSjTMmA\nlAepSTYvBMaxgN4i55AEMjAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUA\nA4IBAQA91SkUV2wwp+TGbFrn3vqmG7mdUWgAQ3Be/HiT06tAu2LBNfRzrGVgkyTW\nmH+dHPnD83tJBwcpw1Zyz2BiB7l+jHly0AxTw5zMiRC80pCoq/+/aLYoqpbINROk\nzfwp/0vSThbbgrr58GDzit+bjOGLemVikPJ+dztCFveZ2F0ubRFfvEMQ4TbjmL/0\nMfgOUSI8wgmFjMP6Q6rJgawmfiPWKcGK+pjdlhD7pLUqNkkBsTCCrREstEo7793y\nb77kZlLFWLqB6Y/Efht3UGSXtlJOB3f+sZB055ZhYnnf59tgkjIPJXskWhatfdls\nIN1KsvSOUEd0D4g7NrCBJOa9qhoq\n-----END CERTIFICATE-----\n';
+        const end = audit.certificateEnd(pem);
+        assert.ok(end > 0);
+        assert.equal(audit.certificateEnd('/opt/iobroker/cert.pem'), null, 'a file may be on another host');
+        const DAY = 86_400_000;
+        const instance = (native, enabled = true) => ({ type: 'instance', common: { name: 'web', enabled }, native });
+        const certs = {
+            'system.certificates': {
+                type: 'config',
+                common: {},
+                native: {
+                    certificates: { defaultPublic: pem, own: pem },
+                    collections: {
+                        home: { from: 'acme.0', domains: ['home.example.com'], tsExpires: end - 20 * DAY },
+                        old: { from: 'acme.0', domains: ['old.example.com'], tsExpires: end - 60 * DAY },
+                    },
+                },
+            },
+            // the default certificate, as the web server takes it without a name
+            'system.adapter.web.0': instance({ secure: true, certPublic: '', leCollection: false }),
+            'system.adapter.admin.0': instance({ secure: true, certPublic: 'defaultPublic', leCollection: 'home' }),
+            // not secure, disabled, or a client that uses `secure` for its device: no certificate of its own
+            'system.adapter.web.1': instance({ secure: false, certPublic: 'own' }),
+            'system.adapter.web.2': instance({ secure: true, certPublic: 'own' }, false),
+            'system.adapter.shelly.0': instance({ secure: true }),
+        };
+        assert.deepEqual(audit.checkCertificates(certs, end - 40 * DAY), [], 'more than two weeks left');
+
+        let findings = audit.checkCertificates(certs, end - 5 * DAY);
+        assert.deepEqual(
+            findings.map(f => [f.check, f.severity, f.lens, f.subject, f.ids, f.link]),
+            [
+                [
+                    'certificateExpiring',
+                    'warning',
+                    'security',
+                    'defaultPublic',
+                    ['admin.0', 'web.0'],
+                    '#tab-health/system/tabCertificates',
+                ],
+                // the collection of acme ended 15 days before
+                [
+                    'certificateExpired',
+                    'error',
+                    'security',
+                    'home.example.com',
+                    ['admin.0'],
+                    '#tab-instances/config/system.adapter.acme.0',
+                ],
+            ],
+        );
+        assert.equal(findings[0].value, new Date(end).toISOString().substring(0, 10));
+
+        // all collections; an old one that no instance uses is not reported
+        certs['system.adapter.admin.0'].native.leCollection = true;
+        findings = audit.checkCertificates(certs, end + DAY);
+        assert.deepEqual(
+            findings.map(f => [f.id, f.ids]),
+            [
+                ['certificateExpired/certificate/defaultPublic', ['admin.0', 'web.0']],
+                ['certificateExpired/collection/home', ['admin.0']],
+                ['certificateExpired/collection/old', ['admin.0']],
+            ],
+        );
+        delete certs['system.adapter.admin.0'];
+        delete certs['system.adapter.web.0'];
+        assert.deepEqual(audit.checkCertificates(certs, end + DAY), []);
+    });
+
     it('reports empty batteries and unreachable devices of enabled instances only', () => {
         objects['hue.0.lamp'] = { _id: 'hue.0.lamp', type: 'device', common: { name: { en: 'Lamp', de: 'Lampe' } } };
         objects['hue.0.lamp.battery'] = state('hue.0.lamp.battery', { role: 'value.battery', unit: '%' });

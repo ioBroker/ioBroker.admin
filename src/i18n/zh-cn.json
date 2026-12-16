@@ -52,5 +52,7 @@
     "Empty rooms and functions": "空的房间和功能",
     "Objects of deleted instances": "已删除实例的对象",
     "Settings of deleted instances in objects": "对象中已删除实例的设置",
-    "Enabled instances that are not running": "已启用但未运行的实例"
+    "Enabled instances that are not running": "已启用但未运行的实例",
+    "Certificates that end soon": "即将到期的证书",
+    "Certificates that have ended": "已过期的证书"
 }

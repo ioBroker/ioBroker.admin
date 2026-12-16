@@ -31,6 +31,7 @@ describe('Health page with Mio (isolated browser)', function () {
                     ]),
                 ),
                 '@/helpers/pushRequest': path.join(__dirname, 'fixtures/pushRequestStub.js'),
+                'node:crypto': path.join(__dirname, 'fixtures/cryptoStub.js'),
             },
             define: { 'process.env.NODE_ENV': '"production"' },
             minify: true,

@@ -52,5 +52,7 @@
     "Empty rooms and functions": "Порожні кімнати та функції",
     "Objects of deleted instances": "Об’єкти видалених примірників",
     "Settings of deleted instances in objects": "Налаштування видалених примірників в об’єктах",
-    "Enabled instances that are not running": "Увімкнені примірники, які не працюють"
+    "Enabled instances that are not running": "Увімкнені примірники, які не працюють",
+    "Certificates that end soon": "Сертифікати, термін дії яких скоро закінчується",
+    "Certificates that have ended": "Сертифікати, термін дії яких закінчився"
 }

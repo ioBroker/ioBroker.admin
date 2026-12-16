@@ -52,5 +52,7 @@
     "Empty rooms and functions": "Пустые комнаты и функции",
     "Objects of deleted instances": "Объекты удалённых экземпляров",
     "Settings of deleted instances in objects": "Настройки удалённых экземпляров в объектах",
-    "Enabled instances that are not running": "Включённые экземпляры, которые не работают"
+    "Enabled instances that are not running": "Включённые экземпляры, которые не работают",
+    "Certificates that end soon": "Сертификаты, срок действия которых скоро истекает",
+    "Certificates that have ended": "Истёкшие сертификаты"
 }

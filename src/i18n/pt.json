@@ -52,5 +52,7 @@
     "Empty rooms and functions": "Quartos e funções vazios",
     "Objects of deleted instances": "Objetos de instâncias excluídas",
     "Settings of deleted instances in objects": "Configurações de instâncias excluídas em objetos",
-    "Enabled instances that are not running": "Instâncias ativadas que não estão em execução"
+    "Enabled instances that are not running": "Instâncias ativadas que não estão em execução",
+    "Certificates that end soon": "Certificados que expiram em breve",
+    "Certificates that have ended": "Certificados expirados"
 }

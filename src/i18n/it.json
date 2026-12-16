@@ -52,5 +52,7 @@
     "Empty rooms and functions": "Stanze e funzioni vuote",
     "Objects of deleted instances": "Oggetti di istanze eliminate",
     "Settings of deleted instances in objects": "Impostazioni di istanze eliminate negli oggetti",
-    "Enabled instances that are not running": "Istanze attivate non in esecuzione"
+    "Enabled instances that are not running": "Istanze attivate non in esecuzione",
+    "Certificates that end soon": "Certificati in scadenza",
+    "Certificates that have ended": "Certificati scaduti"
 }

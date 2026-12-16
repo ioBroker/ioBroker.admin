@@ -52,5 +52,7 @@
     "Empty rooms and functions": "Lege kamers en functies",
     "Objects of deleted instances": "Objecten van verwijderde instanties",
     "Settings of deleted instances in objects": "Instellingen van verwijderde instanties in objecten",
-    "Enabled instances that are not running": "Ingeschakelde instanties die niet draaien"
+    "Enabled instances that are not running": "Ingeschakelde instanties die niet draaien",
+    "Certificates that end soon": "Certificaten die binnenkort verlopen",
+    "Certificates that have ended": "Verlopen certificaten"
 }

@@ -2453,5 +2453,14 @@
     "error: %s": "错误：%s",
     "1 finding": "1 项发现",
     "%s findings": "%s 项发现",
-    "%s reported this itself. I only carried it in, like a mouse.": "这是 %s 自己报告的。我只是像叼老鼠一样把它叼了进来。"
+    "%s reported this itself. I only carried it in, like a mouse.": "这是 %s 自己报告的。我只是像叼老鼠一样把它叼了进来。",
+    "Certificates that end soon": "即将到期的证书",
+    "Certificates that have ended": "已过期的证书",
+    "The certificate %s of %s ends on %s": "%s 使用的证书 %s 将于 %s 到期",
+    "The certificate %s of %s ended on %s": "%s 使用的证书 %s 已于 %s 到期",
+    "The certificate %s ends on %s": "证书 %s 将于 %s 到期",
+    "The certificate %s ended on %s": "证书 %s 已于 %s 到期",
+    "Renew it in the shell with \"iobroker cert create\" and restart the instances that use it.": "在命令行中用 \"iobroker cert create\" 更新它，并重启使用它的实例。",
+    "Its best-before date is near. I can smell it already.": "保质期快到了，我已经闻到了。",
+    "Past its best-before date. Even I would not eat that.": "过期了，连我都不吃。"
 }

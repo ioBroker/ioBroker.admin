@@ -3,6 +3,7 @@
  * Everything here is a pure function of what was read, so it can be tested without a database; `runAudit` reads it
  * through an `AuditSource`. The repairs that the user allows are done by the GUI, with the rights of the user.
  */
+import { X509Certificate } from 'node:crypto';
 import type { AdapterHealth, AdapterHealthSource } from './adapters';
 
 /** The areas of the score */
@@ -41,6 +42,8 @@ export type CheckId =
     | 'portConflict'
     | 'noAuth'
     | 'nodeOld'
+    | 'certificateExpiring'
+    | 'certificateExpired'
     | 'invalidIds'
     | 'lowBattery'
     | 'unreachable'
@@ -998,6 +1001,106 @@ export function checkBackup(
     return findings;
 }
 
+/** A certificate is reported this long before it ends: acme renews 30 days before, so one that is left is not renewed */
+export const CERTIFICATE_WARN_DAYS = 14;
+
+/** A collection of certificates in `system.certificates`, as acme writes it */
+interface CertificateCollection {
+    /** The instance that made it, e.g. `acme.0` */
+    from?: string;
+    cert?: string;
+    domains?: string[];
+    /** When the certificate ends, in ms */
+    tsExpires?: number;
+}
+
+/** When a certificate in PEM ends, in ms: `null` for a file (it may be on another host) or a text that is no certificate */
+export function certificateEnd(pem: unknown): number | null {
+    if (typeof pem !== 'string' || !pem.includes('-----BEGIN CERTIFICATE-----')) {
+        return null;
+    }
+    try {
+        const end = Date.parse(new X509Certificate(pem).validTo);
+        return Number.isFinite(end) ? end : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Certificates of the servers that end soon or have ended: the ones in the system settings (the default certificate is
+ * made for one year and renewed only by an upgrade of the js-controller after it ended) and the collections of acme.
+ * Only the certificates that an enabled instance with `secure` uses are checked.
+ */
+export function checkCertificates(objects: Objects, now: number): Finding[] {
+    const native = objects['system.certificates']?.native as
+        | { certificates?: Record<string, unknown>; collections?: Record<string, CertificateCollection | null> }
+        | undefined;
+    if (!native) {
+        return [];
+    }
+    const certificates = native.certificates || {};
+    const collections = native.collections || {};
+    /** The instances that use a certificate, by `certificate/<name>` and `collection/<id>` */
+    const users = new Map<string, string[]>();
+    const use = (key: string, instance: string): void => {
+        users.set(key, [...(users.get(key) || []), instance]);
+    };
+    for (const [id, obj] of Object.entries(objects)) {
+        if (obj?.type !== 'instance' || !(obj.common as ioBroker.InstanceCommon).enabled) {
+            continue;
+        }
+        const settings = obj.native as { secure?: unknown; certPublic?: unknown; leCollection?: unknown } | undefined;
+        if (!settings || settings.secure !== true) {
+            continue;
+        }
+        const instance = id.replace(/^system\.adapter\./, '');
+        // only servers have `certPublic`, other adapters use `secure` for the connection to their device. The web
+        // server of ioBroker falls back to the default certificate
+        if ('certPublic' in settings) {
+            const name =
+                typeof settings.certPublic === 'string' && settings.certPublic ? settings.certPublic : 'defaultPublic';
+            use(`certificate/${name}`, instance);
+        }
+        if (typeof settings.leCollection === 'string' && settings.leCollection) {
+            use(`collection/${settings.leCollection}`, instance);
+        } else if (settings.leCollection === true) {
+            Object.keys(collections).forEach(collection => use(`collection/${collection}`, instance));
+        }
+    }
+
+    const findings: Finding[] = [];
+    for (const [key, instances] of users) {
+        const slash = key.indexOf('/');
+        const kind = key.substring(0, slash);
+        const name = key.substring(slash + 1);
+        const collection = kind === 'collection' ? collections[name] : null;
+        const end =
+            kind === 'collection'
+                ? collection?.tsExpires || certificateEnd(collection?.cert)
+                : certificateEnd(certificates[name]);
+        if (!end || end - now > CERTIFICATE_WARN_DAYS * DAY) {
+            continue;
+        }
+        const check = end <= now ? 'certificateExpired' : 'certificateExpiring';
+        findings.push({
+            id: `${check}/${key}`,
+            check,
+            lens: 'security',
+            severity: check === 'certificateExpired' ? 'error' : 'warning',
+            subject: collection?.domains?.length ? collection.domains.join(', ') : name,
+            value: new Date(end).toISOString().substring(0, 10),
+            ids: [...new Set(instances)].sort(),
+            // acme renews its collections, the other certificates are in the system settings
+            link:
+                typeof collection?.from === 'string' && collection.from
+                    ? `#tab-instances/config/system.adapter.${collection.from}`
+                    : '#tab-health/system/tabCertificates',
+        });
+    }
+    return findings;
+}
+
 /** Everything that only needs the objects and the usages */
 export function auditObjects(
     objects: Objects,
@@ -1012,6 +1115,7 @@ export function auditObjects(
         ...checkLeftovers(objects),
         ...checkEmptyEnums(objects),
         ...checkHosts(objects, now),
+        ...checkCertificates(objects, now),
     ];
 }
 

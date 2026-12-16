@@ -206,6 +206,8 @@ export const CHECK_TITLES: Record<string, string> = {
     silent: 'Sensors that have not reported for more than a day',
     noAuth: 'Access in the network without a password',
     nodeOld: 'Node.js without security updates',
+    certificateExpiring: 'Certificates that end soon',
+    certificateExpired: 'Certificates that have ended',
     noBackup: 'No backup',
     oldBackup: 'Old backup',
     failedBackup: 'Failed backup',

@@ -2453,5 +2453,14 @@
     "error: %s": "помилка: %s",
     "1 finding": "1 знахідка",
     "%s findings": "знахідок: %s",
-    "%s reported this itself. I only carried it in, like a mouse.": "Це повідомляє сам %s. Я лише приніс це, як мишку."
+    "%s reported this itself. I only carried it in, like a mouse.": "Це повідомляє сам %s. Я лише приніс це, як мишку.",
+    "Certificates that end soon": "Сертифікати, термін дії яких скоро закінчується",
+    "Certificates that have ended": "Сертифікати, термін дії яких закінчився",
+    "The certificate %s of %s ends on %s": "Сертифікат %s для %s закінчується %s",
+    "The certificate %s of %s ended on %s": "Термін дії сертифіката %s для %s закінчився %s",
+    "The certificate %s ends on %s": "Сертифікат %s закінчується %s",
+    "The certificate %s ended on %s": "Термін дії сертифіката %s закінчився %s",
+    "Renew it in the shell with \"iobroker cert create\" and restart the instances that use it.": "Оновіть його в консолі командою \"iobroker cert create\" і перезапустіть екземпляри, які його використовують.",
+    "Its best-before date is near. I can smell it already.": "Термін придатності закінчується. Я вже це чую.",
+    "Past its best-before date. Even I would not eat that.": "Прострочено. Навіть я б таке не їла."
 }

@@ -2453,5 +2453,14 @@
     "error: %s": "fout: %s",
     "1 finding": "1 bevinding",
     "%s findings": "%s bevindingen",
-    "%s reported this itself. I only carried it in, like a mouse.": "Dit meldt %s zelf. Ik heb het alleen binnengebracht, als een muis."
+    "%s reported this itself. I only carried it in, like a mouse.": "Dit meldt %s zelf. Ik heb het alleen binnengebracht, als een muis.",
+    "Certificates that end soon": "Certificaten die binnenkort verlopen",
+    "Certificates that have ended": "Verlopen certificaten",
+    "The certificate %s of %s ends on %s": "Het certificaat %s van %s verloopt op %s",
+    "The certificate %s of %s ended on %s": "Het certificaat %s van %s is op %s verlopen",
+    "The certificate %s ends on %s": "Het certificaat %s verloopt op %s",
+    "The certificate %s ended on %s": "Het certificaat %s is op %s verlopen",
+    "Renew it in the shell with \"iobroker cert create\" and restart the instances that use it.": "Vernieuw het in de shell met \"iobroker cert create\" en herstart de instanties die het gebruiken.",
+    "Its best-before date is near. I can smell it already.": "De houdbaarheidsdatum nadert. Ik ruik het al.",
+    "Past its best-before date. Even I would not eat that.": "Over de datum. Zelfs ik zou dat niet eten."
 }

@@ -43,6 +43,7 @@ The menu item "Health" (`#tab-health`) opens the page "System health" with Mio, 
 | Sensor that has not reported for more than 25 hours (see below)                                                                                                          | Devices       | no                                                        |
 | Admin or web reachable in the network without a password                                                                                                                 | Security      | no                                                        |
 | Node.js without security updates                                                                                                                                         | Security      | no                                                        |
+| Certificate of a server (in the system settings or from acme) that ends within 14 days, or has ended (see below)                                                         | Security      | no                                                        |
 | No enabled backitup, no backup yet, last backup older than 8 days, or failed                                                                                             | Backup        | no                                                        |
 | Enum with members that do not exist                                                                                                                                      | Tidiness      | removes them                                              |
 | Empty room or function                                                                                                                                                   | Tidiness      | deletes it                                                |
@@ -72,6 +73,8 @@ Admin 8.3.30 kept these lists in the browser. The first time a user opens the ne
 A repair runs only after the user allowed it in the dialog "May Mio do this?", which lists every change, and with the rights of the user. Mio reads each object again right before changing it. The repairs need the right to write objects; without it, Mio only reports.
 
 The score subtracts per kind of finding 8 for an error, 3 for a warning and 1 for a note; many findings of one kind cost at most three times as much as one. An error keeps the score below 80, a warning below 95, an offline host that runs daemons below 20. Findings that are not reported again and checks that are switched off do not count. The report holds in `gains` how many points each kind of finding costs, for the "+N" on the page.
+
+Certificates: only the ones that an enabled instance with `secure` uses are checked, the certificate named in `certPublic` (the default certificate if it is empty, as the web server of ioBroker does) and the collection in `leCollection` (all collections if it is `true`). acme renews its collections 30 days before they end, so one with 14 days left is not renewed. The default certificate `defaultPublic` is made for one year, and the js-controller renews it only on an upgrade after it has ended: Mio tells to renew it with `iobroker cert create`. A certificate given as a file is not checked, the file may be on another host.
 
 ## In the admin adapter
 

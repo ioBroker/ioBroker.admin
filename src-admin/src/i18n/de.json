@@ -2453,5 +2453,14 @@
     "error: %s": "Fehler: %s",
     "1 finding": "1 Befund",
     "%s findings": "%s Befunde",
-    "%s reported this itself. I only carried it in, like a mouse.": "Das meldet %s selbst. Ich habe es nur hereingetragen, wie eine Maus."
+    "%s reported this itself. I only carried it in, like a mouse.": "Das meldet %s selbst. Ich habe es nur hereingetragen, wie eine Maus.",
+    "Certificates that end soon": "Zertifikate, die bald ablaufen",
+    "Certificates that have ended": "Abgelaufene Zertifikate",
+    "The certificate %s of %s ends on %s": "Das Zertifikat %s von %s läuft am %s ab",
+    "The certificate %s of %s ended on %s": "Das Zertifikat %s von %s ist am %s abgelaufen",
+    "The certificate %s ends on %s": "Das Zertifikat %s läuft am %s ab",
+    "The certificate %s ended on %s": "Das Zertifikat %s ist am %s abgelaufen",
+    "Renew it in the shell with \"iobroker cert create\" and restart the instances that use it.": "Erneuere es in der Shell mit \"iobroker cert create\" und starte die Instanzen neu, die es nutzen.",
+    "Its best-before date is near. I can smell it already.": "Das Mindesthaltbarkeitsdatum naht. Ich rieche es schon.",
+    "Past its best-before date. Even I would not eat that.": "Abgelaufen. Das würde nicht mal ich fressen."
 }

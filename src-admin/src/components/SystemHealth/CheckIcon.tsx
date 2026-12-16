@@ -47,6 +47,38 @@ function gear(x: number, y: number, outer: number, inner: number, teeth: number)
     return `M${points.join('L')}Z`;
 }
 
+/** A certificate: a sheet with lines and a seal with ribbons at the bottom */
+function Certificate({ seal = YELLOW }: { seal?: string }): React.JSX.Element {
+    return (
+        <>
+            <rect
+                x="5"
+                y="7"
+                width="30"
+                height="24"
+                rx="2.5"
+                fill={PAPER}
+            />
+            <path
+                d="M10 13h20M10 18h14"
+                strokeWidth="2"
+                stroke={STEEL}
+            />
+            <path
+                d="M13 30l-3 11 4.5-2.5L17 42l1-9"
+                fill={BLUE2}
+                strokeWidth="2"
+            />
+            <circle
+                cx="16"
+                cy="28"
+                r="6"
+                fill={seal}
+            />
+        </>
+    );
+}
+
 /** A thing that does not exist: a little ghost, 14 wide, from `x`, `y` */
 function Ghost({ x, y, scale = 1 }: { x: number; y: number; scale?: number }): React.JSX.Element {
     return (
@@ -815,6 +847,46 @@ const CHECK_PICTURES: Record<string, () => React.JSX.Element> = {
                     d="M37 28.5l-1.5 4.5 3 1.5-1.5 5"
                     stroke={RED}
                     strokeWidth="2"
+                />
+            </g>
+        </>
+    ),
+    // a certificate with its seal, and an hourglass that runs out
+    certificateExpiring: () => (
+        <>
+            <Certificate />
+            <g className="mio-i-swing">
+                <path
+                    d="M31 25h12M31 45h12"
+                    strokeWidth="2.4"
+                />
+                <path
+                    d="M33 25c0 6 8 6 8 10s-8 4-8 10h8c0-6-8-6-8-10s8-4 8-10z"
+                    fill={WHITE}
+                />
+                <path
+                    d="M34.5 43.5h5l-2.5-3z"
+                    fill={ORANGE}
+                    strokeWidth="1.6"
+                />
+            </g>
+        </>
+    ),
+    // the certificate has ended: its seal is broken
+    certificateExpired: () => (
+        <>
+            <Certificate seal={RED} />
+            <g className="mio-i-shake">
+                <circle
+                    cx="37"
+                    cy="35"
+                    r="8"
+                    fill={RED}
+                />
+                <path
+                    d="M34 32l6 6M40 32l-6 6"
+                    stroke={WHITE}
+                    strokeWidth="2.4"
                 />
             </g>
         </>

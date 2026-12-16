@@ -52,5 +52,7 @@
   "Empty rooms and functions": "Empty rooms and functions",
   "Objects of deleted instances": "Objects of deleted instances",
   "Settings of deleted instances in objects": "Settings of deleted instances in objects",
-  "Enabled instances that are not running": "Enabled instances that are not running"
+  "Enabled instances that are not running": "Enabled instances that are not running",
+  "Certificates that end soon": "Certificates that end soon",
+  "Certificates that have ended": "Certificates that have ended"
 }

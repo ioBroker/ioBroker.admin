@@ -2453,5 +2453,14 @@
     "error: %s": "error: %s",
     "1 finding": "1 finding",
     "%s findings": "%s findings",
-    "%s reported this itself. I only carried it in, like a mouse.": "%s reported this itself. I only carried it in, like a mouse."
+    "%s reported this itself. I only carried it in, like a mouse.": "%s reported this itself. I only carried it in, like a mouse.",
+    "Certificates that end soon": "Certificates that end soon",
+    "Certificates that have ended": "Certificates that have ended",
+    "The certificate %s of %s ends on %s": "The certificate %s of %s ends on %s",
+    "The certificate %s of %s ended on %s": "The certificate %s of %s ended on %s",
+    "The certificate %s ends on %s": "The certificate %s ends on %s",
+    "The certificate %s ended on %s": "The certificate %s ended on %s",
+    "Renew it in the shell with \"iobroker cert create\" and restart the instances that use it.": "Renew it in the shell with \"iobroker cert create\" and restart the instances that use it.",
+    "Its best-before date is near. I can smell it already.": "Its best-before date is near. I can smell it already.",
+    "Past its best-before date. Even I would not eat that.": "Past its best-before date. Even I would not eat that."
 }
