@@ -1,10 +1,11 @@
 /**
- * The HTTPS server for the microphone of Mio. A browser gives the microphone only to a page of a secure origin: when
- * admin runs over plain HTTP, the health page asks for this server and opens its page (`voicePage.ts`) in a window of
- * its own. The server serves only that page, with the certificates of admin (the self-signed one of ioBroker if none
- * is chosen), and stops when nobody used it for a while.
+ * The HTTPS server of Mio. A browser gives the microphone only to a page of a secure origin: when admin runs over plain
+ * HTTP, the health page asks for this server and opens its page, the voice mode of Mio (`voicePage.ts`), in a tab of
+ * its own. The server serves only that page and its script and style, with the certificates of admin (the self-signed
+ * one of ioBroker if none is chosen), and stops when nobody used it for a while.
  */
-import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { createServer, type Server } from 'node:https';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { trackUsedPort } from '@iobroker/webserver';
@@ -15,6 +16,15 @@ export const VOICE_IDLE_MS = 15 * 60_000;
 
 /** Where the page is */
 export const VOICE_PATH = '/mio-voice';
+
+/** Where the build puts the script and the style of the page: `adminWww/mio-voice` */
+export const VOICE_FILES = join(__dirname, '..', '..', '..', 'adminWww', 'mio-voice');
+
+/** The files of the page, with their types */
+const FILES: Record<string, string> = {
+    'voice.js': 'text/javascript; charset=utf-8',
+    'voice.css': 'text/css; charset=utf-8',
+};
 
 interface VoiceConfig {
     bind?: string;
@@ -30,7 +40,14 @@ export class VoiceServer {
     private idleTimer: NodeJS.Timeout | null = null;
     private stopTracking: (() => void) | null = null;
 
-    constructor(private readonly adapter: ioBroker.Adapter) {}
+    /**
+     * @param adapter the admin adapter
+     * @param files where the script and the style of the page are
+     */
+    constructor(
+        private readonly adapter: ioBroker.Adapter,
+        private readonly files = VOICE_FILES,
+    ) {}
 
     /**
      * Start the server on this port, if it does not run there already
@@ -59,7 +76,7 @@ export class VoiceServer {
             this.idleTimer = null;
         }
         if (this.server) {
-            this.adapter.log.info(`Mio: the HTTPS page for the microphone on port ${this.port} stops`);
+            this.adapter.log.info(`Mio: his HTTPS page on port ${this.port} stops`);
             this.server.close();
             this.server.closeAllConnections?.();
             this.server = null;
@@ -96,11 +113,11 @@ export class VoiceServer {
             );
             server.listen(port, config.bind && config.bind !== '0.0.0.0' ? config.bind : undefined, () => resolve());
         });
-        server.on('error', error => this.adapter.log.warn(`Mio: HTTPS page for the microphone: ${error.message}`));
+        server.on('error', error => this.adapter.log.warn(`Mio: HTTPS page: ${error.message}`));
         this.server = server;
         this.port = port;
         this.stopTracking = trackUsedPort(this.adapter, server);
-        this.adapter.log.info(`Mio: the HTTPS page for the microphone listens on port ${port}`);
+        this.adapter.log.info(`Mio: his HTTPS page listens on port ${port}`);
         this.touch();
         return port;
     }
@@ -124,19 +141,36 @@ export class VoiceServer {
             res.writeHead(204, { 'Cache-Control': 'no-store' }).end();
             return;
         }
-        if (path !== VOICE_PATH) {
+        const head = req.method === 'HEAD';
+        if (path === VOICE_PATH) {
+            res.writeHead(200, {
+                'Content-Type': 'text/html; charset=utf-8',
+                'Cache-Control': 'no-store',
+                'Content-Security-Policy':
+                    "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+                'Permissions-Policy': 'microphone=(self)',
+                'Referrer-Policy': 'no-referrer',
+                'X-Content-Type-Options': 'nosniff',
+            });
+            res.end(head ? undefined : voicePage(VOICE_PATH));
+            return;
+        }
+        const name = path.startsWith(`${VOICE_PATH}/`) ? path.substring(VOICE_PATH.length + 1) : '';
+        const type = Object.prototype.hasOwnProperty.call(FILES, name) ? FILES[name] : '';
+        if (!type) {
             res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
             return;
         }
-        const nonce = randomBytes(16).toString('base64');
-        res.writeHead(200, {
-            'Content-Type': 'text/html; charset=utf-8',
-            'Cache-Control': 'no-store',
-            'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
-            'Permissions-Policy': 'microphone=(self)',
-            'Referrer-Policy': 'no-referrer',
-            'X-Content-Type-Options': 'nosniff',
-        });
-        res.end(req.method === 'HEAD' ? undefined : voicePage(nonce));
+        readFile(join(this.files, name)).then(
+            data => {
+                res.writeHead(200, {
+                    'Content-Type': type,
+                    'Cache-Control': 'no-cache',
+                    'X-Content-Type-Options': 'nosniff',
+                });
+                res.end(head ? undefined : data);
+            },
+            () => res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not built'),
+        );
     }
 }

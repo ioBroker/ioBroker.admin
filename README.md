@@ -116,6 +116,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) AI chat: `@iobroker/mcp-server` 1.13.0 with `explain_state`, `storage_usage`, `list_backups` and the security check of `diagnose`
 - (@GermanBluefox) Health: talk with Mio by voice or text; he explains the findings and proposes repairs (AI of the system settings, assistant or pi-agent)
 - (@GermanBluefox) Health: "Ask Mio" on every finding, and a short summary by the AI after each check
+- (@GermanBluefox) Health: a voice mode for Mio like a call; over HTTP he offers his own HTTPS page
 
 ### 8.3.30 (2026-12-15)
 - (@GermanBluefox) Objects: usages also from adapters without a running instance, e.g. flow (`common.stateUsagesCollector`)

@@ -22,7 +22,7 @@ import { fixText, type Item, type Translate } from './messages';
 const SHOWN_IDS = 10;
 
 /** The IDs that a repair changes or deletes: the mode or the host of an instance stands in the text itself */
-function affectedIds(item: Item): string[] {
+export function affectedIds(item: Item): string[] {
     const fix = item.fix;
     if (!fix || fix.type === 'extend') {
         return [];

@@ -201,6 +201,23 @@ export function speakable(text: string): string {
 }
 
 /**
+ * An answer of the AI as plain text, for the captions: without the marks of Markdown, the code and the links kept
+ *
+ * @param text the answer
+ */
+export function plainText(text: string): string {
+    return text
+        .replace(/```[^\n]*\n?([\s\S]*?)```/g, '$1')
+        .replace(/`([^`]*)`/g, '$1')
+        .replace(/\[([^\]]+)\]\(([^)]*)\)/g, '$1 ($2)')
+        .replace(/(\*\*|__)(.+?)\1/g, '$2')
+        .replace(/(^|[\s(])[*_]([^*_\s][^*_]*?)[*_](?=[\s).,!?:;]|$)/g, '$1$2')
+        .replace(/^#{1,6}\s+/gm, '')
+        .replace(/^>\s?/gm, '')
+        .trim();
+}
+
+/**
  * Read a text aloud with the voice of the browser. Works over plain HTTP too
  *
  * @param text what to say

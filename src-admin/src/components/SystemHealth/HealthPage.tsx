@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
     Alert,
     Box,
@@ -58,8 +59,13 @@ import {
 } from './messages';
 import ScoreRing from './ScoreRing';
 import { DEFAULT_VOICE, LENSES, type Lens, type Severity } from './types';
-import { useMio, useMioSummary, type MioPhase } from './useMio';
+import { speechLang, useMio, useMioSummary, type MioPhase } from './useMio';
+import { canListenHere } from './voice';
 import VoiceDialog from './VoiceDialog';
+import { useMioBackend } from './voiceMode/adminBackend';
+import { useVoiceRelay } from './voiceMode/relay';
+import { voiceTexts } from './voiceMode/texts';
+import VoiceCall from './voiceMode/VoiceCall';
 
 interface Props {
     socket: AdminConnection;
@@ -223,10 +229,7 @@ const ASKED_ITEMS = 5;
 
 /** How Mio looks while the user talks with him */
 const TALK_POSES: Partial<Record<MioPhase, Pose>> = {
-    opening: 'listening',
-    listening: 'listening',
     thinking: 'thinking',
-    speaking: 'speaking',
 };
 
 /**
@@ -310,15 +313,56 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
         return lines.join('\n');
     }
 
+    /** The findings with these IDs that the user may repair */
+    function fixableOf(ids: string[]): Item[] {
+        return canFix ? active.filter(item => ids.includes(item.id) && item.fix) : [];
+    }
+
     const talk = useMio({
         socket,
         lang,
         t,
-        voice: details?.settings.voice || DEFAULT_VOICE,
         context: mioContext,
-        fixable: ids => (canFix ? active.filter(item => ids.includes(item.id) && item.fix) : []),
+        fixable: fixableOf,
         onRepair: list => setFixing(list),
     });
+
+    // talking with Mio: the voice mode above admin, or on his HTTPS page when admin runs over plain HTTP
+    const voiceTextsOfUser = useMemo(() => voiceTexts(t), [t]);
+    const listenMode = (details?.settings.voice || DEFAULT_VOICE).stt === 'browser' ? 'browser' : 'record';
+    const mioBackend = useMioBackend({
+        socket,
+        lang,
+        t,
+        context: mioContext,
+        fixable: fixableOf,
+        onRepaired: (fixed, errors) => {
+            if (fixed || errors.length) {
+                setResult({ fixed, errors });
+                pat();
+                refresh();
+            }
+        },
+    });
+    const relay = useVoiceRelay({ socket, backend: mioBackend, lang, mode: listenMode, texts: voiceTextsOfUser });
+    const [calling, setCalling] = useState(false);
+    const [offer, setOffer] = useState(false);
+    useEffect(() => {
+        if (relay.state === 'open') {
+            setOffer(false);
+        }
+    }, [relay.state]);
+
+    /** The microphone at Mio: talk on this page if the browser lets it use the microphone, else on his HTTPS page */
+    function startVoice(): void {
+        if (canListenHere()) {
+            setCalling(true);
+        } else if (relay.state !== 'closed') {
+            relay.show();
+        } else {
+            setOffer(true);
+        }
+    }
     // after the check, the AI sums up what the page shows: only when there is something to say
     const summary = useMioSummary(
         socket,
@@ -364,15 +408,17 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
 
     const pose: Pose = TALK_POSES[talk.phase]
         ? TALK_POSES[talk.phase]!
-        : pats
-          ? 'happy'
-          : loading || running
-            ? 'walking'
-            : counts.error
-              ? 'alert'
-              : total >= 100
-                ? 'sleeping'
-                : 'sitting';
+        : calling || relay.state !== 'closed'
+          ? 'listening'
+          : pats
+            ? 'happy'
+            : loading || running
+              ? 'walking'
+              : counts.error
+                ? 'alert'
+                : total >= 100
+                  ? 'sleeping'
+                  : 'sitting';
 
     const gains = details?.report.gains || {};
 
@@ -980,16 +1026,107 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
         );
     }
 
+    /** Admin runs over plain HTTP: Mio offers his HTTPS page, or tells that he talks there */
+    function renderVoiceOffer(): React.JSX.Element {
+        return (
+            <Stack spacing={1}>
+                {relay.state === 'open' ? (
+                    <>
+                        <Typography variant="body1">{t('Mio talks with you on his own page.')}</Typography>
+                        <Stack
+                            direction="row"
+                            spacing={1}
+                            useFlexGap
+                            sx={{ flexWrap: 'wrap' }}
+                        >
+                            <Button
+                                size="small"
+                                variant="contained"
+                                disableElevation
+                                startIcon={<OpenInNew />}
+                                onClick={relay.show}
+                            >
+                                {t('Show the page')}
+                            </Button>
+                            <Button
+                                size="small"
+                                color="inherit"
+                                onClick={relay.close}
+                            >
+                                {t('End the conversation')}
+                            </Button>
+                        </Stack>
+                    </>
+                ) : (
+                    <>
+                        <Typography variant="body1">
+                            {t(
+                                'The browser lets only secure pages use the microphone, and admin runs here without HTTPS. I open a secure page of my own, where we talk.',
+                            )}
+                        </Typography>
+                        <Typography
+                            variant="body2"
+                            color="text.secondary"
+                        >
+                            {t(
+                                'If the browser warns about the certificate: it is the self-signed certificate of ioBroker. Choose "Advanced" and continue.',
+                            )}
+                        </Typography>
+                        <Stack
+                            direction="row"
+                            spacing={1}
+                            useFlexGap
+                            sx={{ flexWrap: 'wrap' }}
+                        >
+                            <Button
+                                size="small"
+                                variant="contained"
+                                disableElevation
+                                startIcon={<Mic />}
+                                disabled={relay.state === 'opening'}
+                                onClick={relay.open}
+                            >
+                                {t('Open Mio with HTTPS')}
+                            </Button>
+                            <Button
+                                size="small"
+                                color="inherit"
+                                onClick={() => {
+                                    relay.close();
+                                    setOffer(false);
+                                }}
+                            >
+                                {t('Cancel')}
+                            </Button>
+                        </Stack>
+                    </>
+                )}
+                {relay.error ? (
+                    <Alert
+                        severity="warning"
+                        sx={{ py: 0 }}
+                        action={
+                            canChange ? (
+                                <Button
+                                    color="inherit"
+                                    size="small"
+                                    onClick={() => setVoiceOpen(true)}
+                                >
+                                    {t('Settings')}
+                                </Button>
+                            ) : undefined
+                        }
+                    >
+                        {relay.error}
+                    </Alert>
+                ) : null}
+            </Stack>
+        );
+    }
+
     /** The conversation with Mio, in his speech bubble */
     function renderTalk(): React.JSX.Element {
-        const status =
-            talk.phase === 'opening'
-                ? t('Mio pricks up his ears...')
-                : talk.phase === 'listening'
-                  ? t('Mio is listening...')
-                  : talk.phase === 'thinking'
-                    ? t('Mio is thinking...')
-                    : '';
+        const status = talk.phase === 'thinking' ? t('Mio is thinking...') : '';
         return (
             <Stack spacing={1}>
                 {talk.heard ? (
@@ -1026,14 +1163,6 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                     </Typography>
                 ) : null}
                 {talk.phase === 'thinking' ? <LinearProgress sx={{ borderRadius: 1 }} /> : null}
-                {talk.hint ? (
-                    <Alert
-                        severity="info"
-                        sx={{ py: 0 }}
-                    >
-                        {talk.hint}
-                    </Alert>
-                ) : null}
                 {talk.error ? (
                     <Alert
                         severity="warning"
@@ -1190,13 +1319,13 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                                         </span>
                                     ) : null}
                                 </ButtonBase>
-                                <Tooltip title={talk.phase === 'listening' ? t('Stop listening') : t('Talk to Mio')}>
+                                <Tooltip title={t('Talk to Mio')}>
                                     <IconButton
-                                        aria-label={talk.phase === 'listening' ? t('Stop listening') : t('Talk to Mio')}
-                                        color={talk.phase === 'listening' ? 'error' : 'primary'}
-                                        onClick={talk.talk}
-                                        disabled={talk.phase === 'thinking'}
-                                        className={talk.phase === 'listening' ? 'mio-mic-on' : undefined}
+                                        aria-label={t('Talk to Mio')}
+                                        color="primary"
+                                        onClick={startVoice}
+                                        disabled={relay.state === 'opening'}
+                                        className={relay.state === 'open' ? 'mio-mic-on' : undefined}
                                         sx={{
                                             position: 'absolute',
                                             right: 0,
@@ -1238,6 +1367,8 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                             >
                                 {talk.open ? (
                                     renderTalk()
+                                ) : offer || relay.state !== 'closed' || relay.error ? (
+                                    renderVoiceOffer()
                                 ) : (
                                     <>
                                         <Stack
@@ -1618,6 +1749,18 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                     ) : null}
                 </Stack>
             </Stack>
+            {calling
+                ? createPortal(
+                      <VoiceCall
+                          backend={mioBackend}
+                          lang={speechLang(lang)}
+                          mode={listenMode}
+                          texts={voiceTextsOfUser}
+                          onClose={() => setCalling(false)}
+                      />,
+                      document.body,
+                  )
+                : null}
             {voiceOpen && details ? (
                 <VoiceDialog
                     socket={socket}

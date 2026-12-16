@@ -1,5 +1,7 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const net = require('node:net');
+const os = require('node:os');
 const path = require('node:path');
 const { build } = require('esbuild');
 const { require: requireTs } = require('tsx/cjs/api');
@@ -31,21 +33,39 @@ function freePort() {
 }
 
 /**
- * The speech recognition of the browser in the window of the microphone: it "hears" a question. Headless Chrome has
- * no microphone
+ * The tab of Mio before its page loads: the speech recognition "hears" what the test says, one phrase after another,
+ * then silence, and the voice says the text in a moment. Headless Chrome has no microphone
  */
-function fakeRecognition() {
+function fakeVoice() {
+    window.phrases = ['Wie geht es Mio?'];
+    window.spoken = [];
     window.SpeechRecognition = window.webkitSpeechRecognition = class {
         start() {
             setTimeout(() => {
-                const result = [{ transcript: 'Wie geht es Mio?' }];
-                result.isFinal = true;
-                this.onresult({ resultIndex: 0, results: [result] });
+                const phrase = window.phrases.shift();
+                if (phrase) {
+                    const result = [{ transcript: phrase }];
+                    result.isFinal = true;
+                    this.onresult({ resultIndex: 0, results: [result] });
+                } else {
+                    this.onerror({ error: 'no-speech' });
+                }
                 this.onend();
             }, 100);
         }
         stop() {}
     };
+    Object.defineProperty(window, 'speechSynthesis', {
+        configurable: true,
+        value: {
+            speak: utterance => {
+                window.spoken.push(utterance.text);
+                setTimeout(() => utterance.onend(), 50);
+            },
+            cancel() {},
+            getVoices: () => [],
+        },
+    });
 }
 
 describe('Talking with Mio when admin runs over HTTP (isolated browser)', function () {
@@ -54,15 +74,32 @@ describe('Talking with Mio when admin runs over HTTP (isolated browser)', functi
     let page;
     let voice;
     let port;
+    let files;
     const errors = [];
+    const click = async (where, label) => {
+        const [button] = await where.$$(`xpath/.//button[contains(., "${label}")]`);
+        assert.ok(button, `button "${label}"`);
+        await button.click();
+    };
 
     before(async () => {
+        // the page of Mio, as the build makes it
+        files = fs.mkdtempSync(path.join(os.tmpdir(), 'mio-voice-'));
+        await build({
+            entryPoints: { voice: path.join(__dirname, '../src-admin/src/components/SystemHealth/voiceMode/page.tsx') },
+            bundle: true,
+            minify: true,
+            format: 'iife',
+            outdir: files,
+            define: { 'process.env.NODE_ENV': '"production"' },
+            logLevel: 'warning',
+        });
         const adapter = {
             config: { bind: '127.0.0.1' },
             log: { debug() {}, info() {}, warn() {}, error() {} },
             getCertificatesAsync: async () => [makeCertificate(), false],
         };
-        voice = new VoiceServer(adapter);
+        voice = new VoiceServer(adapter, files);
         port = await voice.start(await freePort());
 
         const bundle = await build({
@@ -93,15 +130,18 @@ describe('Talking with Mio when admin runs over HTTP (isolated browser)', functi
                 '--host-resolver-rules=MAP mio.test 127.0.0.1',
                 // the self-signed certificate of the test, as the user accepts the one of ioBroker
                 '--ignore-certificate-errors',
+                // a microphone for the level of the voice mode
+                '--use-fake-ui-for-media-stream',
+                '--use-fake-device-for-media-stream',
             ],
         });
-        // the window of the microphone gets the fake speech recognition before its page loads
+        // the tab of Mio gets the fake voice before its page loads
         browser.on('targetcreated', async target => {
             if (target.type() === 'page' && target.opener()) {
-                const popup = await target.page();
-                await popup.evaluateOnNewDocument(fakeRecognition);
-                popup.on('pageerror', error => errors.push(`popup: ${error.message}`));
-                await page.evaluate(() => (window.popupPrepared = true));
+                const tab = await target.page();
+                await tab.evaluateOnNewDocument(fakeVoice);
+                tab.on('pageerror', error => errors.push(`tab: ${error.message}`));
+                await page.evaluate(() => (window.tabPrepared = true));
             }
         });
         page = await browser.newPage();
@@ -128,66 +168,88 @@ describe('Talking with Mio when admin runs over HTTP (isolated browser)', functi
     after(async () => {
         await browser?.close();
         voice?.stop();
+        if (files) {
+            fs.rmSync(files, { recursive: true, force: true });
+        }
         assert.deepEqual(errors, []);
     });
 
-    it('opens the HTTPS page of admin for the microphone and answers what it heard', async () => {
+    it('offers the HTTPS page of Mio, which talks through admin', async () => {
         assert.equal(await page.evaluate(() => window.isSecureContext), false);
         await page.evaluate(serverPort => {
-            window.spoken = [];
-            Object.defineProperty(window, 'speechSynthesis', {
-                configurable: true,
-                value: { speak: utterance => window.spoken.push(utterance.text), cancel() {}, getVoices: () => [] },
-            });
             window.backend.mio = async message => {
                 if (message.cmd === 'server') {
-                    // as the admin adapter needs a moment to start the server, the window is open meanwhile: the
-                    // test gives it the fake speech recognition then
-                    while (!window.popupPrepared) {
+                    // the admin adapter needs a moment to start the server, the tab is open meanwhile: the test
+                    // gives it the fake voice then
+                    while (!window.tabPrepared) {
                         await new Promise(resolve => setTimeout(resolve, 50));
                     }
                     return { port: serverPort };
                 }
-                return { answer: 'Mir geht es gut, danke!', fixes: [] };
+                return { answer: 'Mir geht es **gut**, danke!', fixes: [] };
             };
         }, port);
+        // the microphone at Mio: admin may not use it, Mio offers his page
         await page.waitForSelector('button[aria-label="Mit Mio sprechen"]');
         await page.click('button[aria-label="Mit Mio sprechen"]');
+        await page.waitForFunction(() => document.body.textContent.includes('ohne HTTPS'));
+        assert.equal(await page.$('.mio-vm'), null, 'no voice mode above admin');
+        assert.deepEqual(await page.evaluate(() => window.backend.mioSent), [], 'no server before the click');
+        await click(page, 'Mio mit HTTPS öffnen');
 
-        // the window of the microphone heard the question, the page asked Mio
-        await page.waitForFunction(() => window.backend.mioSent.some(message => message.cmd === 'ask'));
+        // the tab is the HTTPS page of Mio, a secure context
+        const target = await browser.waitForTarget(t => t.url().includes('/mio-voice'));
+        const tab = await target.page();
+        tab.setDefaultTimeout(10_000);
+        assert.equal(new URL(tab.url()).port, String(port));
+        await tab.waitForSelector('.mio-vm-mio');
+        assert.equal(await tab.evaluate(() => window.isSecureContext), true);
+        assert.equal(await tab.evaluate(() => document.title), 'Mit Mio sprechen');
+        assert.equal(await tab.evaluate(() => document.documentElement.lang), 'de');
+        // admin tells that Mio talks there
+        await page.waitForFunction(
+            () => document.body.textContent.includes('Mio spricht mit dir auf seiner eigenen Seite.'),
+            { polling: 100 },
+        );
+
+        // a tap on Mio: he listens, asks through admin and says the answer
+        await tab.click('.mio-vm-mio');
+        // admin is in the background now: its page gets no animation frames, the waits there poll
+        await page.waitForFunction(() => window.backend.mioSent.some(message => message.cmd === 'ask'), {
+            polling: 100,
+        });
         const sent = await page.evaluate(() => window.backend.mioSent);
         assert.deepEqual(
             sent.map(message => message.cmd),
             ['server', 'ask'],
         );
         assert.equal(sent[1].text, 'Wie geht es Mio?');
-        await page.waitForFunction(() => document.body.textContent.includes('Mir geht es gut, danke!'));
-        assert.ok(await page.evaluate(() => document.body.textContent.includes('Du: Wie geht es Mio?')));
-        assert.deepEqual(await page.evaluate(() => window.spoken), ['Mir geht es gut, danke!']);
+        assert.equal(sent[1].lang, 'de');
+        assert.match(sent[1].context, /^Score \d+ of 100/);
+        await tab.waitForFunction(() => window.spoken.includes('Mir geht es gut, danke!'));
+        assert.equal(
+            await tab.evaluate(() => document.querySelector('.mio-vm-answer').textContent),
+            'Mir geht es gut, danke!',
+        );
+        // then it listens on, hears nothing and waits for a tap
+        await tab.waitForSelector('.mio-vm-mio.mio-vm-idle');
 
-        // the window is the HTTPS page, a secure context, and shows the answer too
-        const target = await browser.waitForTarget(t => t.url().includes('/mio-voice'));
-        const popup = await target.page();
-        assert.equal(new URL(popup.url()).port, String(port));
-        assert.equal(await popup.evaluate(() => window.isSecureContext), true);
-        await popup.waitForFunction(() => document.getElementById('answer').textContent === 'Mir geht es gut, danke!');
-        assert.equal(await popup.evaluate(() => document.title), 'Mit Mio sprechen');
-
-        // ending the conversation closes the window
-        await page.click('button[aria-label="Gespräch beenden"]');
-        await page.waitForFunction(() => !document.querySelector('input[aria-label="Frag Mio..."]'));
+        // back in admin: ending the conversation there closes the tab
+        await page.bringToFront();
+        await click(page, 'Gespräch beenden');
+        await page.waitForFunction(() => !document.body.textContent.includes('Mio spricht mit dir'), { polling: 100 });
         await new Promise(resolve => setTimeout(resolve, 300));
-        assert.equal(popup.isClosed(), true);
+        assert.equal(tab.isClosed(), true);
     });
 
-    it('refuses to work for a page of another host', async () => {
-        const other = await browser.newPage();
-        await other.goto(
-            `https://mio.test:${port}/mio-voice?origin=${encodeURIComponent('http://evil.example')}&lang=de`,
-        );
-        assert.match(await other.evaluate(() => document.getElementById('status').textContent), /system status/);
-        assert.equal(await other.evaluate(() => document.getElementById('talk').disabled), true);
-        await other.close();
+    it('refuses to work for a page of another host, or without admin', async () => {
+        for (const origin of ['http://evil.example', 'http://mio.test']) {
+            const other = await browser.newPage();
+            await other.goto(`https://mio.test:${port}/mio-voice?origin=${encodeURIComponent(origin)}`);
+            await other.waitForSelector('.mio-vm-status');
+            assert.match(await other.evaluate(() => document.body.textContent), /system status page of admin/);
+            assert.equal(await other.$('.mio-vm-mio'), null);
+            await other.close();
+        }
     });
 });

@@ -2,6 +2,9 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const https = require('node:https');
 const net = require('node:net');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { require: requireTs } = require('tsx/cjs/api');
 const mio = requireTs('../src/lib/health/mio.ts', __filename);
 const { askAssistant, askPiAgent, cleanQuestion, mioInstructions, parseAnswer, transcribeWithAi } = mio;
@@ -330,17 +333,23 @@ describe('Mio talks', () => {
         });
     });
 
-    describe('the HTTPS page for the microphone', function () {
+    describe('the HTTPS page of Mio', function () {
         this.timeout(20_000);
         let certificate;
         let adapter;
         let voice;
+        let files;
         before(function () {
             certificate = makeCertificate();
             if (!certificate) {
                 this.skip();
             }
+            // the script and the style of the page, as the build makes them
+            files = fs.mkdtempSync(path.join(os.tmpdir(), 'mio-voice-'));
+            fs.writeFileSync(path.join(files, 'voice.js'), 'window.mio = 1;');
+            fs.writeFileSync(path.join(files, 'voice.css'), 'body { margin: 0 }');
         });
+        after(() => files && fs.rmSync(files, { recursive: true, force: true }));
         beforeEach(() => {
             adapter = fakeAdapter({}, {});
             adapter.config = { bind: '127.0.0.1' };
@@ -349,27 +358,37 @@ describe('Mio talks', () => {
                 assert.equal(privateName, 'defaultPrivate');
                 return [certificate, false];
             };
-            voice = new VoiceServer(adapter);
+            voice = new VoiceServer(adapter, files);
         });
         afterEach(() => voice.stop());
 
-        it('serves only the page, with a strict policy, and stops', async () => {
+        it('serves only the page, its script and style, with a strict policy, and stops', async () => {
             const port = await freePort();
             assert.equal(await voice.start(port), port);
             assert.equal(await voice.start(port), port, 'started once');
 
-            const page = await get(port, `${VOICE_PATH}?origin=http%3A%2F%2F127.0.0.1%3A8081&lang=de`);
+            const page = await get(port, `${VOICE_PATH}?origin=http%3A%2F%2F127.0.0.1%3A8081`);
             assert.equal(page.status, 200);
-            const nonce = page.headers['content-security-policy'].match(/'nonce-([^']+)'/)[1];
-            assert.match(page.headers['content-security-policy'], /default-src 'none'/);
-            assert.match(page.headers['content-security-policy'], /frame-ancestors 'none'/);
+            const policy = page.headers['content-security-policy'];
+            assert.match(policy, /default-src 'none'/);
+            assert.match(policy, /script-src 'self'/);
+            assert.match(policy, /frame-ancestors 'none'/);
+            assert.doesNotMatch(policy, /unsafe/);
             assert.equal(page.headers['permissions-policy'], 'microphone=(self)');
-            assert.ok(page.body.includes(`<script nonce="${nonce}">`));
-            assert.ok(page.body.includes('mio-voice-ready'));
+            assert.ok(page.body.includes(`<script src="${VOICE_PATH}/voice.js"></script>`));
+            assert.ok(page.body.includes(`href="${VOICE_PATH}/voice.css"`));
+
+            const script = await get(port, `${VOICE_PATH}/voice.js`);
+            assert.equal(script.status, 200);
+            assert.equal(script.body, 'window.mio = 1;');
+            assert.match(script.headers['content-type'], /^text\/javascript/);
+            assert.match((await get(port, `${VOICE_PATH}/voice.css`)).headers['content-type'], /^text\/css/);
 
             assert.equal((await get(port, '/ping')).status, 204);
             assert.equal((await get(port, '/')).status, 404);
             assert.equal((await get(port, '/admin/index.html')).status, 404);
+            assert.equal((await get(port, `${VOICE_PATH}/../package.json`)).status, 404);
+            assert.equal((await get(port, `${VOICE_PATH}/voice.js.map`)).status, 404);
             assert.equal((await get(port, VOICE_PATH, 'POST')).status, 405);
 
             voice.stop();

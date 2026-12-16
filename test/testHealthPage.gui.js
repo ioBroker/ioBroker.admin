@@ -43,7 +43,16 @@ describe('Health page with Mio (isolated browser)', function () {
             minify: true,
         });
         const { default: puppeteer } = await import('puppeteer');
-        browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] });
+        browser = await puppeteer.launch({
+            headless: true,
+            // a microphone for the level of the voice mode
+            args: [
+                '--no-sandbox',
+                '--disable-setuid-sandbox',
+                '--use-fake-ui-for-media-stream',
+                '--use-fake-device-for-media-stream',
+            ],
+        });
         page = await browser.newPage();
         page.setDefaultTimeout(6000);
         page.on('pageerror', error => errors.push(error.message));
@@ -315,12 +324,6 @@ describe('Health page with Mio (isolated browser)', function () {
         });
         await page.waitForFunction(() => /Mio kann \d+ davon beheben/.test(document.body.textContent));
         await page.evaluate(() => {
-            window.spoken = [];
-            // the voice of the browser: the answer is "said" until something else happens
-            Object.defineProperty(window, 'speechSynthesis', {
-                configurable: true,
-                value: { speak: utterance => window.spoken.push(utterance.text), cancel() {}, getVoices: () => [] },
-            });
             window.backend.mioSent.length = 0;
             window.backend.mio = async message => {
                 const line = message.context.split('\n').find(row => row.includes('repair: yes'));
@@ -335,7 +338,6 @@ describe('Health page with Mio (isolated browser)', function () {
         await page.keyboard.press('Enter');
         await page.waitForFunction(() => document.body.textContent.includes('Das kann ich **reparieren**. Soll ich?'));
         assert.ok((await text()).includes('Du: Was soll ich tun?'));
-        assert.deepEqual(await page.evaluate(() => window.spoken), ['Das kann ich reparieren. Soll ich?']);
         const [sent] = await page.evaluate(() => window.backend.mioSent);
         assert.equal(sent.cmd, 'ask');
         assert.equal(sent.text, 'Was soll ich tun?');
@@ -373,6 +375,122 @@ describe('Health page with Mio (isolated browser)', function () {
             return window.backend.monitor.handle({ cmd: 'check' }, true);
         });
         await page.waitForFunction(() => !/Mio kann \d+ davon beheben/.test(document.body.textContent));
+    });
+
+    it('talks with Mio by voice above admin, who repairs after a spoken yes', async () => {
+        await page.evaluate(() => {
+            window.objects['system.adapter.hue.0'].common.loglevel = 'debug';
+            return window.backend.monitor.handle({ cmd: 'check' }, true);
+        });
+        await page.waitForFunction(() => /Mio kann \d+ davon beheben/.test(document.body.textContent));
+        await page.evaluate(() => {
+            // what the voice mode showed: it goes on fast
+            window.seen = new Set();
+            new MutationObserver(() => {
+                for (const node of document.querySelectorAll('.mio-vm-answer, .mio-vm-proposals')) {
+                    window.seen.add(node.textContent);
+                }
+            }).observe(document.body, { childList: true, subtree: true, characterData: true });
+            // what the user says, one after another: then silence
+            window.phrases = ['Was ist los?', 'Ja, mach das'];
+            window.listened = 0;
+            window.SpeechRecognition = window.webkitSpeechRecognition = class {
+                start() {
+                    window.listened++;
+                    setTimeout(() => {
+                        const phrase = window.phrases.shift();
+                        if (phrase) {
+                            const result = [{ transcript: phrase }];
+                            result.isFinal = true;
+                            this.onresult({ resultIndex: 0, results: [result] });
+                        } else {
+                            this.onerror({ error: 'no-speech' });
+                        }
+                        this.onend();
+                    }, 100);
+                }
+                stop() {}
+            };
+            // the voice of the browser: says the text in a moment
+            window.spoken = [];
+            Object.defineProperty(window, 'speechSynthesis', {
+                configurable: true,
+                value: {
+                    speak: utterance => {
+                        window.spoken.push(utterance.text);
+                        setTimeout(() => utterance.onend(), 50);
+                    },
+                    cancel() {},
+                    getVoices: () => [],
+                },
+            });
+            window.backend.mioSent.length = 0;
+            window.backend.mio = async message => {
+                const line = message.context.split('\n').find(row => row.includes('id=debugLog/hue.0'));
+                return {
+                    answer: 'Das **Log** von hue ist zu laut. Soll ich es leiser stellen?',
+                    fixes: [line.match(/id=(\S+)/)[1]],
+                };
+            };
+        });
+        // a click on the microphone opens the voice mode, Mio listens at once
+        await page.click('button[aria-label="Mit Mio sprechen"]');
+        await page.waitForSelector('.mio-vm[role="dialog"]');
+        await page.waitForFunction(() => window.backend.mioSent.length === 1);
+        const [sent] = await page.evaluate(() => window.backend.mioSent);
+        assert.equal(sent.cmd, 'ask');
+        assert.equal(sent.text, 'Was ist los?');
+        assert.deepEqual(sent.history, []);
+
+        // the spoken yes repairs it without a dialog, Mio tells it and listens again
+        await page.waitForFunction(() => window.objects['system.adapter.hue.0'].common.loglevel === 'info', {
+            timeout: 10_000,
+        });
+        await page.waitForFunction(() => window.spoken.includes('Erledigt, ich habe 1 behoben.'));
+        // the answer was said and shown, with the repair that Mio proposed
+        assert.deepEqual(await page.evaluate(() => window.spoken), [
+            'Das Log von hue ist zu laut. Soll ich es leiser stellen?',
+            'Erledigt, ich habe 1 behoben.',
+        ]);
+        const seen = await page.evaluate(() => [...window.seen]);
+        assert.ok(
+            seen.some(shown => shown.includes('Soll ich es leiser stellen?')),
+            'the answer',
+        );
+        assert.ok(
+            seen.some(
+                shown => shown.includes('Log-Stufe von hue.0 auf „info“ setzen') && shown.includes('Ja, beheben'),
+            ),
+            'the proposed repair',
+        );
+        assert.equal(await page.evaluate(() => window.backend.mioSent.length), 1, 'the yes is not asked');
+        assert.equal(await page.$('.mio-vm-proposals'), null);
+
+        // nobody speaks any more: Mio stops listening after a few rounds and waits for a tap
+        await page.waitForSelector('.mio-vm-mio.mio-vm-idle', { timeout: 10_000 });
+        const listened = await page.evaluate(() => window.listened);
+        assert.equal(listened, 2 + 3, 'two phrases, then three rounds of silence');
+
+        // a typed message goes the same way
+        await page.type('.mio-vm input[aria-label="Nachricht eingeben"]', 'Danke');
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => window.backend.mioSent.length === 2);
+        assert.deepEqual(await page.evaluate(() => window.backend.mioSent[1].history), [
+            { role: 'user', content: 'Was ist los?' },
+            { role: 'assistant', content: 'Das **Log** von hue ist zu laut. Soll ich es leiser stellen?' },
+            { role: 'user', content: 'Ja, mach das' },
+            { role: 'assistant', content: 'Erledigt, ich habe 1 behoben.' },
+        ]);
+
+        // the microphone can be switched off, and the X ends the conversation
+        await page.click('.mio-vm button[aria-label="Mikrofon ausschalten"]');
+        await page.waitForSelector('.mio-vm button[aria-label="Mikrofon einschalten"]');
+        await page.click('.mio-vm button[aria-label="Gespräch beenden"]');
+        await page.waitForFunction(() => !document.querySelector('.mio-vm'));
+        await page.evaluate(() => {
+            delete window.SpeechRecognition;
+            delete window.webkitSpeechRecognition;
+        });
     });
 
     it('lets the AI sum up the state after a check, and asks Mio about a finding', async () => {

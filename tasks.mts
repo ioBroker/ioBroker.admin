@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import less from 'less';
+import { build as esbuild } from 'esbuild';
 import buildTools from '@iobroker/build-tools';
 import axios from 'axios';
 
@@ -196,6 +197,23 @@ async function treeTableCSS(): Promise<void> {
     writeFileSync(`./${srcRx}public/lib/css/jquery.treetable.theme.css`, treeTable.css);
 }
 
+/**
+ * The HTTPS page of Mio (the voice mode, when admin runs over plain HTTP) is a page of its own, without the rest of
+ * admin: React and the voice mode only, served by the admin adapter from `adminWww/mio-voice/`
+ */
+async function buildVoicePage(): Promise<void> {
+    await esbuild({
+        entryPoints: { voice: `${src}src/components/SystemHealth/voiceMode/page.tsx` },
+        bundle: true,
+        minify: true,
+        format: 'iife',
+        target: 'es2020',
+        outdir: `${dirName}/${dest}mio-voice`,
+        define: { 'process.env.NODE_ENV': '"production"' },
+        logLevel: 'warning',
+    });
+}
+
 function clean(): void {
     deleteFoldersRecursive(`${dirName}/${dest}`, ['404.html', 'oauthError.html', 'oauthSuccess.html']);
     deleteFoldersRecursive(`${dirName}/${srcRx}/build`);
@@ -252,6 +270,11 @@ if (process.argv.includes('--backend-i18n')) {
         console.error(e);
         process.exit(1);
     });
+} else if (process.argv.find(e => e.replace(/^-*/, '') === 'react-7-voice')) {
+    buildVoicePage().catch((e: unknown) => {
+        console.error(e);
+        process.exit(1);
+    });
 } else if (process.argv.find(e => e.replace(/^-*/, '') === 'react-6-patch')) {
     patchHtmlFile(`${dest}/index.html`).catch((e: unknown) => {
         console.error(e);
@@ -271,6 +294,7 @@ if (process.argv.includes('--backend-i18n')) {
             await build();
             await copyAllFiles();
             await patchHtmlFile(`${dest}/index.html`);
+            await buildVoicePage();
         })
         .catch((e: unknown) => {
             console.error(e);
