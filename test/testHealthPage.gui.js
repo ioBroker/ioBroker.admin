@@ -2,6 +2,12 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { build } = require('esbuild');
 
+/** A picture of 1 x 1 pixel, for the icons of the adapters */
+const PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64',
+);
+
 describe('Health page with Mio (isolated browser)', function () {
     this.timeout(120_000);
     let browser;
@@ -43,11 +49,16 @@ describe('Health page with Mio (isolated browser)', function () {
         page.on('pageerror', error => errors.push(error.message));
         await page.setRequestInterception(true);
         page.on('request', request =>
-            request.respond({
-                status: 200,
-                contentType: 'text/html',
-                body: '<!doctype html><html><body><div id="root"></div></body></html>',
-            }),
+            request.respond(
+                // the icons of the adapters are pictures: HTML would show the paw instead
+                request.url().endsWith('.png')
+                    ? { status: 200, contentType: 'image/png', body: PNG }
+                    : {
+                          status: 200,
+                          contentType: 'text/html',
+                          body: '<!doctype html><html><body><div id="root"></div></body></html>',
+                      },
+            ),
         );
         await page.goto('http://localhost/');
         const css = bundle.outputFiles.find(file => file.path.endsWith('.css'));
@@ -95,7 +106,9 @@ describe('Health page with Mio (isolated browser)', function () {
         assert.match(question, /Log-Stufe von hue\.0 auf „info“ setzen/);
         assert.match(question, /Gelöschte Objekte lassen sich nur aus einem Backup wiederherstellen/);
         // what is deleted or changed, by ID
-        const listed = await page.$$eval('[aria-labelledby="mio-fix-title"] li', items => items.map(li => li.textContent));
+        const listed = await page.$$eval('[aria-labelledby="mio-fix-title"] li', items =>
+            items.map(li => li.textContent),
+        );
         for (const id of ['zigbee.1.plug', 'zigbee.1.plug.on', 'zigbee.0.plug', 'hue.0.lamp.on']) {
             assert.ok(listed.includes(id), `${id} is listed`);
         }
@@ -254,7 +267,8 @@ describe('Health page with Mio (isolated browser)', function () {
         const message = 'Die Pro-Lizenz läuft in 5 Tagen ab';
         await page.waitForFunction(m => document.body.textContent.includes(m), {}, message);
         // the icon of the adapter instead of a picture of Mio, and a line of Mio
-        assert.ok(await page.$('img[src="adapter/iot/iot.png"]'));
+        await page.waitForSelector('img[src="adapter/iot/iot.png"]');
+        assert.ok(await page.$eval('img[src="adapter/iot/iot.png"]', img => img.complete && img.naturalWidth > 0));
         assert.match(await text(), /Das meldet iot selbst/);
         // the link of the adapter opens its page in a new window
         const card = `xpath/.//div[contains(@class, "MuiPaper-outlined")][.//p[contains(., "${message}")]]`;
@@ -299,9 +313,12 @@ describe('Health page with Mio (isolated browser)', function () {
             window.states['system.adapter.javascript.0.alive'] = { val: false, lc: 1 };
             return window.backend.tick();
         });
-        await page.waitForFunction(() => /javascript\.0 ist aktiviert, läuft aber nicht/.test(document.body.textContent));
+        await page.waitForFunction(() =>
+            /javascript\.0 ist aktiviert, läuft aber nicht/.test(document.body.textContent),
+        );
         // the card has the picture of the sleeping instance
-        const card = 'xpath/.//div[contains(@class, "MuiPaper-outlined")][.//p[contains(., "javascript.0 ist aktiviert, läuft aber nicht")]]';
+        const card =
+            'xpath/.//div[contains(@class, "MuiPaper-outlined")][.//p[contains(., "javascript.0 ist aktiviert, läuft aber nicht")]]';
         const [wake] = await page.$$(`${card}//button[contains(., "Wecken")]`);
         assert.ok(wake, 'button "Wecken"');
         await wake.evaluate(button => button.click());
@@ -313,6 +330,8 @@ describe('Health page with Mio (isolated browser)', function () {
             window.states['system.adapter.javascript.0.alive'] = { val: true, lc: Date.now() };
             return window.backend.tick();
         });
-        await page.waitForFunction(() => !/javascript\.0 ist aktiviert, läuft aber nicht/.test(document.body.textContent));
+        await page.waitForFunction(
+            () => !/javascript\.0 ist aktiviert, läuft aber nicht/.test(document.body.textContent),
+        );
     });
 });
