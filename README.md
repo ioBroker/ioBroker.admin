@@ -113,6 +113,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: after a repair, only one Mio is shown
 - (@GermanBluefox) Health: devices that are reported show their own icon, with the problem as a badge
 - (@GermanBluefox) Health: logins without HTTPS, databases open in the network without a password and the default password of the user admin
+- (@GermanBluefox) AI chat: `@iobroker/mcp-server` 1.13.0 with `explain_state`, `storage_usage`, `list_backups` and the security check of `diagnose`
 
 ### 8.3.30 (2026-12-15)
 - (@GermanBluefox) Objects: usages also from adapters without a running instance, e.g. flow (`common.stateUsagesCollector`)
