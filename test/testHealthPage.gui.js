@@ -126,6 +126,9 @@ describe('Health page with Mio (isolated browser)', function () {
         await page.waitForFunction(() => !/Mio kann \d+ davon beheben/.test(document.body.textContent));
         assert.ok((await score()) > before);
         assert.match(await text(), /Alias alias\.0\.light/);
+        // Mio was happy about the repair: once that is over, there is still only one Mio, not the happy one as well
+        await new Promise(resolve => setTimeout(resolve, 1300));
+        assert.equal(await page.$$eval('[aria-label="Mio streicheln"] .mio-figure', cats => cats.length), 1);
     });
 
     it('does not count a finding that is not reported again, until it is reported again', async () => {

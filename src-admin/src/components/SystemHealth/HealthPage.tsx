@@ -840,7 +840,8 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                                     pose={pose}
                                 />
                                 {pats ? (
-                                    <span key={pats}>
+                                    // not the key of the cat: with the same key, React kept the happy Mio next to the new one
+                                    <span key={`hearts-${pats}`}>
                                         {[0, 1, 2].map(n => (
                                             <svg
                                                 key={n}
