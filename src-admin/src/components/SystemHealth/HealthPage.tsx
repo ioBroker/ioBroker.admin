@@ -316,6 +316,7 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                     >
                         {item.message}
                     </Typography>
+                    {renderSubject(item)}
                     {item.ids?.length ? (
                         <Typography
                             variant="caption"
@@ -624,6 +625,20 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
         };
     }
 
+    /** The ID of what a finding is about, when the message gives its name: names need not be unique */
+    function renderSubject(item: Item): React.JSX.Element | null {
+        return item.name !== item.subject ? (
+            <Typography
+                variant="caption"
+                color="text.secondary"
+                component="div"
+                sx={{ fontFamily: 'monospace', overflowWrap: 'anywhere' }}
+            >
+                {item.subject}
+            </Typography>
+        ) : null;
+    }
+
     /** What Mio says about a kind of finding, under its title */
     function renderQuip(item: Item): React.JSX.Element | null {
         const text = checkQuip(item.check, t);
@@ -679,6 +694,7 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                             </Typography>
                             {isIgnored ? null : renderGain(item.check)}
                         </Stack>
+                        {renderSubject(item)}
                         {renderQuip(item)}
                         {item.ids?.length ? (
                             <>

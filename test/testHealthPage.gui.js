@@ -142,6 +142,8 @@ describe('Health page with Mio (isolated browser)', function () {
         assert.ok(await page.$('[title="Fenster Bad hat sich seit 2 Tagen nicht gemeldet"]'));
         // a battery that the adapter gives only the role `value`
         assert.match(report, /Die Batterie von Fenster Bad ist fast leer \(10 %\)/);
+        // names need not be unique: the ID stands under the message
+        assert.match(report, /Die Batterie von Fenster Bad ist fast leer \(10 %\)hue\.0\.window/);
         const before = await score();
 
         const card = `xpath/.//div[contains(@class, "MuiPaper-outlined")][.//p[contains(., "${title}")]]`;
