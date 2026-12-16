@@ -75,6 +75,22 @@ export function createBackend({ objects, states, usages }) {
             return objects[id] ? copy(objects[id]) : null;
         },
         async setObject(id, obj) {
+            // as js-controller: the settings of an instance in `common.custom` are removed only with null, a
+            // missing one is taken from the stored object, and so is a missing `common.custom`
+            const stored = objects[id]?.common?.custom;
+            if (stored && obj.common) {
+                const custom = { ...stored, ...obj.common.custom };
+                for (const key of Object.keys(custom)) {
+                    if (custom[key] === null) {
+                        delete custom[key];
+                    }
+                }
+                if (Object.keys(custom).length) {
+                    obj.common.custom = custom;
+                } else {
+                    delete obj.common.custom;
+                }
+            }
             objects[id] = obj;
             changed();
         },

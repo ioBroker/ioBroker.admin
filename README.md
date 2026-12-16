@@ -101,6 +101,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: a picture for every kind of finding, small cards for batteries and sensors, points per repair and "Wake up" for stopped instances
 - (@GermanBluefox) Health: the score of an area shows a percent sign (#3804)
 - (@GermanBluefox) Log: "requesting/received all objects" only at level debug (#3801)
+- (@GermanBluefox) Health: removing the settings of a deleted instance from objects works with js-controller (#3798)
 
 ### 8.3.30 (2026-12-15)
 - (@GermanBluefox) Objects: usages also from adapters without a running instance, e.g. flow (`common.stateUsagesCollector`)

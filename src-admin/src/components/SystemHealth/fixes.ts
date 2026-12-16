@@ -58,13 +58,12 @@ export async function applyFix(socket: AdminConnection, fix: Fix): Promise<void>
             await inSlices(fix.ids, async id => {
                 const obj = await socket.getObject(id);
                 const custom = obj?.common?.custom as Record<string, unknown> | undefined;
-                if (!obj || !custom || !(fix.instance in custom)) {
+                if (!obj || !custom || !custom[fix.instance]) {
                     return;
                 }
-                delete custom[fix.instance];
-                if (!Object.keys(custom).length) {
-                    delete obj.common.custom;
-                }
+                // js-controller removes the settings of an instance only when they are null: a missing entry is
+                // taken back from the stored object. It removes `common.custom` too when nothing is left in it
+                custom[fix.instance] = null;
                 await socket.setObject(id, obj);
             });
             return;
