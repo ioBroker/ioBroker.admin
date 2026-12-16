@@ -26,7 +26,6 @@
     "Alias": "Псевдоним",
     "Custom settings": "Пользовательские настройки",
     "Hosts that are offline": "Хосты, которые не в сети",
-    "Instances that are not running": "Экземпляры, которые не работают",
     "Instances without a connection to the controller": "Экземпляры без связи с контроллером",
     "Instances without a connection to their device or service": "Экземпляры без связи со своим устройством или сервисом",
     "Instances with an unsupported mode": "Экземпляры с неподдерживаемым режимом",
@@ -52,5 +51,6 @@
     "Enums with objects that do not exist": "Категории с несуществующими объектами",
     "Empty rooms and functions": "Пустые комнаты и функции",
     "Objects of deleted instances": "Объекты удалённых экземпляров",
-    "Settings of deleted instances in objects": "Настройки удалённых экземпляров в объектах"
+    "Settings of deleted instances in objects": "Настройки удалённых экземпляров в объектах",
+    "Enabled instances that are not running": "Включённые экземпляры, которые не работают"
 }

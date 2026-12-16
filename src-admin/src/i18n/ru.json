@@ -2315,7 +2315,6 @@
     "All good": "Всё хорошо",
     "Findings": "Замечания",
     "Not reported: %s": "Не сообщается: %s",
-    "Instances that are not running": "Экземпляры, которые не работают",
     "Instances without a connection to the controller": "Экземпляры без связи с контроллером",
     "Instances without a connection to their device or service": "Экземпляры без связи со своим устройством или сервисом",
     "Instances with an unsupported mode": "Экземпляры с неподдерживаемым режимом",
@@ -2443,5 +2442,7 @@
     "The list counts ghosts.": "В списке числятся призраки.",
     "This alias chases a ghost.": "Этот псевдоним гоняется за призраком.",
     "Two want the same seat. Like me and the dog on the sofa.": "Двое хотят одно и то же место. Как я и собака на диване.",
-    "Wake up": "Разбудить"
+    "Wake up": "Разбудить",
+    "Enabled instances that are not running": "Включённые экземпляры, которые не работают",
+    "%s is enabled, but not running": "%s включён, но не работает"
 }

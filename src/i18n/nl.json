@@ -26,7 +26,6 @@
     "Alias": "Alias",
     "Custom settings": "Aangepaste instellingen",
     "Hosts that are offline": "Hosts die offline zijn",
-    "Instances that are not running": "Instanties die niet draaien",
     "Instances without a connection to the controller": "Instanties zonder verbinding met de controller",
     "Instances without a connection to their device or service": "Instanties zonder verbinding met hun apparaat of dienst",
     "Instances with an unsupported mode": "Instanties met een niet-ondersteunde modus",
@@ -52,5 +51,6 @@
     "Enums with objects that do not exist": "Enums met objecten die niet bestaan",
     "Empty rooms and functions": "Lege kamers en functies",
     "Objects of deleted instances": "Objecten van verwijderde instanties",
-    "Settings of deleted instances in objects": "Instellingen van verwijderde instanties in objecten"
+    "Settings of deleted instances in objects": "Instellingen van verwijderde instanties in objecten",
+    "Enabled instances that are not running": "Ingeschakelde instanties die niet draaien"
 }

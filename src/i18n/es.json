@@ -26,7 +26,6 @@
     "Alias": "Alias",
     "Custom settings": "Ajustes personalizados",
     "Hosts that are offline": "Hosts sin conexión",
-    "Instances that are not running": "Instancias que no están en ejecución",
     "Instances without a connection to the controller": "Instancias sin conexión con el controlador",
     "Instances without a connection to their device or service": "Instancias sin conexión con su dispositivo o servicio",
     "Instances with an unsupported mode": "Instancias con un modo no compatible",
@@ -52,5 +51,6 @@
     "Enums with objects that do not exist": "Clasificaciones con objetos que no existen",
     "Empty rooms and functions": "Habitaciones y funciones vacías",
     "Objects of deleted instances": "Objetos de instancias eliminadas",
-    "Settings of deleted instances in objects": "Ajustes de instancias eliminadas en objetos"
+    "Settings of deleted instances in objects": "Ajustes de instancias eliminadas en objetos",
+    "Enabled instances that are not running": "Instancias activadas que no están en ejecución"
 }

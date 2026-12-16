@@ -81,7 +81,7 @@ describe('System health in Admin (isolated browser)', function () {
         const text = await page.evaluate(() => document.querySelector('[role=status]').textContent);
         assert.match(text, /vis\.0.*daemon.*once/);
         assert.match(text, /home/, 'the host of the problem');
-        assert.doesNotMatch(text, /läuft nicht/);
+        assert.doesNotMatch(text, /läuft aber nicht/);
         // the number on the menu entry "Health"
         await count(1, true);
         await page.evaluate(() => window.visMode('once'));

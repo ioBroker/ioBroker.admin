@@ -45,7 +45,7 @@ export function issueMessage(issue: Issue, t: Translate): string {
                 issue.expected,
             );
         case 'stopped':
-            return t('%s is not running', issue.subject);
+            return t('%s is enabled, but not running', issue.subject);
         case 'controller':
             return t('%s lost its connection to the controller', issue.subject);
         case 'device':
@@ -300,7 +300,7 @@ export function mood(score: number, t: Translate): string {
  * settings. A host that is offline is always reported: without it, nothing else can be checked.
  */
 export const CHECKS: { check: string; lens: Lens; title: string }[] = [
-    { check: 'stopped', lens: 'running', title: 'Instances that are not running' },
+    { check: 'stopped', lens: 'running', title: 'Enabled instances that are not running' },
     { check: 'controller', lens: 'running', title: 'Instances without a connection to the controller' },
     { check: 'device', lens: 'running', title: 'Instances without a connection to their device or service' },
     { check: 'mode', lens: 'running', title: 'Instances with an unsupported mode' },

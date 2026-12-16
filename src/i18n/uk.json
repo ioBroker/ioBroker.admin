@@ -26,7 +26,6 @@
     "Alias": "Псевдонім",
     "Custom settings": "Спеціальні налаштування",
     "Hosts that are offline": "Хости, що не в мережі",
-    "Instances that are not running": "Примірники, які не працюють",
     "Instances without a connection to the controller": "Примірники без зв’язку з контролером",
     "Instances without a connection to their device or service": "Примірники без зв’язку зі своїм пристроєм або сервісом",
     "Instances with an unsupported mode": "Примірники з непідтримуваним режимом",
@@ -52,5 +51,6 @@
     "Enums with objects that do not exist": "Категорії з неіснуючими об’єктами",
     "Empty rooms and functions": "Порожні кімнати та функції",
     "Objects of deleted instances": "Об’єкти видалених примірників",
-    "Settings of deleted instances in objects": "Налаштування видалених примірників в об’єктах"
+    "Settings of deleted instances in objects": "Налаштування видалених примірників в об’єктах",
+    "Enabled instances that are not running": "Увімкнені примірники, які не працюють"
 }

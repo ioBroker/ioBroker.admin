@@ -2315,7 +2315,6 @@
     "All good": "All good",
     "Findings": "Findings",
     "Not reported: %s": "Not reported: %s",
-    "Instances that are not running": "Instances that are not running",
     "Instances without a connection to the controller": "Instances without a connection to the controller",
     "Instances without a connection to their device or service": "Instances without a connection to their device or service",
     "Instances with an unsupported mode": "Instances with an unsupported mode",
@@ -2443,5 +2442,7 @@
     "The list counts ghosts.": "The list counts ghosts.",
     "This alias chases a ghost.": "This alias chases a ghost.",
     "Two want the same seat. Like me and the dog on the sofa.": "Two want the same seat. Like me and the dog on the sofa.",
-    "Wake up": "Wake up"
+    "Wake up": "Wake up",
+    "Enabled instances that are not running": "Enabled instances that are not running",
+    "%s is enabled, but not running": "%s is enabled, but not running"
 }

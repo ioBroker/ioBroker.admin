@@ -113,7 +113,7 @@ describe('System health in the admin adapter', () => {
         await flush();
         const texts = () => adapter.notifications.map(note => note.text).join('\n');
         assert.ok(adapter.notifications.every(note => note.scope === 'admin' && note.category === 'systemHealth'));
-        assert.match(texts(), /Instances that are not running: hue\.0/);
+        assert.match(texts(), /Enabled instances that are not running: hue\.0/);
         assert.match(texts(), /Aliases that point to objects that do not exist: alias\.0\.light/);
         assert.doesNotMatch(texts(), /zigbee/, 'a warning is no notification');
         const count = adapter.notifications.length;
@@ -128,7 +128,7 @@ describe('System health in the admin adapter', () => {
         states['system.adapter.hue.0.alive'] = { val: false, lc: old };
         await monitor.tick();
         assert.equal(adapter.notifications.length, count + 1);
-        assert.equal(adapter.notifications.at(-1).text, 'Instances that are not running: hue.0');
+        assert.equal(adapter.notifications.at(-1).text, 'Enabled instances that are not running: hue.0');
     });
 
     it('waits before it tells that an instance stopped: an update stops it for a while', async () => {

@@ -233,9 +233,9 @@ describe('Health page with Mio (isolated browser)', function () {
             window.states['system.adapter.javascript.0.alive'] = { val: false, lc: 1 };
             return window.backend.tick();
         });
-        await page.waitForFunction(() => /javascript\.0 läuft nicht/.test(document.body.textContent));
+        await page.waitForFunction(() => /javascript\.0 ist aktiviert, läuft aber nicht/.test(document.body.textContent));
         // the card has the picture of the sleeping instance
-        const card = 'xpath/.//div[contains(@class, "MuiPaper-outlined")][.//p[contains(., "javascript.0 läuft nicht")]]';
+        const card = 'xpath/.//div[contains(@class, "MuiPaper-outlined")][.//p[contains(., "javascript.0 ist aktiviert, läuft aber nicht")]]';
         const [wake] = await page.$$(`${card}//button[contains(., "Wecken")]`);
         assert.ok(wake, 'button "Wecken"');
         await wake.evaluate(button => button.click());
@@ -247,6 +247,6 @@ describe('Health page with Mio (isolated browser)', function () {
             window.states['system.adapter.javascript.0.alive'] = { val: true, lc: Date.now() };
             return window.backend.tick();
         });
-        await page.waitForFunction(() => !/javascript\.0 läuft nicht/.test(document.body.textContent));
+        await page.waitForFunction(() => !/javascript\.0 ist aktiviert, läuft aber nicht/.test(document.body.textContent));
     });
 });

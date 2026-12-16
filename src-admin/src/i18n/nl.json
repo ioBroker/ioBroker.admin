@@ -2315,7 +2315,6 @@
     "All good": "Alles goed",
     "Findings": "Bevindingen",
     "Not reported: %s": "Niet gemeld: %s",
-    "Instances that are not running": "Instanties die niet draaien",
     "Instances without a connection to the controller": "Instanties zonder verbinding met de controller",
     "Instances without a connection to their device or service": "Instanties zonder verbinding met hun apparaat of dienst",
     "Instances with an unsupported mode": "Instanties met een niet-ondersteunde modus",
@@ -2443,5 +2442,7 @@
     "The list counts ghosts.": "De lijst telt spoken mee.",
     "This alias chases a ghost.": "Deze alias jaagt op een spook.",
     "Two want the same seat. Like me and the dog on the sofa.": "Twee willen dezelfde plek. Zoals ik en de hond op de bank.",
-    "Wake up": "Wekken"
+    "Wake up": "Wekken",
+    "Enabled instances that are not running": "Ingeschakelde instanties die niet draaien",
+    "%s is enabled, but not running": "%s is ingeschakeld, maar draait niet"
 }

@@ -2315,7 +2315,6 @@
     "All good": "Tutto a posto",
     "Findings": "Rilievi",
     "Not reported: %s": "Non segnalati: %s",
-    "Instances that are not running": "Istanze non in esecuzione",
     "Instances without a connection to the controller": "Istanze senza connessione al controller",
     "Instances without a connection to their device or service": "Istanze senza connessione al loro dispositivo o servizio",
     "Instances with an unsupported mode": "Istanze con una modalità non supportata",
@@ -2443,5 +2442,7 @@
     "The list counts ghosts.": "La lista conta dei fantasmi.",
     "This alias chases a ghost.": "Questo alias insegue un fantasma.",
     "Two want the same seat. Like me and the dog on the sofa.": "Due vogliono lo stesso posto. Come me e il cane sul divano.",
-    "Wake up": "Risveglia"
+    "Wake up": "Risveglia",
+    "Enabled instances that are not running": "Istanze attivate non in esecuzione",
+    "%s is enabled, but not running": "%s è attivata, ma non è in esecuzione"
 }

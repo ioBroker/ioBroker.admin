@@ -2315,7 +2315,6 @@
     "All good": "Усе добре",
     "Findings": "Зауваження",
     "Not reported: %s": "Не повідомляється: %s",
-    "Instances that are not running": "Примірники, які не працюють",
     "Instances without a connection to the controller": "Примірники без зв’язку з контролером",
     "Instances without a connection to their device or service": "Примірники без зв’язку зі своїм пристроєм або сервісом",
     "Instances with an unsupported mode": "Примірники з непідтримуваним режимом",
@@ -2443,5 +2442,7 @@
     "The list counts ghosts.": "У списку значаться привиди.",
     "This alias chases a ghost.": "Цей псевдонім ганяється за привидом.",
     "Two want the same seat. Like me and the dog on the sofa.": "Двоє хочуть одне місце. Як я і пес на дивані.",
-    "Wake up": "Розбудити"
+    "Wake up": "Розбудити",
+    "Enabled instances that are not running": "Увімкнені примірники, які не працюють",
+    "%s is enabled, but not running": "%s увімкнено, але не працює"
 }

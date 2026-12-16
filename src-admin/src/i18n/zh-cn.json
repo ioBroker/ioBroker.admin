@@ -2315,7 +2315,6 @@
     "All good": "一切正常",
     "Findings": "检查结果",
     "Not reported: %s": "不再提醒：%s",
-    "Instances that are not running": "未运行的实例",
     "Instances without a connection to the controller": "与控制器断开连接的实例",
     "Instances without a connection to their device or service": "与其设备或服务断开连接的实例",
     "Instances with an unsupported mode": "模式不受支持的实例",
@@ -2443,5 +2442,7 @@
     "The list counts ghosts.": "这个列表里有幽灵。",
     "This alias chases a ghost.": "这个别名在追一个幽灵。",
     "Two want the same seat. Like me and the dog on the sofa.": "两个都想要同一个位置。就像我和狗抢沙发。",
-    "Wake up": "唤醒"
+    "Wake up": "唤醒",
+    "Enabled instances that are not running": "已启用但未运行的实例",
+    "%s is enabled, but not running": "%s 已启用，但未运行"
 }

@@ -179,7 +179,7 @@ export function buildReport(
 /** The title of every kind of finding, in English: the key of its translation */
 export const CHECK_TITLES: Record<string, string> = {
     offline: 'Hosts that are offline',
-    stopped: 'Instances that are not running',
+    stopped: 'Enabled instances that are not running',
     controller: 'Instances without a connection to the controller',
     device: 'Instances without a connection to their device or service',
     mode: 'Instances with an unsupported mode',
