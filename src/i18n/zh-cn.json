@@ -58,5 +58,6 @@
     "Logins without HTTPS": "未使用 HTTPS 的登录",
     "Databases open in the network": "在网络中开放的数据库",
     "The default password of the user admin": "用户 admin 的默认密码",
-    "Commands that the device has not confirmed": "设备未确认的命令"
+    "Commands that the device has not confirmed": "设备未确认的命令",
+    "Devices with a weak radio signal": "无线信号弱的设备"
 }

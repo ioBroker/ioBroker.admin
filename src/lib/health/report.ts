@@ -257,6 +257,7 @@ export const CHECK_TITLES: Record<string, string> = {
     lowBattery: 'Almost empty batteries',
     silent: 'Sensors that have not reported for more than a day',
     unconfirmed: 'Commands that the device has not confirmed',
+    weakSignal: 'Devices with a weak radio signal',
     noAuth: 'Access in the network without a password',
     nodeOld: 'Node.js without security updates',
     certificateExpiring: 'Certificates that end soon',

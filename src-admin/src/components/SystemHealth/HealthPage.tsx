@@ -91,7 +91,7 @@ const SHOWN_IDS = 20;
 const GROUP_PREVIEW = 5;
 
 /** The kinds of findings that are shown as small cards, each with its own picture: like devices on a shelf */
-const TILES = ['lowBattery', 'unreachable', 'silent', 'unconfirmed', 'stopped'];
+const TILES = ['lowBattery', 'unreachable', 'silent', 'unconfirmed', 'weakSignal', 'stopped'];
 
 /** How many small cards of a group are shown before "Show all" */
 const TILE_PREVIEW = 8;
@@ -637,7 +637,9 @@ function HealthPageContent({ socket, user, lang, canFix, showNotifications, t: t
                     ? silentFor(item.value, t)
                     : item.check === 'unconfirmed' || item.check === 'unreachable'
                       ? commandWaits(item.value, t)
-                      : '';
+                      : item.check === 'weakSignal'
+                        ? item.value || ''
+                        : '';
         }
         if (item.objectIcon) {
             // the icon of the device, with what is wrong as a badge

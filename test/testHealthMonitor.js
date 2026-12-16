@@ -108,6 +108,45 @@ describe('System health in the admin adapter', () => {
         );
     });
 
+    it('reports a weak radio signal at a check an hour later, also after a restart of admin', async () => {
+        states['system.adapter.hue.0.alive'] = { val: true, lc: old };
+        objects['hue.0.lamp'] = { _id: 'hue.0.lamp', type: 'device', common: { name: 'Lamp' }, native: {} };
+        objects['hue.0.lamp.rssi'] = {
+            _id: 'hue.0.lamp.rssi',
+            type: 'state',
+            common: { name: 'RSSI', role: 'value.rssi', type: 'number', read: true, write: false },
+            native: {},
+        };
+        const realNow = Date.now;
+        let later = 0;
+        Date.now = () => realNow() + later;
+        try {
+            states['hue.0.lamp.rssi'] = { val: -90, ack: true, ts: Date.now() };
+            const weak = () =>
+                monitor
+                    .details(true)
+                    .audit.findings.filter(finding => finding.check === 'weakSignal')
+                    .map(finding => finding.subject);
+            await create().start();
+            await monitor.check();
+            assert.deepEqual(weak(), [], 'a single weak value may be a dip');
+            assert.ok(monitor.details(true).audit.weakSignals['hue.0.lamp']);
+
+            later = 3_600_000;
+            states['hue.0.lamp.rssi'] = { val: -91, ack: true, ts: Date.now() };
+            await monitor.check();
+            assert.deepEqual(weak(), ['hue.0.lamp']);
+
+            // after a restart, the report tells that it was weak: the next check reports it again at once
+            monitor.stop();
+            await create().start();
+            await monitor.check();
+            assert.deepEqual(weak(), ['hue.0.lamp']);
+        } finally {
+            Date.now = realNow;
+        }
+    });
+
     it('tells new errors once in a notification, and again when they come back', async () => {
         await create().start();
         await monitor.check();

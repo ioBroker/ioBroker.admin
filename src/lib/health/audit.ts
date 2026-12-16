@@ -52,6 +52,7 @@ export type CheckId =
     | 'unreachable'
     | 'silent'
     | 'unconfirmed'
+    | 'weakSignal'
     | 'noBackup'
     | 'oldBackup'
     | 'failedBackup'
@@ -817,12 +818,99 @@ function commandStates(objects: Objects): Map<string, string> {
 /** Whether the instance runs and is connected: a stopped or disconnected one is reported on its own */
 const runStateIds = (instance: string): string[] => [`system.adapter.${instance}.alive`, `${instance}.info.connection`];
 
+/** A signal this weak or weaker is reported: in dBm, as link quality (0 - 255) and in percent */
+export const WEAK_SIGNAL = { dBm: -85, lqi: 30, percent: 20 };
+
+/** A weak signal is reported when it was weak at two checks in a row, the first at least this long ago */
+export const WEAK_AFTER = HOUR;
+
+/** Last parts of IDs of the strength of a radio signal, for adapters that give such states only the role `value` */
+const SIGNAL_NAMES = /^(rssi(_\w+)?|link_?quality|lqi|signal_?strength)$/i;
+const LQI_NAMES = /^(link_?quality|lqi)$/i;
+
+/** The states with the strength of the radio signal of the devices, with their device */
+function signalStates(objects: Objects): Map<string, string> {
+    const signals = new Map<string, string>();
+    for (const [id, obj] of Object.entries(objects)) {
+        const role = (obj?.common as Partial<ioBroker.StateCommon> | undefined)?.role || '';
+        if (
+            obj?.type !== 'state' ||
+            !(/^value\.(rssi|signal|lqi)/.test(role) || SIGNAL_NAMES.test(lastPart(id))) ||
+            !deviceInstance(objects, id)
+        ) {
+            continue;
+        }
+        const device = deviceAbove(objects, id);
+        if (device) {
+            signals.set(id, device);
+        }
+    }
+    return signals;
+}
+
+/**
+ * How weak a signal is, for the message, e.g. "-88 dBm"; empty if it is not weak or its scale is unknown. A negative
+ * value is in dBm; a positive one in percent (unit `%` or a maximum of 100), or a link quality of 0 - 255 by its
+ * name or role. 0 is left out: many devices report it when they know no value.
+ */
+export function weakSignal(id: string, common: Partial<ioBroker.StateCommon> | undefined, val: unknown): string {
+    if (typeof val !== 'number' || !Number.isFinite(val) || !val) {
+        return '';
+    }
+    if (val < 0) {
+        // a receiver hears no less than about -110 dBm: below, it is a code for "no value", e.g. -128
+        return val > -120 && val <= WEAK_SIGNAL.dBm ? `${Math.round(val)} dBm` : '';
+    }
+    if (common?.unit === '%' || common?.max === 100) {
+        return val <= WEAK_SIGNAL.percent ? `${Math.round(val)} %` : '';
+    }
+    if (LQI_NAMES.test(lastPart(id)) || /^value\.lqi/.test(common?.role || '')) {
+        return val <= WEAK_SIGNAL.lqi ? `LQI ${Math.round(val)}` : '';
+    }
+    return '';
+}
+
+/**
+ * The devices whose radio signal is weak now, with the weakest of their signal states: only fresh values of
+ * running and connected instances. An old value says nothing about now, e.g. of a device that is offline.
+ */
+export function weakSignals(
+    objects: Objects,
+    states: Record<string, Pick<ioBroker.State, 'val' | 'ts' | 'ack'> | null | undefined>,
+    now: number,
+): Map<string, { id: string; text: string; val: number }> {
+    const weak = new Map<string, { id: string; text: string; val: number }>();
+    const running = new Map<string, boolean>();
+    for (const [id, device] of signalStates(objects)) {
+        const state = states[id];
+        if (!state?.ack || !state.ts || now - state.ts > SILENT_AFTER) {
+            continue;
+        }
+        const text = weakSignal(id, objects[id]?.common as Partial<ioBroker.StateCommon>, state.val);
+        if (!text) {
+            continue;
+        }
+        const instance = instanceOfId(id)!;
+        if (!running.has(instance)) {
+            const [alive, connection] = runStateIds(instance).map(stateId => states[stateId]?.val);
+            running.set(instance, alive === true && connection !== false);
+        }
+        const val = state.val as number;
+        const known = weak.get(device);
+        if (running.get(instance) && (!known || val < known.val)) {
+            weak.set(device, { id, text, val });
+        }
+    }
+    return weak;
+}
+
 /**
  * The states of the device checks: of enabled instances only, the others keep their last values, and whether these
  * instances run. Without `silent`, only the batteries and the reachability: the last reports of all sensors are many
- * states. With `commands`, also the commands of the devices, for those that were not confirmed.
+ * states. With `commands`, also the commands of the devices, for those that were not confirmed; with `signals`, the
+ * strength of their radio signals.
  */
-export function deviceStateIds(objects: Objects, silent = true, commands = false): string[] {
+export function deviceStateIds(objects: Objects, silent = true, commands = false, signals = false): string[] {
     const ids = new Set(
         Object.entries(objects)
             .filter(([id, obj]) => {
@@ -840,6 +928,10 @@ export function deviceStateIds(objects: Objects, silent = true, commands = false
         instances.add(instanceOfId(device)!);
     }
     for (const [id, device] of commands ? commandStates(objects) : []) {
+        ids.add(id);
+        instances.add(instanceOfId(device)!);
+    }
+    for (const [id, device] of signals ? signalStates(objects) : []) {
         ids.add(id);
         instances.add(instanceOfId(device)!);
     }
@@ -1034,10 +1126,20 @@ function checkUnconfirmed(
 }
 
 /**
- * Empty batteries, devices that cannot be reached, sensors that are silent and commands that were not confirmed: the
- * subject is the ID of the device
+ * Empty batteries, devices that cannot be reached, sensors that are silent, commands that were not confirmed and weak
+ * radio signals: the subject is the ID of the device
+ *
+ * @param objects all objects
+ * @param states the states of `deviceStateIds`
+ * @param now the clock
+ * @param weakSince since when the signal of each device is weak, by the checks before (see `runAudit`)
  */
-export function checkDevices(objects: Objects, states: DeviceStates, now: number): Finding[] {
+export function checkDevices(
+    objects: Objects,
+    states: DeviceStates,
+    now: number,
+    weakSince: Record<string, number> = {},
+): Finding[] {
     const battery = new Map<string, string>();
     const unreachable = new Set<string>();
     const down = new Map<string, boolean>();
@@ -1095,6 +1197,18 @@ export function checkDevices(objects: Objects, states: DeviceStates, now: number
         }));
     const waiting = new Map<string, Unconfirmed[]>();
     const unconfirmed = checkUnconfirmed(objects, states, now, unreachable, waiting);
+    const weak = [...weakSignals(objects, states, now)]
+        // an unreachable device is reported as such
+        .filter(([device]) => !unreachable.has(device) && now - (weakSince[device] ?? now) >= WEAK_AFTER)
+        .map(([device, signal]): Finding => ({
+            id: `weakSignal/${device}`,
+            check: 'weakSignal',
+            lens: 'devices',
+            severity: 'warning',
+            subject: device,
+            value: signal.text,
+            link: objectLink(signal.id),
+        }));
     return [
         ...[...unreachable].map((device): Finding => {
             const commands = waiting.get(device);
@@ -1128,6 +1242,7 @@ export function checkDevices(objects: Objects, states: DeviceStates, now: number
             })),
         ...silent,
         ...unconfirmed,
+        ...weak,
     ];
 }
 
@@ -1476,6 +1591,8 @@ export interface Audit {
     restored?: boolean;
     /** The instances that report their own findings, and what they answered */
     adapters?: AdapterHealthSource[];
+    /** Since when the radio signal of each device is weak: the next check reports those that stay weak */
+    weakSignals?: Record<string, number>;
 }
 
 /** Where the deep check reads the system from */
@@ -1495,7 +1612,7 @@ export interface AuditSource {
 }
 
 /** The findings about devices: they show the icon of the device */
-const DEVICE_CHECKS: CheckId[] = ['lowBattery', 'unreachable', 'silent', 'unconfirmed'];
+const DEVICE_CHECKS: CheckId[] = ['lowBattery', 'unreachable', 'silent', 'unconfirmed', 'weakSignal'];
 
 /** A bigger icon (a data URL) is not sent to the browser */
 const MAX_ICON_LENGTH = 32_768;
@@ -1531,6 +1648,7 @@ export const COSTLY_CHECKS = [
     'unreachable',
     'silent',
     'unconfirmed',
+    'weakSignal',
     'databaseOpen',
     'defaultPassword',
 ];
@@ -1542,14 +1660,29 @@ export const COSTLY_CHECKS = [
  * @param source where the system is read from
  * @param off the checks that are switched off
  * @param now the clock, for the age of the reports and backups
+ * @param weakSince since when the radio signal of each device is weak, from the check before (`Audit.weakSignals`)
  */
-export async function runAudit(source: AuditSource, off: string[], now: () => number = Date.now): Promise<Audit> {
+export async function runAudit(
+    source: AuditSource,
+    off: string[],
+    now: () => number = Date.now,
+    weakSince: Record<string, number> = {},
+): Promise<Audit> {
     const objects = await source.getObjects();
-    const devices = ['lowBattery', 'unreachable', 'silent', 'unconfirmed'].some(check => !off.includes(check));
+    const devices = ['lowBattery', 'unreachable', 'silent', 'unconfirmed', 'weakSignal'].some(
+        check => !off.includes(check),
+    );
     const hosts = Object.keys(objects).filter(id => objects[id]?.type === 'host');
     const databases = !!source.getBaseSettings && !off.includes('databaseOpen');
     const stateIds = [
-        ...(devices ? deviceStateIds(objects, !off.includes('silent'), !off.includes('unconfirmed')) : []),
+        ...(devices
+            ? deviceStateIds(
+                  objects,
+                  !off.includes('silent'),
+                  !off.includes('unconfirmed'),
+                  !off.includes('weakSignal'),
+              )
+            : []),
         ...backupStateIds(objects),
         ...usedResourceStateIds(objects),
         ...(databases ? hosts.map(id => `${id}.alive`) : []),
@@ -1584,9 +1717,16 @@ export async function runAudit(source: AuditSource, off: string[], now: () => nu
         );
     }
     const checkedAt = now();
+    // a signal that is weak now counts from the check where it was weak first; one that is fine again starts over
+    const weakNow: Record<string, number> = {};
+    if (!off.includes('weakSignal')) {
+        for (const device of weakSignals(objects, states, checkedAt).keys()) {
+            weakNow[device] = weakSince[device] ?? checkedAt;
+        }
+    }
     const findings = [
         ...auditObjects(objects, usages, checkedAt, states),
-        ...checkDevices(objects, states, checkedAt),
+        ...checkDevices(objects, states, checkedAt, weakNow),
         ...checkBackup(objects, states, checkedAt),
         ...checkDatabases(objects, baseSettings),
         ...checkDefaultPassword(objects, isDefaultPassword),
@@ -1617,6 +1757,7 @@ export async function runAudit(source: AuditSource, off: string[], now: () => nu
             ...new Set((adapters?.sources || []).filter(item => item.skipped).map(item => `adapter:${item.adapter}`)),
         ],
         adapters: adapters?.sources,
+        weakSignals: weakNow,
     };
 }
 

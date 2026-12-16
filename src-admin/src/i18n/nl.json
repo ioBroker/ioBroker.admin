@@ -2608,5 +2608,8 @@
     "Install updates": "Updates installeren",
     "The operating system is being upgraded": "Het besturingssysteem wordt bijgewerkt",
     "%s updates of the operating system": "%s updates van het besturingssysteem",
-    "Operating system": "Besturingssysteem"
+    "Operating system": "Besturingssysteem",
+    "Devices with a weak radio signal": "Apparaten met een zwak radiosignaal",
+    "%s has a weak radio signal (%s)": "%s heeft een zwak radiosignaal (%s)",
+    "It whispers from far away. Even my ears hardly catch it.": "Het fluistert van ver weg. Zelfs mijn oren vangen het nauwelijks op."
 }

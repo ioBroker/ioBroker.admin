@@ -2608,5 +2608,8 @@
     "Install updates": "Instalar actualizaciones",
     "The operating system is being upgraded": "El sistema operativo se está actualizando",
     "%s updates of the operating system": "%s actualizaciones del sistema operativo",
-    "Operating system": "Sistema operativo"
+    "Operating system": "Sistema operativo",
+    "Devices with a weak radio signal": "Dispositivos con señal de radio débil",
+    "%s has a weak radio signal (%s)": "%s tiene una señal de radio débil (%s)",
+    "It whispers from far away. Even my ears hardly catch it.": "Susurra desde lejos. Ni mis orejas lo captan apenas."
 }

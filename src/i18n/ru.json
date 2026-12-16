@@ -58,5 +58,6 @@
     "Logins without HTTPS": "Входы без HTTPS",
     "Databases open in the network": "Базы данных, открытые в сети",
     "The default password of the user admin": "Стандартный пароль пользователя admin",
-    "Commands that the device has not confirmed": "Команды, которые устройство не подтвердило"
+    "Commands that the device has not confirmed": "Команды, которые устройство не подтвердило",
+    "Devices with a weak radio signal": "Устройства со слабым радиосигналом"
 }

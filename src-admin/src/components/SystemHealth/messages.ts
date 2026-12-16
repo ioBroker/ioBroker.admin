@@ -214,6 +214,8 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
                 : t('%s cannot be reached', name);
         case 'unconfirmed':
             return unconfirmedMessage(finding, name, t);
+        case 'weakSignal':
+            return t('%s has a weak radio signal (%s)', name, value);
         case 'silent': {
             // reported after 25 hours at the earliest, so the numbers are always plural
             const hours = parseInt(value, 10) || 0;
@@ -437,6 +439,8 @@ export function checkQuip(check: string, t: Translate): string {
             return t('Quiet as a mouse. Suspicious.');
         case 'unconfirmed':
             return t('It heard you, but does not nod. Fine for a cat, odd for a switch.');
+        case 'weakSignal':
+            return t('It whispers from far away. Even my ears hardly catch it.');
         case 'noAuth':
             return t('The door is wide open. Even the cat from next door could walk in.');
         case 'nodeOld':
@@ -513,6 +517,7 @@ export const CHECKS: { check: string; lens: Lens; title: string }[] = [
     { check: 'lowBattery', lens: 'devices', title: 'Almost empty batteries' },
     { check: 'silent', lens: 'devices', title: 'Sensors that have not reported for more than a day' },
     { check: 'unconfirmed', lens: 'devices', title: 'Commands that the device has not confirmed' },
+    { check: 'weakSignal', lens: 'devices', title: 'Devices with a weak radio signal' },
     { check: 'noAuth', lens: 'security', title: 'Access in the network without a password' },
     { check: 'nodeOld', lens: 'security', title: 'Node.js without security updates' },
     { check: 'certificateExpiring', lens: 'security', title: 'Certificates that end soon' },

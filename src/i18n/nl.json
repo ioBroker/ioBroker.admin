@@ -58,5 +58,6 @@
     "Logins without HTTPS": "Aanmeldingen zonder HTTPS",
     "Databases open in the network": "Databases die open zijn in het netwerk",
     "The default password of the user admin": "Het standaardwachtwoord van de gebruiker admin",
-    "Commands that the device has not confirmed": "Opdrachten die het apparaat niet heeft bevestigd"
+    "Commands that the device has not confirmed": "Opdrachten die het apparaat niet heeft bevestigd",
+    "Devices with a weak radio signal": "Apparaten met een zwak radiosignaal"
 }

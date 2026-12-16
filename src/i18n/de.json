@@ -58,5 +58,6 @@
     "Logins without HTTPS": "Anmeldungen ohne HTTPS",
     "Databases open in the network": "Im Netzwerk offene Datenbanken",
     "The default password of the user admin": "Standardpasswort des Benutzers admin",
-    "Commands that the device has not confirmed": "Befehle, die das Gerät nicht bestätigt hat"
+    "Commands that the device has not confirmed": "Befehle, die das Gerät nicht bestätigt hat",
+    "Devices with a weak radio signal": "Geräte mit schwachem Funksignal"
 }

@@ -1126,6 +1126,116 @@ describe('Deep check of the system health', () => {
         );
     });
 
+    it('finds devices whose radio signal stays weak', async () => {
+        const hour = 3_600_000;
+        objects['system.adapter.shelly.0'] = instance('shelly.0');
+        objects['system.adapter.zigbee.0'] = instance('zigbee.0');
+        const device = (id, name) => (objects[id] = { _id: id, type: 'device', common: { name } });
+        const signal = (id, common = {}) => (objects[id] = state(id, { role: 'value', write: false, ...common }));
+        // a plug far from the router, with two signal states: the weaker counts
+        device('shelly.0.far', 'Waschmaschine');
+        signal('shelly.0.far.rssi');
+        signal('shelly.0.far.WiFi.rssi');
+        signal('shelly.0.far.WiFi.roamRssiThr');
+        // a lamp with a link quality of 0 - 255, a sensor in percent
+        device('zigbee.0.lamp', 'Lampe');
+        signal('zigbee.0.lamp.link_quality');
+        device('zigbee.0.sensor', 'Sensor');
+        signal('zigbee.0.sensor.signal_strength', { unit: '%' });
+        // good, old, unknown and offline
+        device('shelly.0.near', 'Nah');
+        signal('shelly.0.near.rssi', { role: 'value.rssi' });
+        device('shelly.0.old', 'Alt');
+        signal('shelly.0.old.rssi');
+        device('shelly.0.bars', 'Balken');
+        signal('shelly.0.bars.rssi');
+        device('shelly.0.off', 'Aus');
+        signal('shelly.0.off.rssi');
+        signal('shelly.0.off.online', { role: 'indicator.reachable' });
+
+        assert.equal(audit.weakSignal('x.rssi', {}, -85), '-85 dBm');
+        assert.equal(audit.weakSignal('x.rssi', {}, -84), '');
+        assert.equal(audit.weakSignal('x.link_quality', {}, 30), 'LQI 30');
+        assert.equal(audit.weakSignal('x.link_quality', { unit: '%' }, 30), '', 'a percent is no link quality');
+        assert.equal(audit.weakSignal('x.signal', { max: 100 }, 20), '20 %');
+        assert.equal(audit.weakSignal('x.rssi', {}, 3), '', 'a scale that is not known');
+        assert.equal(audit.weakSignal('x.lqi', {}, 0), '', 'no value');
+
+        const ids = audit.deviceStateIds(objects, false, false, true);
+        assert.ok(ids.includes('shelly.0.far.WiFi.rssi') && ids.includes('zigbee.0.sensor.signal_strength'));
+        assert.ok(!ids.includes('shelly.0.far.WiFi.roamRssiThr'), 'a setting, not a signal');
+        assert.ok(!audit.deviceStateIds(objects, false, false, false).includes('shelly.0.far.rssi'), 'switched off');
+
+        let now = Date.UTC(2026, 11, 14);
+        const states = {};
+        const read = () => {
+            Object.assign(states, {
+                'system.adapter.shelly.0.alive': { val: true, ack: true, ts: now },
+                'system.adapter.zigbee.0.alive': { val: true, ack: true, ts: now },
+                'shelly.0.far.rssi': { val: -86, ack: true, ts: now - 60_000 },
+                'shelly.0.far.WiFi.rssi': { val: -88, ack: true, ts: now - 60_000 },
+                'zigbee.0.lamp.link_quality': { val: 25, ack: true, ts: now - 60_000 },
+                'zigbee.0.sensor.signal_strength': { val: 15, ack: true, ts: now - 60_000 },
+                'shelly.0.near.rssi': { val: -60, ack: true, ts: now },
+                // a value of yesterday says nothing about now
+                'shelly.0.old.rssi': { val: -95, ack: true, ts: now - 26 * hour },
+                'shelly.0.bars.rssi': { val: 3, ack: true, ts: now },
+                'shelly.0.off.rssi': { val: -90, ack: true, ts: now },
+                'shelly.0.off.online': { val: false, ack: true, ts: now },
+            });
+            return states;
+        };
+        const source = {
+            getObjects: async () => objects,
+            getStates: async () => read(),
+            getUsages: async () => ({ sources: {} }),
+        };
+        const weak = findings => findings.filter(f => f.check === 'weakSignal').map(f => [f.subject, f.value]);
+
+        // the first check only notes since when the signals are weak: a single value may be a dip
+        let result = await audit.runAudit(source, [], () => now);
+        assert.deepEqual(weak(result.findings), []);
+        assert.deepEqual(result.weakSignals, {
+            'shelly.0.far': now,
+            'zigbee.0.lamp': now,
+            'zigbee.0.sensor': now,
+            'shelly.0.off': now,
+        });
+        // a check soon after does not report them yet
+        const first = now;
+        now += 10 * 60_000;
+        result = await audit.runAudit(source, [], () => now, result.weakSignals);
+        assert.deepEqual(weak(result.findings), []);
+        assert.equal(result.weakSignals['shelly.0.far'], first, 'weak since the first check');
+        // an hour later, still weak: reported; an unreachable device only as such
+        now = first + hour;
+        result = await audit.runAudit(source, [], () => now, result.weakSignals);
+        assert.deepEqual(weak(result.findings), [
+            ['shelly.0.far', '-88 dBm'],
+            ['zigbee.0.lamp', 'LQI 25'],
+            ['zigbee.0.sensor', '15 %'],
+        ]);
+        const far = result.findings.find(f => f.id === 'weakSignal/shelly.0.far');
+        assert.equal(far.severity, 'warning');
+        assert.equal(far.link, '#tab-objects/select/shelly.0.far.WiFi.rssi', 'the weakest signal in the tree');
+        assert.ok(result.findings.some(f => f.id === 'unreachable/shelly.0.off'));
+        const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), key);
+        assert.equal(
+            findingMessage(far, { 'shelly.0.far': 'Waschmaschine' }, t),
+            'Waschmaschine has a weak radio signal (-88 dBm)',
+        );
+
+        // good again: it starts over
+        objects['shelly.0.far.rssi'] = undefined;
+        objects['shelly.0.far.WiFi.rssi'] = undefined;
+        result = await audit.runAudit(source, [], () => now, result.weakSignals);
+        assert.ok(!('shelly.0.far' in result.weakSignals));
+        // switched off, it is not read and remembers nothing
+        result = await audit.runAudit(source, ['weakSignal'], () => now, result.weakSignals);
+        assert.deepEqual(result.weakSignals, {});
+        assert.ok(result.skipped.includes('weakSignal'));
+    });
+
     it('wants a recent and successful backup', () => {
         assert.deepEqual(checks(audit.checkBackup(objects, {}, now)), ['noBackup']);
         objects['system.adapter.backitup'] = adapter('backitup');

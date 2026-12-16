@@ -7,7 +7,7 @@
  * read every few seconds instead.
  */
 import type { AdapterHealth } from './adapters';
-import { runAudit, type Audit, type BaseSettings, type Objects, type UsageSources } from './audit';
+import { runAudit, WEAK_AFTER, type Audit, type BaseSettings, type Objects, type UsageSources } from './audit';
 import {
     checkHealth,
     inspectInstances,
@@ -158,6 +158,12 @@ export class HealthMonitor {
                     names: {},
                     skipped: [],
                     restored: true,
+                    // a weak signal that was reported stays reported if it is still weak at the next check
+                    weakSignals: Object.fromEntries(
+                        last.findings
+                            .filter(finding => finding.check === 'weakSignal')
+                            .map(finding => [finding.subject, last.checkedAt - WEAK_AFTER]),
+                    ),
                 };
             }
             // what was reported before the restart was notified already
@@ -227,6 +233,8 @@ export class HealthMonitor {
                     },
                 },
                 this.settings.checksOff,
+                Date.now,
+                this.audit?.weakSignals,
             )
                 .then(
                     audit => {

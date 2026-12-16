@@ -816,6 +816,24 @@ const CHECK_PICTURES: Record<string, () => React.JSX.Element> = {
             <path d="M34 14h4" />
         </>
     ),
+    // the bars of a radio signal: only the first is lit, and it flickers
+    weakSignal: () => (
+        <>
+            {[0, 1, 2, 3].map(n => (
+                <rect
+                    key={n}
+                    className={n ? undefined : 'mio-i-blink'}
+                    x={5 + n * 10}
+                    y={34 - n * 8}
+                    width="7"
+                    height={9 + n * 8}
+                    rx="1.5"
+                    fill={n ? GREY : ORANGE}
+                    strokeWidth={n ? 2 : 2.5}
+                />
+            ))}
+        </>
+    ),
     // a sensor that is quiet as a mouse
     silent: () => (
         <>

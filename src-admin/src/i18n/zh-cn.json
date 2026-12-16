@@ -2608,5 +2608,8 @@
     "Install updates": "安装更新",
     "The operating system is being upgraded": "操作系统正在升级",
     "%s updates of the operating system": "%s 个操作系统更新",
-    "Operating system": "操作系统"
+    "Operating system": "操作系统",
+    "Devices with a weak radio signal": "无线信号弱的设备",
+    "%s has a weak radio signal (%s)": "%s 的无线信号弱（%s）",
+    "It whispers from far away. Even my ears hardly catch it.": "它在远处低语。连我的耳朵都几乎听不到。"
 }

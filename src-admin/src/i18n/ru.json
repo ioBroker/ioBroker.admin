@@ -2608,5 +2608,8 @@
     "Install updates": "Установить обновления",
     "The operating system is being upgraded": "Операционная система обновляется",
     "%s updates of the operating system": "Обновлений операционной системы: %s",
-    "Operating system": "Операционная система"
+    "Operating system": "Операционная система",
+    "Devices with a weak radio signal": "Устройства со слабым радиосигналом",
+    "%s has a weak radio signal (%s)": "У %s слабый радиосигнал (%s)",
+    "It whispers from far away. Even my ears hardly catch it.": "Оно шепчет издалека. Даже мои уши еле это ловят."
 }
