@@ -2512,5 +2512,12 @@
     "Open the AI in the system settings": "KI in den Systemeinstellungen öffnen",
     "Port for the microphone (HTTPS)": "Port für das Mikrofon (HTTPS)",
     "Only when admin runs without HTTPS: browsers give the microphone only to secure pages, so it opens in a window of its own on this port.": "Nur wenn admin ohne HTTPS läuft: Browser geben das Mikrofon nur sicheren Seiten, deshalb öffnet es sich in einem eigenen Fenster auf diesem Port.",
-    "Write to Mio": "Mio schreiben"
+    "Write to Mio": "Mio schreiben",
+    "Ask Mio": "Mio fragen",
+    "What does this mean and what can I do? %s": "Was bedeutet das und was kann ich tun? %s",
+    "What do these findings mean and what can I do? %s": "Was bedeuten diese Funde und was kann ich tun? %s",
+    "Summary by the AI": "Zusammenfassung der KI",
+    "Mio sums it up...": "Mio fasst zusammen...",
+    "After a check, the AI sums up what Mio found": "Nach einer Prüfung fasst die KI zusammen, was Mio gefunden hat",
+    "A few sentences in Mio's speech bubble, from whoever answers. The findings of the page go to it, once for each state of the system.": "Ein paar Sätze in Mios Sprechblase, von dem, der antwortet. Die Funde der Seite gehen dorthin, einmal für jeden Zustand des Systems."
 }

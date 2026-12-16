@@ -6,9 +6,12 @@ import {
     DialogActions,
     DialogContent,
     DialogTitle,
+    FormControlLabel,
+    FormHelperText,
     Link,
     MenuItem,
     Stack,
+    Switch,
     TextField,
 } from '@mui/material';
 import type { AdminConnection } from '@iobroker/gui-components';
@@ -76,6 +79,7 @@ export default function VoiceDialog({ socket, voice, canChange, onChange, onClos
         recognitions.push({ value: settings.stt, label: settings.stt });
     }
     const usesAi = settings.brain === 'admin' || settings.stt === 'ai';
+    const summary = settings.summary ?? DEFAULT_VOICE.summary;
     const aiReady = !!ai?.model && !!ai.provider;
 
     function savePort(): void {
@@ -158,6 +162,23 @@ export default function VoiceDialog({ socket, voice, canChange, onChange, onClos
                             }
                         />
                     ) : null}
+                    <div>
+                        <FormControlLabel
+                            disabled={!canChange}
+                            control={
+                                <Switch
+                                    checked={summary}
+                                    onChange={event => onChange({ voice: { summary: event.target.checked } })}
+                                />
+                            }
+                            label={t('After a check, the AI sums up what Mio found')}
+                        />
+                        <FormHelperText>
+                            {t(
+                                "A few sentences in Mio's speech bubble, from whoever answers. The findings of the page go to it, once for each state of the system.",
+                            )}
+                        </FormHelperText>
+                    </div>
                     {usesAi && ai && !aiReady ? (
                         <Alert severity="warning">
                             {t('No AI is set up yet.')}{' '}

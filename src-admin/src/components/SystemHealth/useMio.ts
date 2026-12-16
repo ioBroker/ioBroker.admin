@@ -69,6 +69,28 @@ function speechLang(lang: ioBroker.Languages): string {
     return lang === 'zh-cn' ? 'zh-CN' : lang;
 }
 
+/**
+ * Send a command to Mio in the admin adapter
+ *
+ * @param socket the connection
+ * @param message the command and what goes with it
+ * @param timeout how long to wait
+ */
+async function requestMio<T>(socket: AdminConnection, message: Record<string, unknown>, timeout: number): Promise<T> {
+    const instance = await socket.getCurrentInstance();
+    const result = await sendPushRequest<(T & { error?: string }) | null>(
+        socket,
+        instance,
+        'admin:mio',
+        message,
+        timeout,
+    );
+    if (!result || result.error) {
+        throw new Error(result?.error || 'No answer from admin');
+    }
+    return result;
+}
+
 /** The host for a URL, an IPv6 address in brackets */
 function urlHost(): string {
     const host = window.location.hostname;
@@ -97,21 +119,11 @@ export function useMio({ socket, lang, t, voice, context, fixable, onRepair }: O
 
     const mode = voice.stt === 'browser' ? 'browser' : 'record';
 
-    const request = useCallback(async <T>(message: Record<string, unknown>, timeout: number): Promise<T> => {
-        const { socket: s } = latest.current;
-        const instance = await s.getCurrentInstance();
-        const result = await sendPushRequest<(T & { error?: string }) | null>(
-            s,
-            instance,
-            'admin:mio',
-            message,
-            timeout,
-        );
-        if (!result || result.error) {
-            throw new Error(result?.error || 'No answer from admin');
-        }
-        return result;
-    }, []);
+    const request = useCallback(
+        <T>(message: Record<string, unknown>, timeout: number): Promise<T> =>
+            requestMio<T>(latest.current.socket, message, timeout),
+        [],
+    );
 
     /** Tell the window of the microphone what Mio does */
     const toPopup = useCallback((message: Record<string, unknown>): void => {
@@ -451,4 +463,57 @@ export function useMio({ socket, lang, t, voice, context, fixable, onRepair }: O
     const write = useCallback((): void => setOpen(true), []);
 
     return { phase, open, heard, answer, error, hint, proposals, talk, write, ask, decide, close };
+}
+
+/** The findings come one after another: the summary is asked when what the page shows stays the same this long */
+const SUMMARY_DELAY = 2000;
+
+export interface MioSummary {
+    /** What the AI said about what the page shows now; empty without findings, AI or when switched off */
+    text: string;
+    /** The AI is asked */
+    busy: boolean;
+}
+
+/**
+ * What the AI says about the state of the system after a check. The admin adapter keeps the summary of each state, so
+ * another page or a reload does not ask the AI again
+ *
+ * @param socket the connection
+ * @param lang the language of the user
+ * @param context what the page shows, as for the questions; null while it checks, without findings or when switched off
+ */
+export function useMioSummary(socket: AdminConnection, lang: ioBroker.Languages, context: string | null): MioSummary {
+    const [result, setResult] = useState<{ context: string; text: string } | null>(null);
+    const [asked, setAsked] = useState('');
+    // an answer for a state that is gone, e.g. after a repair, comes too late
+    const current = useRef(context);
+    current.current = context;
+
+    useEffect(() => {
+        if (!context || result?.context === context) {
+            return undefined;
+        }
+        const timer = setTimeout(() => {
+            setAsked(context);
+            requestMio<{ summary?: string }>(socket, { cmd: 'summary', context, lang }, ASK_TIMEOUT).then(
+                answer => {
+                    if (current.current === context) {
+                        setResult({ context, text: answer.summary || '' });
+                    }
+                },
+                () => {
+                    // no AI, or it failed: Mio says what he always says
+                    if (current.current === context) {
+                        setResult({ context, text: '' });
+                    }
+                },
+            );
+        }, SUMMARY_DELAY);
+        return () => clearTimeout(timer);
+    }, [socket, lang, context, result?.context]);
+
+    return context && result?.context === context
+        ? { text: result.text, busy: false }
+        : { text: '', busy: !!context && asked === context };
 }

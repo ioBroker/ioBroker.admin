@@ -41,8 +41,9 @@ export function createBackend({ objects, states, usages }) {
     };
     /** What a repair changed: the admin adapter would see it within a minute */
     const changed = () => setTimeout(() => void monitor.tick(), 0);
-    /** The messages of the page to Mio (`admin:mio`) */
+    /** The messages of the page to Mio (`admin:mio`), the summaries apart */
     backend.mioSent = [];
+    backend.summarySent = [];
     backend.socket = {
         async getCurrentInstance() {
             return 'admin.0';
@@ -52,6 +53,11 @@ export function createBackend({ objects, states, usages }) {
             return null;
         },
         async sendTo(instance, command, message) {
+            if (instance === 'admin.0' && command === 'admin:mio' && message?.cmd === 'summary') {
+                // the page asks for it by itself after every check: `backend.summary(message)`
+                backend.summarySent.push(copy(message));
+                return copy(backend.summary ? await backend.summary(message) : { error: 'No AI in this test' });
+            }
             if (instance === 'admin.0' && command === 'admin:mio') {
                 // what the test lets Mio answer: `backend.mio(message)`
                 backend.mioSent.push(copy(message));

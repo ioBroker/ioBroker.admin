@@ -375,6 +375,51 @@ describe('Health page with Mio (isolated browser)', function () {
         await page.waitForFunction(() => !/Mio kann \d+ davon beheben/.test(document.body.textContent));
     });
 
+    it('lets the AI sum up the state after a check, and asks Mio about a finding', async () => {
+        await page.evaluate(() => {
+            window.backend.summarySent.length = 0;
+            window.backend.mioSent.length = 0;
+            window.backend.summary = async () => ({ summary: 'Zwei Dinge sind wichtig: zuerst hue.0.' });
+            window.backend.mio = async () => ({ answer: 'Halb so wild, ich erkläre es dir.', fixes: [] });
+            // a state that was not there before (a summary that failed is not asked again for the same state): the
+            // page asks for its summary when it stays the same for a moment
+            window.objects['system.adapter.hue.0'].common.loglevel = 'silly';
+            return window.backend.monitor.handle({ cmd: 'check' }, true);
+        });
+        // the check, then 2 seconds without a change
+        await page.waitForFunction(() => document.body.textContent.includes('Zwei Dinge sind wichtig: zuerst hue.0.'), {
+            timeout: 20_000,
+        });
+        const asked = await page.evaluate(() => window.backend.summarySent);
+        const [summary] = asked.slice(-1);
+        assert.equal(summary.cmd, 'summary');
+        assert.equal(summary.lang, 'de');
+        assert.match(summary.context, /^Score \d+ of 100/);
+        assert.match(summary.context, /hue\.0/);
+        // the same state is not asked again
+        assert.equal(new Set(asked.map(message => message.context)).size, asked.length);
+        assert.ok(await page.$('svg title'), 'the picture of the summary');
+
+        // a finding: Mio answers in his speech bubble
+        const [ask] = await page.$$('xpath/.//button[contains(., "Mio fragen")]');
+        assert.ok(ask, 'button "Mio fragen"');
+        await ask.evaluate(button => button.click());
+        await page.waitForFunction(() => document.body.textContent.includes('Halb so wild, ich erkläre es dir.'));
+        const [question] = await page.evaluate(() => window.backend.mioSent);
+        assert.equal(question.cmd, 'ask');
+        assert.match(question.text, /^Was (bedeutet das|bedeuten diese Funde) und was kann ich tun\? \S/);
+        assert.ok(await page.$('input[aria-label="Frag Mio..."]'), 'the conversation is open');
+        await page.click('button[aria-label="Gespräch beenden"]');
+        // after the conversation, the summary is there again
+        await page.waitForFunction(() => document.body.textContent.includes('Zwei Dinge sind wichtig: zuerst hue.0.'));
+
+        await page.evaluate(() => {
+            window.objects['system.adapter.hue.0'].common.loglevel = 'info';
+            return window.backend.monitor.handle({ cmd: 'check' }, true);
+        });
+        await page.waitForFunction(() => !/Mio kann \d+ davon beheben/.test(document.body.textContent));
+    });
+
     it('shows and changes how Mio talks', async () => {
         await page.click('button[aria-label="Mio schreiben"]');
         await page.click('button[aria-label="Wie Mio spricht"]');
@@ -385,10 +430,22 @@ describe('Health page with Mio (isolated browser)', function () {
         await page.keyboard.press('KeyA');
         await page.keyboard.up('Control');
         await port.type('9443');
+        // no summary by the AI any more
+        const [summary] = await page.$$('xpath/.//label[contains(., "fasst die KI zusammen")]');
+        assert.ok(summary, 'the switch of the summary');
+        await summary.click();
         await click('Schließen');
         await page.waitForFunction(() => !document.querySelector('[role="dialog"]'));
-        assert.deepEqual(await settings('voice'), { brain: 'admin', stt: 'browser', sttModel: '', port: 9443 });
+        assert.deepEqual(await settings('voice'), {
+            brain: 'admin',
+            stt: 'browser',
+            sttModel: '',
+            port: 9443,
+            summary: false,
+        });
         await page.click('button[aria-label="Gespräch beenden"]');
+        await page.waitForSelector('button[aria-label="Mio schreiben"]');
+        assert.ok(!(await text()).includes('Zwei Dinge sind wichtig'), 'no summary when it is switched off');
     });
 
     it('wakes up an instance that is not running', async () => {

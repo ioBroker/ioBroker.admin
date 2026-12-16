@@ -2512,5 +2512,12 @@
     "Open the AI in the system settings": "在系统设置中打开 AI",
     "Port for the microphone (HTTPS)": "麦克风端口（HTTPS）",
     "Only when admin runs without HTTPS: browsers give the microphone only to secure pages, so it opens in a window of its own on this port.": "仅当 admin 未使用 HTTPS 时：浏览器只允许安全页面使用麦克风，因此它会在此端口的单独窗口中打开。",
-    "Write to Mio": "给 Mio 写信"
+    "Write to Mio": "给 Mio 写信",
+    "Ask Mio": "问问 Mio",
+    "What does this mean and what can I do? %s": "这是什么意思，我能做什么？%s",
+    "What do these findings mean and what can I do? %s": "这些发现是什么意思，我能做什么？%s",
+    "Summary by the AI": "AI 摘要",
+    "Mio sums it up...": "Mio 正在总结...",
+    "After a check, the AI sums up what Mio found": "检查后，AI 会总结 Mio 发现的问题",
+    "A few sentences in Mio's speech bubble, from whoever answers. The findings of the page go to it, once for each state of the system.": "在 Mio 的对话气泡中由回答者给出几句话。页面上的发现会发送给它，系统每个状态只发送一次。"
 }

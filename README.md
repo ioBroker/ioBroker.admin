@@ -115,6 +115,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: logins without HTTPS, databases open in the network without a password and the default password of the user admin
 - (@GermanBluefox) AI chat: `@iobroker/mcp-server` 1.13.0 with `explain_state`, `storage_usage`, `list_backups` and the security check of `diagnose`
 - (@GermanBluefox) Health: talk with Mio by voice or text; he explains the findings and proposes repairs (AI of the system settings, assistant or pi-agent)
+- (@GermanBluefox) Health: "Ask Mio" on every finding, and a short summary by the AI after each check
 
 ### 8.3.30 (2026-12-15)
 - (@GermanBluefox) Objects: usages also from adapters without a running instance, e.g. flow (`common.stateUsagesCollector`)

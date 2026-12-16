@@ -2512,5 +2512,12 @@
     "Open the AI in the system settings": "Відкрити ШІ в системних налаштуваннях",
     "Port for the microphone (HTTPS)": "Порт для мікрофона (HTTPS)",
     "Only when admin runs without HTTPS: browsers give the microphone only to secure pages, so it opens in a window of its own on this port.": "Лише коли admin працює без HTTPS: браузери дають мікрофон лише захищеним сторінкам, тому він відкривається в окремому вікні на цьому порту.",
-    "Write to Mio": "Написати Міо"
+    "Write to Mio": "Написати Міо",
+    "Ask Mio": "Запитати Міо",
+    "What does this mean and what can I do? %s": "Що це означає і що я можу зробити? %s",
+    "What do these findings mean and what can I do? %s": "Що означають ці знахідки і що я можу зробити? %s",
+    "Summary by the AI": "Підсумок від ШІ",
+    "Mio sums it up...": "Міо підсумовує...",
+    "After a check, the AI sums up what Mio found": "Після перевірки ШІ підсумовує, що знайшов Міо",
+    "A few sentences in Mio's speech bubble, from whoever answers. The findings of the page go to it, once for each state of the system.": "Кілька речень у хмаринці Міо від того, хто відповідає. Знахідки сторінки передаються йому один раз для кожного стану системи."
 }

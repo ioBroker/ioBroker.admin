@@ -2512,5 +2512,12 @@
     "Open the AI in the system settings": "Open the AI in the system settings",
     "Port for the microphone (HTTPS)": "Port for the microphone (HTTPS)",
     "Only when admin runs without HTTPS: browsers give the microphone only to secure pages, so it opens in a window of its own on this port.": "Only when admin runs without HTTPS: browsers give the microphone only to secure pages, so it opens in a window of its own on this port.",
-    "Write to Mio": "Write to Mio"
+    "Write to Mio": "Write to Mio",
+    "Ask Mio": "Ask Mio",
+    "What does this mean and what can I do? %s": "What does this mean and what can I do? %s",
+    "What do these findings mean and what can I do? %s": "What do these findings mean and what can I do? %s",
+    "Summary by the AI": "Summary by the AI",
+    "Mio sums it up...": "Mio sums it up...",
+    "After a check, the AI sums up what Mio found": "After a check, the AI sums up what Mio found",
+    "A few sentences in Mio's speech bubble, from whoever answers. The findings of the page go to it, once for each state of the system.": "A few sentences in Mio's speech bubble, from whoever answers. The findings of the page go to it, once for each state of the system."
 }

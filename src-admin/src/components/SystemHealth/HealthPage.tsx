@@ -18,6 +18,7 @@ import {
 } from '@mui/material';
 import {
     AlarmOn,
+    AutoAwesome,
     AutoFixHigh,
     Block,
     ChatBubbleOutlined,
@@ -29,6 +30,7 @@ import {
     ExpandMore,
     NotificationsOutlined,
     OpenInNew,
+    QuestionAnswerOutlined,
     Refresh,
     Tune,
     VisibilityOffOutlined,
@@ -56,7 +58,7 @@ import {
 } from './messages';
 import ScoreRing from './ScoreRing';
 import { DEFAULT_VOICE, LENSES, type Lens, type Severity } from './types';
-import { useMio, type MioPhase } from './useMio';
+import { useMio, useMioSummary, type MioPhase } from './useMio';
 import VoiceDialog from './VoiceDialog';
 
 interface Props {
@@ -216,6 +218,8 @@ function silentFor(value: string | undefined, t: Translate): string {
 
 /** At most this many findings are told to the brain of Mio */
 const MIO_CONTEXT_ITEMS = 60;
+/** At most this many findings of a group are named in the question to Mio */
+const ASKED_ITEMS = 5;
 
 /** How Mio looks while the user talks with him */
 const TALK_POSES: Partial<Record<MioPhase, Pose>> = {
@@ -315,6 +319,48 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
         fixable: ids => (canFix ? active.filter(item => ids.includes(item.id) && item.fix) : []),
         onRepair: list => setFixing(list),
     });
+    // after the check, the AI sums up what the page shows: only when there is something to say
+    const summary = useMioSummary(
+        socket,
+        lang,
+        (details?.settings.voice?.summary ?? DEFAULT_VOICE.summary) && !loading && !running && active.length
+            ? mioContext()
+            : null,
+    );
+    const bubble = useRef<HTMLDivElement>(null);
+
+    /**
+     * Ask Mio about findings: the answer comes in his speech bubble at the top
+     *
+     * @param question the question, with the findings in it
+     */
+    function askMio(question: string): void {
+        talk.ask(question);
+        bubble.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    /** The button that asks Mio what findings mean */
+    function renderAsk(group: Item[]): React.JSX.Element {
+        const named = group.slice(0, ASKED_ITEMS).map(item => item.message);
+        const question =
+            group.length === 1
+                ? t('What does this mean and what can I do? %s', group[0].message)
+                : t(
+                      'What do these findings mean and what can I do? %s',
+                      `${group[0].title || t(checkTitle(group[0].check))}: ${named.join('; ')}${group.length > ASKED_ITEMS ? ' …' : ''}`,
+                  );
+        return (
+            <Button
+                size="small"
+                color="inherit"
+                startIcon={<QuestionAnswerOutlined />}
+                disabled={talk.phase === 'thinking'}
+                onClick={() => askMio(question)}
+            >
+                {t('Ask Mio')}
+            </Button>
+        );
+    }
 
     const pose: Pose = TALK_POSES[talk.phase]
         ? TALK_POSES[talk.phase]!
@@ -734,6 +780,7 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                                     {t('Let Mio fix all of them')}
                                 </Button>
                             ) : null}
+                            {isIgnored ? null : renderAsk(group)}
                             {canChange ? (
                                 <Button
                                     size="small"
@@ -897,6 +944,7 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                                     {t('Let Mio fix it')}
                                 </Button>
                             ) : null}
+                            {isIgnored ? null : renderAsk([item])}
                             {item.notification && item.host && showNotifications ? (
                                 <Button
                                     size="small"
@@ -1163,6 +1211,7 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                                 </Tooltip>
                             </Box>
                             <Paper
+                                ref={bubble}
                                 variant="outlined"
                                 role="status"
                                 className="mio-run"
@@ -1215,6 +1264,32 @@ export default function HealthPage({ socket, user, lang, canFix, showNotificatio
                                                 </IconButton>
                                             </Tooltip>
                                         </Stack>
+                                        {summary.text || summary.busy ? (
+                                            <Stack
+                                                direction="row"
+                                                spacing={1}
+                                                sx={{ mt: 1.5, alignItems: 'flex-start' }}
+                                                aria-live="polite"
+                                            >
+                                                <AutoAwesome
+                                                    fontSize="small"
+                                                    color="primary"
+                                                    titleAccess={t('Summary by the AI')}
+                                                    sx={{ mt: 0.25, flexShrink: 0 }}
+                                                />
+                                                <Typography
+                                                    variant="body2"
+                                                    color={summary.text ? 'text.primary' : 'text.secondary'}
+                                                    sx={{
+                                                        overflowWrap: 'anywhere',
+                                                        whiteSpace: 'pre-wrap',
+                                                        fontStyle: summary.text ? undefined : 'italic',
+                                                    }}
+                                                >
+                                                    {summary.text || t('Mio sums it up...')}
+                                                </Typography>
+                                            </Stack>
+                                        ) : null}
                                         {top && !loading ? (
                                             <>
                                                 <Stack

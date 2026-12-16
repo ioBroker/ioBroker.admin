@@ -89,6 +89,10 @@ Certificates: only the ones that an enabled instance with `secure` uses are chec
 
 The microphone at Mio and the bubble in his speech bubble start a conversation: the user asks by voice or types, Mio answers in the bubble and reads the answer aloud with the voice of the browser. He knows what the page shows: the score, the areas and up to 60 findings with their IDs and whether he can repair them. He explains, and he reads the system with the tools of the AI chat (only reading), but he changes nothing himself.
 
+The button "Ask Mio" on a finding, or on a card of findings of one kind, asks him what it means and what can be done: the answer comes in his speech bubble, where the conversation goes on.
+
+After a deep check, when there are findings, the AI sums up in Mio's speech bubble in two to four sentences what matters most and what to do first. Only what the page shows goes to it, without tools: the admin adapter asks once for each state of the system (the same brain, language and findings) and gives the same summary to every page; a failed summary is asked again only when the state changes. With the AI of the system settings it is asked without tools; `assistant` and `pi-agent` are asked in a conversation of their own (`admin-mio-summary`). It can be switched off in "How Mio talks".
+
 When a finding can be repaired, Mio asks whether he shall do it. A yes, said or typed ("yes", "ja", "da", "oui", ...), opens the dialog "May Mio do this?" of the page, which lists every change and asks once more; the repair runs in the browser with the rights of the user, as from the page. A no leaves it.
 
 "How Mio talks" (the button in the bubble) sets for the whole system, by administrators only, in `admin.<n>.health` (`native.voice`):
@@ -98,6 +102,7 @@ When a finding can be repaired, Mio asks whether he shall do it. A yes, said or 
 | Who answers                | the AI of the system settings (default, tab "AI"), an instance of `assistant` or of `pi-agent`                                                                                                                                                                            |
 | Who understands the speech | the speech recognition of the browser (default; Chrome, Edge and Safari send the recording to Google or Apple), the AI of the system settings (OpenAI compatible, `/audio/transcriptions`, e.g. Whisper; model `whisper-1` if none is set), or an instance of `assistant` |
 | Port for the microphone    | the HTTPS port of the window of the microphone, default 8444                                                                                                                                                                                                              |
+| Summary by the AI          | after a check, the AI sums up what Mio found (default on, `summary`)                                                                                                                                                                                                      |
 
 `assistant` and `pi-agent` get the message `ask` with the question, the view of the page as instructions and the language, in a conversation of their own (`admin-mio`); they answer `{answer}`. A repair is proposed with the marker `[[fix:<ID of the finding>]]` in the answer, which the page takes out. The speech recognition of `assistant` needs the message `transcribe` (`{audio: base64, format: 'webm' | 'mp4' | ..., language}` → `{text}`); an assistant that does not know it is given up after 30 seconds.
 

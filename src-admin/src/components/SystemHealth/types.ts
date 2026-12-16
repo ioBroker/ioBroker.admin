@@ -142,9 +142,17 @@ export interface VoiceSettings {
     sttModel: string;
     /** The port of the HTTPS page for the microphone, when admin runs over HTTP */
     port: number;
+    /** After a check, the AI sums up what the page shows. Missing before it came */
+    summary?: boolean;
 }
 
-export const DEFAULT_VOICE: VoiceSettings = { brain: 'admin', stt: 'browser', sttModel: '', port: 8444 };
+export const DEFAULT_VOICE: VoiceSettings = {
+    brain: 'admin',
+    stt: 'browser',
+    sttModel: '',
+    port: 8444,
+    summary: true,
+};
 
 /** The choices for the minutes between two deep checks */
 export const AUDIT_EVERY = [0, 15, 30, 60, 180, 360, 1440];

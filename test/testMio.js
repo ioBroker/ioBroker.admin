@@ -100,11 +100,24 @@ describe('Mio talks', () => {
 
     describe('the settings', () => {
         it('has defaults and refuses what is wrong', () => {
-            assert.deepEqual(readSettings(null).voice, { brain: 'admin', stt: 'browser', sttModel: '', port: 8444 });
+            assert.deepEqual(readSettings(null).voice, {
+                brain: 'admin',
+                stt: 'browser',
+                sttModel: '',
+                port: 8444,
+                summary: true,
+            });
             assert.deepEqual(
-                readSettings({ voice: { brain: 'javascript.0', stt: 'ai', sttModel: ' whisper-large ', port: 70000 } })
-                    .voice,
-                { brain: 'admin', stt: 'ai', sttModel: 'whisper-large', port: 8444 },
+                readSettings({
+                    voice: {
+                        brain: 'javascript.0',
+                        stt: 'ai',
+                        sttModel: ' whisper-large ',
+                        port: 70000,
+                        summary: false,
+                    },
+                }).voice,
+                { brain: 'admin', stt: 'ai', sttModel: 'whisper-large', port: 8444, summary: false },
             );
             assert.equal(
                 readSettings({ voice: { brain: 'pi-agent.1', stt: 'assistant.0' } }).voice.brain,
@@ -115,7 +128,14 @@ describe('Mio talks', () => {
         it('changes only what the change names', () => {
             const settings = readSettings({ voice: { brain: 'assistant.0', stt: 'assistant.0', port: 9000 } });
             const changed = changeSettings(settings, { voice: { port: 9443 } });
-            assert.deepEqual(changed.voice, { brain: 'assistant.0', stt: 'assistant.0', sttModel: '', port: 9443 });
+            assert.deepEqual(changed.voice, {
+                brain: 'assistant.0',
+                stt: 'assistant.0',
+                sttModel: '',
+                port: 9443,
+                summary: true,
+            });
+            assert.equal(changeSettings(settings, { voice: { summary: false } }).voice.summary, false);
             assert.deepEqual(changeSettings(settings, { notify: false }).voice, settings.voice);
         });
     });
@@ -178,6 +198,74 @@ describe('Mio talks', () => {
             await assert.rejects(askAssistant(adapter, 'assistant.0', question), /assistant\.0 is not running/);
             adapter.instanceAnswers['pi-agent.0'] = { error: 'No model configured' };
             await assert.rejects(askPiAgent(adapter, 'pi-agent.0', question), /No model configured/);
+        });
+    });
+
+    describe('the summary after a check', () => {
+        const request = { context: 'Score 70 of 100\n- id=a | error | adapters | hue.0 does not run', lang: 'de' };
+
+        it('takes only what the page shows, and nothing without findings', () => {
+            assert.equal(mio.cleanSummaryRequest({ context: '  ' }), null);
+            assert.equal(mio.cleanSummaryRequest(null), null);
+            assert.deepEqual(mio.cleanSummaryRequest({ context: ' Score 70 ', lang: 'xx; drop' }), {
+                context: 'Score 70',
+                lang: 'en',
+            });
+            const text = mio.summaryInstructions(request);
+            assert.match(text, /two to four short sentences/);
+            assert.match(text, /"de"/);
+            assert.match(text, /hue\.0 does not run/);
+        });
+
+        it('has the same key for the same brain, language and view', () => {
+            const key = mio.summaryKey('admin', request);
+            assert.equal(mio.summaryKey('admin', { ...request }), key);
+            assert.notEqual(mio.summaryKey('assistant.0', request), key);
+            assert.notEqual(mio.summaryKey('admin', { ...request, lang: 'en' }), key);
+            assert.notEqual(mio.summaryKey('admin', { ...request, context: `${request.context}.` }), key);
+        });
+
+        it('asks once for a state, again after a failure, and forgets the oldest', async () => {
+            const cache = new mio.SummaryCache(2);
+            let asked = 0;
+            const make = text => () => {
+                asked++;
+                return new Promise(resolve => setTimeout(() => resolve(text), 5));
+            };
+            // two pages at the same time share one question
+            const [first, second] = await Promise.all([cache.get('a', make('A')), cache.get('a', make('X'))]);
+            assert.deepEqual([first, second, asked], ['A', 'A', 1]);
+            await assert.rejects(
+                cache.get('b', () => Promise.reject(new Error('no AI'))),
+                /no AI/,
+            );
+            assert.equal(await cache.get('b', make('B')), 'B');
+            assert.equal(asked, 2);
+            await cache.get('c', make('C'));
+            // at most two: a was used longest ago and is asked again, c is still known
+            assert.equal(await cache.get('a', make('A2')), 'A2');
+            assert.equal(await cache.get('c', make('C2')), 'C');
+        });
+
+        it('asks the assistant and pi-agent apart from the conversation of the questions', async () => {
+            const adapter = fakeAdapter(
+                {},
+                {
+                    'system.adapter.assistant.0.alive': { val: true },
+                    'system.adapter.pi-agent.0.alive': { val: true },
+                },
+            );
+            adapter.instanceAnswers['assistant.0'] = { answer: 'Hue schläft. [[fix:a]]' };
+            adapter.instanceAnswers['pi-agent.0'] = { answer: 'Fast alles gut.' };
+            assert.equal(await mio.summarizeWithInstance(adapter, 'assistant.0', request), 'Hue schläft.');
+            assert.equal(await mio.summarizeWithInstance(adapter, 'pi-agent.0', request), 'Fast alles gut.');
+            const [[, command, toAssistant], [, , toPiAgent]] = adapter.sent;
+            assert.equal(command, 'ask');
+            assert.equal(toAssistant.source, 'admin-mio-summary');
+            assert.match(toAssistant.text, /hue\.0 does not run/);
+            assert.equal(toPiAgent.conversation, 'admin-mio-summary');
+            assert.equal(toPiAgent.text, mio.SUMMARY_QUESTION);
+            assert.match(toPiAgent.instructions, /two to four short sentences/);
         });
     });
 

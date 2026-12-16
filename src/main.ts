@@ -45,6 +45,7 @@ import { McpClientManager } from './lib/chat/mcpClientManager';
 import { buildSystemPromptMessage, ChatOrchestrator, type ChatMode } from './lib/chat/chatOrchestrator';
 import {
     AiCredentialStore,
+    chatCompletion,
     listModels,
     resolveMaxTokens,
     resolveRequestTimeout,
@@ -75,13 +76,20 @@ import {
     askAssistant,
     askPiAgent,
     cleanQuestion,
+    cleanSummaryRequest,
     MAX_AUDIO,
     mioInstructions,
     parseAnswer,
+    SUMMARY_QUESTION,
+    SummaryCache,
+    summarizeWithInstance,
+    summaryInstructions,
+    summaryKey,
     transcribeWithAi,
     transcribeWithAssistant,
     type MioAnswer,
     type MioQuestion,
+    type MioSummaryRequest,
 } from './lib/health/mio';
 
 const adapterName = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), { encoding: 'utf-8' }))
@@ -300,6 +308,8 @@ class Admin extends Adapter {
     private health: HealthMonitor | null = null;
     /** The HTTPS page for the microphone of Mio, while somebody talks with him */
     private voiceServer: VoiceServer | null = null;
+    /** What the AI said about the states of the system that pages showed */
+    private readonly mioSummaries = new SummaryCache();
 
     constructor(options: Partial<AdapterOptions> = {}) {
         options = {
@@ -715,6 +725,8 @@ class Admin extends Adapter {
      * - `server`: start the HTTPS page for the microphone (admin runs over HTTP), answers `{port}`.
      * - `transcribe` `{audio, mime, lang}`: make text of a recording (base64), answers `{text}`.
      * - `ask` `{text, history, context, lang}`: answers `{answer, fixes, language?, clientActions?}`.
+     * - `summary` `{context, lang}`: what the AI says about the state of the system, answers `{summary}` (empty when it
+     *   is switched off).
      *
      * Only for a user of a GUI session: the AI answers with the rights of that user. Mio changes nothing; the
      * repairs that he proposes are done by the page, after the user allowed them.
@@ -750,6 +762,9 @@ class Admin extends Adapter {
                     return;
                 }
                 respond({ ...(await this.mioAsk(voice, question, user)) });
+            } else if (message.cmd === 'summary') {
+                const request = cleanSummaryRequest(obj.message);
+                respond({ summary: voice.summary && request ? await this.mioSummary(voice, request) : '' });
             } else {
                 fail(`Unknown command of Mio: ${String(message.cmd)}`);
             }
@@ -825,16 +840,7 @@ class Admin extends Adapter {
         if (voice.brain.startsWith('pi-agent.')) {
             return askPiAgent(this, voice.brain, question);
         }
-        const settings = await this.getChatSettings();
-        const provider = settings.provider || 'openai';
-        const model = (settings.model || '').trim();
-        if (!model) {
-            throw new Error('No AI is set up: choose a provider and a model in the system settings, tab AI');
-        }
-        const apiKey = settings.credentialId ? await this.aiCredentials.getKey(settings.credentialId) : '';
-        if (!apiKey && provider !== 'custom') {
-            throw new Error('No API key configured for the selected provider');
-        }
+        const { settings, provider, model, apiKey } = await this.mioAi();
         const system = buildSystemPromptMessage(question.lang, 'read', { hash: '#tab-health' });
         const orchestrator = new ChatOrchestrator(this.getMcpChat(user), this);
         const result = await orchestrator.run({
@@ -855,6 +861,57 @@ class Admin extends Adapter {
             mode: 'read',
         });
         return { ...parseAnswer(result.content), clientActions: result.clientActions };
+    }
+
+    /**
+     * What the AI says about the state of the system that the page shows, once for each state
+     *
+     * @param voice the settings of Mio
+     * @param request what the page shows
+     */
+    private mioSummary(voice: VoiceSettings, request: MioSummaryRequest): Promise<string> {
+        return this.mioSummaries.get(summaryKey(voice.brain, request), async () => {
+            if (voice.brain.startsWith('assistant.') || voice.brain.startsWith('pi-agent.')) {
+                return summarizeWithInstance(this, voice.brain, request);
+            }
+            // only what the page shows: no tools, so it is the same for every user
+            const { settings, provider, model, apiKey } = await this.mioAi();
+            const result = await chatCompletion({
+                provider,
+                model,
+                apiKey,
+                baseUrl: settings.baseUrl,
+                messages: [
+                    { role: 'system', content: summaryInstructions(request) },
+                    { role: 'user', content: SUMMARY_QUESTION },
+                ],
+                allowSelfSignedCerts: settings.allowSelfSignedCerts,
+                reasoningEffort: settings.reasoningEffort,
+                maxTokens: resolveMaxTokens(settings.maxTokens),
+                timeoutMs: resolveRequestTimeout(undefined),
+            });
+            return parseAnswer(result.content || '').answer;
+        });
+    }
+
+    /** The AI of the system settings, for Mio: an error tells what is missing */
+    private async mioAi(): Promise<{
+        settings: SystemAiNative;
+        provider: AiProvider;
+        model: string;
+        apiKey: string;
+    }> {
+        const settings = await this.getChatSettings();
+        const provider = settings.provider || 'openai';
+        const model = (settings.model || '').trim();
+        if (!model) {
+            throw new Error('No AI is set up: choose a provider and a model in the system settings, tab AI');
+        }
+        const apiKey = settings.credentialId ? await this.aiCredentials.getKey(settings.credentialId) : '';
+        if (!apiKey && provider !== 'custom') {
+            throw new Error('No API key configured for the selected provider');
+        }
+        return { settings, provider, model, apiKey };
     }
 
     /**

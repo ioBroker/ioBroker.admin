@@ -33,12 +33,20 @@ export interface VoiceSettings {
     sttModel: string;
     /** The port of the HTTPS page for the microphone, when admin itself runs over HTTP */
     port: number;
+    /** After a check, the AI sums up what the page shows (only when there are findings) */
+    summary: boolean;
 }
 
 /** The choices for the minutes between two deep checks */
 export const AUDIT_EVERY = [0, 15, 30, 60, 180, 360, 1440];
 
-export const DEFAULT_VOICE: VoiceSettings = { brain: 'admin', stt: 'browser', sttModel: '', port: 8444 };
+export const DEFAULT_VOICE: VoiceSettings = {
+    brain: 'admin',
+    stt: 'browser',
+    sttModel: '',
+    port: 8444,
+    summary: true,
+};
 
 export const DEFAULT_SETTINGS: HealthSettings = {
     every: 60,
@@ -60,6 +68,7 @@ function readVoice(saved: unknown): VoiceSettings {
         stt: typeof voice.stt === 'string' && STT.test(voice.stt) ? voice.stt : DEFAULT_VOICE.stt,
         sttModel: typeof voice.sttModel === 'string' ? voice.sttModel.trim().slice(0, 100) : '',
         port: Number.isInteger(port) && port > 0 && port < 65536 ? port : DEFAULT_VOICE.port,
+        summary: voice.summary !== false,
     };
 }
 

@@ -8,7 +8,7 @@
  */
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 /** One turn of the conversation with Mio */
 export interface MioTurn {
@@ -93,6 +93,124 @@ export function mioInstructions(context: string): string {
         'What the page shows:',
         context || '(nothing)',
     ].join('\n');
+}
+
+/** What the page shows, to be summed up by the AI after a check */
+export interface MioSummaryRequest {
+    context: string;
+    lang: ioBroker.Languages;
+}
+
+/** What the page sends for a summary, cut to what is sent on; null without findings */
+export function cleanSummaryRequest(message: unknown): MioSummaryRequest | null {
+    const m = (message && typeof message === 'object' ? message : {}) as Record<string, unknown>;
+    const context = typeof m.context === 'string' ? m.context.trim().slice(0, MAX_CONTEXT) : '';
+    if (!context) {
+        return null;
+    }
+    return {
+        context,
+        lang: (typeof m.lang === 'string' && /^[a-z]{2}(-[a-z]{2})?$/.test(m.lang)
+            ? m.lang
+            : 'en') as ioBroker.Languages,
+    };
+}
+
+/** The question for the summary, as the user's turn */
+export const SUMMARY_QUESTION = 'Sum up the state of my system.';
+
+/**
+ * What the AI is to say about the state of the system after a check: no tools, only what the page shows
+ *
+ * @param request what the page shows and the language of the user
+ */
+export function summaryInstructions(request: MioSummaryRequest): string {
+    return [
+        'You are Mio, the tomcat on the system status page of ioBroker admin. The deep check of the system is done.',
+        'Sum up for the user in two to four short sentences, as Mio (first person, friendly, exact): what matters',
+        'most, how urgent it is, and what to do first. Group similar findings instead of listing them. Plain text:',
+        'no Markdown, no lists, no IDs, no greeting, no question at the end.',
+        `Answer in the language with the code "${request.lang}".`,
+        '',
+        'What the page shows:',
+        request.context,
+    ].join('\n');
+}
+
+/**
+ * The key of a summary: the same brain, language and view get the same summary
+ *
+ * @param brain who answers
+ * @param request what the page shows
+ */
+export function summaryKey(brain: string, request: MioSummaryRequest): string {
+    return createHash('sha256').update(`${brain}\n${request.lang}\n${request.context}`).digest('hex');
+}
+
+/**
+ * The summaries that were made, so that every page and every reload of the same state does not ask the AI again.
+ * A summary that is still being made is shared; one that failed is asked again the next time.
+ */
+export class SummaryCache {
+    private readonly entries = new Map<string, Promise<string>>();
+
+    constructor(private readonly max = 20) {}
+
+    /**
+     * The summary for this key, made by `make` if there is none
+     *
+     * @param key see `summaryKey`
+     * @param make asks the AI
+     */
+    get(key: string, make: () => Promise<string>): Promise<string> {
+        let entry = this.entries.get(key);
+        if (entry) {
+            // used again: the last to go
+            this.entries.delete(key);
+        } else {
+            entry = make();
+            entry.catch(() => {
+                if (this.entries.get(key) === entry) {
+                    this.entries.delete(key);
+                }
+            });
+        }
+        this.entries.set(key, entry);
+        while (this.entries.size > this.max) {
+            this.entries.delete(this.entries.keys().next().value!);
+        }
+        return entry;
+    }
+}
+
+/**
+ * The summary by an instance of `assistant` or `pi-agent`, in a conversation of its own: not in the one of the
+ * questions
+ *
+ * @param adapter this admin instance
+ * @param instance e.g. `assistant.0`
+ * @param request what the page shows
+ */
+export async function summarizeWithInstance(
+    adapter: ioBroker.Adapter,
+    instance: string,
+    request: MioSummaryRequest,
+): Promise<string> {
+    await checkInstance(adapter, instance);
+    const message: Record<string, unknown> = instance.startsWith('pi-agent.')
+        ? {
+              text: SUMMARY_QUESTION,
+              conversation: 'admin-mio-summary',
+              instructions: summaryInstructions(request),
+              language: request.lang,
+          }
+        : {
+              text: `${summaryInstructions(request)}\n\nThe user says: ${SUMMARY_QUESTION}`,
+              source: 'admin-mio-summary',
+              language: request.lang,
+          };
+    const result = await askInstance(adapter, instance, 'ask', message, BRAIN_TIMEOUT_MS);
+    return parseAnswer(typeof result.answer === 'string' ? result.answer : '').answer;
 }
 
 const FIX_MARKER = /\[\[fix:([^\]\s]+)\]\]/g;

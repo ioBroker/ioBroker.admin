@@ -2512,5 +2512,12 @@
     "Open the AI in the system settings": "AI openen in de systeeminstellingen",
     "Port for the microphone (HTTPS)": "Poort voor de microfoon (HTTPS)",
     "Only when admin runs without HTTPS: browsers give the microphone only to secure pages, so it opens in a window of its own on this port.": "Alleen als admin zonder HTTPS draait: browsers geven de microfoon alleen aan beveiligde pagina's, daarom opent hij in een eigen venster op deze poort.",
-    "Write to Mio": "Mio schrijven"
+    "Write to Mio": "Mio schrijven",
+    "Ask Mio": "Vraag het Mio",
+    "What does this mean and what can I do? %s": "Wat betekent dit en wat kan ik doen? %s",
+    "What do these findings mean and what can I do? %s": "Wat betekenen deze bevindingen en wat kan ik doen? %s",
+    "Summary by the AI": "Samenvatting door de AI",
+    "Mio sums it up...": "Mio vat samen...",
+    "After a check, the AI sums up what Mio found": "Na een controle vat de AI samen wat Mio heeft gevonden",
+    "A few sentences in Mio's speech bubble, from whoever answers. The findings of the page go to it, once for each state of the system.": "Een paar zinnen in de tekstballon van Mio, van wie er antwoordt. De bevindingen van de pagina gaan daarheen, één keer per toestand van het systeem."
 }
