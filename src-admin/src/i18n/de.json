@@ -2462,5 +2462,18 @@
     "The certificate %s ended on %s": "Das Zertifikat %s ist am %s abgelaufen",
     "Renew it in the shell with \"iobroker cert create\" and restart the instances that use it.": "Erneuere es in der Shell mit \"iobroker cert create\" und starte die Instanzen neu, die es nutzen.",
     "Its best-before date is near. I can smell it already.": "Das Mindesthaltbarkeitsdatum naht. Ich rieche es schon.",
-    "Past its best-before date. Even I would not eat that.": "Abgelaufen. Das würde nicht mal ich fressen."
+    "Past its best-before date. Even I would not eat that.": "Abgelaufen. Das würde nicht mal ich fressen.",
+    "Logins without HTTPS": "Anmeldungen ohne HTTPS",
+    "Databases open in the network": "Im Netzwerk offene Datenbanken",
+    "The default password of the user admin": "Standardpasswort des Benutzers admin",
+    "%s asks for a password, but sends it without HTTPS (port %s)": "%s fragt nach einem Passwort, überträgt es aber ohne HTTPS (Port %s)",
+    "The user admin still has the default password of ioBroker": "Der Benutzer admin hat noch das Standardpasswort von ioBroker",
+    "%s uses a Redis database for the states without a password (port %s)": "%s nutzt für die States eine Redis-Datenbank ohne Passwort (Port %s)",
+    "%s uses a Redis database for the objects without a password (port %s)": "%s nutzt für die Objekte eine Redis-Datenbank ohne Passwort (Port %s)",
+    "Everyone in the network can read and change the states of %s: their database has no password (port %s)": "Jeder im Netzwerk kann die States von %s lesen und ändern: ihre Datenbank hat kein Passwort (Port %s)",
+    "Everyone in the network can read and change the objects of %s: their database has no password (port %s)": "Jeder im Netzwerk kann die Objekte von %s lesen und ändern: ihre Datenbank hat kein Passwort (Port %s)",
+    "Multihost needs it: only the other hosts should reach the port (firewall).": "Multihost braucht das: Nur die anderen Hosts sollten den Port erreichen (Firewall).",
+    "Passwords on a postcard. The postman reads along.": "Passwörter auf einer Postkarte. Der Briefträger liest mit.",
+    "The fridge is open. Everybody helps themselves.": "Der Kühlschrank steht offen. Jeder bedient sich.",
+    "The key is under the doormat. Every burglar looks there first.": "Der Schlüssel liegt unter der Fußmatte. Da schaut jeder Einbrecher zuerst."
 }

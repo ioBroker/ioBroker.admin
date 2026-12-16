@@ -44,6 +44,9 @@ export type CheckId =
     | 'nodeOld'
     | 'certificateExpiring'
     | 'certificateExpired'
+    | 'noHttps'
+    | 'databaseOpen'
+    | 'defaultPassword'
     | 'invalidIds'
     | 'lowBattery'
     | 'unreachable'
@@ -433,13 +436,27 @@ export function checkInstances(
                 const key = `${common.host}:${Number(native.port)}`;
                 ports.set(key, [...(ports.get(key) || []), instance]);
             }
-            const local = ['127.0.0.1', 'localhost', '::1'].includes(native.bind);
+            const local = isLoopback(native.bind);
             if ((common.name === 'admin' || common.name === 'web') && native.auth === false && !local) {
                 findings.push({
                     id: `noAuth/${instance}`,
                     check: 'noAuth',
                     lens: 'security',
                     severity: common.name === 'admin' ? 'warning' : 'info',
+                    subject: instance,
+                    value: String(native.port),
+                    link: `#tab-instances/config/system.adapter.${instance}`,
+                });
+            }
+            const server = obj.native as { auth?: unknown; secure?: unknown; publicUrl?: unknown };
+            // only a server that can do HTTPS (`secure`), so that it can be switched on in its settings
+            if (server.auth === true && 'secure' in server && !server.secure && !local) {
+                findings.push({
+                    id: `noHttps/${instance}`,
+                    check: 'noHttps',
+                    lens: 'security',
+                    // reachable from the internet, the password is in danger, not only in the own network
+                    severity: publicUrl(objects, instance, server.publicUrl) ? 'warning' : 'info',
                     subject: instance,
                     value: String(native.port),
                     link: `#tab-instances/config/system.adapter.${instance}`,
@@ -1101,6 +1118,137 @@ export function checkCertificates(objects: Objects, now: number): Finding[] {
     return findings;
 }
 
+/** Whether only the host itself can reach this address */
+function isLoopback(address: string): boolean {
+    return /^(127\.|::ffff:127\.)/.test(address) || address === '::1' || address === 'localhost';
+}
+
+/** Whether a bind address means all interfaces */
+function isAnyAddress(address: string): boolean {
+    return !address || address === '0.0.0.0' || address === '::';
+}
+
+/**
+ * The public address of an instance, for OAuth: its own, or that of an extension that runs in it
+ *
+ * @param objects all objects
+ * @param instance e.g. `web.0`
+ * @param own the `publicUrl` in the settings of the instance
+ */
+function publicUrl(objects: Objects, instance: string, own: unknown): boolean {
+    if (typeof own === 'string' && own) {
+        return true;
+    }
+    return Object.values(objects).some(obj => {
+        if (obj?.type !== 'instance' || !(obj.common as ioBroker.InstanceCommon).enabled) {
+            return false;
+        }
+        const native = obj.native as { publicUrl?: unknown; webInstance?: unknown } | undefined;
+        return !!native?.publicUrl && (native.webInstance === instance || native.webInstance === '*');
+    });
+}
+
+/** The settings of the databases in `iobroker.json` of a host, as far as they are read here */
+export interface BaseSettings {
+    objects?: DatabaseSettings;
+    states?: DatabaseSettings;
+    multihostService?: { enabled?: boolean };
+}
+
+interface DatabaseSettings {
+    type?: string;
+    host?: string | string[];
+    port?: number | number[];
+    options?: { auth_pass?: unknown };
+}
+
+/**
+ * The databases of objects and states that are open in the network without a password, from the settings of each
+ * running host (`iobroker.json`, host command `readBaseSettings`). The database server of js-controller (jsonl, file)
+ * knows no password: listening on the network, it lets everybody there read and change everything. Multihost needs
+ * that, then only the other hosts should reach the port. A Redis that is not on the host itself should have a
+ * password; only whether one is set is looked at. The value is `<objects|states>|<type>|<port>`.
+ *
+ * @param objects all objects
+ * @param settings the settings of the hosts by their ID (`system.host.<name>`), missing for a host that did not answer
+ */
+export function checkDatabases(objects: Objects, settings: Record<string, BaseSettings | null | undefined>): Finding[] {
+    const findings: Finding[] = [];
+    for (const [hostId, config] of Object.entries(settings)) {
+        const host = objects[hostId];
+        if (!config || host?.type !== 'host') {
+            continue;
+        }
+        // the addresses of the host tell its own database server from the one of another host it connects to
+        const own = new Set<string>();
+        const interfaces = ((host.native as { hardware?: { networkInterfaces?: unknown } } | undefined)?.hardware
+            ?.networkInterfaces || {}) as Record<string, { address?: string }[] | undefined>;
+        for (const list of Object.values(interfaces)) {
+            for (const one of list || []) {
+                if (one?.address) {
+                    own.add(one.address);
+                }
+            }
+        }
+        const multihost = !!config.multihostService?.enabled;
+        for (const kind of ['objects', 'states'] as const) {
+            const db = config[kind];
+            if (!db) {
+                continue;
+            }
+            const addresses = (Array.isArray(db.host) ? db.host : [db.host ?? '']).map(String);
+            const port = Array.isArray(db.port) ? db.port.join(', ') : String(db.port ?? '');
+            let severity: Severity | null = null;
+            if (db.type === 'jsonl' || db.type === 'file') {
+                const address = addresses[0];
+                if (!isLoopback(address) && (isAnyAddress(address) || own.has(address))) {
+                    severity = multihost ? 'warning' : 'error';
+                }
+            } else if (db.type === 'redis' && !db.options?.auth_pass && addresses.some(one => !isLoopback(one))) {
+                severity = 'warning';
+            }
+            if (severity) {
+                findings.push({
+                    id: `databaseOpen/${hostId}/${kind}`,
+                    check: 'databaseOpen',
+                    lens: 'security',
+                    severity,
+                    subject: hostId,
+                    value: `${kind}|${db.type}|${port}`,
+                    link: '#tab-hosts',
+                });
+            }
+        }
+    }
+    return findings;
+}
+
+/** The password that every installation of ioBroker starts with */
+const DEFAULT_PASSWORD = 'iobroker';
+
+/**
+ * The user admin still has the default password of the installation
+ *
+ * @param objects all objects
+ * @param isDefault whether js-controller accepted the default password for `admin`
+ */
+export function checkDefaultPassword(objects: Objects, isDefault: boolean): Finding[] {
+    const admin = objects['system.user.admin'];
+    if (!isDefault || admin?.type !== 'user' || admin.common?.enabled === false) {
+        return [];
+    }
+    return [
+        {
+            id: 'defaultPassword/system.user.admin',
+            check: 'defaultPassword',
+            lens: 'security',
+            severity: 'error',
+            subject: 'system.user.admin',
+            link: '#tab-users',
+        },
+    ];
+}
+
 /** Everything that only needs the objects and the usages */
 export function auditObjects(
     objects: Objects,
@@ -1151,6 +1299,10 @@ export interface AuditSource {
     getUsages(): Promise<UsageSources>;
     /** What the adapters report about themselves (see `collectAdapterHealth`), not asked if not set */
     getAdapterHealth?(off: string[]): Promise<AdapterHealth>;
+    /** The settings of the databases of a running host (`readBaseSettings`), null if it does not answer */
+    getBaseSettings?(host: string): Promise<BaseSettings | null>;
+    /** Whether the user admin can log in with this password */
+    checkPassword?(user: string, password: string): Promise<boolean>;
 }
 
 /** The findings about devices: they show the icon of the device */
@@ -1184,7 +1336,7 @@ export function objectIcon(objects: Objects, id: string): string | null {
 }
 
 /** Checks that need data of their own: switched off, it is not read */
-export const COSTLY_CHECKS = ['missingUsage', 'lowBattery', 'unreachable', 'silent'];
+export const COSTLY_CHECKS = ['missingUsage', 'lowBattery', 'unreachable', 'silent', 'databaseOpen', 'defaultPassword'];
 
 /**
  * The deep check: all objects, the usages that the instances report and the states of batteries and backups. What
@@ -1197,13 +1349,16 @@ export const COSTLY_CHECKS = ['missingUsage', 'lowBattery', 'unreachable', 'sile
 export async function runAudit(source: AuditSource, off: string[], now: () => number = Date.now): Promise<Audit> {
     const objects = await source.getObjects();
     const devices = ['lowBattery', 'unreachable', 'silent'].some(check => !off.includes(check));
+    const hosts = Object.keys(objects).filter(id => objects[id]?.type === 'host');
+    const databases = !!source.getBaseSettings && !off.includes('databaseOpen');
     const stateIds = [
         ...(devices ? deviceStateIds(objects, !off.includes('silent')) : []),
         ...backupStateIds(objects),
         ...usedResourceStateIds(objects),
+        ...(databases ? hosts.map(id => `${id}.alive`) : []),
     ];
     let usagesError: string | undefined;
-    const [usages, states, adapters] = await Promise.all([
+    const [usages, states, adapters, isDefaultPassword] = await Promise.all([
         off.includes('missingUsage')
             ? null
             : source.getUsages().catch((error: unknown): null => {
@@ -1214,12 +1369,30 @@ export async function runAudit(source: AuditSource, off: string[], now: () => nu
         source.getAdapterHealth
             ? source.getAdapterHealth(off).catch((): AdapterHealth => ({ findings: [], sources: [] }))
             : null,
+        source.checkPassword && !off.includes('defaultPassword')
+            ? source.checkPassword('admin', DEFAULT_PASSWORD).catch(() => false)
+            : false,
     ]);
+    // a host that does not run is reported by the live check; only the running ones are asked
+    const baseSettings: Record<string, BaseSettings | null> = {};
+    if (databases) {
+        await Promise.all(
+            hosts
+                .filter(id => states[`${id}.alive`]?.val)
+                .map(async id => {
+                    baseSettings[id] = await source.getBaseSettings!(id.replace(/^system\.host\./, '')).catch(
+                        () => null,
+                    );
+                }),
+        );
+    }
     const checkedAt = now();
     const findings = [
         ...auditObjects(objects, usages, checkedAt, states),
         ...checkDevices(objects, states, checkedAt),
         ...checkBackup(objects, states, checkedAt),
+        ...checkDatabases(objects, baseSettings),
+        ...checkDefaultPassword(objects, isDefaultPassword),
         ...(adapters?.findings || []),
     ];
     const names: Record<string, ioBroker.StringOrTranslated> = {};

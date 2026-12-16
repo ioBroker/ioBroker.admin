@@ -54,5 +54,8 @@
     "Settings of deleted instances in objects": "Налаштування видалених примірників в об’єктах",
     "Enabled instances that are not running": "Увімкнені примірники, які не працюють",
     "Certificates that end soon": "Сертифікати, термін дії яких скоро закінчується",
-    "Certificates that have ended": "Сертифікати, термін дії яких закінчився"
+    "Certificates that have ended": "Сертифікати, термін дії яких закінчився",
+    "Logins without HTTPS": "Входи без HTTPS",
+    "Databases open in the network": "Бази даних, відкриті в мережі",
+    "The default password of the user admin": "Стандартний пароль користувача admin"
 }

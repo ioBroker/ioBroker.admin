@@ -2462,5 +2462,18 @@
     "The certificate %s ended on %s": "证书 %s 已于 %s 到期",
     "Renew it in the shell with \"iobroker cert create\" and restart the instances that use it.": "在命令行中用 \"iobroker cert create\" 更新它，并重启使用它的实例。",
     "Its best-before date is near. I can smell it already.": "保质期快到了，我已经闻到了。",
-    "Past its best-before date. Even I would not eat that.": "过期了，连我都不吃。"
+    "Past its best-before date. Even I would not eat that.": "过期了，连我都不吃。",
+    "Logins without HTTPS": "未使用 HTTPS 的登录",
+    "Databases open in the network": "在网络中开放的数据库",
+    "The default password of the user admin": "用户 admin 的默认密码",
+    "%s asks for a password, but sends it without HTTPS (port %s)": "%s 要求输入密码，但未使用 HTTPS 发送（端口 %s）",
+    "The user admin still has the default password of ioBroker": "用户 admin 仍在使用 ioBroker 的默认密码",
+    "%s uses a Redis database for the states without a password (port %s)": "%s 为状态使用了没有密码的 Redis 数据库（端口 %s）",
+    "%s uses a Redis database for the objects without a password (port %s)": "%s 为对象使用了没有密码的 Redis 数据库（端口 %s）",
+    "Everyone in the network can read and change the states of %s: their database has no password (port %s)": "网络中的任何人都可以读取和更改 %s 的状态：其数据库没有密码（端口 %s）",
+    "Everyone in the network can read and change the objects of %s: their database has no password (port %s)": "网络中的任何人都可以读取和更改 %s 的对象：其数据库没有密码（端口 %s）",
+    "Multihost needs it: only the other hosts should reach the port (firewall).": "多主机需要这样：只应让其他主机访问该端口（防火墙）。",
+    "Passwords on a postcard. The postman reads along.": "密码写在明信片上。邮递员也在看。",
+    "The fridge is open. Everybody helps themselves.": "冰箱门开着。谁都可以随便拿。",
+    "The key is under the doormat. Every burglar looks there first.": "钥匙就在门垫下面。每个小偷都会先看那里。"
 }

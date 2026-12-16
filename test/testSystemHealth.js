@@ -535,6 +535,151 @@ describe('Deep check of the system health', () => {
         assert.deepEqual(audit.checkCertificates(certs, end + DAY), []);
     });
 
+    it('reports servers that ask for a password but send it without HTTPS', () => {
+        const server = (id, native) =>
+            (objects[`system.adapter.${id}`] = instance(id, {}, { bind: '0.0.0.0', port: 8082, ...native }));
+        server('web.0', { auth: true, secure: false });
+        server('web.1', { auth: true, secure: true });
+        server('web.2', { auth: true, secure: false, bind: '127.0.0.1' });
+        // a server that cannot do HTTPS: nothing to switch on
+        server('rest-api.0', { auth: true });
+        server('web.3', { auth: false, secure: false });
+        let findings = audit.checkInstances(objects, {}).filter(f => f.check === 'noHttps');
+        assert.deepEqual(
+            findings.map(f => [f.id, f.subject, f.value, f.lens, f.severity]),
+            [['noHttps/web.0', 'web.0', '8082', 'security', 'info']],
+        );
+        assert.equal(findings[0].link, '#tab-instances/config/system.adapter.web.0');
+        // reachable from the internet (OAuth of an extension in it): a warning
+        objects['system.adapter.mcp.0'] = instance(
+            'mcp.0',
+            {},
+            { webInstance: 'web.0', publicUrl: 'https://x.example' },
+        );
+        findings = audit.checkInstances(objects, {}).filter(f => f.check === 'noHttps');
+        assert.equal(findings[0].severity, 'warning');
+        const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), key);
+        assert.equal(
+            findingMessage(findings[0], {}, t),
+            'web.0 asks for a password, but sends it without HTTPS (port 8082)',
+        );
+    });
+
+    it('reports databases that are open in the network without a password', () => {
+        objects[host].native.hardware = { networkInterfaces: { eth0: [{ address: '192.168.1.10' }] } };
+        objects['system.host.other'] = { _id: 'system.host.other', type: 'host', common: {}, native: {} };
+        const jsonl = (address, port) => ({ type: 'jsonl', host: address, port });
+        let findings = audit.checkDatabases(objects, {
+            [host]: { objects: jsonl('0.0.0.0', 9001), states: jsonl('127.0.0.1', 9000) },
+            // the address of another host: this one is the client of a database somewhere else
+            'system.host.other': { objects: jsonl('192.168.1.10', 9001), states: jsonl('192.168.1.10', 9000) },
+            'system.host.gone': { objects: jsonl('0.0.0.0', 9001) },
+        });
+        assert.deepEqual(
+            findings.map(f => [f.id, f.subject, f.value, f.lens, f.severity, f.link]),
+            [['databaseOpen/system.host.local/objects', host, 'objects|jsonl|9001', 'security', 'error', '#tab-hosts']],
+        );
+        // on its own address; with multihost the other hosts need it
+        findings = audit.checkDatabases(objects, {
+            [host]: { states: jsonl('192.168.1.10', 9000), multihostService: { enabled: true } },
+        });
+        assert.deepEqual(
+            findings.map(f => [f.value, f.severity]),
+            [['states|jsonl|9000', 'warning']],
+        );
+        const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), key);
+        assert.equal(
+            findingMessage(findings[0], {}, t),
+            'Everyone in the network can read and change the states of local: their database has no password ' +
+                '(port 9000). Multihost needs it: only the other hosts should reach the port (firewall).',
+        );
+        // Redis: only without a password and not on the host itself
+        const redis = (address, password) => ({
+            type: 'redis',
+            host: address,
+            port: 6379,
+            options: { auth_pass: password },
+        });
+        findings = audit.checkDatabases(objects, {
+            [host]: { objects: redis('192.168.1.5', ''), states: redis('192.168.1.5', true) },
+            'system.host.other': { objects: redis('127.0.0.1', '') },
+        });
+        assert.deepEqual(
+            findings.map(f => [f.id, f.value, f.severity]),
+            [['databaseOpen/system.host.local/objects', 'objects|redis|6379', 'warning']],
+        );
+        assert.equal(
+            findingMessage(findings[0], {}, t),
+            'local uses a Redis database for the objects without a password (port 6379)',
+        );
+    });
+
+    it('reports the default password of the user admin', () => {
+        objects['system.user.admin'] = {
+            _id: 'system.user.admin',
+            type: 'user',
+            common: { name: 'admin', enabled: true },
+        };
+        assert.deepEqual(audit.checkDefaultPassword(objects, false), []);
+        const [finding] = audit.checkDefaultPassword(objects, true);
+        assert.deepEqual(
+            [finding.id, finding.subject, finding.lens, finding.severity, finding.link],
+            ['defaultPassword/system.user.admin', 'system.user.admin', 'security', 'error', '#tab-users'],
+        );
+        const t = key => key;
+        assert.equal(findingMessage(finding, {}, t), 'The user admin still has the default password of ioBroker');
+        // a disabled admin cannot log in
+        objects['system.user.admin'].common.enabled = false;
+        assert.deepEqual(audit.checkDefaultPassword(objects, true), []);
+    });
+
+    it('asks the running hosts for their databases and js-controller for the password, unless switched off', async () => {
+        objects['system.host.off'] = { _id: 'system.host.off', type: 'host', common: {}, native: {} };
+        objects['system.user.admin'] = { _id: 'system.user.admin', type: 'user', common: { name: 'admin' } };
+        const asked = [];
+        const passwords = [];
+        const source = {
+            getObjects: async () => objects,
+            getStates: async ids =>
+                Object.fromEntries(ids.filter(id => id === `${host}.alive`).map(id => [id, { val: true }])),
+            getUsages: async () => ({ sources: {} }),
+            getBaseSettings: async name => {
+                asked.push(name);
+                return { objects: { type: 'jsonl', host: '0.0.0.0', port: 9001 } };
+            },
+            checkPassword: async (user, password) => {
+                passwords.push(`${user}:${password}`);
+                return true;
+            },
+        };
+        let result = await audit.runAudit(source, [], () => now);
+        assert.deepEqual(asked, ['local'], 'a host that does not run is not asked');
+        assert.deepEqual(passwords, ['admin:iobroker']);
+        assert.deepEqual(
+            result.findings.filter(f => f.lens === 'security').map(f => f.id),
+            ['databaseOpen/system.host.local/objects', 'defaultPassword/system.user.admin'],
+        );
+        // switched off, they are not asked, and a new check is needed when they are switched on again
+        asked.length = 0;
+        passwords.length = 0;
+        result = await audit.runAudit(source, ['databaseOpen', 'defaultPassword'], () => now);
+        assert.deepEqual(asked, []);
+        assert.deepEqual(passwords, []);
+        assert.ok(result.skipped.includes('databaseOpen') && result.skipped.includes('defaultPassword'));
+        // a host that does not answer or a failing check do not break the deep check
+        source.getBaseSettings = async () => {
+            throw new Error('timeout');
+        };
+        source.checkPassword = async () => {
+            throw new Error('no');
+        };
+        result = await audit.runAudit(source, [], () => now);
+        assert.deepEqual(
+            result.findings.filter(f => f.lens === 'security').map(f => f.id),
+            [],
+        );
+    });
+
     it('reports empty batteries and unreachable devices of enabled instances only', () => {
         objects['hue.0.lamp'] = { _id: 'hue.0.lamp', type: 'device', common: { name: { en: 'Lamp', de: 'Lampe' } } };
         objects['hue.0.lamp.battery'] = state('hue.0.lamp.battery', { role: 'value.battery', unit: '%' });

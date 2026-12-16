@@ -54,5 +54,8 @@
     "Settings of deleted instances in objects": "Configurações de instâncias excluídas em objetos",
     "Enabled instances that are not running": "Instâncias ativadas que não estão em execução",
     "Certificates that end soon": "Certificados que expiram em breve",
-    "Certificates that have ended": "Certificados expirados"
+    "Certificates that have ended": "Certificados expirados",
+    "Logins without HTTPS": "Logins sem HTTPS",
+    "Databases open in the network": "Bancos de dados abertos na rede",
+    "The default password of the user admin": "A senha padrão do usuário admin"
 }

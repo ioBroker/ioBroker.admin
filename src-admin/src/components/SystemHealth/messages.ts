@@ -162,6 +162,12 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
         case 'certificateExpiring':
         case 'certificateExpired':
             return certificateMessage(finding, t);
+        case 'noHttps':
+            return t('%s asks for a password, but sends it without HTTPS (port %s)', finding.subject, value);
+        case 'databaseOpen':
+            return databaseMessage(finding, t);
+        case 'defaultPassword':
+            return t('The user admin still has the default password of ioBroker');
         case 'noBackup':
             return t('There is no backup of ioBroker');
         case 'oldBackup':
@@ -172,6 +178,33 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
             // a check of a newer admin adapter
             return `${finding.check}: ${name}`;
     }
+}
+
+/** Which database of which host is open, and for the one of js-controller, what multihost needs */
+function databaseMessage(finding: Finding, t: Translate): string {
+    const host = finding.subject.replace(/^system\.host\./, '');
+    const [kind, type, port] = (finding.value || '').split('|');
+    if (type === 'redis') {
+        return kind === 'states'
+            ? t('%s uses a Redis database for the states without a password (port %s)', host, port)
+            : t('%s uses a Redis database for the objects without a password (port %s)', host, port);
+    }
+    const text =
+        kind === 'states'
+            ? t(
+                  'Everyone in the network can read and change the states of %s: their database has no password (port %s)',
+                  host,
+                  port,
+              )
+            : t(
+                  'Everyone in the network can read and change the objects of %s: their database has no password (port %s)',
+                  host,
+                  port,
+              );
+    // with multihost the other hosts need the port
+    return finding.severity === 'warning'
+        ? `${text}. ${t('Multihost needs it: only the other hosts should reach the port (firewall).')}`
+        : text;
 }
 
 /** When the certificate of the finding ends, which instances use it, and for the default one how it is renewed */
@@ -348,6 +381,12 @@ export function checkQuip(check: string, t: Translate): string {
             return t('Its best-before date is near. I can smell it already.');
         case 'certificateExpired':
             return t('Past its best-before date. Even I would not eat that.');
+        case 'noHttps':
+            return t('Passwords on a postcard. The postman reads along.');
+        case 'databaseOpen':
+            return t('The fridge is open. Everybody helps themselves.');
+        case 'defaultPassword':
+            return t('The key is under the doormat. Every burglar looks there first.');
         case 'noBackup':
             return t('The box is empty, only a moth flies out.');
         case 'oldBackup':
@@ -413,6 +452,9 @@ export const CHECKS: { check: string; lens: Lens; title: string }[] = [
     { check: 'nodeOld', lens: 'security', title: 'Node.js without security updates' },
     { check: 'certificateExpiring', lens: 'security', title: 'Certificates that end soon' },
     { check: 'certificateExpired', lens: 'security', title: 'Certificates that have ended' },
+    { check: 'noHttps', lens: 'security', title: 'Logins without HTTPS' },
+    { check: 'databaseOpen', lens: 'security', title: 'Databases open in the network' },
+    { check: 'defaultPassword', lens: 'security', title: 'The default password of the user admin' },
     { check: 'noBackup', lens: 'recovery', title: 'No backup' },
     { check: 'oldBackup', lens: 'recovery', title: 'Old backup' },
     { check: 'failedBackup', lens: 'recovery', title: 'Failed backup' },

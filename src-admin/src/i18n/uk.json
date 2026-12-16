@@ -2462,5 +2462,18 @@
     "The certificate %s ended on %s": "Термін дії сертифіката %s закінчився %s",
     "Renew it in the shell with \"iobroker cert create\" and restart the instances that use it.": "Оновіть його в консолі командою \"iobroker cert create\" і перезапустіть екземпляри, які його використовують.",
     "Its best-before date is near. I can smell it already.": "Термін придатності закінчується. Я вже це чую.",
-    "Past its best-before date. Even I would not eat that.": "Прострочено. Навіть я б таке не їла."
+    "Past its best-before date. Even I would not eat that.": "Прострочено. Навіть я б таке не їла.",
+    "Logins without HTTPS": "Входи без HTTPS",
+    "Databases open in the network": "Бази даних, відкриті в мережі",
+    "The default password of the user admin": "Стандартний пароль користувача admin",
+    "%s asks for a password, but sends it without HTTPS (port %s)": "%s запитує пароль, але передає його без HTTPS (порт %s)",
+    "The user admin still has the default password of ioBroker": "Користувач admin досі має стандартний пароль ioBroker",
+    "%s uses a Redis database for the states without a password (port %s)": "%s використовує для станів базу даних Redis без пароля (порт %s)",
+    "%s uses a Redis database for the objects without a password (port %s)": "%s використовує для об'єктів базу даних Redis без пароля (порт %s)",
+    "Everyone in the network can read and change the states of %s: their database has no password (port %s)": "Будь-хто в мережі може читати та змінювати стани %s: їхня база даних не має пароля (порт %s)",
+    "Everyone in the network can read and change the objects of %s: their database has no password (port %s)": "Будь-хто в мережі може читати та змінювати об'єкти %s: їхня база даних не має пароля (порт %s)",
+    "Multihost needs it: only the other hosts should reach the port (firewall).": "Це потрібно для мультихосту: порт мають бачити лише інші хости (брандмауер).",
+    "Passwords on a postcard. The postman reads along.": "Паролі на поштовій листівці. Листоноша теж читає.",
+    "The fridge is open. Everybody helps themselves.": "Холодильник відчинений. Кожен бере що хоче.",
+    "The key is under the doormat. Every burglar looks there first.": "Ключ під килимком. Кожен злодій шукає там першим."
 }

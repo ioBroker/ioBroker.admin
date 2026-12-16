@@ -54,5 +54,8 @@
     "Settings of deleted instances in objects": "对象中已删除实例的设置",
     "Enabled instances that are not running": "已启用但未运行的实例",
     "Certificates that end soon": "即将到期的证书",
-    "Certificates that have ended": "已过期的证书"
+    "Certificates that have ended": "已过期的证书",
+    "Logins without HTTPS": "未使用 HTTPS 的登录",
+    "Databases open in the network": "在网络中开放的数据库",
+    "The default password of the user admin": "用户 admin 的默认密码"
 }

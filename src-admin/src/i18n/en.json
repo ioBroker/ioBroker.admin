@@ -2462,5 +2462,18 @@
     "The certificate %s ended on %s": "The certificate %s ended on %s",
     "Renew it in the shell with \"iobroker cert create\" and restart the instances that use it.": "Renew it in the shell with \"iobroker cert create\" and restart the instances that use it.",
     "Its best-before date is near. I can smell it already.": "Its best-before date is near. I can smell it already.",
-    "Past its best-before date. Even I would not eat that.": "Past its best-before date. Even I would not eat that."
+    "Past its best-before date. Even I would not eat that.": "Past its best-before date. Even I would not eat that.",
+    "Logins without HTTPS": "Logins without HTTPS",
+    "Databases open in the network": "Databases open in the network",
+    "The default password of the user admin": "The default password of the user admin",
+    "%s asks for a password, but sends it without HTTPS (port %s)": "%s asks for a password, but sends it without HTTPS (port %s)",
+    "The user admin still has the default password of ioBroker": "The user admin still has the default password of ioBroker",
+    "%s uses a Redis database for the states without a password (port %s)": "%s uses a Redis database for the states without a password (port %s)",
+    "%s uses a Redis database for the objects without a password (port %s)": "%s uses a Redis database for the objects without a password (port %s)",
+    "Everyone in the network can read and change the states of %s: their database has no password (port %s)": "Everyone in the network can read and change the states of %s: their database has no password (port %s)",
+    "Everyone in the network can read and change the objects of %s: their database has no password (port %s)": "Everyone in the network can read and change the objects of %s: their database has no password (port %s)",
+    "Multihost needs it: only the other hosts should reach the port (firewall).": "Multihost needs it: only the other hosts should reach the port (firewall).",
+    "Passwords on a postcard. The postman reads along.": "Passwords on a postcard. The postman reads along.",
+    "The fridge is open. Everybody helps themselves.": "The fridge is open. Everybody helps themselves.",
+    "The key is under the doormat. Every burglar looks there first.": "The key is under the doormat. Every burglar looks there first."
 }

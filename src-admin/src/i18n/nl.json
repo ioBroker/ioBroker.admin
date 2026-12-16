@@ -2462,5 +2462,18 @@
     "The certificate %s ended on %s": "Het certificaat %s is op %s verlopen",
     "Renew it in the shell with \"iobroker cert create\" and restart the instances that use it.": "Vernieuw het in de shell met \"iobroker cert create\" en herstart de instanties die het gebruiken.",
     "Its best-before date is near. I can smell it already.": "De houdbaarheidsdatum nadert. Ik ruik het al.",
-    "Past its best-before date. Even I would not eat that.": "Over de datum. Zelfs ik zou dat niet eten."
+    "Past its best-before date. Even I would not eat that.": "Over de datum. Zelfs ik zou dat niet eten.",
+    "Logins without HTTPS": "Aanmeldingen zonder HTTPS",
+    "Databases open in the network": "Databases die open zijn in het netwerk",
+    "The default password of the user admin": "Het standaardwachtwoord van de gebruiker admin",
+    "%s asks for a password, but sends it without HTTPS (port %s)": "%s vraagt om een wachtwoord, maar verstuurt het zonder HTTPS (poort %s)",
+    "The user admin still has the default password of ioBroker": "De gebruiker admin heeft nog steeds het standaardwachtwoord van ioBroker",
+    "%s uses a Redis database for the states without a password (port %s)": "%s gebruikt voor de states een Redis-database zonder wachtwoord (poort %s)",
+    "%s uses a Redis database for the objects without a password (port %s)": "%s gebruikt voor de objecten een Redis-database zonder wachtwoord (poort %s)",
+    "Everyone in the network can read and change the states of %s: their database has no password (port %s)": "Iedereen in het netwerk kan de states van %s lezen en wijzigen: hun database heeft geen wachtwoord (poort %s)",
+    "Everyone in the network can read and change the objects of %s: their database has no password (port %s)": "Iedereen in het netwerk kan de objecten van %s lezen en wijzigen: hun database heeft geen wachtwoord (poort %s)",
+    "Multihost needs it: only the other hosts should reach the port (firewall).": "Multihost heeft dit nodig: alleen de andere hosts mogen de poort bereiken (firewall).",
+    "Passwords on a postcard. The postman reads along.": "Wachtwoorden op een ansichtkaart. De postbode leest mee.",
+    "The fridge is open. Everybody helps themselves.": "De koelkast staat open. Iedereen bedient zichzelf.",
+    "The key is under the doormat. Every burglar looks there first.": "De sleutel ligt onder de deurmat. Daar kijkt elke inbreker het eerst."
 }

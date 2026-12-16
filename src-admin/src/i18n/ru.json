@@ -2462,5 +2462,18 @@
     "The certificate %s ended on %s": "Сертификат %s истёк %s",
     "Renew it in the shell with \"iobroker cert create\" and restart the instances that use it.": "Обновите его в консоли командой \"iobroker cert create\" и перезапустите экземпляры, которые его используют.",
     "Its best-before date is near. I can smell it already.": "Срок годности подходит к концу. Я уже чую.",
-    "Past its best-before date. Even I would not eat that.": "Просрочено. Даже я бы такое не съела."
+    "Past its best-before date. Even I would not eat that.": "Просрочено. Даже я бы такое не съела.",
+    "Logins without HTTPS": "Входы без HTTPS",
+    "Databases open in the network": "Базы данных, открытые в сети",
+    "The default password of the user admin": "Стандартный пароль пользователя admin",
+    "%s asks for a password, but sends it without HTTPS (port %s)": "%s запрашивает пароль, но передаёт его без HTTPS (порт %s)",
+    "The user admin still has the default password of ioBroker": "У пользователя admin всё ещё стандартный пароль ioBroker",
+    "%s uses a Redis database for the states without a password (port %s)": "%s использует для состояний базу данных Redis без пароля (порт %s)",
+    "%s uses a Redis database for the objects without a password (port %s)": "%s использует для объектов базу данных Redis без пароля (порт %s)",
+    "Everyone in the network can read and change the states of %s: their database has no password (port %s)": "Любой в сети может читать и изменять состояния %s: их база данных не защищена паролем (порт %s)",
+    "Everyone in the network can read and change the objects of %s: their database has no password (port %s)": "Любой в сети может читать и изменять объекты %s: их база данных не защищена паролем (порт %s)",
+    "Multihost needs it: only the other hosts should reach the port (firewall).": "Это нужно для мультихоста: порт должны видеть только другие хосты (брандмауэр).",
+    "Passwords on a postcard. The postman reads along.": "Пароли на почтовой открытке. Почтальон тоже читает.",
+    "The fridge is open. Everybody helps themselves.": "Холодильник открыт. Каждый берёт что хочет.",
+    "The key is under the doormat. Every burglar looks there first.": "Ключ под ковриком. Любой вор первым делом смотрит туда."
 }

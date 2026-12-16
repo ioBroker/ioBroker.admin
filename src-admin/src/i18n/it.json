@@ -2462,5 +2462,18 @@
     "The certificate %s ended on %s": "Il certificato %s è scaduto il %s",
     "Renew it in the shell with \"iobroker cert create\" and restart the instances that use it.": "Rinnovalo nella shell con \"iobroker cert create\" e riavvia le istanze che lo usano.",
     "Its best-before date is near. I can smell it already.": "La data di scadenza si avvicina. La sento già.",
-    "Past its best-before date. Even I would not eat that.": "Scaduto. Nemmeno io lo mangerei."
+    "Past its best-before date. Even I would not eat that.": "Scaduto. Nemmeno io lo mangerei.",
+    "Logins without HTTPS": "Accessi senza HTTPS",
+    "Databases open in the network": "Database aperti nella rete",
+    "The default password of the user admin": "La password predefinita dell'utente admin",
+    "%s asks for a password, but sends it without HTTPS (port %s)": "%s chiede una password, ma la invia senza HTTPS (porta %s)",
+    "The user admin still has the default password of ioBroker": "L'utente admin ha ancora la password predefinita di ioBroker",
+    "%s uses a Redis database for the states without a password (port %s)": "%s usa per gli stati un database Redis senza password (porta %s)",
+    "%s uses a Redis database for the objects without a password (port %s)": "%s usa per gli oggetti un database Redis senza password (porta %s)",
+    "Everyone in the network can read and change the states of %s: their database has no password (port %s)": "Chiunque nella rete può leggere e modificare gli stati di %s: il loro database non ha password (porta %s)",
+    "Everyone in the network can read and change the objects of %s: their database has no password (port %s)": "Chiunque nella rete può leggere e modificare gli oggetti di %s: il loro database non ha password (porta %s)",
+    "Multihost needs it: only the other hosts should reach the port (firewall).": "Il multihost ne ha bisogno: solo gli altri host dovrebbero raggiungere la porta (firewall).",
+    "Passwords on a postcard. The postman reads along.": "Password su una cartolina. Anche il postino la legge.",
+    "The fridge is open. Everybody helps themselves.": "Il frigo è aperto. Ognuno si serve.",
+    "The key is under the doormat. Every burglar looks there first.": "La chiave è sotto lo zerbino. Ogni ladro guarda lì per primo."
 }

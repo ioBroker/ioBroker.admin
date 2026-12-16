@@ -2462,5 +2462,18 @@
     "The certificate %s ended on %s": "Le certificat %s a expiré le %s",
     "Renew it in the shell with \"iobroker cert create\" and restart the instances that use it.": "Renouvelez-le dans le shell avec \"iobroker cert create\" et redémarrez les instances qui l'utilisent.",
     "Its best-before date is near. I can smell it already.": "La date de péremption approche. Je le sens déjà.",
-    "Past its best-before date. Even I would not eat that.": "Périmé. Même moi, je ne mangerais pas ça."
+    "Past its best-before date. Even I would not eat that.": "Périmé. Même moi, je ne mangerais pas ça.",
+    "Logins without HTTPS": "Connexions sans HTTPS",
+    "Databases open in the network": "Bases de données ouvertes sur le réseau",
+    "The default password of the user admin": "Le mot de passe par défaut de l'utilisateur admin",
+    "%s asks for a password, but sends it without HTTPS (port %s)": "%s demande un mot de passe, mais l'envoie sans HTTPS (port %s)",
+    "The user admin still has the default password of ioBroker": "L'utilisateur admin a toujours le mot de passe par défaut d'ioBroker",
+    "%s uses a Redis database for the states without a password (port %s)": "%s utilise pour les états une base de données Redis sans mot de passe (port %s)",
+    "%s uses a Redis database for the objects without a password (port %s)": "%s utilise pour les objets une base de données Redis sans mot de passe (port %s)",
+    "Everyone in the network can read and change the states of %s: their database has no password (port %s)": "Tout le monde sur le réseau peut lire et modifier les états de %s : leur base de données n'a pas de mot de passe (port %s)",
+    "Everyone in the network can read and change the objects of %s: their database has no password (port %s)": "Tout le monde sur le réseau peut lire et modifier les objets de %s : leur base de données n'a pas de mot de passe (port %s)",
+    "Multihost needs it: only the other hosts should reach the port (firewall).": "Le multihost en a besoin : seuls les autres hôtes doivent atteindre le port (pare-feu).",
+    "Passwords on a postcard. The postman reads along.": "Des mots de passe sur une carte postale. Le facteur lit aussi.",
+    "The fridge is open. Everybody helps themselves.": "Le frigo est ouvert. Tout le monde se sert.",
+    "The key is under the doormat. Every burglar looks there first.": "La clé est sous le paillasson. C'est là que tout cambrioleur regarde en premier."
 }

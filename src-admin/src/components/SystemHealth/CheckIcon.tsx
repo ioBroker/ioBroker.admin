@@ -891,6 +891,109 @@ const CHECK_PICTURES: Record<string, () => React.JSX.Element> = {
             </g>
         </>
     ),
+    // a password on a postcard: everyone on its way can read it
+    noHttps: () => (
+        <>
+            <rect
+                x="5"
+                y="11"
+                width="38"
+                height="26"
+                rx="2.5"
+                fill={PAPER}
+            />
+            <path
+                d="M24 15v18"
+                stroke={STEEL}
+                strokeWidth="1.6"
+            />
+            <path
+                d="M28 22h10M28 27h10M28 32h7"
+                stroke={STEEL}
+                strokeWidth="2"
+            />
+            <rect
+                x="33"
+                y="14"
+                width="7"
+                height="6"
+                rx="1"
+                fill={RED}
+                strokeWidth="1.6"
+            />
+            <g className="mio-i-swing">
+                <circle
+                    cx="11.5"
+                    cy="24"
+                    r="4"
+                    fill={YELLOW}
+                />
+                <path
+                    d="M15.5 24H21M19 24v3.5"
+                    strokeWidth="2.4"
+                />
+            </g>
+        </>
+    ),
+    // the database is open like a fridge: everybody helps themselves
+    databaseOpen: () => (
+        <>
+            <path
+                d="M9 12v24c0 3 5 5.5 11 5.5s11-2.5 11-5.5V12"
+                fill={BLUE}
+            />
+            <path
+                d="M9 20c0 3 5 5.5 11 5.5s11-2.5 11-5.5M9 28c0 3 5 5.5 11 5.5s11-2.5 11-5.5"
+                strokeWidth="2"
+            />
+            <ellipse
+                cx="20"
+                cy="12"
+                rx="11"
+                ry="5"
+                fill={BLUE2}
+            />
+            <g className="mio-i-pulse">
+                <path
+                    d="M36 18a9 9 0 0 1 0 14M40 14a15 15 0 0 1 0 22"
+                    stroke={ORANGE}
+                    strokeWidth="2.6"
+                />
+            </g>
+        </>
+    ),
+    // the key is under the doormat: every burglar looks there first
+    defaultPassword: () => (
+        <>
+            <path
+                d="M4 42l6-13h34l-6 13z"
+                fill={CARD}
+            />
+            <path
+                d="M12 33.5h28M9.5 38h28"
+                stroke={CARD_DARK}
+                strokeWidth="1.8"
+            />
+            <g className="mio-i-lift">
+                <circle
+                    cx="14"
+                    cy="15"
+                    r="6"
+                    fill={YELLOW}
+                />
+                <circle
+                    cx="14"
+                    cy="15"
+                    r="1.8"
+                    fill={WHITE}
+                />
+                <path
+                    d="M18.5 19L33 33.5M28 28.5l3.5-3.5M31.5 32l3-3"
+                    strokeWidth="2.8"
+                />
+            </g>
+        </>
+    ),
     // an empty box, only a moth flies out
     noBackup: () => (
         <>

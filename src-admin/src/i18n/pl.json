@@ -2462,5 +2462,18 @@
     "The certificate %s ended on %s": "Certyfikat %s wygasł %s",
     "Renew it in the shell with \"iobroker cert create\" and restart the instances that use it.": "Odnów go w powłoce poleceniem \"iobroker cert create\" i uruchom ponownie instancje, które go używają.",
     "Its best-before date is near. I can smell it already.": "Data ważności się zbliża. Już to czuję.",
-    "Past its best-before date. Even I would not eat that.": "Przeterminowane. Nawet ja bym tego nie zjadła."
+    "Past its best-before date. Even I would not eat that.": "Przeterminowane. Nawet ja bym tego nie zjadła.",
+    "Logins without HTTPS": "Logowania bez HTTPS",
+    "Databases open in the network": "Bazy danych otwarte w sieci",
+    "The default password of the user admin": "Domyślne hasło użytkownika admin",
+    "%s asks for a password, but sends it without HTTPS (port %s)": "%s prosi o hasło, ale wysyła je bez HTTPS (port %s)",
+    "The user admin still has the default password of ioBroker": "Użytkownik admin nadal ma domyślne hasło ioBroker",
+    "%s uses a Redis database for the states without a password (port %s)": "%s używa dla stanów bazy danych Redis bez hasła (port %s)",
+    "%s uses a Redis database for the objects without a password (port %s)": "%s używa dla obiektów bazy danych Redis bez hasła (port %s)",
+    "Everyone in the network can read and change the states of %s: their database has no password (port %s)": "Każdy w sieci może odczytywać i zmieniać stany %s: ich baza danych nie ma hasła (port %s)",
+    "Everyone in the network can read and change the objects of %s: their database has no password (port %s)": "Każdy w sieci może odczytywać i zmieniać obiekty %s: ich baza danych nie ma hasła (port %s)",
+    "Multihost needs it: only the other hosts should reach the port (firewall).": "Multihost tego wymaga: tylko inne hosty powinny mieć dostęp do portu (zapora).",
+    "Passwords on a postcard. The postman reads along.": "Hasła na pocztówce. Listonosz też czyta.",
+    "The fridge is open. Everybody helps themselves.": "Lodówka jest otwarta. Każdy się częstuje.",
+    "The key is under the doormat. Every burglar looks there first.": "Klucz leży pod wycieraczką. Każdy włamywacz zagląda tam najpierw."
 }

@@ -7,7 +7,7 @@
  * read every few seconds instead.
  */
 import type { AdapterHealth } from './adapters';
-import { runAudit, type Audit, type Objects, type UsageSources } from './audit';
+import { runAudit, type Audit, type BaseSettings, type Objects, type UsageSources } from './audit';
 import {
     checkHealth,
     inspectInstances,
@@ -213,6 +213,12 @@ export class HealthMonitor {
                     getStates: ids => readStates(this.adapter, ids),
                     getUsages: this.options.getUsages,
                     getAdapterHealth: this.options.getAdapterHealth,
+                    getBaseSettings: host => this.readBaseSettings(host),
+                    // js-controller compares the password, the hash is not read here
+                    checkPassword: async (user, password) => {
+                        const answer: unknown = await this.adapter.checkPasswordAsync(user, password);
+                        return Array.isArray(answer) ? answer[0] === true : answer === true;
+                    },
                 },
                 this.settings.checksOff,
             )
@@ -371,6 +377,38 @@ export class HealthMonitor {
                 }
             }),
         );
+    }
+
+    /**
+     * The settings of the databases of a host (`iobroker.json`), only for the deep check: passwords in it are not kept
+     *
+     * @param host name of the host without `system.host.`
+     */
+    private readBaseSettings(host: string): Promise<BaseSettings | null> {
+        return new Promise(resolve => {
+            const timer = setTimeout(() => resolve(null), this.timing.hostTimeout);
+            this.adapter.sendToHost(`system.host.${host}`, 'readBaseSettings', null, result => {
+                clearTimeout(timer);
+                const config = (result as { config?: BaseSettings } | undefined)?.config;
+                // of the password only whether there is one
+                const db = (settings: BaseSettings['objects']): BaseSettings['objects'] =>
+                    settings && {
+                        type: settings.type,
+                        host: settings.host,
+                        port: settings.port,
+                        options: { auth_pass: !!settings.options?.auth_pass },
+                    };
+                resolve(
+                    config
+                        ? {
+                              objects: db(config.objects),
+                              states: db(config.states),
+                              multihostService: { enabled: !!config.multihostService?.enabled },
+                          }
+                        : null,
+                );
+            });
+        });
     }
 
     /** The states of the hosts and instances, and the button `health.check` */
