@@ -54,5 +54,9 @@
   "Settings of deleted instances in objects": "Settings of deleted instances in objects",
   "Enabled instances that are not running": "Enabled instances that are not running",
   "Certificates that end soon": "Certificates that end soon",
-  "Certificates that have ended": "Certificates that have ended"
+  "Certificates that have ended": "Certificates that have ended",
+  "Logins without HTTPS": "Logins without HTTPS",
+  "Databases open in the network": "Databases open in the network",
+  "The default password of the user admin": "The default password of the user admin",
+  "Commands that the device has not confirmed": "Commands that the device has not confirmed"
 }

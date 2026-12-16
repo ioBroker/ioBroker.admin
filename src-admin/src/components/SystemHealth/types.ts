@@ -108,6 +108,8 @@ export interface Audit {
     usagesError?: string;
     /** The names of the subjects that are objects, e.g. of the devices and enums */
     names: Record<string, ioBroker.StringOrTranslated>;
+    /** The icons of the devices that are reported, a path below admin or a data URL. Missing before admin 8.4.0 */
+    icons?: Record<string, string>;
     /** The checks that were switched off, so their data was not read: switched on again, they need a new check */
     skipped: string[];
     /** Taken from the report before a restart of admin: without the IDs, the repairs and what was not reported */
@@ -126,7 +128,31 @@ export interface HealthSettings {
     ignored: string[];
     /** Send a notification when a new error is found */
     notify: boolean;
+    /** How the user talks with Mio. Missing before admin 8.4.0 */
+    voice?: VoiceSettings;
 }
+
+/** How the user talks with Mio */
+export interface VoiceSettings {
+    /** Who answers: `admin` (the AI of the system settings), or an instance of `assistant` or `pi-agent` */
+    brain: string;
+    /** Who makes text of the speech: `browser`, `ai` (the AI of the system settings) or an instance of `assistant` */
+    stt: string;
+    /** The model of the speech recognition for `ai`, empty for `whisper-1` */
+    sttModel: string;
+    /** The port of the HTTPS page for the microphone, when admin runs over HTTP */
+    port: number;
+    /** After a check, the AI sums up what the page shows. Missing before it came */
+    summary?: boolean;
+}
+
+export const DEFAULT_VOICE: VoiceSettings = {
+    brain: 'admin',
+    stt: 'browser',
+    sttModel: '',
+    port: 8444,
+    summary: true,
+};
 
 /** The choices for the minutes between two deep checks */
 export const AUDIT_EVERY = [0, 15, 30, 60, 180, 360, 1440];
@@ -138,6 +164,7 @@ export interface SettingsChange {
     checksOff?: string[];
     ignore?: string[];
     report?: string[];
+    voice?: Partial<VoiceSettings>;
 }
 
 /** What counts now: the content of the state `admin.X.health.report` */

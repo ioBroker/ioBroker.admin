@@ -54,5 +54,9 @@
     "Settings of deleted instances in objects": "Instellingen van verwijderde instanties in objecten",
     "Enabled instances that are not running": "Ingeschakelde instanties die niet draaien",
     "Certificates that end soon": "Certificaten die binnenkort verlopen",
-    "Certificates that have ended": "Verlopen certificaten"
+    "Certificates that have ended": "Verlopen certificaten",
+    "Logins without HTTPS": "Aanmeldingen zonder HTTPS",
+    "Databases open in the network": "Databases die open zijn in het netwerk",
+    "The default password of the user admin": "Het standaardwachtwoord van de gebruiker admin",
+    "Commands that the device has not confirmed": "Opdrachten die het apparaat niet heeft bevestigd"
 }

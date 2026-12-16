@@ -54,5 +54,9 @@
     "Settings of deleted instances in objects": "Einstellungen gelöschter Instanzen in Objekten",
     "Enabled instances that are not running": "Aktivierte Instanzen, die nicht laufen",
     "Certificates that end soon": "Zertifikate, die bald ablaufen",
-    "Certificates that have ended": "Abgelaufene Zertifikate"
+    "Certificates that have ended": "Abgelaufene Zertifikate",
+    "Logins without HTTPS": "Anmeldungen ohne HTTPS",
+    "Databases open in the network": "Im Netzwerk offene Datenbanken",
+    "The default password of the user admin": "Standardpasswort des Benutzers admin",
+    "Commands that the device has not confirmed": "Befehle, die das Gerät nicht bestätigt hat"
 }

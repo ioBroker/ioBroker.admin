@@ -3,7 +3,8 @@
  * light colors, so they can be read on a light and on a dark background. They move only while the pointer is on
  * their card (`.mio-live`), so a long list does not keep the processor busy.
  */
-import React from 'react';
+import React, { useContext } from 'react';
+import { PlainContext } from './plainContext';
 import type { Lens } from './types';
 import './icons.css';
 
@@ -779,6 +780,42 @@ const CHECK_PICTURES: Record<string, () => React.JSX.Element> = {
             />
         </>
     ),
+    // a switch that was flipped, and the clock that waits for the device to confirm it
+    unconfirmed: () => (
+        <>
+            <rect
+                x="3"
+                y="23"
+                width="30"
+                height="16"
+                rx="8"
+                fill={WHITE}
+            />
+            <circle
+                cx="25"
+                cy="31"
+                r="4.5"
+                fill={GREEN}
+            />
+            <circle
+                cx="34"
+                cy="14"
+                r="10"
+                fill={YELLOW}
+            />
+            <g className="mio-i-turn">
+                <circle
+                    cx="34"
+                    cy="14"
+                    r="10"
+                    fill="none"
+                    stroke="none"
+                />
+                <path d="M34 14V8" />
+            </g>
+            <path d="M34 14h4" />
+        </>
+    ),
     // a sensor that is quiet as a mouse
     silent: () => (
         <>
@@ -887,6 +924,109 @@ const CHECK_PICTURES: Record<string, () => React.JSX.Element> = {
                     d="M34 32l6 6M40 32l-6 6"
                     stroke={WHITE}
                     strokeWidth="2.4"
+                />
+            </g>
+        </>
+    ),
+    // a password on a postcard: everyone on its way can read it
+    noHttps: () => (
+        <>
+            <rect
+                x="5"
+                y="11"
+                width="38"
+                height="26"
+                rx="2.5"
+                fill={PAPER}
+            />
+            <path
+                d="M24 15v18"
+                stroke={STEEL}
+                strokeWidth="1.6"
+            />
+            <path
+                d="M28 22h10M28 27h10M28 32h7"
+                stroke={STEEL}
+                strokeWidth="2"
+            />
+            <rect
+                x="33"
+                y="14"
+                width="7"
+                height="6"
+                rx="1"
+                fill={RED}
+                strokeWidth="1.6"
+            />
+            <g className="mio-i-swing">
+                <circle
+                    cx="11.5"
+                    cy="24"
+                    r="4"
+                    fill={YELLOW}
+                />
+                <path
+                    d="M15.5 24H21M19 24v3.5"
+                    strokeWidth="2.4"
+                />
+            </g>
+        </>
+    ),
+    // the database is open like a fridge: everybody helps themselves
+    databaseOpen: () => (
+        <>
+            <path
+                d="M9 12v24c0 3 5 5.5 11 5.5s11-2.5 11-5.5V12"
+                fill={BLUE}
+            />
+            <path
+                d="M9 20c0 3 5 5.5 11 5.5s11-2.5 11-5.5M9 28c0 3 5 5.5 11 5.5s11-2.5 11-5.5"
+                strokeWidth="2"
+            />
+            <ellipse
+                cx="20"
+                cy="12"
+                rx="11"
+                ry="5"
+                fill={BLUE2}
+            />
+            <g className="mio-i-pulse">
+                <path
+                    d="M36 18a9 9 0 0 1 0 14M40 14a15 15 0 0 1 0 22"
+                    stroke={ORANGE}
+                    strokeWidth="2.6"
+                />
+            </g>
+        </>
+    ),
+    // the key is under the doormat: every burglar looks there first
+    defaultPassword: () => (
+        <>
+            <path
+                d="M4 42l6-13h34l-6 13z"
+                fill={CARD}
+            />
+            <path
+                d="M12 33.5h28M9.5 38h28"
+                stroke={CARD_DARK}
+                strokeWidth="1.8"
+            />
+            <g className="mio-i-lift">
+                <circle
+                    cx="14"
+                    cy="15"
+                    r="6"
+                    fill={YELLOW}
+                />
+                <circle
+                    cx="14"
+                    cy="15"
+                    r="1.8"
+                    fill={WHITE}
+                />
+                <path
+                    d="M18.5 19L33 33.5M28 28.5l3.5-3.5M31.5 32l3-3"
+                    strokeWidth="2.8"
                 />
             </g>
         </>
@@ -1140,6 +1280,48 @@ function Paw(): React.JSX.Element {
     );
 }
 
+/** For what has no picture, without Mio: an "i" in a circle */
+function Info(): React.JSX.Element {
+    return (
+        <>
+            <circle
+                cx="24"
+                cy="24"
+                r="17"
+                fill={BLUE}
+            />
+            <path
+                d="M24 22v11"
+                strokeWidth="3.5"
+            />
+            <circle
+                cx="24"
+                cy="15.5"
+                r="2.2"
+                fill={OUT}
+                stroke="none"
+            />
+        </>
+    );
+}
+
+/** The area "Security" without Mio: a shield with a check mark */
+function PlainShield(): React.JSX.Element {
+    return (
+        <>
+            <path
+                d="M24 4l17 6v11c0 11-7 18-17 23C14 39 7 32 7 21V10z"
+                fill={BLUE}
+            />
+            <path
+                d="M16 23l6 6 11-12"
+                stroke={WHITE}
+                strokeWidth="3.5"
+            />
+        </>
+    );
+}
+
 /** The pictures of the areas */
 const LENS_PICTURES: Record<Lens, () => React.JSX.Element> = {
     // a heart that beats
@@ -1336,7 +1518,8 @@ function Picture({ children, size }: { children: React.ReactNode; size: number |
 
 /** The picture of a kind of finding, e.g. a battery for `lowBattery` */
 export default function CheckIcon({ check, size = 40 }: { check: string; size?: number | string }): React.JSX.Element {
-    const Draw = CHECK_PICTURES[check] || Paw;
+    const plain = useContext(PlainContext);
+    const Draw = CHECK_PICTURES[check] || (plain ? Info : Paw);
     return (
         <Picture size={size}>
             <Draw />
@@ -1346,7 +1529,8 @@ export default function CheckIcon({ check, size = 40 }: { check: string; size?: 
 
 /** The picture of an area, e.g. a heart for "Operation" */
 export function LensIcon({ lens, size = 36 }: { lens: Lens; size?: number | string }): React.JSX.Element {
-    const Draw = LENS_PICTURES[lens];
+    const plain = useContext(PlainContext);
+    const Draw = plain && lens === 'security' ? PlainShield : LENS_PICTURES[lens];
     return (
         <Picture size={size}>
             <Draw />

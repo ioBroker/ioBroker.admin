@@ -36,6 +36,7 @@ import {
     Settings as SystemSettingsIcon,
     PersonOutlined as UserIcon,
     PhonelinkLock as TwoFactorIcon,
+    HelpOutlineOutlined as HealthIcon,
 } from '@mui/icons-material';
 
 import {
@@ -75,13 +76,17 @@ import { retryDelay } from '@/helpers/retryDelay';
 import { isPermissionError, lockedText, missingTabPermissions } from '@/helpers/permissions';
 import { adminHref } from '@/helpers/utils';
 import Cat from './SystemHealth/Cat';
+import { useMioShown } from './SystemHealth/plain';
 
-/** Mio as the icon of the health page */
-function MioIcon(): JSX.Element {
-    return (
+/** Mio as the icon of the health page, or a help symbol for those who switched him off */
+function MioIcon({ user }: { user: string }): JSX.Element {
+    const shown = useMioShown(user);
+    return shown ? (
         <span style={{ display: 'inline-block', width: 24, lineHeight: 0 }}>
             <Cat pose="icon" />
         </span>
+    ) : (
+        <HealthIcon />
     );
 }
 
@@ -290,7 +295,8 @@ const tabsInfo: Record<string, { order: number; icon?: JSX.Element; host?: boole
     'tab-eventlist-1': { order: 81, instance: 1 },
     'tab-eventlist-2': { order: 82, instance: 2 },
     'tab-hosts': { order: 100, icon: <HostsIcon /> },
-    'tab-health': { order: 102, icon: <MioIcon />, host: true },
+    // its icon depends on the user, see `tabIcon`
+    'tab-health': { order: 102, host: true },
     'tab-auditlog': { order: 105, icon: <AuditLogIcon /> },
     'tab-files': { order: 110, icon: <FilesIcon /> },
     'tab-devicemanager': { order: 120, icon: <DeviceManagerIcon /> },
@@ -1319,7 +1325,10 @@ class Drawer extends Component<DrawerProps, DrawerState> {
      * serialisable, because `tabsEditSystemConfig` clones the tabs through JSON. The shortcut of an adapter
      * that has no icon of its own therefore gets the fallback here and not in `getTabs`
      */
-    static tabIcon(tab: AdminTab): JSX.Element {
+    static tabIcon(tab: AdminTab, user: string): JSX.Element {
+        if (tab.name === 'tab-health') {
+            return <MioIcon user={user} />;
+        }
         if (tabsInfo[tab.name]?.icon) {
             return tabsInfo[tab.name].icon as JSX.Element;
         }
@@ -1382,7 +1391,7 @@ class Drawer extends Component<DrawerProps, DrawerState> {
                     // dragging while entries are hidden would move an entry to a position the user cannot see
                     canDrag={this.props.editMenuList && !filter}
                     name={tab.name}
-                    iconJSX={Drawer.tabIcon(tab)}
+                    iconJSX={Drawer.tabIcon(tab, this.props.user?.id || 'admin')}
                     _id={tab.name}
                     selected={selected}
                     tab={tab}
@@ -1441,7 +1450,7 @@ class Drawer extends Component<DrawerProps, DrawerState> {
                                 handleNavigation(tab.name);
                             }
                         }}
-                        icon={Drawer.tabIcon(tab)}
+                        icon={Drawer.tabIcon(tab, this.props.user?.id || 'admin')}
                         text={tab.title || ''}
                         secondaryText={tab.subtitle}
                         selected={selected}

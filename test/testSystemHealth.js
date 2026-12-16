@@ -216,7 +216,10 @@ describe('System health', () => {
 
 describe('Deep check of the system health', () => {
     const audit = requireTs('../src/lib/health/audit.ts', __filename);
-    const { modeFix, findingMessage } = requireTs('../src-admin/src/components/SystemHealth/messages.ts', __filename);
+    const { modeFix, findingMessage, commandWaits } = requireTs(
+        '../src-admin/src/components/SystemHealth/messages.ts',
+        __filename,
+    );
     const host = 'system.host.local';
     const now = Date.UTC(2026, 11, 14);
     const instance = (id, common = {}, native = {}) => ({
@@ -535,6 +538,151 @@ describe('Deep check of the system health', () => {
         assert.deepEqual(audit.checkCertificates(certs, end + DAY), []);
     });
 
+    it('reports servers that ask for a password but send it without HTTPS', () => {
+        const server = (id, native) =>
+            (objects[`system.adapter.${id}`] = instance(id, {}, { bind: '0.0.0.0', port: 8082, ...native }));
+        server('web.0', { auth: true, secure: false });
+        server('web.1', { auth: true, secure: true });
+        server('web.2', { auth: true, secure: false, bind: '127.0.0.1' });
+        // a server that cannot do HTTPS: nothing to switch on
+        server('rest-api.0', { auth: true });
+        server('web.3', { auth: false, secure: false });
+        let findings = audit.checkInstances(objects, {}).filter(f => f.check === 'noHttps');
+        assert.deepEqual(
+            findings.map(f => [f.id, f.subject, f.value, f.lens, f.severity]),
+            [['noHttps/web.0', 'web.0', '8082', 'security', 'info']],
+        );
+        assert.equal(findings[0].link, '#tab-instances/config/system.adapter.web.0');
+        // reachable from the internet (OAuth of an extension in it): a warning
+        objects['system.adapter.mcp.0'] = instance(
+            'mcp.0',
+            {},
+            { webInstance: 'web.0', publicUrl: 'https://x.example' },
+        );
+        findings = audit.checkInstances(objects, {}).filter(f => f.check === 'noHttps');
+        assert.equal(findings[0].severity, 'warning');
+        const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), key);
+        assert.equal(
+            findingMessage(findings[0], {}, t),
+            'web.0 asks for a password, but sends it without HTTPS (port 8082)',
+        );
+    });
+
+    it('reports databases that are open in the network without a password', () => {
+        objects[host].native.hardware = { networkInterfaces: { eth0: [{ address: '192.168.1.10' }] } };
+        objects['system.host.other'] = { _id: 'system.host.other', type: 'host', common: {}, native: {} };
+        const jsonl = (address, port) => ({ type: 'jsonl', host: address, port });
+        let findings = audit.checkDatabases(objects, {
+            [host]: { objects: jsonl('0.0.0.0', 9001), states: jsonl('127.0.0.1', 9000) },
+            // the address of another host: this one is the client of a database somewhere else
+            'system.host.other': { objects: jsonl('192.168.1.10', 9001), states: jsonl('192.168.1.10', 9000) },
+            'system.host.gone': { objects: jsonl('0.0.0.0', 9001) },
+        });
+        assert.deepEqual(
+            findings.map(f => [f.id, f.subject, f.value, f.lens, f.severity, f.link]),
+            [['databaseOpen/system.host.local/objects', host, 'objects|jsonl|9001', 'security', 'error', '#tab-hosts']],
+        );
+        // on its own address; with multihost the other hosts need it
+        findings = audit.checkDatabases(objects, {
+            [host]: { states: jsonl('192.168.1.10', 9000), multihostService: { enabled: true } },
+        });
+        assert.deepEqual(
+            findings.map(f => [f.value, f.severity]),
+            [['states|jsonl|9000', 'warning']],
+        );
+        const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), key);
+        assert.equal(
+            findingMessage(findings[0], {}, t),
+            'Everyone in the network can read and change the states of local: their database has no password ' +
+                '(port 9000). Multihost needs it: only the other hosts should reach the port (firewall).',
+        );
+        // Redis: only without a password and not on the host itself
+        const redis = (address, password) => ({
+            type: 'redis',
+            host: address,
+            port: 6379,
+            options: { auth_pass: password },
+        });
+        findings = audit.checkDatabases(objects, {
+            [host]: { objects: redis('192.168.1.5', ''), states: redis('192.168.1.5', true) },
+            'system.host.other': { objects: redis('127.0.0.1', '') },
+        });
+        assert.deepEqual(
+            findings.map(f => [f.id, f.value, f.severity]),
+            [['databaseOpen/system.host.local/objects', 'objects|redis|6379', 'warning']],
+        );
+        assert.equal(
+            findingMessage(findings[0], {}, t),
+            'local uses a Redis database for the objects without a password (port 6379)',
+        );
+    });
+
+    it('reports the default password of the user admin', () => {
+        objects['system.user.admin'] = {
+            _id: 'system.user.admin',
+            type: 'user',
+            common: { name: 'admin', enabled: true },
+        };
+        assert.deepEqual(audit.checkDefaultPassword(objects, false), []);
+        const [finding] = audit.checkDefaultPassword(objects, true);
+        assert.deepEqual(
+            [finding.id, finding.subject, finding.lens, finding.severity, finding.link],
+            ['defaultPassword/system.user.admin', 'system.user.admin', 'security', 'error', '#tab-users'],
+        );
+        const t = key => key;
+        assert.equal(findingMessage(finding, {}, t), 'The user admin still has the default password of ioBroker');
+        // a disabled admin cannot log in
+        objects['system.user.admin'].common.enabled = false;
+        assert.deepEqual(audit.checkDefaultPassword(objects, true), []);
+    });
+
+    it('asks the running hosts for their databases and js-controller for the password, unless switched off', async () => {
+        objects['system.host.off'] = { _id: 'system.host.off', type: 'host', common: {}, native: {} };
+        objects['system.user.admin'] = { _id: 'system.user.admin', type: 'user', common: { name: 'admin' } };
+        const asked = [];
+        const passwords = [];
+        const source = {
+            getObjects: async () => objects,
+            getStates: async ids =>
+                Object.fromEntries(ids.filter(id => id === `${host}.alive`).map(id => [id, { val: true }])),
+            getUsages: async () => ({ sources: {} }),
+            getBaseSettings: async name => {
+                asked.push(name);
+                return { objects: { type: 'jsonl', host: '0.0.0.0', port: 9001 } };
+            },
+            checkPassword: async (user, password) => {
+                passwords.push(`${user}:${password}`);
+                return true;
+            },
+        };
+        let result = await audit.runAudit(source, [], () => now);
+        assert.deepEqual(asked, ['local'], 'a host that does not run is not asked');
+        assert.deepEqual(passwords, ['admin:iobroker']);
+        assert.deepEqual(
+            result.findings.filter(f => f.lens === 'security').map(f => f.id),
+            ['databaseOpen/system.host.local/objects', 'defaultPassword/system.user.admin'],
+        );
+        // switched off, they are not asked, and a new check is needed when they are switched on again
+        asked.length = 0;
+        passwords.length = 0;
+        result = await audit.runAudit(source, ['databaseOpen', 'defaultPassword'], () => now);
+        assert.deepEqual(asked, []);
+        assert.deepEqual(passwords, []);
+        assert.ok(result.skipped.includes('databaseOpen') && result.skipped.includes('defaultPassword'));
+        // a host that does not answer or a failing check do not break the deep check
+        source.getBaseSettings = async () => {
+            throw new Error('timeout');
+        };
+        source.checkPassword = async () => {
+            throw new Error('no');
+        };
+        result = await audit.runAudit(source, [], () => now);
+        assert.deepEqual(
+            result.findings.filter(f => f.lens === 'security').map(f => f.id),
+            [],
+        );
+    });
+
     it('reports empty batteries and unreachable devices of enabled instances only', () => {
         objects['hue.0.lamp'] = { _id: 'hue.0.lamp', type: 'device', common: { name: { en: 'Lamp', de: 'Lampe' } } };
         objects['hue.0.lamp.battery'] = state('hue.0.lamp.battery', { role: 'value.battery', unit: '%' });
@@ -611,6 +759,45 @@ describe('Deep check of the system health', () => {
                 ['lowBattery', 'hue.0.flag', ''],
             ],
         );
+    });
+
+    it('shows the icon of a device as the object browser does', () => {
+        const list = {
+            'shelly.0.ble.38:39': { type: 'device', common: { name: 'Window', icon: 'icons/ble-door-window.png' } },
+            'shelly.0.ble.38:39.battery': { type: 'state', common: { name: 'Battery' } },
+            'hue.0.lamp': { type: 'device', common: { name: 'Lamp', icon: '/lamp.svg' } },
+            'web.0.cam': { type: 'device', common: { name: 'Camera', icon: 'data:image/png;base64,AAAA' } },
+            'web.0.far': { type: 'device', common: { name: 'Far', icon: 'https://example.com/far.png' } },
+            'x.0.emoji': { type: 'device', common: { name: 'Emoji', icon: '💡' } },
+            'x.0.big': { type: 'device', common: { name: 'Big', icon: `data:image/png;base64,${'A'.repeat(40_000)}` } },
+            'x.0': { type: 'meta', common: { name: 'x.0', icon: 'x.png' } },
+        };
+        assert.equal(audit.objectIcon(list, 'shelly.0.ble.38:39'), 'adapter/shelly/icons/ble-door-window.png');
+        // a state without an icon takes the one of its device
+        assert.equal(audit.objectIcon(list, 'shelly.0.ble.38:39.battery'), 'adapter/shelly/icons/ble-door-window.png');
+        assert.equal(audit.objectIcon(list, 'hue.0.lamp'), 'adapter/hue/lamp.svg');
+        assert.equal(audit.objectIcon(list, 'web.0.cam'), 'data:image/png;base64,AAAA');
+        assert.equal(audit.objectIcon(list, 'web.0.far'), 'https://example.com/far.png');
+        // an emoji, a picture that is too big and the instance itself are no icon of the device
+        assert.equal(audit.objectIcon(list, 'x.0.emoji'), null);
+        assert.equal(audit.objectIcon(list, 'x.0.big'), null);
+        assert.equal(audit.objectIcon(list, 'x.0.none'), null);
+    });
+
+    it('sends the icons of the reported devices with the result of the check', async () => {
+        objects['hue.0.door'] = { _id: 'hue.0.door', type: 'device', common: { name: 'Door', icon: 'icons/door.png' } };
+        objects['hue.0.door.unreach'] = state('hue.0.door.unreach', { role: 'indicator.unreach' });
+        const result = await audit.runAudit(
+            {
+                getObjects: async () => objects,
+                getStates: async () => ({ 'hue.0.door.unreach': { val: true } }),
+                getUsages: async () => ({ sources: {} }),
+            },
+            [],
+            () => now,
+        );
+        assert.ok(result.findings.some(f => f.check === 'unreachable' && f.subject === 'hue.0.door'));
+        assert.deepEqual(result.icons, { 'hue.0.door': 'adapter/hue/icons/door.png' });
     });
 
     it('takes the connection of an instance for the instance, never for a device', () => {
@@ -792,6 +979,153 @@ describe('Deep check of the system health', () => {
         assert.deepEqual(audit.checkDevices(objects, states, now), []);
     });
 
+    it('finds commands that the device has not confirmed', () => {
+        const minute = 60_000;
+        const day = 24 * 60 * minute;
+        objects['system.adapter.shelly.0'] = instance('shelly.0');
+        const device = (id, name) => (objects[id] = { _id: id, type: 'device', common: { name } });
+        const command = (id, common = {}) =>
+            (objects[id] = state(id, { role: 'switch', type: 'boolean', read: true, write: true, ...common }));
+        const online = id => (objects[id] = state(id, { role: 'indicator.reachable', type: 'boolean', write: false }));
+        // a plug that counts as reachable, but has reported nothing for months
+        device('shelly.0.plug', 'Steckdose');
+        command('shelly.0.plug.Relay0.Switch');
+        objects['shelly.0.plug.Relay0.Power'] = state('shelly.0.plug.Relay0.Power', {
+            role: 'value.power',
+            write: false,
+        });
+        online('shelly.0.plug.online');
+        // a light whose channels of another profile never answer
+        device('shelly.0.rgbw', 'Gästezimmer');
+        command('shelly.0.rgbw.RGB0.Switch');
+        command('shelly.0.rgbw.Light0.Switch');
+        // a stove that is offline
+        device('shelly.0.herd', 'Herd');
+        command('shelly.0.herd.Relay0.Switch');
+        online('shelly.0.herd.online');
+        // a button has no value to confirm, a state that cannot be read is no command, a script confirms nothing
+        command('shelly.0.plug.Reboot', { role: 'button', read: false });
+        command('shelly.0.plug.Relay0.Pulse', { read: false });
+        device('javascript.0.virtual', 'Virtuell');
+        command('javascript.0.virtual.on');
+
+        const ids = audit.deviceStateIds(objects, false, true).sort();
+        assert.deepEqual(ids, [
+            'shelly.0.herd.Relay0.Switch',
+            'shelly.0.herd.online',
+            'shelly.0.info.connection',
+            'shelly.0.plug.Relay0.Switch',
+            'shelly.0.plug.online',
+            'shelly.0.rgbw.Light0.Switch',
+            'shelly.0.rgbw.RGB0.Switch',
+            'system.adapter.shelly.0.alive',
+        ]);
+        assert.ok(!audit.deviceStateIds(objects, false, false).includes('shelly.0.plug.Relay0.Switch'), 'switched off');
+
+        const states = {
+            'system.adapter.shelly.0.alive': { val: true, ack: true, ts: now },
+            'shelly.0.info.connection': { val: true, ack: true, ts: now },
+            // the adapter keeps "online" fresh: that is no answer of the device
+            'shelly.0.plug.online': { val: true, ack: true, ts: now - minute },
+            'shelly.0.plug.Relay0.Power': { val: 0, ack: true, ts: now - 300 * day },
+            'shelly.0.plug.Relay0.Switch': {
+                val: false,
+                ack: false,
+                ts: now - 16 * day,
+                from: 'system.adapter.javascript.0',
+            },
+            'shelly.0.rgbw.RGB0.Switch': { val: false, ack: true, ts: now - 120 * minute },
+            'shelly.0.rgbw.Light0.Switch': {
+                val: false,
+                ack: false,
+                ts: now - 18 * day,
+                from: 'system.adapter.admin.0',
+            },
+            'shelly.0.herd.online': { val: false, ack: true, ts: now - day },
+            'shelly.0.herd.Relay0.Switch': { val: true, ack: false, ts: now - 360 * minute },
+            'shelly.0.plug.Reboot': { val: true, ack: false, ts: now - day },
+            'javascript.0.virtual.on': { val: true, ack: false, ts: now - day },
+        };
+        let findings = audit.checkDevices(objects, states, now);
+        assert.deepEqual(
+            findings.map(f => [f.id, f.value, f.ids, f.severity]),
+            [
+                ['unreachable/shelly.0.herd', '360|on', ['shelly.0.herd.Relay0.Switch'], 'warning'],
+                [
+                    'unconfirmed/shelly.0.rgbw',
+                    `${18 * 24 * 60}|part|off|admin.0`,
+                    ['shelly.0.rgbw.Light0.Switch'],
+                    'warning',
+                ],
+                [
+                    'unconfirmed/shelly.0.plug',
+                    `${16 * 24 * 60}|device|off|javascript.0`,
+                    ['shelly.0.plug.Relay0.Switch'],
+                    'warning',
+                ],
+            ],
+        );
+        assert.equal(findings[1].link, '#tab-objects/select/shelly.0.rgbw.Light0.Switch', 'the command in the tree');
+        const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), key);
+        const names = { 'shelly.0.herd': 'Herd', 'shelly.0.rgbw': 'Gästezimmer', 'shelly.0.plug': 'Steckdose' };
+        assert.deepEqual(
+            findings.map(f => findingMessage(f, names, t)),
+            [
+                'Herd cannot be reached: a command has been waiting for it for 6 hours',
+                'Gästezimmer has not confirmed a command for 18 days, but reports otherwise: this part may not exist in its current mode (sent by admin.0)',
+                'Steckdose has not confirmed a command for 16 days and has reported nothing since, though it counts as reachable (sent by javascript.0)',
+            ],
+        );
+        assert.deepEqual(
+            findings.map(f => commandWaits(f.value, t)),
+            ['On, open for 6 hours', 'Off, open for 18 days', 'Off, open for 16 days'],
+        );
+
+        // a device answers within seconds: a fresh command is not reported, nor one that was confirmed
+        states['shelly.0.rgbw.Light0.Switch'] = { val: false, ack: false, ts: now - 2 * minute };
+        states['shelly.0.plug.Relay0.Switch'].ack = true;
+        assert.deepEqual(
+            audit.checkDevices(objects, states, now).map(f => f.check),
+            ['unreachable'],
+        );
+
+        // an adapter that confirms no command to several devices is reported itself
+        objects['system.adapter.tasmota.0'] = instance('tasmota.0');
+        for (const name of ['a', 'b', 'c']) {
+            device(`tasmota.0.${name}`, name);
+            command(`tasmota.0.${name}.POWER`);
+            states[`tasmota.0.${name}.POWER`] = { val: true, ack: false, ts: now - (60 + name.charCodeAt(0)) * minute };
+        }
+        states['system.adapter.tasmota.0.alive'] = { val: true, ack: true, ts: now };
+        findings = audit.checkDevices(objects, states, now).filter(f => f.check === 'unconfirmed');
+        assert.deepEqual(
+            findings.map(f => [f.id, f.subject, f.value, f.ids.length, f.link]),
+            [['unconfirmed/tasmota.0', 'tasmota.0', '159|adapter|3', 3, '#tab-instances/instance/tasmota.0']],
+        );
+        assert.equal(
+            findingMessage(findings[0], {}, t),
+            'tasmota.0 has not confirmed its commands to 3 devices for 2 hours: it does not set ack, or does not reach the devices',
+        );
+        // but it confirmed another command since: then its devices do not answer
+        command('tasmota.0.d.POWER');
+        objects['tasmota.0.d'] = { _id: 'tasmota.0.d', type: 'device', common: { name: 'd' } };
+        states['tasmota.0.d.POWER'] = { val: true, ack: true, ts: now - 5 * minute };
+        assert.deepEqual(
+            audit
+                .checkDevices(objects, states, now)
+                .filter(f => f.check === 'unconfirmed')
+                .map(f => f.subject),
+            ['tasmota.0.c', 'tasmota.0.b', 'tasmota.0.a'],
+        );
+
+        // a stopped or disconnected instance is reported by the runtime check
+        states['system.adapter.tasmota.0.alive'].val = false;
+        assert.deepEqual(
+            audit.checkDevices(objects, states, now).filter(f => f.check === 'unconfirmed'),
+            [],
+        );
+    });
+
     it('wants a recent and successful backup', () => {
         assert.deepEqual(checks(audit.checkBackup(objects, {}, now)), ['noBackup']);
         objects['system.adapter.backitup'] = adapter('backitup');
@@ -845,5 +1179,63 @@ describe('Deep check of the system health', () => {
             patch: { common: { mode: 'none' } },
         });
         assert.equal(modeFix({ kind: 'stopped', subject: 'hue.0' }), undefined);
+    });
+});
+
+describe('System status without Mio', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const { PLAIN, plainTranslate } = requireTs('../src-admin/src/components/SystemHealth/plainTexts.ts', __filename);
+    const dir = path.join(__dirname, '..', 'src-admin', 'src', 'components', 'SystemHealth');
+    const i18n = path.join(__dirname, '..', 'src-admin', 'src', 'i18n');
+    // what may name Mio without him: the switches for him, and what is shown only with him
+    const WITH_MIO = [
+        'Show the cat Mio: without him, a help symbol and plain words',
+        'Show the cat Mio on the overview when all is well',
+        'Mio walks across the screen now and then',
+        'Nothing to chase. Mio plays with his ball of yarn.',
+    ];
+
+    it('has plain words for every text that names Mio', () => {
+        const files = fs
+            .readdirSync(dir, { recursive: true })
+            .filter(file => /\.tsx?$/.test(file) && !file.endsWith('plainTexts.ts'));
+        const named = new Set();
+        for (const file of files) {
+            const source = fs.readFileSync(path.join(dir, file), 'utf8');
+            for (const match of source.matchAll(
+                /\bt\(\s*(['"])((?:(?!\1)[^\\]|\\.)*?\bMio\b(?:(?!\1)[^\\]|\\.)*)\1/g,
+            )) {
+                named.add(match[2].replace(/\\(['"])/g, '$1'));
+            }
+        }
+        assert.ok(named.size > 30, 'the texts are found');
+        assert.deepEqual(
+            [...named].filter(text => !PLAIN[text] && !WITH_MIO.includes(text)),
+            [],
+        );
+        // the plain words name him nowhere, and keep the places of the values
+        for (const [text, plain] of Object.entries(PLAIN)) {
+            assert.doesNotMatch(plain, /Mio/, plain);
+            assert.equal(plain.split('%s').length, text.split('%s').length, plain);
+        }
+    });
+
+    it('has the plain words in every language', () => {
+        for (const file of fs.readdirSync(i18n).filter(file => file.endsWith('.json'))) {
+            const words = JSON.parse(fs.readFileSync(path.join(i18n, file), 'utf8'));
+            assert.deepEqual(
+                Object.values(PLAIN).filter(plain => !words[plain]),
+                [],
+                file,
+            );
+        }
+    });
+
+    it('translates the plain words instead of those with Mio', () => {
+        const t = (key, ...args) => `<${args.reduce((text, arg) => text.replace('%s', arg), key)}>`;
+        const plain = plainTranslate(t);
+        assert.equal(plain('Mio fixed %s problems', '3'), '<3 problems fixed>');
+        assert.equal(plain('Health'), '<Health>');
     });
 });

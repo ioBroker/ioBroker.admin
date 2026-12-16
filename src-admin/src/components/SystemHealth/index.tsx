@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, IconButton, Paper, Portal, Stack, Typography, useMediaQuery } from '@mui/material';
 import { AlarmOn, AutoFixHigh, Close, NotificationsOffOutlined, VisibilityOffOutlined } from '@mui/icons-material';
 import type { AdminConnection } from '@iobroker/gui-components';
@@ -6,6 +6,8 @@ import { requestHealth, useHealthReport } from './api';
 import CheckIcon from './CheckIcon';
 import Companion from './Companion';
 import FixDialog from './FixDialog';
+import { HelpFigure, plainTranslate, useMioShown } from './plain';
+import { PlainContext } from './plainContext';
 import { issueItem, issueMessage, quip, type Item } from './messages';
 import { catKey, moveLocalSettings, muteKey, readMuted, strollKey, useStoredFlag, watchKey } from './storage';
 import Stroll from './Stroll';
@@ -58,8 +60,10 @@ export default function SystemHealth({
     navigate,
     showNotifications,
     onCount,
-    t,
+    t: translate,
 }: Props): React.JSX.Element {
+    const mio = useMioShown(user);
+    const t = useMemo(() => (mio ? translate : plainTranslate(translate)), [mio, translate]);
     const mutedKey = muteKey(user);
     // the switches are on the health page, in "What Mio checks"
     const [enabled] = useStoredFlag(watchKey(user));
@@ -225,9 +229,10 @@ export default function SystemHealth({
     }
 
     const showAlert = alert && alert.id !== closed;
-    const showIdle = !alert && overview && showCat && !!report?.settled && !active.length;
+    // without Mio, nothing sits on the overview or walks across the screen
+    const showIdle = !alert && mio && overview && showCat && !!report?.settled && !active.length;
     // on the overview Mio sits there anyway, and a pop-up is more important than a walk
-    const canStroll = enabled && strollOn && showOverlay && !reduced && !!report && !showAlert && !showIdle;
+    const canStroll = enabled && mio && strollOn && showOverlay && !reduced && !!report && !showAlert && !showIdle;
 
     /** What Mio says on his walk: what waits for the user, else how the last check went, else that all is quiet */
     function strollMessage(): string {
@@ -279,7 +284,7 @@ export default function SystemHealth({
         }
     }, [stroll, canStroll]);
     return (
-        <>
+        <PlainContext.Provider value={!mio}>
             {enabled && showOverlay && (showAlert || showIdle) ? (
                 <Portal>
                     <Box
@@ -312,10 +317,14 @@ export default function SystemHealth({
                                     sx={{ alignItems: 'center' }}
                                     spacing={1}
                                 >
-                                    <Companion
-                                        alert
-                                        label={pet}
-                                    />
+                                    {mio ? (
+                                        <Companion
+                                            alert
+                                            label={pet}
+                                        />
+                                    ) : (
+                                        <HelpFigure size={40} />
+                                    )}
                                     <Box
                                         sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
                                         role="status"
@@ -392,9 +401,10 @@ export default function SystemHealth({
                     socket={socket}
                     items={fixing}
                     t={t}
+                    plain={!mio}
                     onClose={() => setFixing([])}
                 />
             ) : null}
-        </>
+        </PlainContext.Provider>
     );
 }

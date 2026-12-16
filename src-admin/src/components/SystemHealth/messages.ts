@@ -26,6 +26,8 @@ export interface Item {
     title?: string;
     /** The icon of the adapter that reported it, a path below admin */
     icon?: string;
+    /** The icon of the device it is about, as the object browser shows it */
+    objectIcon?: string;
 }
 
 /** A text of an adapter in the language, else in English, else in any */
@@ -102,6 +104,63 @@ export function issueItem(issue: Issue, t: Translate): Item {
     };
 }
 
+/** How long something has waited, from minutes: in minutes up to two hours, then in hours up to two days */
+export function sinceText(minutes: number, t: Translate): string {
+    if (minutes < 120) {
+        return t('%s minutes', String(minutes));
+    }
+    const hours = Math.floor(minutes / 60);
+    return hours < 48 ? t('%s hours', String(hours)) : t('%s days', String(Math.floor(hours / 24)));
+}
+
+/** How long the oldest command has waited, from the value of `unconfirmed` or `unreachable`, e.g. `360|off` */
+const waitedFor = (value: string, t: Translate): string => sinceText(parseInt(value, 10) || 0, t);
+
+/** What waits for how long, short for a small card: e.g. "Switching off waits for 6 hours" */
+export function commandWaits(value: string | undefined, t: Translate): string {
+    if (!value) {
+        return '';
+    }
+    const parts = value.split('|');
+    // `unreachable`: minutes|action, `unconfirmed`: minutes|kind|action|from
+    const action = parts.length > 2 ? parts[2] : parts[1];
+    const since = waitedFor(value, t);
+    if (action === 'on') {
+        return t('On, open for %s', since);
+    }
+    return action === 'off' ? t('Off, open for %s', since) : t('Open for %s', since);
+}
+
+/**
+ * A command that the device has not confirmed: the device reports otherwise (`part`), it reports nothing since
+ * (`device`), or the adapter confirms no command at all (`adapter`, with the number of devices)
+ */
+function unconfirmedMessage(finding: Finding, name: string, t: Translate): string {
+    const [, kind, actionOrCount, from] = (finding.value || '').split('|');
+    const since = waitedFor(finding.value || '', t);
+    if (kind === 'adapter') {
+        return t(
+            '%s has not confirmed its commands to %s devices for %s: it does not set ack, or does not reach the devices',
+            finding.subject,
+            actionOrCount,
+            since,
+        );
+    }
+    const text =
+        kind === 'part'
+            ? t(
+                  '%s has not confirmed a command for %s, but reports otherwise: this part may not exist in its current mode',
+                  name,
+                  since,
+              )
+            : t(
+                  '%s has not confirmed a command for %s and has reported nothing since, though it counts as reachable',
+                  name,
+                  since,
+              );
+    return from ? `${text} (${t('sent by %s', from)})` : text;
+}
+
 export function findingMessage(finding: Finding, names: Record<string, string>, t: Translate): string {
     const name = names[finding.subject] || finding.subject;
     const value = finding.value || '';
@@ -149,7 +208,12 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
                 ? t('The battery of %s is almost empty (%s)', name, value)
                 : t('The battery of %s is almost empty', name);
         case 'unreachable':
-            return t('%s cannot be reached', name);
+            // with the oldest command that waits for the device
+            return value
+                ? t('%s cannot be reached: a command has been waiting for it for %s', name, waitedFor(value, t))
+                : t('%s cannot be reached', name);
+        case 'unconfirmed':
+            return unconfirmedMessage(finding, name, t);
         case 'silent': {
             // reported after 25 hours at the earliest, so the numbers are always plural
             const hours = parseInt(value, 10) || 0;
@@ -160,6 +224,12 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
         case 'certificateExpiring':
         case 'certificateExpired':
             return certificateMessage(finding, t);
+        case 'noHttps':
+            return t('%s asks for a password, but sends it without HTTPS (port %s)', finding.subject, value);
+        case 'databaseOpen':
+            return databaseMessage(finding, t);
+        case 'defaultPassword':
+            return t('The user admin still has the default password of ioBroker');
         case 'noBackup':
             return t('There is no backup of ioBroker');
         case 'oldBackup':
@@ -170,6 +240,33 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
             // a check of a newer admin adapter
             return `${finding.check}: ${name}`;
     }
+}
+
+/** Which database of which host is open, and for the one of js-controller, what multihost needs */
+function databaseMessage(finding: Finding, t: Translate): string {
+    const host = finding.subject.replace(/^system\.host\./, '');
+    const [kind, type, port] = (finding.value || '').split('|');
+    if (type === 'redis') {
+        return kind === 'states'
+            ? t('%s uses a Redis database for the states without a password (port %s)', host, port)
+            : t('%s uses a Redis database for the objects without a password (port %s)', host, port);
+    }
+    const text =
+        kind === 'states'
+            ? t(
+                  'Everyone in the network can read and change the states of %s: their database has no password (port %s)',
+                  host,
+                  port,
+              )
+            : t(
+                  'Everyone in the network can read and change the objects of %s: their database has no password (port %s)',
+                  host,
+                  port,
+              );
+    // with multihost the other hosts need the port
+    return finding.severity === 'warning'
+        ? `${text}. ${t('Multihost needs it: only the other hosts should reach the port (firewall).')}`
+        : text;
 }
 
 /** When the certificate of the finding ends, which instances use it, and for the default one how it is renewed */
@@ -195,7 +292,13 @@ function certificateMessage(finding: Finding, t: Translate): string {
     return text;
 }
 
-export function findingItem(finding: Finding, names: Record<string, string>, t: Translate, lang = 'en'): Item {
+export function findingItem(
+    finding: Finding,
+    names: Record<string, string>,
+    t: Translate,
+    lang = 'en',
+    icons: Record<string, string> = {},
+): Item {
     // only the adapter knows the texts of what it reports
     if (finding.instance && finding.message) {
         return {
@@ -222,6 +325,7 @@ export function findingItem(finding: Finding, names: Record<string, string>, t: 
         message: findingMessage(finding, names, t),
         // the instances that use a certificate are named in the message
         ids: finding.check.startsWith('certificate') ? undefined : finding.ids,
+        objectIcon: icons[finding.subject],
         link: finding.link,
         fix: finding.fix,
     };
@@ -331,6 +435,8 @@ export function checkQuip(check: string, t: Translate): string {
             return t('Hungry batteries. Feed them before they faint.');
         case 'silent':
             return t('Quiet as a mouse. Suspicious.');
+        case 'unconfirmed':
+            return t('It heard you, but does not nod. Fine for a cat, odd for a switch.');
         case 'noAuth':
             return t('The door is wide open. Even the cat from next door could walk in.');
         case 'nodeOld':
@@ -339,6 +445,12 @@ export function checkQuip(check: string, t: Translate): string {
             return t('Its best-before date is near. I can smell it already.');
         case 'certificateExpired':
             return t('Past its best-before date. Even I would not eat that.');
+        case 'noHttps':
+            return t('Passwords on a postcard. The postman reads along.');
+        case 'databaseOpen':
+            return t('The fridge is open. Everybody helps themselves.');
+        case 'defaultPassword':
+            return t('The key is under the doormat. Every burglar looks there first.');
         case 'noBackup':
             return t('The box is empty, only a moth flies out.');
         case 'oldBackup':
@@ -400,10 +512,14 @@ export const CHECKS: { check: string; lens: Lens; title: string }[] = [
     { check: 'unreachable', lens: 'devices', title: 'Devices that cannot be reached' },
     { check: 'lowBattery', lens: 'devices', title: 'Almost empty batteries' },
     { check: 'silent', lens: 'devices', title: 'Sensors that have not reported for more than a day' },
+    { check: 'unconfirmed', lens: 'devices', title: 'Commands that the device has not confirmed' },
     { check: 'noAuth', lens: 'security', title: 'Access in the network without a password' },
     { check: 'nodeOld', lens: 'security', title: 'Node.js without security updates' },
     { check: 'certificateExpiring', lens: 'security', title: 'Certificates that end soon' },
     { check: 'certificateExpired', lens: 'security', title: 'Certificates that have ended' },
+    { check: 'noHttps', lens: 'security', title: 'Logins without HTTPS' },
+    { check: 'databaseOpen', lens: 'security', title: 'Databases open in the network' },
+    { check: 'defaultPassword', lens: 'security', title: 'The default password of the user admin' },
     { check: 'noBackup', lens: 'recovery', title: 'No backup' },
     { check: 'oldBackup', lens: 'recovery', title: 'Old backup' },
     { check: 'failedBackup', lens: 'recovery', title: 'Failed backup' },

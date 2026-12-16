@@ -111,6 +111,15 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Menu: "Rooms and functions" under the categories, also found by the quick filter (#3810)
 - (@GermanBluefox) Health: adapters report their own findings, e.g. a license that expires (`common.supportedMessages.health`, message `getHealth`, see [docs/systemHealth.md](docs/systemHealth.md))
 - (@GermanBluefox) Health: certificates of servers that end within 14 days or have ended
+- (@GermanBluefox) Health: after a repair, only one Mio is shown
+- (@GermanBluefox) Health: devices that are reported show their own icon, with the problem as a badge
+- (@GermanBluefox) Health: logins without HTTPS, databases open in the network without a password and the default password of the user admin
+- (@GermanBluefox) AI chat: `@iobroker/mcp-server` 1.13.0 with `explain_state`, `storage_usage`, `list_backups` and the security check of `diagnose`
+- (@GermanBluefox) Health: talk with Mio by voice or text; he explains the findings and proposes repairs (AI of the system settings, assistant or pi-agent)
+- (@GermanBluefox) Health: "Ask Mio" on every finding, and a short summary by the AI after each check
+- (@GermanBluefox) Health: a voice mode for Mio like a call; over HTTP he offers his own HTTPS page
+- (@GermanBluefox) Health: commands that the device has not confirmed (`ack`), also for unreachable devices and adapters that never confirm
+- (@GermanBluefox) Health: Mio can be switched off: a help symbol and plain words instead of the cat
 
 ### 8.3.30 (2026-12-15)
 - (@GermanBluefox) Objects: usages also from adapters without a running instance, e.g. flow (`common.stateUsagesCollector`)

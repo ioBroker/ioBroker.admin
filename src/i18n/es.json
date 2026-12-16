@@ -54,5 +54,9 @@
     "Settings of deleted instances in objects": "Ajustes de instancias eliminadas en objetos",
     "Enabled instances that are not running": "Instancias activadas que no están en ejecución",
     "Certificates that end soon": "Certificados que caducan pronto",
-    "Certificates that have ended": "Certificados caducados"
+    "Certificates that have ended": "Certificados caducados",
+    "Logins without HTTPS": "Inicios de sesión sin HTTPS",
+    "Databases open in the network": "Bases de datos abiertas en la red",
+    "The default password of the user admin": "La contraseña predeterminada del usuario admin",
+    "Commands that the device has not confirmed": "Comandos que el dispositivo no ha confirmado"
 }

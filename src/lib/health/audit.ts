@@ -44,10 +44,14 @@ export type CheckId =
     | 'nodeOld'
     | 'certificateExpiring'
     | 'certificateExpired'
+    | 'noHttps'
+    | 'databaseOpen'
+    | 'defaultPassword'
     | 'invalidIds'
     | 'lowBattery'
     | 'unreachable'
     | 'silent'
+    | 'unconfirmed'
     | 'noBackup'
     | 'oldBackup'
     | 'failedBackup'
@@ -433,13 +437,27 @@ export function checkInstances(
                 const key = `${common.host}:${Number(native.port)}`;
                 ports.set(key, [...(ports.get(key) || []), instance]);
             }
-            const local = ['127.0.0.1', 'localhost', '::1'].includes(native.bind);
+            const local = isLoopback(native.bind);
             if ((common.name === 'admin' || common.name === 'web') && native.auth === false && !local) {
                 findings.push({
                     id: `noAuth/${instance}`,
                     check: 'noAuth',
                     lens: 'security',
                     severity: common.name === 'admin' ? 'warning' : 'info',
+                    subject: instance,
+                    value: String(native.port),
+                    link: `#tab-instances/config/system.adapter.${instance}`,
+                });
+            }
+            const server = obj.native as { auth?: unknown; secure?: unknown; publicUrl?: unknown };
+            // only a server that can do HTTPS (`secure`), so that it can be switched on in its settings
+            if (server.auth === true && 'secure' in server && !server.secure && !local) {
+                findings.push({
+                    id: `noHttps/${instance}`,
+                    check: 'noHttps',
+                    lens: 'security',
+                    // reachable from the internet, the password is in danger, not only in the own network
+                    severity: publicUrl(objects, instance, server.publicUrl) ? 'warning' : 'info',
                     subject: instance,
                     value: String(native.port),
                     link: `#tab-instances/config/system.adapter.${instance}`,
@@ -727,18 +745,7 @@ function reportStates(objects: Objects): Map<string, string> {
     const radios = new Set<string>();
     const candidates = new Map<string, string>();
     for (const [id, obj] of Object.entries(objects)) {
-        if (obj?.type !== 'state') {
-            continue;
-        }
-        const instance = instanceOfId(id);
-        const common = objects[`system.adapter.${instance}`]?.common as ioBroker.InstanceCommon | undefined;
-        if (
-            !instance ||
-            !common?.enabled ||
-            common.mode !== 'daemon' ||
-            COMPUTING_ADAPTERS.includes(common.name) ||
-            id.startsWith(`${instance}.info.`)
-        ) {
+        if (obj?.type !== 'state' || !deviceInstance(objects, id)) {
             continue;
         }
         const device = deviceAbove(objects, id);
@@ -765,15 +772,57 @@ function reportStates(objects: Objects): Map<string, string> {
     return candidates;
 }
 
+/** An instance of an enabled daemon that talks to devices: the others do not confirm or report what devices do */
+function deviceInstance(objects: Objects, id: string): string | null {
+    const instance = instanceOfId(id);
+    const common = objects[`system.adapter.${instance}`]?.common as ioBroker.InstanceCommon | undefined;
+    if (
+        !instance ||
+        !common?.enabled ||
+        common.mode !== 'daemon' ||
+        COMPUTING_ADAPTERS.includes(common.name) ||
+        id.startsWith(`${instance}.info.`)
+    ) {
+        return null;
+    }
+    return instance;
+}
+
+/**
+ * The commands of the devices, with their device: the states that are written to make a device do something, and that
+ * the adapter confirms with `ack` when the device did it. Not the buttons, which have no value to confirm, and not
+ * the states that cannot be read.
+ */
+function commandStates(objects: Objects): Map<string, string> {
+    const commands = new Map<string, string>();
+    for (const [id, obj] of Object.entries(objects)) {
+        const common = obj?.common as Partial<ioBroker.StateCommon> | undefined;
+        if (
+            obj?.type !== 'state' ||
+            common?.write !== true ||
+            common.read === false ||
+            /^button(\.|$)/.test(common.role || '') ||
+            !deviceInstance(objects, id)
+        ) {
+            continue;
+        }
+        const device = deviceAbove(objects, id);
+        if (device) {
+            commands.set(id, device);
+        }
+    }
+    return commands;
+}
+
 /** Whether the instance runs and is connected: a stopped or disconnected one is reported on its own */
 const runStateIds = (instance: string): string[] => [`system.adapter.${instance}.alive`, `${instance}.info.connection`];
 
 /**
  * The states of the device checks: of enabled instances only, the others keep their last values, and whether these
  * instances run. Without `silent`, only the batteries and the reachability: the last reports of all sensors are many
- * states.
+ * states. With `commands`, also the commands of the devices, for those that were not confirmed.
  */
-export function deviceStateIds(objects: Objects, silent = true): string[] {
+export function deviceStateIds(objects: Objects, silent = true, commands = false): string[] {
     const ids = new Set(
         Object.entries(objects)
             .filter(([id, obj]) => {
@@ -787,6 +836,10 @@ export function deviceStateIds(objects: Objects, silent = true): string[] {
     );
     const instances = new Set([...ids].map(id => instanceOfId(id)!));
     for (const [id, device] of silent ? reportStates(objects) : []) {
+        ids.add(id);
+        instances.add(instanceOfId(device)!);
+    }
+    for (const [id, device] of commands ? commandStates(objects) : []) {
         ids.add(id);
         instances.add(instanceOfId(device)!);
     }
@@ -839,12 +892,152 @@ function silentDevices(
     return silent;
 }
 
-/** Empty batteries, devices that cannot be reached and sensors that are silent: the subject is the ID of the device */
-export function checkDevices(
+/** A command that is not confirmed after this time is reported: a device answers within seconds, a sleeping one in minutes */
+export const UNCONFIRMED_AFTER = 10 * 60_000;
+
+/** The reachability that the adapter keeps itself: it tells nothing of whether the device answers */
+const REACH_ROLES = ['indicator.reachable', 'indicator.unreach', 'indicator.maintenance.unreach'];
+const REACH_NAMES = /^(online|available|reachable|unreach|alive|connected)$/i;
+
+/** An instance whose commands to so many devices are not confirmed is reported itself, instead of each device */
+const UNCONFIRMED_DEVICES_OF_ADAPTER = 3;
+
+type DeviceStates = Record<string, (Pick<ioBroker.State, 'val' | 'ts' | 'ack'> & { from?: string }) | null | undefined>;
+
+/** A command that was not confirmed */
+interface Unconfirmed {
+    id: string;
+    device: string;
+    instance: string;
+    ts: number;
+    /** Switch on or off, or set a value */
+    action: 'on' | 'off' | 'set';
+    /** Who sent it, e.g. `javascript.0` */
+    from: string;
+}
+
+/**
+ * The commands that their device has not confirmed for longer than `UNCONFIRMED_AFTER`, oldest first: of running
+ * and connected instances only, the others are reported themselves. A value that was never set is no command.
+ */
+function unconfirmedCommands(objects: Objects, states: DeviceStates, now: number): Unconfirmed[] {
+    const down = new Map<string, boolean>();
+    const list: Unconfirmed[] = [];
+    for (const [id, device] of commandStates(objects)) {
+        const state = states[id];
+        if (!state || state.ack || !state.ts || now - state.ts < UNCONFIRMED_AFTER || state.val == null) {
+            continue;
+        }
+        const instance = instanceOfId(id)!;
+        if (!down.has(instance)) {
+            const [alive, connection] = runStateIds(instance).map(stateId => states[stateId]?.val);
+            down.set(instance, alive !== true || connection === false);
+        }
+        if (down.get(instance)) {
+            continue;
+        }
+        const role = (objects[id]?.common as ioBroker.StateCommon | undefined)?.role || '';
+        list.push({
+            id,
+            device,
+            instance,
+            ts: state.ts,
+            action: typeof state.val === 'boolean' && /^switch(\.|$)/.test(role) ? (state.val ? 'on' : 'off') : 'set',
+            from: (state.from || '').replace(/^system\.(adapter|user)\./, ''),
+        });
+    }
+    return list.sort((a, b) => a.ts - b.ts);
+}
+
+/**
+ * The findings of the commands that were not confirmed, see `unconfirmedCommands`. A device that cannot be reached
+ * gets them in its finding of `unreachable` (in `waiting`). Did the device report something else after the command,
+ * it is there, but this part of it does not answer, e.g. in another mode or profile (`part`); else it does not answer
+ * at all (`device`), though its adapter does not report it as unreachable. An instance whose commands to several
+ * devices are not confirmed, and that confirmed no other command since, is reported itself (`adapter`): it does not
+ * set `ack`, or does not reach its devices.
+ */
+function checkUnconfirmed(
     objects: Objects,
-    states: Record<string, Pick<ioBroker.State, 'val' | 'ts' | 'ack'> | null | undefined>,
+    states: DeviceStates,
     now: number,
+    unreachable: Set<string>,
+    waiting: Map<string, Unconfirmed[]>,
 ): Finding[] {
+    const commands = unconfirmedCommands(objects, states, now);
+    if (!commands.length) {
+        return [];
+    }
+    const known = commandStates(objects);
+    // the last report of each device, and the last confirmed command of each instance
+    const answered = new Map<string, number>();
+    const confirmed = new Map<string, number>();
+    for (const [id, state] of Object.entries(states)) {
+        const role = (objects[id]?.common as ioBroker.StateCommon | undefined)?.role || '';
+        if (!state?.ack || !state.ts || REACH_ROLES.includes(role) || REACH_NAMES.test(lastPart(id))) {
+            continue;
+        }
+        const device = deviceAbove(objects, id);
+        if (device) {
+            answered.set(device, Math.max(answered.get(device) || 0, state.ts));
+        }
+        if (known.has(id)) {
+            const instance = instanceOfId(id)!;
+            confirmed.set(instance, Math.max(confirmed.get(instance) || 0, state.ts));
+        }
+    }
+    const byDevice = new Map<string, Unconfirmed[]>();
+    for (const command of commands) {
+        if (unreachable.has(command.device)) {
+            waiting.set(command.device, [...(waiting.get(command.device) || []), command]);
+        } else {
+            byDevice.set(command.device, [...(byDevice.get(command.device) || []), command]);
+        }
+    }
+    const minutes = (ts: number): number => Math.floor((now - ts) / 60_000);
+    const findings: Finding[] = [];
+    const byInstance = new Map<string, Unconfirmed[][]>();
+    for (const list of byDevice.values()) {
+        byInstance.set(list[0].instance, [...(byInstance.get(list[0].instance) || []), list]);
+    }
+    for (const [instance, devices] of byInstance) {
+        const oldest = Math.min(...devices.map(list => list[0].ts));
+        if (devices.length >= UNCONFIRMED_DEVICES_OF_ADAPTER && (confirmed.get(instance) || 0) < oldest) {
+            findings.push({
+                id: `unconfirmed/${instance}`,
+                check: 'unconfirmed',
+                lens: 'devices',
+                severity: 'warning',
+                subject: instance,
+                value: `${minutes(oldest)}|adapter|${devices.length}`,
+                ids: devices.flat().map(command => command.id),
+                link: instanceLink(instance),
+            });
+            continue;
+        }
+        for (const list of devices) {
+            const [first] = list;
+            const kind = (answered.get(first.device) || 0) > first.ts ? 'part' : 'device';
+            findings.push({
+                id: `unconfirmed/${first.device}`,
+                check: 'unconfirmed',
+                lens: 'devices',
+                severity: 'warning',
+                subject: first.device,
+                value: `${minutes(first.ts)}|${kind}|${first.action}|${first.from}`,
+                ids: list.map(command => command.id),
+                link: objectLink(first.id),
+            });
+        }
+    }
+    return findings;
+}
+
+/**
+ * Empty batteries, devices that cannot be reached, sensors that are silent and commands that were not confirmed: the
+ * subject is the ID of the device
+ */
+export function checkDevices(objects: Objects, states: DeviceStates, now: number): Finding[] {
     const battery = new Map<string, string>();
     const unreachable = new Set<string>();
     const down = new Map<string, boolean>();
@@ -900,15 +1093,27 @@ export function checkDevices(
             value: String(hours),
             link: objectLink(device),
         }));
+    const waiting = new Map<string, Unconfirmed[]>();
+    const unconfirmed = checkUnconfirmed(objects, states, now, unreachable, waiting);
     return [
-        ...[...unreachable].map((device): Finding => ({
-            id: `unreachable/${device}`,
-            check: 'unreachable',
-            lens: 'devices',
-            severity: 'warning',
-            subject: device,
-            link: objectLink(device),
-        })),
+        ...[...unreachable].map((device): Finding => {
+            const commands = waiting.get(device);
+            return {
+                id: `unreachable/${device}`,
+                check: 'unreachable',
+                lens: 'devices',
+                severity: 'warning',
+                subject: device,
+                // the oldest command that waits for the device, e.g. `360|off`
+                ...(commands
+                    ? {
+                          value: `${Math.floor((now - commands[0].ts) / 60_000)}|${commands[0].action}`,
+                          ids: commands.map(command => command.id),
+                      }
+                    : {}),
+                link: objectLink(device),
+            };
+        }),
         ...[...battery]
             // an unreachable device reports old values
             .filter(([device]) => !unreachable.has(device))
@@ -922,6 +1127,7 @@ export function checkDevices(
                 link: objectLink(device),
             })),
         ...silent,
+        ...unconfirmed,
     ];
 }
 
@@ -1101,6 +1307,137 @@ export function checkCertificates(objects: Objects, now: number): Finding[] {
     return findings;
 }
 
+/** Whether only the host itself can reach this address */
+function isLoopback(address: string): boolean {
+    return /^(127\.|::ffff:127\.)/.test(address) || address === '::1' || address === 'localhost';
+}
+
+/** Whether a bind address means all interfaces */
+function isAnyAddress(address: string): boolean {
+    return !address || address === '0.0.0.0' || address === '::';
+}
+
+/**
+ * The public address of an instance, for OAuth: its own, or that of an extension that runs in it
+ *
+ * @param objects all objects
+ * @param instance e.g. `web.0`
+ * @param own the `publicUrl` in the settings of the instance
+ */
+function publicUrl(objects: Objects, instance: string, own: unknown): boolean {
+    if (typeof own === 'string' && own) {
+        return true;
+    }
+    return Object.values(objects).some(obj => {
+        if (obj?.type !== 'instance' || !(obj.common as ioBroker.InstanceCommon).enabled) {
+            return false;
+        }
+        const native = obj.native as { publicUrl?: unknown; webInstance?: unknown } | undefined;
+        return !!native?.publicUrl && (native.webInstance === instance || native.webInstance === '*');
+    });
+}
+
+/** The settings of the databases in `iobroker.json` of a host, as far as they are read here */
+export interface BaseSettings {
+    objects?: DatabaseSettings;
+    states?: DatabaseSettings;
+    multihostService?: { enabled?: boolean };
+}
+
+interface DatabaseSettings {
+    type?: string;
+    host?: string | string[];
+    port?: number | number[];
+    options?: { auth_pass?: unknown };
+}
+
+/**
+ * The databases of objects and states that are open in the network without a password, from the settings of each
+ * running host (`iobroker.json`, host command `readBaseSettings`). The database server of js-controller (jsonl, file)
+ * knows no password: listening on the network, it lets everybody there read and change everything. Multihost needs
+ * that, then only the other hosts should reach the port. A Redis that is not on the host itself should have a
+ * password; only whether one is set is looked at. The value is `<objects|states>|<type>|<port>`.
+ *
+ * @param objects all objects
+ * @param settings the settings of the hosts by their ID (`system.host.<name>`), missing for a host that did not answer
+ */
+export function checkDatabases(objects: Objects, settings: Record<string, BaseSettings | null | undefined>): Finding[] {
+    const findings: Finding[] = [];
+    for (const [hostId, config] of Object.entries(settings)) {
+        const host = objects[hostId];
+        if (!config || host?.type !== 'host') {
+            continue;
+        }
+        // the addresses of the host tell its own database server from the one of another host it connects to
+        const own = new Set<string>();
+        const interfaces = ((host.native as { hardware?: { networkInterfaces?: unknown } } | undefined)?.hardware
+            ?.networkInterfaces || {}) as Record<string, { address?: string }[] | undefined>;
+        for (const list of Object.values(interfaces)) {
+            for (const one of list || []) {
+                if (one?.address) {
+                    own.add(one.address);
+                }
+            }
+        }
+        const multihost = !!config.multihostService?.enabled;
+        for (const kind of ['objects', 'states'] as const) {
+            const db = config[kind];
+            if (!db) {
+                continue;
+            }
+            const addresses = (Array.isArray(db.host) ? db.host : [db.host ?? '']).map(String);
+            const port = Array.isArray(db.port) ? db.port.join(', ') : String(db.port ?? '');
+            let severity: Severity | null = null;
+            if (db.type === 'jsonl' || db.type === 'file') {
+                const address = addresses[0];
+                if (!isLoopback(address) && (isAnyAddress(address) || own.has(address))) {
+                    severity = multihost ? 'warning' : 'error';
+                }
+            } else if (db.type === 'redis' && !db.options?.auth_pass && addresses.some(one => !isLoopback(one))) {
+                severity = 'warning';
+            }
+            if (severity) {
+                findings.push({
+                    id: `databaseOpen/${hostId}/${kind}`,
+                    check: 'databaseOpen',
+                    lens: 'security',
+                    severity,
+                    subject: hostId,
+                    value: `${kind}|${db.type}|${port}`,
+                    link: '#tab-hosts',
+                });
+            }
+        }
+    }
+    return findings;
+}
+
+/** The password that every installation of ioBroker starts with */
+const DEFAULT_PASSWORD = 'iobroker';
+
+/**
+ * The user admin still has the default password of the installation
+ *
+ * @param objects all objects
+ * @param isDefault whether js-controller accepted the default password for `admin`
+ */
+export function checkDefaultPassword(objects: Objects, isDefault: boolean): Finding[] {
+    const admin = objects['system.user.admin'];
+    if (!isDefault || admin?.type !== 'user' || admin.common?.enabled === false) {
+        return [];
+    }
+    return [
+        {
+            id: 'defaultPassword/system.user.admin',
+            check: 'defaultPassword',
+            lens: 'security',
+            severity: 'error',
+            subject: 'system.user.admin',
+            link: '#tab-users',
+        },
+    ];
+}
+
 /** Everything that only needs the objects and the usages */
 export function auditObjects(
     objects: Objects,
@@ -1128,6 +1465,8 @@ export interface Audit {
     usagesError?: string;
     /** The names of the subjects that are objects, e.g. of the devices and enums, for the messages */
     names: Record<string, ioBroker.StringOrTranslated>;
+    /** The icons of the devices that are reported, as the object browser shows them (see `objectIcon`) */
+    icons?: Record<string, string>;
     /**
      * The checks that were switched off, so their data was not read: switched on again, they need a new check. Also
      * the adapters whose findings are switched off, `adapter:<name>`
@@ -1149,10 +1488,52 @@ export interface AuditSource {
     getUsages(): Promise<UsageSources>;
     /** What the adapters report about themselves (see `collectAdapterHealth`), not asked if not set */
     getAdapterHealth?(off: string[]): Promise<AdapterHealth>;
+    /** The settings of the databases of a running host (`readBaseSettings`), null if it does not answer */
+    getBaseSettings?(host: string): Promise<BaseSettings | null>;
+    /** Whether the user admin can log in with this password */
+    checkPassword?(user: string, password: string): Promise<boolean>;
+}
+
+/** The findings about devices: they show the icon of the device */
+const DEVICE_CHECKS: CheckId[] = ['lowBattery', 'unreachable', 'silent', 'unconfirmed'];
+
+/** A bigger icon (a data URL) is not sent to the browser */
+const MAX_ICON_LENGTH = 32_768;
+
+/**
+ * The icon of an object, as the object browser shows it: a data URL or a URL as it is, a file of the adapter as
+ * `adapter/<name>/<file>` (below admin). Without an icon of its own, the icon of the channel or device above it.
+ *
+ * @param objects all objects
+ * @param id the ID of the object, e.g. `shelly.0.ble.38:39:8f:73:8c:8b`
+ */
+export function objectIcon(objects: Objects, id: string): string | null {
+    const parts = id.split('.');
+    // not the instance itself (`shelly.0`)
+    for (let i = parts.length; i > 2; i--) {
+        const icon: unknown = objects[parts.slice(0, i).join('.')]?.common?.icon;
+        // one or two characters are an emoji, not a picture
+        if (typeof icon !== 'string' || icon.length <= 2 || icon.length > MAX_ICON_LENGTH) {
+            continue;
+        }
+        if (/^(data:image\/|https?:\/\/)/.test(icon)) {
+            return icon;
+        }
+        return `adapter/${parts[0]}/${icon.replace(/^\/+/, '')}`;
+    }
+    return null;
 }
 
 /** Checks that need data of their own: switched off, it is not read */
-export const COSTLY_CHECKS = ['missingUsage', 'lowBattery', 'unreachable', 'silent'];
+export const COSTLY_CHECKS = [
+    'missingUsage',
+    'lowBattery',
+    'unreachable',
+    'silent',
+    'unconfirmed',
+    'databaseOpen',
+    'defaultPassword',
+];
 
 /**
  * The deep check: all objects, the usages that the instances report and the states of batteries and backups. What
@@ -1164,14 +1545,17 @@ export const COSTLY_CHECKS = ['missingUsage', 'lowBattery', 'unreachable', 'sile
  */
 export async function runAudit(source: AuditSource, off: string[], now: () => number = Date.now): Promise<Audit> {
     const objects = await source.getObjects();
-    const devices = ['lowBattery', 'unreachable', 'silent'].some(check => !off.includes(check));
+    const devices = ['lowBattery', 'unreachable', 'silent', 'unconfirmed'].some(check => !off.includes(check));
+    const hosts = Object.keys(objects).filter(id => objects[id]?.type === 'host');
+    const databases = !!source.getBaseSettings && !off.includes('databaseOpen');
     const stateIds = [
-        ...(devices ? deviceStateIds(objects, !off.includes('silent')) : []),
+        ...(devices ? deviceStateIds(objects, !off.includes('silent'), !off.includes('unconfirmed')) : []),
         ...backupStateIds(objects),
         ...usedResourceStateIds(objects),
+        ...(databases ? hosts.map(id => `${id}.alive`) : []),
     ];
     let usagesError: string | undefined;
-    const [usages, states, adapters] = await Promise.all([
+    const [usages, states, adapters, isDefaultPassword] = await Promise.all([
         off.includes('missingUsage')
             ? null
             : source.getUsages().catch((error: unknown): null => {
@@ -1182,19 +1566,42 @@ export async function runAudit(source: AuditSource, off: string[], now: () => nu
         source.getAdapterHealth
             ? source.getAdapterHealth(off).catch((): AdapterHealth => ({ findings: [], sources: [] }))
             : null,
+        source.checkPassword && !off.includes('defaultPassword')
+            ? source.checkPassword('admin', DEFAULT_PASSWORD).catch(() => false)
+            : false,
     ]);
+    // a host that does not run is reported by the live check; only the running ones are asked
+    const baseSettings: Record<string, BaseSettings | null> = {};
+    if (databases) {
+        await Promise.all(
+            hosts
+                .filter(id => states[`${id}.alive`]?.val)
+                .map(async id => {
+                    baseSettings[id] = await source.getBaseSettings!(id.replace(/^system\.host\./, '')).catch(
+                        () => null,
+                    );
+                }),
+        );
+    }
     const checkedAt = now();
     const findings = [
         ...auditObjects(objects, usages, checkedAt, states),
         ...checkDevices(objects, states, checkedAt),
         ...checkBackup(objects, states, checkedAt),
+        ...checkDatabases(objects, baseSettings),
+        ...checkDefaultPassword(objects, isDefaultPassword),
         ...(adapters?.findings || []),
     ];
     const names: Record<string, ioBroker.StringOrTranslated> = {};
+    const icons: Record<string, string> = {};
     for (const finding of findings) {
         const name = objects[finding.subject]?.common?.name;
         if (name) {
             names[finding.subject] = name;
+        }
+        const icon = DEVICE_CHECKS.includes(finding.check) ? objectIcon(objects, finding.subject) : null;
+        if (icon) {
+            icons[finding.subject] = icon;
         }
     }
     return {
@@ -1203,6 +1610,7 @@ export async function runAudit(source: AuditSource, off: string[], now: () => nu
         checkedAt,
         usagesError,
         names,
+        icons,
         skipped: [
             ...COSTLY_CHECKS.filter(check => off.includes(check)),
             // switched on again, the adapter has to be asked
