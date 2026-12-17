@@ -126,7 +126,10 @@ export interface HealthSettings {
     checksOff: string[];
     /** The IDs of the issues and findings that are not to be reported again */
     ignored: string[];
-    /** Objects that are not reported: an ID with everything below it, or a pattern with `*` and `?`. Missing before admin 8.4.0 */
+    /**
+     * Objects that are not reported: an ID with everything below it, or a pattern with `*` and `?`; an instance hides
+     * also what is reported about it or by it. Missing before admin 8.4.0
+     */
     exceptions?: string[];
     /** Send a notification when a new error is found */
     notify: boolean;
@@ -201,7 +204,7 @@ export interface HealthDetails {
     settings: HealthSettings;
     /** May the user change the settings */
     canChange: boolean;
-    /** All issues of the hosts and instances, the ignored ones too */
+    /** All issues of the hosts and instances, the ignored ones too, without the instances that are exceptions */
     issues: Issue[];
     /** The last deep check with all its findings, the ignored ones too */
     audit: Audit | null;

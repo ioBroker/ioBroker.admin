@@ -16,7 +16,7 @@ export interface HealthSettings {
     ignored: string[];
     /**
      * Objects that are not reported: an ID with everything below it, or a pattern with `*` and `?`, e.g.
-     * `0_userdata.0.config.*`
+     * `0_userdata.0.config.*`. An instance (`shelly.0`) hides also what is reported about it or by it
      */
     exceptions: string[];
     /** Send a notification when a new error is found */
@@ -178,7 +178,7 @@ export interface HealthReport {
 
 /** The issues that count: a host that is offline cannot be switched off, without it nothing else can be checked */
 export function activeIssues(issues: Issue[], settings: HealthSettings): Issue[] {
-    return issues.filter(
+    return issuesWithoutExceptions(issues, settings.exceptions).filter(
         issue =>
             (issue.kind === 'offline' || !settings.checksOff.includes(issue.kind)) &&
             !settings.ignored.includes(issue.id),
@@ -200,6 +200,18 @@ export function exceptionTest(exceptions: string[]): (id: string) => boolean {
         return id => id === exception || id.startsWith(`${exception}.`);
     });
     return id => tests.some(test => test(id));
+}
+
+/** The kinds of the live issues that are about an instance: their subject is its ID, e.g. `shelly.0` */
+const INSTANCE_ISSUES: string[] = ['stopped', 'controller', 'device', 'mode'];
+
+/** The live issues without those about an instance that is an exception, e.g. `shelly.0` or `shelly.*` */
+export function issuesWithoutExceptions<T extends Issue>(issues: T[], exceptions: string[]): T[] {
+    if (!exceptions.length) {
+        return issues;
+    }
+    const excepted = exceptionTest(exceptions);
+    return issues.filter(issue => !INSTANCE_ISSUES.includes(issue.kind) || !excepted(issue.subject));
 }
 
 /** The repair of a finding without the exceptions: nothing that is excepted is deleted, also not with its parent */
@@ -231,7 +243,8 @@ function fixWithout(
 
 /**
  * The findings without the exceptions: a finding about one of them is left out, and so are the excepted IDs of a
- * finding, also from its count and its repair
+ * finding, also from its count and its repair. An instance that is an exception hides also the findings that it
+ * reported itself and the objects that its scripts or views use, but that do not exist
  */
 export function applyExceptions<T extends Finding>(findings: T[], exceptions: string[]): T[] {
     if (!exceptions.length) {
@@ -240,7 +253,12 @@ export function applyExceptions<T extends Finding>(findings: T[], exceptions: st
     const excepted = exceptionTest(exceptions);
     const result: T[] = [];
     for (const finding of findings) {
-        if (excepted(finding.subject)) {
+        if (
+            excepted(finding.subject) ||
+            (finding.instance && excepted(finding.instance)) ||
+            // the instance that runs the script or shows the view
+            (finding.check === 'missingUsage' && finding.value && excepted(finding.value))
+        ) {
             continue;
         }
         const ids = finding.ids?.filter(id => !excepted(id));

@@ -1822,6 +1822,8 @@ function HealthPageContent({ socket, user, lang, canFix, showNotifications, t: t
             ) : null}
             {checksOpen && details ? (
                 <ChecksDialog
+                    socket={socket}
+                    lang={lang}
                     user={user}
                     settings={details.settings}
                     canChange={canChange}

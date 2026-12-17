@@ -102,6 +102,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Assistant: the prompt for external MCP clients no longer mentions admin-only tools (#3812)
 - (@searchformyusername) Log search includes the last hour of the day when the clocks go back (#3813)
 - (@GermanBluefox) Health: "Open" resolves the placeholders of a link (`%web_port%`, ...) as the intro page does, e.g. of a vis-2 view
+- (@GermanBluefox) Health: an instance can be hidden in "What Mio checks", with everything that is reported about it or by it
 
 ### 8.4.0 (2026-12-17)
 - (@GermanBluefox) Hosts: the updates of the operating system can be installed from admin, the listed packages or the whole system (`apt-get full-upgrade`), and admin shows when the system has to be restarted and restarts it after asking; also from the notifications of the host. Needs js-controller 8.1

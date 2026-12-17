@@ -2629,5 +2629,7 @@
     "Exception": "Ausnahme",
     "Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*": "Objekte, die nicht gemeldet werden: eine ID mit allem darunter oder ein Muster mit * und ?, z. B. 0_userdata.0.settings.*",
     "Stop speaking": "Sprechen anhalten",
-    "Cannot open the link %s": "Der Link %s lässt sich nicht öffnen"
+    "Cannot open the link %s": "Der Link %s lässt sich nicht öffnen",
+    "A hidden instance is not reported either: not when it does not run, not its own findings and not the objects that its scripts or views use but that do not exist.": "Eine ausgeblendete Instanz wird auch nicht gemeldet: weder wenn sie nicht läuft, noch ihre eigenen Befunde, noch die Objekte, die ihre Skripte oder Views verwenden, die es aber nicht gibt.",
+    "Hide an instance": "Instanz ausblenden"
 }

@@ -2629,5 +2629,7 @@
     "Exception": "Исключение",
     "Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*": "Объекты, о которых не сообщается: ID со всем, что под ним, или шаблон с * и ?, например 0_userdata.0.settings.*",
     "Stop speaking": "Остановить речь",
-    "Cannot open the link %s": "Не удаётся открыть ссылку %s"
+    "Cannot open the link %s": "Не удаётся открыть ссылку %s",
+    "A hidden instance is not reported either: not when it does not run, not its own findings and not the objects that its scripts or views use but that do not exist.": "Скрытый экземпляр тоже не сообщается: ни когда он не работает, ни его собственные находки, ни объекты, которые используют его скрипты или представления, но которых не существует.",
+    "Hide an instance": "Скрыть экземпляр"
 }

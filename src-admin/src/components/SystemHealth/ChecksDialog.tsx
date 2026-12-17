@@ -1,6 +1,8 @@
 import React from 'react';
 import {
     Alert,
+    Autocomplete,
+    Avatar,
     Box,
     Button,
     Chip,
@@ -14,7 +16,10 @@ import {
     Switch,
     TextField,
     Typography,
+    createFilterOptions,
 } from '@mui/material';
+import type { AdminConnection } from '@iobroker/gui-components';
+import { adminHref } from '../../helpers/utils';
 import CheckIcon, { LensIcon } from './CheckIcon';
 import { CHECKS, LENS_TITLES, type Translate } from './messages';
 import { catKey, mioKey, strollKey, useStoredFlag, watchKey } from './storage';
@@ -32,6 +37,8 @@ const EVERY_TITLES: Record<number, string> = {
 };
 
 interface Props {
+    socket: AdminConnection;
+    lang: ioBroker.Languages;
     user: string;
     /** The settings for the whole system, from the admin adapter */
     settings: HealthSettings;
@@ -63,22 +70,79 @@ function answerText(source: AdapterHealthSource, t: Translate): string {
     return source.count === 1 ? t('1 finding') : t('%s findings', String(source.count));
 }
 
+/** An instance that can be hidden */
+interface InstanceChoice {
+    /** e.g. `shelly.0` */
+    id: string;
+    title: string;
+    icon: string;
+}
+
+/** The instances of all hosts, for the choice of an instance to hide */
+function useInstances(socket: AdminConnection, lang: ioBroker.Languages): InstanceChoice[] {
+    const [instances, setInstances] = React.useState<InstanceChoice[]>([]);
+    React.useEffect(() => {
+        let active = true;
+        socket
+            .getObjectViewSystem('instance', 'system.adapter.', 'system.adapter.\u9999')
+            .then(objects => {
+                if (!active) {
+                    return;
+                }
+                setInstances(
+                    Object.values(objects || {})
+                        .filter(obj => obj?.common?.name)
+                        .map(({ _id, common }) => ({
+                            id: _id.replace(/^system\.adapter\./, ''),
+                            title:
+                                (common.titleLang && typeof common.titleLang === 'object'
+                                    ? common.titleLang[lang] || common.titleLang.en
+                                    : common.title) || '',
+                            icon: common.icon ? adminHref(`adapter/${common.name}/${common.icon}`) : '',
+                        }))
+                        .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true })),
+                );
+            })
+            .catch(() => {
+                // without the list, an instance can still be typed as an exception
+            });
+        return () => {
+            active = false;
+        };
+    }, [socket, lang]);
+    return instances;
+}
+
+/** An instance is found by its ID and by its title */
+const filterInstances = createFilterOptions<InstanceChoice>({ stringify: option => `${option.id} ${option.title}` });
+
 /**
  * The objects that are not reported, for the whole system: an ID with everything below it, or a pattern with `*`
- * and `?`. Mostly for data points that change seldom on purpose, e.g. a setting of a script.
+ * and `?`. Mostly for data points that change seldom on purpose, e.g. a setting of a script. An instance that is an
+ * exception hides also what is reported about it or by it, e.g. an adapter that disturbs.
  */
 function Exceptions({
+    socket,
+    lang,
     exceptions,
     canChange,
     onChange,
     t,
 }: {
+    socket: AdminConnection;
+    lang: ioBroker.Languages;
     exceptions: string[];
     canChange: boolean;
     onChange: (change: SettingsChange) => void;
     t: Translate;
 }): React.JSX.Element {
     const [text, setText] = React.useState('');
+    const [search, setSearch] = React.useState('');
+    const instances = useInstances(socket, lang);
+    const icons = React.useMemo(
+        () => Object.fromEntries(instances.map(instance => [instance.id, instance.icon])),
+        [instances],
+    );
     const add = (): void => {
         const id = text.trim();
         if (id && !exceptions.includes(id)) {
@@ -101,6 +165,9 @@ function Exceptions({
             >
                 {t(
                     'Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*',
+                )}{' '}
+                {t(
+                    'A hidden instance is not reported either: not when it does not run, not its own findings and not the objects that its scripts or views use but that do not exist.',
                 )}
             </Typography>
             {exceptions.length ? (
@@ -110,6 +177,16 @@ function Exceptions({
                             key={id}
                             size="small"
                             label={id}
+                            avatar={
+                                icons[id] ? (
+                                    <Avatar
+                                        src={icons[id]}
+                                        alt=""
+                                        variant="square"
+                                        sx={{ bgcolor: 'transparent' }}
+                                    />
+                                ) : undefined
+                            }
                             sx={{ fontFamily: 'monospace' }}
                             onDelete={
                                 canChange
@@ -144,6 +221,59 @@ function Exceptions({
                     {t('Add')}
                 </Button>
             </Stack>
+            <Autocomplete
+                size="small"
+                disabled={!canChange}
+                options={instances.filter(instance => !exceptions.includes(instance.id))}
+                filterOptions={filterInstances}
+                getOptionLabel={option => option.id}
+                value={null}
+                inputValue={search}
+                onInputChange={(_event, value, reason) => setSearch(reason === 'reset' ? '' : value)}
+                onChange={(_event, option) => option && onChange({ exceptions: [...exceptions, option.id] })}
+                blurOnSelect
+                renderOption={({ key, ...props }, option) => (
+                    <Box
+                        component="li"
+                        key={key}
+                        {...props}
+                        sx={{ gap: 1 }}
+                    >
+                        {option.icon ? (
+                            <Box
+                                component="img"
+                                src={option.icon}
+                                alt=""
+                                sx={{ width: 20, height: 20, objectFit: 'contain' }}
+                            />
+                        ) : (
+                            <Box sx={{ width: 20 }} />
+                        )}
+                        <span>{option.id}</span>
+                        {option.title ? (
+                            <Typography
+                                component="span"
+                                variant="body2"
+                                color="text.secondary"
+                            >
+                                {option.title}
+                            </Typography>
+                        ) : null}
+                    </Box>
+                )}
+                renderInput={params => (
+                    <TextField
+                        {...params}
+                        variant="standard"
+                        placeholder={t('Hide an instance')}
+                        slotProps={{
+                            ...params.slotProps,
+                            htmlInput: { ...params.slotProps.htmlInput, 'aria-label': t('Hide an instance') },
+                        }}
+                    />
+                )}
+                sx={{ mt: 1 }}
+            />
         </Box>
     );
 }
@@ -153,6 +283,8 @@ function Exceptions({
  * adapter checks in the background, whether it sends notifications, and a switch per kind of finding, by area.
  */
 export default function ChecksDialog({
+    socket,
+    lang,
     user,
     settings,
     canChange,
@@ -474,6 +606,8 @@ export default function ChecksDialog({
                 ))}
                 {adapters?.length ? renderAdapters(adapters) : null}
                 <Exceptions
+                    socket={socket}
+                    lang={lang}
                     exceptions={settings.exceptions || []}
                     canChange={canChange}
                     onChange={onChange}
