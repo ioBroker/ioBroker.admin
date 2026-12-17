@@ -36,6 +36,8 @@ import { I18n, Utils, type AdminConnection, type ThemeType, type IobTheme } from
 
 import { compareSeverity } from '../components/NotificationMessage';
 import { OBJECTS_WARN_LIMIT_CATEGORY, ObjectsWarnLimitButton } from '../components/ObjectsWarnLimit';
+import { OsUpgradeButton, SystemRebootButton } from '../components/OsUpdates';
+import { OS_PACKAGE_UPDATES_CATEGORY, SYSTEM_REBOOT_REQUIRED_CATEGORY } from '../helpers/osUpdates';
 
 const styles: Record<string, any> = {
     root: (theme: IobTheme) => ({
@@ -488,6 +490,20 @@ const HostWarningDialog = ({
                                                                           -1,
                                                                       )[0]?.message
                                                                   }
+                                                                  t={I18n.t}
+                                                              />
+                                                          ) : null}
+                                                          {name === OS_PACKAGE_UPDATES_CATEGORY ? (
+                                                              <OsUpgradeButton
+                                                                  socket={socket}
+                                                                  hostId={nameInst}
+                                                                  t={I18n.t}
+                                                              />
+                                                          ) : null}
+                                                          {name === SYSTEM_REBOOT_REQUIRED_CATEGORY ? (
+                                                              <SystemRebootButton
+                                                                  socket={socket}
+                                                                  hostId={nameInst}
                                                                   t={I18n.t}
                                                               />
                                                           ) : null}

@@ -322,6 +322,12 @@ class HostRow extends HostGeneric<HostRowProps, HostRowState> {
                         >
                             {this.props.host.common.name}
                         </div>
+                        <Box
+                            component="span"
+                            sx={{ flexShrink: 0, alignSelf: 'center' }}
+                        >
+                            {this.renderOsIndicators()}
+                        </Box>
                     </div>
                     <CardContent sx={{ '&.MuiCardContent-root': styles.cardContentH5 }}>
                         <Typography

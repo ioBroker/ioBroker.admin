@@ -5,6 +5,7 @@ import {
     Avatar,
     Badge,
     Box,
+    CircularProgress,
     FormControl,
     FormHelperText,
     IconButton,
@@ -23,6 +24,8 @@ import {
     Info as InfoIcon,
     Warning as WarningIcon,
     Error as ErrorIcon,
+    RestartAlt as RestartAltIcon,
+    SystemUpdateAlt as SystemUpdateAltIcon,
 } from '@mui/icons-material';
 
 import { BiChevronDown, BiChevronUp } from 'react-icons/bi';
@@ -45,6 +48,15 @@ import AdapterUpdateDialog, { type News } from '@/components/Adapters/AdapterUpd
 import JsControllerUpdater from '@/dialogs/JsControllerUpdater';
 import JsControllerDialog from '@/dialogs/JsControllerDialog';
 import BaseSettingsDialog from '@/dialogs/BaseSettingsDialog';
+import OsUpdateDialog from '@/dialogs/OsUpdateDialog';
+import SystemRebootDialog from '@/dialogs/SystemRebootDialog';
+import {
+    FEATURE_OS_REBOOT,
+    FEATURE_OS_UPGRADE,
+    parseOsPackageUpdates,
+    parseOsUpgradeStatus,
+    parseStringList,
+} from '@/helpers/osUpdates';
 import { CONTROLLER_CHANGELOG_URL } from '@/helpers/utils';
 import type { RepoAdapterObject } from '@/components/Adapters/Utils';
 import type { NotificationsCount } from '@/types';
@@ -307,6 +319,20 @@ export interface HostGenericState {
     baseSettingsDialog: boolean;
     editDialog: boolean;
     changeLog: string | null;
+    /** Number of OS packages with updates (`osPackageUpdates`) */
+    osUpdatesCount: number;
+    /** An upgrade of the OS runs (`osUpgradeStatus`) */
+    osUpgradeRunning: boolean;
+    /** The system has to be restarted (`rebootRequired`) */
+    rebootRequired: boolean;
+    /** What needs the restart (`rebootRequiredPackages`) */
+    rebootRequiredPackages: string[];
+    /** The controller of the host can upgrade the OS (js-controller 8.1) */
+    osUpgradeSupported: boolean;
+    /** The controller of the host can restart the system (js-controller 8.1) */
+    rebootSupported: boolean;
+    osUpdateDialog: boolean;
+    rebootDialog: boolean;
 }
 
 export default abstract class HostGeneric<
@@ -349,6 +375,9 @@ export default abstract class HostGeneric<
 
     private diskWarningCache = 1;
 
+    /** Whether the features for the OS updates were asked from the controller already, and if it was alive then */
+    private osFeaturesCheckedAlive: boolean | null = null;
+
     constructor(props: TProps) {
         super(props);
         this.state = {
@@ -363,6 +392,14 @@ export default abstract class HostGeneric<
             baseSettingsDialog: false,
             editDialog: false,
             changeLog: null,
+            osUpdatesCount: 0,
+            osUpgradeRunning: false,
+            rebootRequired: false,
+            rebootRequiredPackages: [] as string[],
+            osUpgradeSupported: false,
+            rebootSupported: false,
+            osUpdateDialog: false,
+            rebootDialog: false,
         } as TState;
     }
 
@@ -440,6 +477,11 @@ export default abstract class HostGeneric<
         });
 
         void this.props.socket.subscribeState(`${this.props.hostId}.logLevel`, this.logLevelFunc);
+
+        void this.props.socket.subscribeState(`${this.props.hostId}.osPackageUpdates`, this.osStateFunc);
+        void this.props.socket.subscribeState(`${this.props.hostId}.osUpgradeStatus`, this.osStateFunc);
+        void this.props.socket.subscribeState(`${this.props.hostId}.rebootRequired`, this.osStateFunc);
+        void this.props.socket.subscribeState(`${this.props.hostId}.rebootRequiredPackages`, this.osStateFunc);
     }
 
     componentWillUnmount(): void {
@@ -456,7 +498,50 @@ export default abstract class HostGeneric<
         this.props.socket.unsubscribeState(`${this.props.hostId}.diskWarning`, this.warningFunc);
 
         this.props.socket.unsubscribeState(`${this.props.hostId}.logLevel`, this.logLevelFunc);
+
+        this.props.socket.unsubscribeState(`${this.props.hostId}.osPackageUpdates`, this.osStateFunc);
+        this.props.socket.unsubscribeState(`${this.props.hostId}.osUpgradeStatus`, this.osStateFunc);
+        this.props.socket.unsubscribeState(`${this.props.hostId}.rebootRequired`, this.osStateFunc);
+        this.props.socket.unsubscribeState(`${this.props.hostId}.rebootRequiredPackages`, this.osStateFunc);
     }
+
+    osStateFunc = (id: string, state: ioBroker.State | null | undefined): void => {
+        const name = id.substring(this.props.hostId.length + 1);
+        if (name === 'osPackageUpdates') {
+            this.setState({ osUpdatesCount: parseOsPackageUpdates(state?.val).length }, this.checkOsFeatures);
+        } else if (name === 'osUpgradeStatus') {
+            this.setState(
+                { osUpgradeRunning: parseOsUpgradeStatus(state?.val)?.status === 'running' },
+                this.checkOsFeatures,
+            );
+        } else if (name === 'rebootRequired') {
+            this.setState({ rebootRequired: state?.val === true }, this.checkOsFeatures);
+        } else if (name === 'rebootRequiredPackages') {
+            this.setState({ rebootRequiredPackages: parseStringList(state?.val) });
+        }
+    };
+
+    /**
+     * Ask the controller whether it can upgrade the OS and restart the system, once there is something to show,
+     * and again when it was not alive before: it may have been upgraded meanwhile
+     */
+    checkOsFeatures = (): void => {
+        if (!this.state.osUpdatesCount && !this.state.osUpgradeRunning && !this.state.rebootRequired) {
+            return;
+        }
+        if (this.osFeaturesCheckedAlive === true || this.osFeaturesCheckedAlive === this.props.alive) {
+            return;
+        }
+        const alive = this.props.alive;
+        this.osFeaturesCheckedAlive = alive;
+        if (!alive) {
+            return;
+        }
+        void Promise.all([
+            this.checkHostFeatureSupported(FEATURE_OS_UPGRADE),
+            this.checkHostFeatureSupported(FEATURE_OS_REBOOT),
+        ]).then(([osUpgradeSupported, rebootSupported]) => this.setState({ osUpgradeSupported, rebootSupported }));
+    };
 
     eventsInputFunc = (_id: string, input: ioBroker.State | null | undefined): void => {
         this.inputCache = input && input.val !== null ? `⇥${input.val}` : '-';
@@ -670,6 +755,110 @@ export default abstract class HostGeneric<
         ) : (
             <span style={style}>{this.props.available}</span>
         );
+    }
+
+    /**
+     * The updates of the operating system and whether it has to be restarted, as small buttons; null if there is
+     * nothing to show or the controller of the host cannot do it (before js-controller 8.1)
+     */
+    // eslint-disable-next-line react/no-unused-class-component-methods
+    renderOsIndicators(): React.JSX.Element | null {
+        const showUpdates =
+            this.state.osUpgradeSupported && (this.state.osUpdatesCount > 0 || this.state.osUpgradeRunning);
+        // The states exist from js-controller 8.1, which can restart the system: if it may, it says when asked
+        const showReboot = this.state.rebootRequired;
+        if (!showUpdates && !showReboot) {
+            return null;
+        }
+        return (
+            <Box
+                component="span"
+                sx={{ display: 'inline-flex', alignItems: 'center', verticalAlign: 'middle' }}
+            >
+                {showUpdates ? (
+                    <Tooltip
+                        title={
+                            this.state.osUpgradeRunning
+                                ? this.props.t('The operating system is being upgraded')
+                                : this.props.t('%s updates of the operating system', this.state.osUpdatesCount)
+                        }
+                        slotProps={{ popper: { sx: genericStyles.tooltip } }}
+                    >
+                        <IconButton
+                            size="small"
+                            onClick={event => {
+                                event.stopPropagation();
+                                this.setState({ osUpdateDialog: true });
+                            }}
+                        >
+                            {this.state.osUpgradeRunning ? (
+                                <CircularProgress size={20} />
+                            ) : (
+                                <Badge
+                                    badgeContent={this.state.osUpdatesCount}
+                                    max={999}
+                                    color="primary"
+                                >
+                                    <SystemUpdateAltIcon />
+                                </Badge>
+                            )}
+                        </IconButton>
+                    </Tooltip>
+                ) : null}
+                {showReboot ? (
+                    <Tooltip
+                        title={`${this.props.t('The system has to be restarted to finish the updates.')}${
+                            this.state.rebootRequiredPackages.length
+                                ? ` ${this.props.t('Needed by: %s', this.state.rebootRequiredPackages.join(', '))}`
+                                : ''
+                        }`}
+                        slotProps={{ popper: { sx: genericStyles.tooltip } }}
+                    >
+                        <span>
+                            <IconButton
+                                size="small"
+                                sx={{ color: amber[700] }}
+                                disabled={!this.state.rebootSupported || !this.props.alive}
+                                onClick={event => {
+                                    event.stopPropagation();
+                                    this.setState({ rebootDialog: true });
+                                }}
+                            >
+                                <RestartAltIcon />
+                            </IconButton>
+                        </span>
+                    </Tooltip>
+                ) : null}
+            </Box>
+        );
+    }
+
+    renderOsDialogs(): React.JSX.Element | null {
+        if (this.state.osUpdateDialog) {
+            return (
+                <OsUpdateDialog
+                    socket={this.props.socket}
+                    hostId={this.props.hostId}
+                    hostName={this.props.host.common.name}
+                    rebootSupported={this.state.rebootSupported}
+                    t={this.props.t}
+                    onClose={() => this.setState({ osUpdateDialog: false })}
+                />
+            );
+        }
+        if (this.state.rebootDialog) {
+            return (
+                <SystemRebootDialog
+                    socket={this.props.socket}
+                    hostId={this.props.hostId}
+                    hostName={this.props.host.common.name}
+                    packages={this.state.rebootRequiredPackages}
+                    t={this.props.t}
+                    onClose={() => this.setState({ rebootDialog: false })}
+                />
+            );
+        }
+        return null;
     }
 
     // eslint-disable-next-line react/no-unused-class-component-methods
@@ -1061,6 +1250,7 @@ export default abstract class HostGeneric<
                 {this.renderUpdateDialog()}
                 {this.renderEditObjectDialog()}
                 {this.baseSettingsSettingsDialog()}
+                {this.renderOsDialogs()}
             </>
         );
     }
