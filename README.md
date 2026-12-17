@@ -106,7 +106,8 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: the summary of Mio asks the assistant as a free question (`purpose: 'chat'`): its rules read "Seite 21_Alarm" of the findings as a command and set an alarm
 - (@GermanBluefox) Health: the scenes in `scene.0` are no longer reported as objects of a deleted instance, so a repair no longer deletes them (#3817)
 - (@GermanBluefox) Health: missing members of scenes are found: the check looked for scenes of an adapter `scene` instead of `scenes`
-- (@GermanBluefox) Safari over plain HTTP no longer loads the whole page again when a link or Mio, the assistant, the notifications or the usages open another tab (#3819)
+- (@GermanBluefox) Safari over plain HTTP no longer loads the whole page again on a click in the object browser or when a link, Mio, the assistant, the notifications or the usages open another tab (#3819)
+- (@GermanBluefox) Updated gui-components to 10.4.17: tooltips for the connection and error icons of a device in the object browser (#3807, #3809)
 
 ### 8.4.0 (2026-12-17)
 - (@GermanBluefox) Hosts: the updates of the operating system can be installed from admin, the listed packages or the whole system (`apt-get full-upgrade`), and admin shows when the system has to be restarted and restarts it after asking; also from the notifications of the host. Needs js-controller 8.1
