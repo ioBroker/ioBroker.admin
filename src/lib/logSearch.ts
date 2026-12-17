@@ -31,8 +31,6 @@ const DEFAULT_PREFIX = 'iobroker';
 /** Extension js-controller appends if the configured file name has none */
 const DEFAULT_EXTENSION = '.log';
 
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-
 /**
  * Date of a rotated log file, whatever the prefix and the extension: `<prefix>.<YYYY-MM-DD>[.<n>][<ext>][.gz]`.
  *
@@ -370,6 +368,8 @@ export function detectLogLocation(options: DetectLogLocationOptions): LogLocatio
  * @param maxTs end of the time range
  */
 export function selectLogFiles(names: string[], minTs: number, maxTs: number): string[] {
+    // Local days can be longer or shorter than 24 hours when the clocks change.
+    const firstDayStart = new Date(minTs).setHours(0, 0, 0, 0);
     const files: { name: string; day: string; counter: number }[] = [];
 
     for (const name of names) {
@@ -379,8 +379,7 @@ export function selectLogFiles(names: string[], minTs: number, maxTs: number): s
         }
         const [, year, month, day, counter] = match;
         const dayStart = new Date(Number(year), Number(month) - 1, Number(day)).getTime();
-        // a file is written during its day, so a file of an earlier day cannot hold newer entries
-        if (dayStart + ONE_DAY_MS <= minTs || dayStart > maxTs) {
+        if (dayStart < firstDayStart || dayStart > maxTs) {
             continue;
         }
         files.push({ name, day: `${year}-${month}-${day}`, counter: counter ? Number(counter) : 0 });

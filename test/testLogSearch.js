@@ -51,6 +51,25 @@ describe('logSearch: file names', () => {
             'iobroker.2026-09-15.log',
         ]);
     });
+
+    it('selects files by local day when the clocks change', () => {
+        const previousTZ = process.env.TZ;
+        try {
+            process.env.TZ = 'America/Los_Angeles';
+            const fall = ['iobroker.2026-11-02.log', 'iobroker.2026-11-01.log'];
+            const until = new Date(2026, 10, 2, 0, 30).getTime();
+            assert.deepStrictEqual(selectLogFiles(fall, until - 3600000, until), fall);
+
+            const midnight = new Date(2026, 2, 9).getTime();
+            assert.deepStrictEqual(selectLogFiles(['iobroker.2026-03-08.log'], midnight, midnight + 3600000), []);
+        } finally {
+            if (previousTZ === undefined) {
+                delete process.env.TZ;
+            } else {
+                process.env.TZ = previousTZ;
+            }
+        }
+    });
 });
 
 describe('logSearch: log location', () => {
