@@ -2627,5 +2627,6 @@
     "A secret on a sticky note on the fridge. Even I can read it.": "冰箱上便利贴里的秘密。连我都能读到。",
     "Exceptions": "例外",
     "Exception": "例外",
-    "Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*": "不报告的对象：一个 ID 及其下的所有内容，或带 * 和 ? 的模式，例如 0_userdata.0.settings.*"
+    "Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*": "不报告的对象：一个 ID 及其下的所有内容，或带 * 和 ? 的模式，例如 0_userdata.0.settings.*",
+    "Stop speaking": "停止说话"
 }

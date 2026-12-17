@@ -15,6 +15,7 @@ export function voiceTexts(t: Translate, plain = false): VoiceTexts {
         listening: t('Mio is listening...'),
         thinking: t('Mio is thinking...'),
         speaking: t('Mio is speaking... tap him to interrupt'),
+        stop: t('Stop speaking'),
         repairing: t('Mio is repairing...'),
         muted: t('The microphone is off'),
         typeMessage: t('Type a message'),

@@ -125,6 +125,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: data points of the user with very big values
 - (@GermanBluefox) Health: passwords and private keys in plain text in data points
 - (@GermanBluefox) Health: exceptions by ID or pattern that are never reported
+- (@GermanBluefox) Health: the voice mode reads only the beginning of a long answer and has a stop button
 
 ### 8.3.30 (2026-12-15)
 - (@GermanBluefox) Objects: usages also from adapters without a running instance, e.g. flow (`common.stateUsagesCollector`)

@@ -285,6 +285,12 @@
     color: #fff;
 }
 
+/* while Mio talks: stops him at once */
+.mio-vm-round.mio-vm-stop {
+    background: #e8ebef;
+    color: #1b1d21;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .mio-vm-glow {
         animation: none !important;

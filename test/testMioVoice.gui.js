@@ -60,9 +60,18 @@ function fakeVoice() {
         value: {
             speak: utterance => {
                 window.spoken.push(utterance.text);
-                setTimeout(() => utterance.onend(), 50);
+                // `holdSpeech`: it talks until it is stopped
+                if (window.holdSpeech) {
+                    window.held = utterance;
+                } else {
+                    setTimeout(() => utterance.onend(), 50);
+                }
             },
-            cancel() {},
+            cancel() {
+                const utterance = window.held;
+                window.held = null;
+                utterance?.onerror({ error: 'interrupted' });
+            },
             getVoices: () => [],
         },
     });
@@ -233,6 +242,25 @@ describe('Talking with Mio when admin runs over HTTP (isolated browser)', functi
         );
         // then it listens on, hears nothing and waits for a tap
         await tab.waitForSelector('.mio-vm-mio.mio-vm-idle');
+
+        // a long answer: Mio reads only its beginning, the captions show all, and the stop button ends it at once
+        await page.evaluate(() => {
+            const sentence = 'Das ist ein Satz einer langen Antwort, die viel zu lang zum Vorlesen ist. ';
+            window.backend.mio = async () => ({ answer: sentence.repeat(15), fixes: [] });
+        });
+        await tab.evaluate(() => {
+            window.holdSpeech = true;
+            window.phrases = ['Erzähl mir alles'];
+        });
+        await tab.click('.mio-vm-mio');
+        await tab.waitForSelector('button.mio-vm-stop[aria-label="Sprechen anhalten"]');
+        const said = await tab.evaluate(() => window.spoken.at(-1));
+        assert.ok(said.length <= 350 && said.endsWith('.'), said);
+        assert.ok((await tab.$eval('.mio-vm-answer', el => el.textContent.length)) > 1000, 'all in the captions');
+        await tab.click('button.mio-vm-stop');
+        await tab.waitForSelector('.mio-vm-mio.mio-vm-idle');
+        assert.equal(await tab.$('button.mio-vm-stop'), null);
+        assert.equal(await tab.evaluate(() => window.held), null, 'the voice is quiet');
 
         // back in admin: ending the conversation there closes the tab
         await page.bringToFront();

@@ -2627,5 +2627,6 @@
     "A secret on a sticky note on the fridge. Even I can read it.": "Секрет на стикере на холодильнике. Даже я могу его прочитать.",
     "Exceptions": "Исключения",
     "Exception": "Исключение",
-    "Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*": "Объекты, о которых не сообщается: ID со всем, что под ним, или шаблон с * и ?, например 0_userdata.0.settings.*"
+    "Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*": "Объекты, о которых не сообщается: ID со всем, что под ним, или шаблон с * и ?, например 0_userdata.0.settings.*",
+    "Stop speaking": "Остановить речь"
 }

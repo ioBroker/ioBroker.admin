@@ -200,6 +200,29 @@ export function speakable(text: string): string {
         .trim();
 }
 
+/** At most about this many characters are read aloud: the whole answer stays in the captions */
+export const SPOKEN_MAX = 350;
+
+/**
+ * The part of an answer that is read aloud: the first sentences up to {@link SPOKEN_MAX} characters, so that a long
+ * answer does not keep Mio talking for minutes
+ *
+ * @param text the answer
+ */
+export function spokenPart(text: string): string {
+    const said = speakable(text);
+    if (said.length <= SPOKEN_MAX) {
+        return said;
+    }
+    const head = said.slice(0, SPOKEN_MAX);
+    const end = Math.max(...['. ', '! ', '? ', '。', '！', '？'].map(mark => head.lastIndexOf(mark)));
+    if (end > SPOKEN_MAX / 3) {
+        return head.slice(0, end + 1);
+    }
+    const space = head.lastIndexOf(' ');
+    return `${head.slice(0, space > 0 ? space : SPOKEN_MAX)} …`;
+}
+
 /**
  * An answer of the AI as plain text, for the captions: without the marks of Markdown, the code and the links kept
  *
@@ -218,7 +241,7 @@ export function plainText(text: string): string {
 }
 
 /**
- * Read a text aloud with the voice of the browser. Works over plain HTTP too
+ * Read the beginning of a text aloud with the voice of the browser (see {@link spokenPart}). Works over plain HTTP too
  *
  * @param text what to say
  * @param lang its language
@@ -227,7 +250,7 @@ export function plainText(text: string): string {
  */
 export function speak(text: string, lang: string, onEnd: (stopped: boolean) => void): () => void {
     const synthesis = window.speechSynthesis;
-    const said = speakable(text);
+    const said = spokenPart(text);
     if (!synthesis || !said) {
         onEnd(false);
         return () => {};

@@ -58,6 +58,26 @@ function CloseIcon(): React.JSX.Element {
     );
 }
 
+function StopIcon(): React.JSX.Element {
+    return (
+        <svg
+            viewBox="0 0 24 24"
+            width="26"
+            height="26"
+            aria-hidden="true"
+        >
+            <rect
+                x="6"
+                y="6"
+                width="12"
+                height="12"
+                rx="2"
+                fill="currentColor"
+            />
+        </svg>
+    );
+}
+
 function SendIcon(): React.JSX.Element {
     return (
         <svg
@@ -240,6 +260,17 @@ export default function VoiceMode({ conversation: c, texts, onClose, page }: Pro
                         title={texts.send}
                     >
                         <SendIcon />
+                    </button>
+                ) : null}
+                {c.phase === 'speaking' ? (
+                    <button
+                        type="button"
+                        className="mio-vm-round mio-vm-stop"
+                        aria-label={texts.stop || 'Stop'}
+                        title={texts.stop || 'Stop'}
+                        onClick={c.stop}
+                    >
+                        <StopIcon />
                     </button>
                 ) : null}
                 <button

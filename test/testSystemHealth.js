@@ -1464,6 +1464,20 @@ describe('Deep check of the system health', () => {
     });
 });
 
+describe('What Mio reads aloud', () => {
+    const { spokenPart, SPOKEN_MAX } = requireTs('../src-admin/src/components/SystemHealth/voice.ts', __filename);
+
+    it('reads a short answer whole, of a long one only the first sentences', () => {
+        assert.equal(spokenPart('Alles **gut**. Siehe `x`.'), 'Alles gut. Siehe .');
+        const long = 'Erster Satz der Antwort ist hier. '.repeat(30);
+        const said = spokenPart(long);
+        assert.ok(said.length <= SPOKEN_MAX && said.endsWith('hier.'), said);
+        // without the end of a sentence: cut at a word
+        const words = spokenPart('wort '.repeat(200));
+        assert.ok(words.length <= SPOKEN_MAX + 2 && words.endsWith('wort …'), words);
+    });
+});
+
 describe('System status without Mio', () => {
     const fs = require('node:fs');
     const path = require('node:path');

@@ -2627,5 +2627,6 @@
     "A secret on a sticky note on the fridge. Even I can read it.": "Un secreto en una nota pegada en la nevera. Hasta yo puedo leerlo.",
     "Exceptions": "Excepciones",
     "Exception": "Excepción",
-    "Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*": "Objetos que no se notifican: un ID con todo lo que hay debajo, o un patrón con * y ?, p. ej. 0_userdata.0.settings.*"
+    "Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*": "Objetos que no se notifican: un ID con todo lo que hay debajo, o un patrón con * y ?, p. ej. 0_userdata.0.settings.*",
+    "Stop speaking": "Dejar de hablar"
 }

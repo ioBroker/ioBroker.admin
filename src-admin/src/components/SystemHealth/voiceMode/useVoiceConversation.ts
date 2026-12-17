@@ -25,6 +25,8 @@ export interface VoiceConversation {
     error: string;
     /** Mio was tapped: start listening, or stop him talking */
     tap: () => void;
+    /** Stop talking and do not listen: the user wants quiet */
+    stop: () => void;
     toggleMute: () => void;
     /** A typed message */
     send: (text: string) => void;
@@ -294,6 +296,13 @@ export function useVoiceConversation({ backend, lang, mode, texts, autoStart }: 
         }
     }, [quiet, show, listen]);
 
+    const stop = useCallback((): void => {
+        if (phaseNow.current === 'speaking') {
+            quiet();
+            show('idle');
+        }
+    }, [quiet, show]);
+
     const toggleMute = useCallback((): void => {
         const value = !mutedNow.current;
         mutedNow.current = value;
@@ -346,5 +355,5 @@ export function useVoiceConversation({ backend, lang, mode, texts, autoStart }: 
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    return { phase, muted, interim, said, answer, proposals, error, tap, toggleMute, send, decide };
+    return { phase, muted, interim, said, answer, proposals, error, tap, stop, toggleMute, send, decide };
 }

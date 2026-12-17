@@ -53,6 +53,8 @@ export interface VoiceTexts {
     listening: string;
     thinking: string;
     speaking: string;
+    /** The button that stops Mio talking; missing in the texts of an older admin tab */
+    stop?: string;
     repairing: string;
     muted: string;
     typeMessage: string;
