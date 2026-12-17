@@ -1294,7 +1294,16 @@ export default class Web {
                         try {
                             if (existsSync(url)) {
                                 res.contentType(getMimeType(url) || 'text/javascript');
-                                createReadStream(url).pipe(res);
+                                createReadStream(url)
+                                    .on('error', () => {
+                                        // e.g. a directory (EISDIR): without a listener this would crash the adapter
+                                        if (res.headersSent) {
+                                            res.end();
+                                        } else {
+                                            res.status(404).send(this.get404Page('File not found'));
+                                        }
+                                    })
+                                    .pipe(res);
                             } else {
                                 res.status(404).send(this.get404Page('File not found'));
                             }
