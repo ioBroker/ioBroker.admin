@@ -104,6 +104,8 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: "Open" resolves the placeholders of a link (`%web_port%`, ...) as the intro page does, e.g. of a vis-2 view
 - (@GermanBluefox) Health: an instance can be hidden in "What Mio checks", with everything that is reported about it or by it
 - (@GermanBluefox) Health: the summary of Mio asks the assistant as a free question (`purpose: 'chat'`): its rules read "Seite 21_Alarm" of the findings as a command and set an alarm
+- (@GermanBluefox) Health: the scenes in `scene.0` are no longer reported as objects of a deleted instance, so a repair no longer deletes them (#3817)
+- (@GermanBluefox) Health: missing members of scenes are found: the check looked for scenes of an adapter `scene` instead of `scenes`
 
 ### 8.4.0 (2026-12-17)
 - (@GermanBluefox) Hosts: the updates of the operating system can be installed from admin, the listed packages or the whole system (`apt-get full-upgrade`), and admin shows when the system has to be restarted and restarts it after asking; also from the notifications of the host. Needs js-controller 8.1

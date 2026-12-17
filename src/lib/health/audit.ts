@@ -120,6 +120,12 @@ const FORBIDDEN_CHARS = /[^._\-/ :!#$%&()+=@^{}|~\p{Ll}\p{Lu}\p{Nd}]/u;
 /** Namespaces `<name>.<number>` that belong to no instance */
 const NOT_INSTANCES = ['alias', '0_userdata', 'system', 'enum', 'script', '_design'];
 
+/**
+ * Namespaces `<name>.<number>` that are no instance of their own, with the adapter whose objects they keep: the adapter
+ * scenes keeps the scenes in `scene.0`, whatever instance runs them
+ */
+const OWNED_NAMESPACES: Record<string, string> = { scene: 'scenes' };
+
 /** Shows the object in the tree of the object browser, where the user sees it with its states (not as JSON) */
 const objectLink = (id: string): string => `#tab-objects/select/${encodeURIComponent(id)}`;
 const instanceLink = (id: string): string => `#tab-instances/instance/${id}`;
@@ -191,7 +197,7 @@ export function checkReferences(objects: Objects): Finding[] {
         } else if (
             obj.type === 'state' &&
             typeof obj.common?.engine === 'string' &&
-            obj.common.engine.startsWith('system.adapter.scene.')
+            obj.common.engine.startsWith('system.adapter.scenes.')
         ) {
             const native = obj.native as
                 | {
@@ -536,19 +542,51 @@ export function checkInstances(
     return findings;
 }
 
+/**
+ * The namespaces `<name>.<number>` without an instance of their own that existing instances use: of an adapter in
+ * {@link OWNED_NAMESPACES} that has an instance, and those with an object that an existing instance runs
+ * (`common.engine`, as a scene)
+ */
+function usedNamespaces(objects: Objects): Set<string> {
+    const adapters = new Set<string>();
+    for (const obj of Object.values(objects)) {
+        if (obj?.type === 'instance' && obj.common?.name) {
+            adapters.add(obj.common.name);
+        }
+    }
+    const used = new Set<string>();
+    for (const [id, obj] of Object.entries(objects)) {
+        const instance = instanceOfId(id);
+        if (!instance || used.has(instance) || objects[`system.adapter.${instance}`]) {
+            continue;
+        }
+        const owner = OWNED_NAMESPACES[instance.split('.')[0]];
+        const engine = (obj?.common as { engine?: unknown } | undefined)?.engine;
+        if (
+            (owner && adapters.has(owner)) ||
+            (typeof engine === 'string' && engine.startsWith('system.adapter.') && objects[engine]?.type === 'instance')
+        ) {
+            used.add(instance);
+        }
+    }
+    return used;
+}
+
 /** Objects and settings that were left behind by deleted instances */
 export function checkLeftovers(objects: Objects): Finding[] {
     const findings: Finding[] = [];
     const orphans = new Map<string, string[]>();
     const customs = new Map<string, string[]>();
     const invalid: string[] = [];
+    // e.g. the scenes in `scene.0`: their instance is `scenes.0`
+    const used = usedNamespaces(objects);
 
     for (const [id, obj] of Object.entries(objects)) {
         if (!obj) {
             continue;
         }
         const instance = instanceOfId(id);
-        if (instance && !objects[`system.adapter.${instance}`]) {
+        if (instance && !objects[`system.adapter.${instance}`] && !used.has(instance)) {
             orphans.set(instance, [...(orphans.get(instance) || []), id]);
         }
         const custom = obj.common?.custom as Record<string, unknown> | undefined;
@@ -696,7 +734,7 @@ export const SILENT_AFTER = 25 * HOUR;
 /** Adapters that compute their states: a value there that stays the same is no silent device */
 const COMPUTING_ADAPTERS = [
     'javascript',
-    'scene',
+    'scenes',
     'statistics',
     'sourceanalytix',
     'linkeddevices',

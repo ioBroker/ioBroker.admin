@@ -267,14 +267,14 @@ describe('Deep check of the system health', () => {
         };
         objects['scene.0.evening'] = state(
             'scene.0.evening',
-            { engine: 'system.adapter.scene.0' },
+            { engine: 'system.adapter.scenes.0' },
             {
                 members: [{ id: 'hue.0.lamp.on' }, { id: 'hue.0.old' }],
             },
         );
         objects['scene.0.night'] = state(
             'scene.0.night',
-            { engine: 'system.adapter.scene.0' },
+            { engine: 'system.adapter.scenes.0' },
             {
                 members: [{ id: 'hue.0.old' }],
                 onTrue: { trigger: { id: 'hue.0.button' } },
@@ -455,6 +455,38 @@ describe('Deep check of the system health', () => {
             instance: 'history.1',
             ids: ['hue.0.lamp.on'],
         });
+    });
+
+    it('keeps the scenes in scene.0: they are of the adapter scenes, not of a deleted instance', () => {
+        // as the adapter scenes makes them: a folder and the scenes, which its instance runs
+        objects['scene.0'] = { _id: 'scene.0', type: 'folder', common: { name: 'scene' } };
+        objects['scene.0.home'] = { _id: 'scene.0.home', type: 'folder', common: { name: 'home' } };
+        objects['scene.0.home.presence'] = state('scene.0.home.presence', {
+            role: 'scene.state',
+            engine: 'system.adapter.scenes.0',
+        });
+        objects['system.adapter.scenes'] = adapter('scenes');
+        objects['system.adapter.scenes.0'] = instance('scenes.0');
+        assert.deepEqual(audit.checkLeftovers(objects), []);
+        // also while all the scenes run in another instance
+        delete objects['system.adapter.scenes.0'];
+        objects['system.adapter.scenes.1'] = instance('scenes.1');
+        assert.deepEqual(audit.checkLeftovers(objects), []);
+
+        // the adapter is deleted: they are left over
+        delete objects['system.adapter.scenes'];
+        delete objects['system.adapter.scenes.1'];
+        const [orphans] = audit.checkLeftovers(objects);
+        assert.equal(orphans.check, 'orphanObjects');
+        assert.equal(orphans.subject, 'scene.0');
+        assert.equal(orphans.value, '3');
+
+        // another namespace with objects that an existing instance runs
+        objects['rules.0.night'] = state('rules.0.night', { engine: 'system.adapter.javascript.0' });
+        assert.deepEqual(
+            audit.checkLeftovers(objects).map(finding => finding.subject),
+            ['scene.0'],
+        );
     });
 
     it('knows when a node.js version gets no security updates any more', () => {
