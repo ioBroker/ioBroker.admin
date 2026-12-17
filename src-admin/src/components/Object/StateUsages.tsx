@@ -28,6 +28,7 @@ import {
     type StateUsagesSource,
 } from '@/helpers/stateUsages';
 import { adminHref } from '@/helpers/utils';
+import { setLocationHash } from '../../helpers/locationHash';
 
 const ACCESS: Record<StateUsageAccess, { text: string; Icon: typeof IconRead }> = {
     read: { text: 'reads', Icon: IconRead },
@@ -186,10 +187,10 @@ export default function StateUsages(props: StateUsagesProps): JSX.Element {
                 // The closed dialog writes its own route (e.g. `select/<id>`) into the URL while React
                 // renders the change: the link must come after that, or it is overwritten.
                 setTimeout(() => {
-                    window.location.hash = link;
+                    setLocationHash(link);
                 }, 0);
             } else {
-                window.location.hash = link;
+                setLocationHash(link);
             }
         },
         [onNavigate],

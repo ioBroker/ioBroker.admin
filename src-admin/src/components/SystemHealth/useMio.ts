@@ -8,6 +8,7 @@ import type { AdminConnection } from '@iobroker/gui-components';
 import { sendPushRequest } from '@/helpers/pushRequest';
 import type { Item, Translate } from './messages';
 import { yesOrNo } from './voice';
+import { setLocationHash } from '../../helpers/locationHash';
 
 export type MioPhase = 'idle' | 'thinking';
 
@@ -173,7 +174,7 @@ export function useMio({ socket, lang, t, context, fixable, onRepair, plain }: O
                     setPhase('idle');
                     const navigate = result.clientActions?.find(action => action.type === 'navigate' && action.hash);
                     if (navigate?.hash) {
-                        window.location.hash = navigate.hash;
+                        setLocationHash(navigate.hash);
                     }
                 },
                 (e: unknown) => {

@@ -1,4 +1,5 @@
 import type { Fix, Finding, Issue, Lens, Severity } from './types';
+import { setLocationHash } from '../../helpers/locationHash';
 
 export type Translate = (key: string, ...args: string[]) => string;
 
@@ -65,7 +66,7 @@ export function openLink(link: string): boolean {
         return true;
     }
     if (link.startsWith('#')) {
-        window.location.hash = link;
+        setLocationHash(link);
         return true;
     }
     return false;

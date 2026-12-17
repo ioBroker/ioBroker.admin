@@ -21,6 +21,7 @@ import { I18n, type AdminConnection, type ThemeType } from '@iobroker/gui-compon
 import { type ChatMcpInfoResponse, type ChatMode, type McpEndpoint } from './chatTypes';
 import { adminHref } from '@/helpers/utils';
 import { sendPushRequest } from '@/helpers/pushRequest';
+import { setLocationHash } from '../../helpers/locationHash';
 
 interface ChatMcpInfoDialogProps {
     socket: AdminConnection;
@@ -176,7 +177,7 @@ export default function ChatMcpInfoDialog(props: ChatMcpInfoDialogProps): React.
                                 href="#tab-adapters"
                                 onClick={e => {
                                     e.preventDefault();
-                                    window.location.hash = '#tab-adapters';
+                                    setLocationHash('#tab-adapters');
                                     props.onClose();
                                 }}
                             >

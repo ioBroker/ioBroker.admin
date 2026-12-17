@@ -127,6 +127,7 @@ import plLocal from './i18n/pl.json';
 import ukLocal from './i18n/uk.json';
 import zhCNLocal from './i18n/zh-cn.json';
 import { isChunkLoadError, lazyWithReload, onPreloadError } from './helpers/lazyWithReload';
+import { onRouteLinkClick, setLocationHash } from './helpers/locationHash';
 
 // Tabs
 /**
@@ -1239,6 +1240,8 @@ class App extends Router<AppProps, AppState> {
 
         if (!this.state.login) {
             window.addEventListener('hashchange', this.onHashChanged, false);
+            // a link to a route changes it without a navigation: Safari would load the whole page again (#3819)
+            document.addEventListener('click', onRouteLinkClick, false);
 
             if (!this.state.currentTab.tab) {
                 this.handleNavigation('tab-overview');
@@ -1583,6 +1586,7 @@ class App extends Router<AppProps, AppState> {
 
     componentWillUnmount(): void {
         window.removeEventListener('hashchange', this.onHashChanged, false);
+        document.removeEventListener('click', onRouteLinkClick, false);
         window.removeEventListener('vite:preloadError', onPreloadError);
         this.socket?.unsubscribeState('system.adapter.discovery.0.alive', this.onDiscoveryAlive);
         void this.socket?.unsubscribeObject('system.discovery', this.onDiscoveryObject);
@@ -2396,7 +2400,7 @@ class App extends Router<AppProps, AppState> {
     assistantNavigate(hash: string): Promise<boolean> {
         const normalized = hash.startsWith('#') ? hash : `#${hash}`;
         if (App.isAdminTab(App.tabOfHash(normalized))) {
-            window.location.hash = normalized;
+            setLocationHash(normalized);
             return Promise.resolve(true);
         }
         return new Promise<boolean>(resolve =>
@@ -2420,7 +2424,7 @@ class App extends Router<AppProps, AppState> {
             }
             this.chatLeaveConfirmed = true;
             if ('hash' in target) {
-                window.location.hash = target.hash;
+                setLocationHash(target.hash);
             } else {
                 this.handleNavigation(target.tab, target.subTab, target.param);
             }
