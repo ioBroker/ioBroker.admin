@@ -306,6 +306,7 @@ describe('Mio talks', () => {
             const [[, command, toAssistant], [, , toPiAgent]] = adapter.sent;
             assert.equal(command, 'ask');
             assert.equal(toAssistant.source, 'admin-mio-summary');
+            assert.equal(toAssistant.purpose, 'chat');
             assert.match(toAssistant.text, /hue\.0 does not run/);
             assert.equal(toPiAgent.conversation, 'admin-mio-summary');
             assert.equal(toPiAgent.text, mio.SUMMARY_QUESTION);

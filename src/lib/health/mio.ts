@@ -232,6 +232,9 @@ export async function summarizeWithInstance(
               text: `${summaryInstructions(request)}\n\nThe user says: ${SUMMARY_QUESTION}`,
               source: 'admin-mio-summary',
               language: request.lang,
+              // a free question: without it the rules of the assistant read "Seite 21_Alarm" of the findings as a
+              // command and set an alarm (assistant ≥ 1.21.2; older ones ignore the field)
+              purpose: 'chat',
           };
     const result = await askInstance(adapter, instance, 'ask', message, BRAIN_TIMEOUT_MS);
     return parseAnswer(typeof result.answer === 'string' ? result.answer : '').answer;
