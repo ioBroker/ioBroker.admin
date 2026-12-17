@@ -588,10 +588,8 @@ describe('Health page with Mio (isolated browser)', function () {
         // the list closes with a transition: until then, it covers the page
         await page.waitForSelector('[role="option"]', { hidden: true });
         const port = await page.$('xpath/.//label[contains(., "Port für das Mikrofon")]/following-sibling::div//input');
-        await port.click();
-        await page.keyboard.down('Control');
-        await page.keyboard.press('KeyA');
-        await page.keyboard.up('Control');
+        // a triple click selects the whole value on every system (Control+A does not on macOS)
+        await port.click({ count: 3 });
         await port.type('9443');
         // no summary by the AI any more
         const [summary] = await page.$$('xpath/.//label[contains(., "fasst die KI zusammen")]');
