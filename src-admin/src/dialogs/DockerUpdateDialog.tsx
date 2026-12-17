@@ -131,11 +131,16 @@ export default class DockerUpdateDialog extends Component<DockerUpdateDialogProp
 
     onStatus = (_id: string, state: ioBroker.State | null | undefined): void => {
         const status = parseDockerUpdateStatus(state?.val);
-        const checked =
-            !!status &&
-            status.requestId === this.state.checkRequestId &&
-            DOCKER_UPDATE_FINAL_STATES.includes(status.state);
-        this.setState({ status, checkRequestId: checked ? '' : this.state.checkRequestId });
+        // the check that was asked for is done
+        this.setState(prev => ({
+            status,
+            checkRequestId:
+                !!status &&
+                status.requestId === prev.checkRequestId &&
+                DOCKER_UPDATE_FINAL_STATES.includes(status.state)
+                    ? ''
+                    : prev.checkRequestId,
+        }));
     };
 
     async send(command: 'updateDockerImage' | 'checkDockerImage'): Promise<string> {
@@ -175,8 +180,12 @@ export default class DockerUpdateDialog extends Component<DockerUpdateDialogProp
         this.setState({ checkRequestId: requestId });
         this.checkTimer = setTimeout(() => {
             this.checkTimer = null;
-            if (this.mounted && this.state.checkRequestId === requestId) {
-                this.setState({ checkRequestId: '', error: this.props.t('The Docker agent did not answer') });
+            if (this.mounted) {
+                this.setState(prev =>
+                    prev.checkRequestId === requestId
+                        ? { checkRequestId: '', error: this.props.t('The Docker agent did not answer') }
+                        : null,
+                );
             }
         }, CHECK_TIMEOUT_MS);
     }
@@ -344,7 +353,7 @@ export default class DockerUpdateDialog extends Component<DockerUpdateDialogProp
                             size="small"
                             startIcon={<SubjectIcon />}
                             sx={{ mt: 1 }}
-                            onClick={() => this.setState({ showLog: !this.state.showLog })}
+                            onClick={() => this.setState(prev => ({ showLog: !prev.showLog }))}
                         >
                             {this.state.showLog ? t('Hide log') : t('Show log')}
                         </Button>
