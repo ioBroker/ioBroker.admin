@@ -75,16 +75,32 @@ export class McpClientManager {
 
     /** List the available MCP tools converted to OpenAI function-tool definitions for the LLM. */
     async getTools(): Promise<OpenAiFunctionTool[]> {
+        return (await this.getToolsWithKinds()).tools;
+    }
+
+    /**
+     * Like {@link getTools}, plus the names of the tools that declare `readOnlyHint: true` in their
+     * annotations. Every other tool changes something (or does not say) and must be confirmed.
+     */
+    async getToolsWithKinds(): Promise<{ tools: OpenAiFunctionTool[]; readOnly: Set<string> }> {
         const mcp = await this.ensure();
-        const tools = await mcp.listTools();
-        return tools.map((tool: InProcessToolInfo) => ({
-            type: 'function',
-            function: {
-                name: tool.name,
-                description: tool.description,
-                parameters: tool.inputSchema || { type: 'object', properties: {} },
-            },
-        }));
+        const list = await mcp.listTools();
+        const readOnly = new Set<string>();
+        const tools = list.map((tool: InProcessToolInfo & { annotations?: { readOnlyHint?: boolean } }) => {
+            if (tool.annotations?.readOnlyHint === true) {
+                readOnly.add(tool.name);
+            }
+            const def: OpenAiFunctionTool = {
+                type: 'function',
+                function: {
+                    name: tool.name,
+                    description: tool.description,
+                    parameters: tool.inputSchema || { type: 'object', properties: {} },
+                },
+            };
+            return def;
+        });
+        return { tools, readOnly };
     }
 
     /** Call a single MCP tool by name; returns its text result (already JSON-encoded by the server). */

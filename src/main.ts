@@ -1424,8 +1424,11 @@ class Admin extends Adapter {
                 return;
             }
             try {
-                const promptRead = buildSystemPromptMessage(systemLanguage, 'read').content || '';
-                const promptAct = buildSystemPromptMessage(systemLanguage, 'act').content || '';
+                // For external clients: without the admin-local tools, which `/mcp` does not offer
+                const promptRead =
+                    buildSystemPromptMessage(systemLanguage, 'read', undefined, { external: true }).content || '';
+                const promptAct =
+                    buildSystemPromptMessage(systemLanguage, 'act', undefined, { external: true }).content || '';
 
                 // Does THIS admin still embed the MCP server on its own web server? (off => no `/mcp` here)
                 const adminMcpEnabled = !this.config.disableMcp;
