@@ -26,6 +26,7 @@ import {
     Error as ErrorIcon,
     RestartAlt as RestartAltIcon,
     SystemUpdateAlt as SystemUpdateAltIcon,
+    ViewInAr as ContainerIcon,
 } from '@mui/icons-material';
 
 import { BiChevronDown, BiChevronUp } from 'react-icons/bi';
@@ -50,6 +51,8 @@ import JsControllerDialog from '@/dialogs/JsControllerDialog';
 import BaseSettingsDialog from '@/dialogs/BaseSettingsDialog';
 import OsUpdateDialog from '@/dialogs/OsUpdateDialog';
 import SystemRebootDialog from '@/dialogs/SystemRebootDialog';
+import DockerUpdateDialog from '@/dialogs/DockerUpdateDialog';
+import { isDockerUpdateRunning, parseDockerAgent, parseDockerUpdateStatus } from '@/helpers/dockerUpdate';
 import {
     FEATURE_OS_REBOOT,
     FEATURE_OS_UPGRADE,
@@ -333,6 +336,11 @@ export interface HostGenericState {
     rebootSupported: boolean;
     osUpdateDialog: boolean;
     rebootDialog: boolean;
+    /** Value of `dockerAgent`: iob-docker-agent that serves the container of the host (js-controller 8.1) */
+    dockerAgentVal: unknown;
+    /** An update of the container runs (`dockerUpdateStatus`) */
+    dockerUpdateRunning: boolean;
+    dockerUpdateDialog: boolean;
 }
 
 export default abstract class HostGeneric<
@@ -400,6 +408,9 @@ export default abstract class HostGeneric<
             rebootSupported: false,
             osUpdateDialog: false,
             rebootDialog: false,
+            dockerAgentVal: null,
+            dockerUpdateRunning: false,
+            dockerUpdateDialog: false,
         } as TState;
     }
 
@@ -482,6 +493,8 @@ export default abstract class HostGeneric<
         void this.props.socket.subscribeState(`${this.props.hostId}.osUpgradeStatus`, this.osStateFunc);
         void this.props.socket.subscribeState(`${this.props.hostId}.rebootRequired`, this.osStateFunc);
         void this.props.socket.subscribeState(`${this.props.hostId}.rebootRequiredPackages`, this.osStateFunc);
+        void this.props.socket.subscribeState(`${this.props.hostId}.dockerAgent`, this.dockerStateFunc);
+        void this.props.socket.subscribeState(`${this.props.hostId}.dockerUpdateStatus`, this.dockerStateFunc);
     }
 
     componentWillUnmount(): void {
@@ -503,7 +516,17 @@ export default abstract class HostGeneric<
         this.props.socket.unsubscribeState(`${this.props.hostId}.osUpgradeStatus`, this.osStateFunc);
         this.props.socket.unsubscribeState(`${this.props.hostId}.rebootRequired`, this.osStateFunc);
         this.props.socket.unsubscribeState(`${this.props.hostId}.rebootRequiredPackages`, this.osStateFunc);
+        this.props.socket.unsubscribeState(`${this.props.hostId}.dockerAgent`, this.dockerStateFunc);
+        this.props.socket.unsubscribeState(`${this.props.hostId}.dockerUpdateStatus`, this.dockerStateFunc);
     }
+
+    dockerStateFunc = (id: string, state: ioBroker.State | null | undefined): void => {
+        if (id.endsWith('.dockerAgent')) {
+            this.setState({ dockerAgentVal: state?.val });
+        } else {
+            this.setState({ dockerUpdateRunning: isDockerUpdateRunning(parseDockerUpdateStatus(state?.val)) });
+        }
+    };
 
     osStateFunc = (id: string, state: ioBroker.State | null | undefined): void => {
         const name = id.substring(this.props.hostId.length + 1);
@@ -758,8 +781,9 @@ export default abstract class HostGeneric<
     }
 
     /**
-     * The updates of the operating system and whether it has to be restarted, as small buttons; null if there is
-     * nothing to show or the controller of the host cannot do it (before js-controller 8.1)
+     * The updates of the operating system, whether it has to be restarted and the Docker container that
+     * iob-docker-agent can update, as small buttons; null if there is nothing to show or the controller of the host
+     * cannot do it (before js-controller 8.1)
      */
     // eslint-disable-next-line react/no-unused-class-component-methods
     renderOsIndicators(): React.JSX.Element | null {
@@ -767,8 +791,19 @@ export default abstract class HostGeneric<
             this.state.osUpgradeSupported && (this.state.osUpdatesCount > 0 || this.state.osUpgradeRunning);
         // The states exist from js-controller 8.1, which can restart the system: if it may, it says when asked
         const showReboot = this.state.rebootRequired;
-        if (!showUpdates && !showReboot) {
+        // js-controller 8.1 writes the state only while an agent serves the container, so it can update it
+        const dockerAgent = parseDockerAgent(this.state.dockerAgentVal);
+        const showDocker = !!dockerAgent || this.state.dockerUpdateRunning;
+        if (!showUpdates && !showReboot && !showDocker) {
             return null;
+        }
+        let dockerTooltip = '';
+        if (this.state.dockerUpdateRunning) {
+            dockerTooltip = this.props.t('The container is being updated');
+        } else if (dockerAgent?.update?.available) {
+            dockerTooltip = this.props.t('A newer image of %s is available.', dockerAgent.container.image.ref);
+        } else if (dockerAgent) {
+            dockerTooltip = this.props.t('Docker container: %s', dockerAgent.container.image.ref);
         }
         return (
             <Box
@@ -829,6 +864,33 @@ export default abstract class HostGeneric<
                         </span>
                     </Tooltip>
                 ) : null}
+                {showDocker ? (
+                    <Tooltip
+                        title={dockerTooltip}
+                        slotProps={{ popper: { sx: genericStyles.tooltip } }}
+                    >
+                        <IconButton
+                            size="small"
+                            color={dockerAgent?.update?.available ? 'primary' : 'default'}
+                            onClick={event => {
+                                event.stopPropagation();
+                                this.setState({ dockerUpdateDialog: true });
+                            }}
+                        >
+                            {this.state.dockerUpdateRunning ? (
+                                <CircularProgress size={20} />
+                            ) : (
+                                <Badge
+                                    variant="dot"
+                                    color="primary"
+                                    invisible={!dockerAgent?.update?.available}
+                                >
+                                    <ContainerIcon />
+                                </Badge>
+                            )}
+                        </IconButton>
+                    </Tooltip>
+                ) : null}
             </Box>
         );
     }
@@ -843,6 +905,17 @@ export default abstract class HostGeneric<
                     rebootSupported={this.state.rebootSupported}
                     t={this.props.t}
                     onClose={() => this.setState({ osUpdateDialog: false })}
+                />
+            );
+        }
+        if (this.state.dockerUpdateDialog) {
+            return (
+                <DockerUpdateDialog
+                    socket={this.props.socket}
+                    hostId={this.props.hostId}
+                    hostName={this.props.host.common.name}
+                    t={this.props.t}
+                    onClose={() => this.setState({ dockerUpdateDialog: false })}
                 />
             );
         }

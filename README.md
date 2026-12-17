@@ -101,6 +101,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Assistant: MCP tools that change something (e.g. `clear_notifications`, `start_backup`, `write_log`) are no longer offered in read mode and need confirmation in act mode (#3812)
 - (@GermanBluefox) Assistant: the prompt for external MCP clients no longer mentions admin-only tools (#3812)
 - (@searchformyusername) Log search includes the last hour of the day when the clocks go back (#3813)
+- (@GermanBluefox) Hosts: a Docker container is updated to the newest image of its tag from admin, through [iob-docker-agent](https://github.com/ioBroker/iob-docker-agent) on the Docker host: a container icon on the host shows a newer image, the dialog checks for one, updates with a backup before and shows the progress and the result; also from the notifications `dockerUpdate` and `dockerImageUpdateFailed`. Needs js-controller 8.1
 
 ### 8.4.0 (2026-12-17)
 - (@GermanBluefox) Hosts: the updates of the operating system can be installed from admin, the listed packages or the whole system (`apt-get full-upgrade`), and admin shows when the system has to be restarted and restarts it after asking; also from the notifications of the host. Needs js-controller 8.1

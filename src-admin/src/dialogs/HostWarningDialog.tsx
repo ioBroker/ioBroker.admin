@@ -38,6 +38,8 @@ import { compareSeverity } from '../components/NotificationMessage';
 import { OBJECTS_WARN_LIMIT_CATEGORY, ObjectsWarnLimitButton } from '../components/ObjectsWarnLimit';
 import { OsUpgradeButton, SystemRebootButton } from '../components/OsUpdates';
 import { OS_PACKAGE_UPDATES_CATEGORY, SYSTEM_REBOOT_REQUIRED_CATEGORY } from '../helpers/osUpdates';
+import { DOCKER_IMAGE_UPDATE_FAILED_CATEGORY, DOCKER_UPDATE_CATEGORY } from '../helpers/dockerUpdate';
+import { DockerUpdateButton } from '../components/DockerUpdate';
 
 const styles: Record<string, any> = {
     root: (theme: IobTheme) => ({
@@ -502,6 +504,14 @@ const HostWarningDialog = ({
                                                           ) : null}
                                                           {name === SYSTEM_REBOOT_REQUIRED_CATEGORY ? (
                                                               <SystemRebootButton
+                                                                  socket={socket}
+                                                                  hostId={nameInst}
+                                                                  t={I18n.t}
+                                                              />
+                                                          ) : null}
+                                                          {name === DOCKER_UPDATE_CATEGORY ||
+                                                          name === DOCKER_IMAGE_UPDATE_FAILED_CATEGORY ? (
+                                                              <DockerUpdateButton
                                                                   socket={socket}
                                                                   hostId={nameInst}
                                                                   t={I18n.t}
