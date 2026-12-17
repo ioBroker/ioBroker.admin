@@ -2628,5 +2628,6 @@
     "Exceptions": "Ausnahmen",
     "Exception": "Ausnahme",
     "Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*": "Objekte, die nicht gemeldet werden: eine ID mit allem darunter oder ein Muster mit * und ?, z. B. 0_userdata.0.settings.*",
-    "Stop speaking": "Sprechen anhalten"
+    "Stop speaking": "Sprechen anhalten",
+    "Cannot open the link %s": "Der Link %s lässt sich nicht öffnen"
 }

@@ -170,7 +170,10 @@ interface AdapterHealthFinding {
     title: ioBroker.StringOrTranslated;
     /** What is wrong, e.g. "The license expires on 3 January" */
     message: ioBroker.StringOrTranslated;
-    /** Where it is repaired: a route inside admin (`#tab-...`) or a URL; the settings of the instance if not set */
+    /**
+     * Where it is repaired: a route inside admin (`#tab-...`) or a URL, also with the placeholders of
+     * `common.localLinks` (`%web_protocol%://%ip%:%web_port%/...`); the settings of the instance if not set
+     */
     link?: string;
 }
 ```
@@ -196,7 +199,7 @@ this.on('message', obj => {
 
 A finding is a condition, not an event: it is reported as long as it is true, and it is gone when the adapter no longer reports it. The adapter does not have to remember what it reported. The answer has to be quick: a check that takes long (e.g. a request to a server) is done by the adapter on its own schedule, and `getHealth` answers from what it found then.
 
-Admin takes at most 20 findings of an instance and cuts texts that are too long. The texts are shown as they are, in the language of the user if the adapter gave it, else in English. A finding counts in the score like the findings of Mio, can be hidden ("Don't report again") and is reported as a notification if it is an error. In "What Mio checks", every adapter that reports findings has a switch, with one switch per kind of finding that it reported: an adapter that is switched off is not asked. The card shows the icon of the adapter and a link to the page it gave.
+Admin takes at most 20 findings of an instance and cuts texts that are too long. The texts are shown as they are, in the language of the user if the adapter gave it, else in English. A finding counts in the score like the findings of Mio, can be hidden ("Don't report again") and is reported as a notification if it is an error. In "What Mio checks", every adapter that reports findings has a switch, with one switch per kind of finding that it reported: an adapter that is switched off is not asked. The card shows the icon of the adapter and a link to the page it gave; its placeholders are resolved for the instance as on the intro page, and a link that cannot be resolved is not opened.
 
 ## Development
 

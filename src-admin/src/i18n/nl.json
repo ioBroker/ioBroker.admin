@@ -2628,5 +2628,6 @@
     "Exceptions": "Uitzonderingen",
     "Exception": "Uitzondering",
     "Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*": "Objecten die niet gemeld worden: een ID met alles eronder, of een patroon met * en ?, bijv. 0_userdata.0.settings.*",
-    "Stop speaking": "Stoppen met praten"
+    "Stop speaking": "Stoppen met praten",
+    "Cannot open the link %s": "De link %s kan niet worden geopend"
 }

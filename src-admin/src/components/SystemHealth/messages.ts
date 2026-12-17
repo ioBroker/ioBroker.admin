@@ -17,6 +17,8 @@ export interface Item {
     message: string;
     ids?: string[];
     link?: string;
+    /** The instance that gave the link: its placeholders (`%web_port%`, ...) are resolved for it */
+    source?: string;
     fix?: Fix;
     /** The finding is a system notification of the host, acknowledged in its dialog */
     notification?: boolean;
@@ -50,13 +52,23 @@ export function isCheckOff(check: string, checksOff: string[]): boolean {
     return pos > 0 && checksOff.includes(`adapter:${check.substring(0, pos)}`);
 }
 
-/** Opens the link of a finding: a route inside admin, or the page of an adapter in a new window */
-export function openLink(link: string): void {
+/**
+ * Opens the link of a finding: a route inside admin, or the page of an adapter in a new window.
+ * Anything else, e.g. a link whose placeholders could not be resolved, is not opened.
+ *
+ * @param link the route (`#...`) or the URL
+ * @returns whether it was opened
+ */
+export function openLink(link: string): boolean {
     if (/^https?:\/\//.test(link)) {
         window.open(link, '_blank', 'noopener');
-    } else {
-        window.location.hash = link;
+        return true;
     }
+    if (link.startsWith('#')) {
+        window.location.hash = link;
+        return true;
+    }
+    return false;
 }
 
 /** Mio repairs an unsupported mode by taking the mode of the adapter */
@@ -357,6 +369,7 @@ export function findingItem(
             title: textOf(finding.title, lang) || finding.check,
             icon: finding.icon,
             link: finding.link,
+            source: finding.instance,
         };
     }
     return {
@@ -372,6 +385,8 @@ export function findingItem(
         ids: finding.check.startsWith('certificate') ? undefined : finding.ids,
         objectIcon: icons[finding.subject],
         link: finding.link,
+        // a script or view that uses missing objects: the link comes from the instance that reported the usage
+        source: finding.check === 'missingUsage' ? finding.value : undefined,
         fix: finding.fix,
     };
 }
