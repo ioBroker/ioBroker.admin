@@ -1,4 +1,5 @@
 const assert = require('node:assert');
+const { execFileSync } = require('node:child_process');
 const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, normalize } = require('node:path');
@@ -53,22 +54,23 @@ describe('logSearch: file names', () => {
     });
 
     it('selects files by local day when the clocks change', () => {
-        const previousTZ = process.env.TZ;
-        try {
-            process.env.TZ = 'America/Los_Angeles';
+        // node reads the time zone when it starts (on Windows, setting process.env.TZ later does not work): own process
+        const script = `
+            const assert = require('node:assert');
+            const { selectLogFiles } = require(${JSON.stringify(join(__dirname, '../build/lib/logSearch'))});
+            assert.strictEqual(Intl.DateTimeFormat().resolvedOptions().timeZone, 'America/Los_Angeles');
+            // a day of 25 hours: the search from 23:30 to 00:30 needs the file of the day before
             const fall = ['iobroker.2026-11-02.log', 'iobroker.2026-11-01.log'];
             const until = new Date(2026, 10, 2, 0, 30).getTime();
             assert.deepStrictEqual(selectLogFiles(fall, until - 3600000, until), fall);
-
+            // a day of 23 hours: the hour after midnight needs no file of the day before
             const midnight = new Date(2026, 2, 9).getTime();
             assert.deepStrictEqual(selectLogFiles(['iobroker.2026-03-08.log'], midnight, midnight + 3600000), []);
-        } finally {
-            if (previousTZ === undefined) {
-                delete process.env.TZ;
-            } else {
-                process.env.TZ = previousTZ;
-            }
-        }
+        `;
+        execFileSync(process.execPath, ['-e', script], {
+            env: { ...process.env, TZ: 'America/Los_Angeles' },
+            stdio: 'pipe',
+        });
     });
 });
 
