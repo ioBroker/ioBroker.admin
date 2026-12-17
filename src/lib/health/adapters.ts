@@ -39,7 +39,10 @@ export interface AdapterHealthFinding {
     title: ioBroker.StringOrTranslated;
     /** What is wrong, e.g. "The license expires on 3 January" */
     message: ioBroker.StringOrTranslated;
-    /** Where it is repaired: a route inside admin (`#tab-instances/config/system.adapter.iot.0`) or a URL (`https://`) */
+    /**
+     * Where it is repaired: a route inside admin (`#tab-instances/config/system.adapter.iot.0`) or a URL (`https://`),
+     * also with the placeholders of `common.localLinks` (`%web_protocol%://%ip%:%web_port%/vis-2/edit.html`)
+     */
     link?: string;
 }
 
@@ -128,7 +131,7 @@ export function readAdapterFindings(instance: string, icon: string | undefined, 
         }
         seen.add(id);
         const link =
-            typeof entry.link === 'string' && /^(#|https?:\/\/)/.test(entry.link)
+            typeof entry.link === 'string' && /^(#|https?:\/\/|%\w+%:\/\/)/.test(entry.link)
                 ? entry.link
                 : `#tab-instances/config/system.adapter.${instance}`;
         findings.push({

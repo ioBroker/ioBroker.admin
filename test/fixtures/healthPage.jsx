@@ -36,7 +36,8 @@ const objects = {
     'system.adapter.javascript': adapter('javascript'),
     'system.adapter.javascript.0': instance('javascript.0'),
     'system.adapter.backitup': adapter('backitup'),
-    'system.adapter.backitup.0': instance('backitup.0'),
+    // the icon is shown in the choice of an instance to hide
+    'system.adapter.backitup.0': instance('backitup.0', { icon: 'backitup.png' }),
     'hue.0.lamp': { _id: 'hue.0.lamp', type: 'device', common: { name: 'Lampe' } },
     'hue.0.lamp.on': state('hue.0.lamp.on', { role: 'switch', custom: { 'history.1': { enabled: true } } }),
     'hue.0.motion': {

@@ -77,6 +77,7 @@ import {
     type DisplayItem,
     type PendingAction,
 } from './chatTypes';
+import { setLocationHash } from '../../helpers/locationHash';
 
 interface ChatPanelProps {
     socket: AdminConnection;
@@ -125,7 +126,7 @@ function asStr(value: unknown): string {
 function onChatLink(href: string): boolean {
     const hashAt = href.indexOf('#');
     if (hashAt >= 0 && (href[0] === '#' || href.startsWith('/#') || href.includes('#tab-'))) {
-        window.location.hash = href.substring(hashAt);
+        setLocationHash(href.substring(hashAt));
         return true;
     }
     return false;
@@ -408,7 +409,7 @@ export default function ChatPanel(props: ChatPanelProps): React.JSX.Element {
                     }
                 });
             } else {
-                window.location.hash = hash;
+                setLocationHash(hash);
             }
         } else if (action.type === 'command') {
             runCliCommand(action.command);

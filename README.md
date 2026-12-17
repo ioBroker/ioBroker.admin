@@ -101,6 +101,13 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Assistant: MCP tools that change something (e.g. `clear_notifications`, `start_backup`, `write_log`) are no longer offered in read mode and need confirmation in act mode (#3812)
 - (@GermanBluefox) Assistant: the prompt for external MCP clients no longer mentions admin-only tools (#3812)
 - (@searchformyusername) Log search includes the last hour of the day when the clocks go back (#3813)
+- (@GermanBluefox) Health: "Open" resolves the placeholders of a link (`%web_port%`, ...) as the intro page does, e.g. of a vis-2 view
+- (@GermanBluefox) Health: an instance can be hidden in "What Mio checks", with everything that is reported about it or by it
+- (@GermanBluefox) Health: the summary of Mio asks the assistant as a free question (`purpose: 'chat'`): its rules read "Seite 21_Alarm" of the findings as a command and set an alarm
+- (@GermanBluefox) Health: the scenes in `scene.0` are no longer reported as objects of a deleted instance, so a repair no longer deletes them (#3817)
+- (@GermanBluefox) Health: missing members of scenes are found: the check looked for scenes of an adapter `scene` instead of `scenes`
+- (@GermanBluefox) Safari over plain HTTP no longer loads the whole page again on a click in the object browser or when a link, Mio, the assistant, the notifications or the usages open another tab (#3819)
+- (@GermanBluefox) Updated gui-components to 10.4.17: tooltips for the connection and error icons of a device in the object browser (#3807, #3809)
 - (@GermanBluefox) Hosts: a Docker container is updated to the newest image of its tag from admin, through [iob-docker-agent](https://github.com/ioBroker/iob-docker-agent) on the Docker host: a container icon on the host shows a newer image, the dialog checks for one, updates with a backup before and shows the progress and the result; also from the notifications `dockerUpdate` and `dockerImageUpdateFailed`. Needs js-controller 8.1
 
 ### 8.4.0 (2026-12-17)

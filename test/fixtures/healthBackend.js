@@ -90,6 +90,13 @@ export function createBackend({ objects, states, usages }) {
         async getObject(id) {
             return objects[id] ? copy(objects[id]) : null;
         },
+        async getObjectViewSystem(type, start, end) {
+            return Object.fromEntries(
+                Object.values(objects)
+                    .filter(obj => obj.type === type && obj._id >= start && obj._id <= end)
+                    .map(obj => [obj._id, copy(obj)]),
+            );
+        },
         async getAdapterInstances(name) {
             return Object.values(objects)
                 .filter(obj => obj.type === 'instance' && obj._id.startsWith(`system.adapter.${name}.`))

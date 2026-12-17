@@ -43,6 +43,7 @@ import NotificationMessage, {
     normalizeSeverity,
 } from '../components/NotificationMessage';
 import { OBJECTS_WARN_LIMIT_CATEGORY, ObjectsWarnLimitButton } from '../components/ObjectsWarnLimit';
+import { setLocationHash } from '../helpers/locationHash';
 
 export interface BackEndCommandOpenLink extends BackEndCommandGeneric {
     command: 'link';
@@ -288,7 +289,7 @@ function onLink(linkCommand: BackEndCommandOpenLink, instanceId: string, onClose
         setTimeout(
             (_url: string) => {
                 if (_url.startsWith('#')) {
-                    window.location.hash = _url;
+                    setLocationHash(_url);
                 } else if (_url.startsWith('/')) {
                     url = `${window.location.protocol}:${window.location.host}${url}`;
                 } else if (_url.startsWith('http://') || _url.startsWith('https://')) {

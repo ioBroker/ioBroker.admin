@@ -7,7 +7,7 @@
  */
 import type { AdminConnection, ObjectBrowserUsage, Translate } from '@iobroker/gui-components';
 
-import { replaceLink } from './utils';
+import { resolveLink } from './resolveLink';
 import { sendPushRequest } from './pushRequest';
 
 /** How a state is used: `read` - its value is read or shown, `write` - it is written or controlled, `trigger` - its change starts something */
@@ -121,19 +121,7 @@ export async function getUsageLink(socket: AdminConnection, source: string, usag
     if (!usage.link) {
         return usage.objectId ? `#tab-objects/edit/${encodeURIComponent(usage.objectId)}` : null;
     }
-    if (usage.link.startsWith('#') || !usage.link.includes('%')) {
-        return usage.link;
-    }
-    // placeholders like in common.localLinks, resolved for the instance that reported the usage
-    const [adapter, instance] = [source.replace(/\.\d+$/, ''), parseInt(source.split('.').pop() || '0', 10)];
-    const [instances, hosts, adminInstance] = await Promise.all([
-        socket.getObjectViewSystem('instance', 'system.adapter.', 'system.adapter.\u9999'),
-        socket.getObjectViewSystem('host', 'system.host.', 'system.host.\u9999'),
-        socket.getCurrentInstance(),
-    ]);
-    const hostname = instances[`system.adapter.${source}`]?.common?.host || '';
-    const urls = replaceLink(usage.link, adapter, instance, { instances, hosts, hostname, adminInstance });
-    return urls[0]?.url || null;
+    return resolveLink(socket, source, usage.link);
 }
 
 /**

@@ -225,6 +225,49 @@ describe('Health page with Mio (isolated browser)', function () {
         assert.deepEqual(await settings('checksOff'), []);
     });
 
+    it('hides an instance with everything that is reported about it, and shows it again', async () => {
+        const title = 'Sensoren, die sich seit über einem Tag nicht gemeldet haben';
+        await page.waitForFunction(t => document.body.textContent.includes(t), {}, title);
+        await click('Was Mio prüft');
+        await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
+        const input = 'input[aria-label="Instanz ausblenden"]';
+        // the instances of all hosts, with their icons
+        await page.type(input, 'backi');
+        await page.waitForSelector('xpath/.//li[@role="option"][contains(., "backitup.0")]');
+        assert.equal(
+            await page.$eval('li[role="option"] img', img => img.getAttribute('src')),
+            '/adapter/backitup/backitup.png',
+        );
+        await page.$eval(input, element => element.select());
+        await page.keyboard.press('Backspace');
+        await page.type(input, 'hue');
+        await page.click('xpath/.//li[@role="option"][contains(., "hue.0")]');
+        await page.waitForFunction(
+            () => JSON.stringify(window.backend.monitor.details(true).settings.exceptions) === '["hue.0"]',
+        );
+        await page.waitForSelector(
+            'xpath/.//div[@role="dialog"]//div[contains(@class, "MuiChip")][contains(., "hue.0")]',
+        );
+        assert.equal(await page.$eval(input, element => element.value), '', 'the field is empty again');
+        const [close] = await page.$$('xpath/.//div[@role="dialog"]//button[contains(., "Schließen")]');
+        await close.click();
+        await page.waitForFunction(t => !document.body.textContent.includes(t), {}, title);
+        assert.ok(!(await text()).includes('hue.0'), 'nothing about hue.0 is reported');
+
+        // shown again: the findings are there without a new check
+        await click('Was Mio prüft');
+        await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
+        await page.click(
+            'xpath/.//div[@role="dialog"]//div[contains(@class, "MuiChip")][contains(., "hue.0")]//*[contains(@class, "MuiChip-deleteIcon")]',
+        );
+        await page.waitForFunction(
+            () => JSON.stringify(window.backend.monitor.details(true).settings.exceptions) === '[]',
+        );
+        const [done] = await page.$$('xpath/.//div[@role="dialog"]//button[contains(., "Schließen")]');
+        await done.click();
+        await page.waitForFunction(t => document.body.textContent.includes(t), {}, title);
+    });
+
     it('lets only administrators change what Mio checks and reports', async () => {
         await page.evaluate(() => {
             window.backend.canChange = false;

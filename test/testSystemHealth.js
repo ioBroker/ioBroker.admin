@@ -267,14 +267,14 @@ describe('Deep check of the system health', () => {
         };
         objects['scene.0.evening'] = state(
             'scene.0.evening',
-            { engine: 'system.adapter.scene.0' },
+            { engine: 'system.adapter.scenes.0' },
             {
                 members: [{ id: 'hue.0.lamp.on' }, { id: 'hue.0.old' }],
             },
         );
         objects['scene.0.night'] = state(
             'scene.0.night',
-            { engine: 'system.adapter.scene.0' },
+            { engine: 'system.adapter.scenes.0' },
             {
                 members: [{ id: 'hue.0.old' }],
                 onTrue: { trigger: { id: 'hue.0.button' } },
@@ -455,6 +455,38 @@ describe('Deep check of the system health', () => {
             instance: 'history.1',
             ids: ['hue.0.lamp.on'],
         });
+    });
+
+    it('keeps the scenes in scene.0: they are of the adapter scenes, not of a deleted instance', () => {
+        // as the adapter scenes makes them: a folder and the scenes, which its instance runs
+        objects['scene.0'] = { _id: 'scene.0', type: 'folder', common: { name: 'scene' } };
+        objects['scene.0.home'] = { _id: 'scene.0.home', type: 'folder', common: { name: 'home' } };
+        objects['scene.0.home.presence'] = state('scene.0.home.presence', {
+            role: 'scene.state',
+            engine: 'system.adapter.scenes.0',
+        });
+        objects['system.adapter.scenes'] = adapter('scenes');
+        objects['system.adapter.scenes.0'] = instance('scenes.0');
+        assert.deepEqual(audit.checkLeftovers(objects), []);
+        // also while all the scenes run in another instance
+        delete objects['system.adapter.scenes.0'];
+        objects['system.adapter.scenes.1'] = instance('scenes.1');
+        assert.deepEqual(audit.checkLeftovers(objects), []);
+
+        // the adapter is deleted: they are left over
+        delete objects['system.adapter.scenes'];
+        delete objects['system.adapter.scenes.1'];
+        const [orphans] = audit.checkLeftovers(objects);
+        assert.equal(orphans.check, 'orphanObjects');
+        assert.equal(orphans.subject, 'scene.0');
+        assert.equal(orphans.value, '3');
+
+        // another namespace with objects that an existing instance runs
+        objects['rules.0.night'] = state('rules.0.night', { engine: 'system.adapter.javascript.0' });
+        assert.deepEqual(
+            audit.checkLeftovers(objects).map(finding => finding.subject),
+            ['scene.0'],
+        );
     });
 
     it('knows when a node.js version gets no security updates any more', () => {
@@ -1533,5 +1565,92 @@ describe('System status without Mio', () => {
         const plain = plainTranslate(t);
         assert.equal(plain('Mio fixed %s problems', '3'), '<3 problems fixed>');
         assert.equal(plain('Health'), '<Health>');
+    });
+});
+
+describe('Links of the findings', () => {
+    const { resolveLink } = requireTs('../src-admin/src/helpers/resolveLink.ts', __filename);
+    const { findingItem } = requireTs('../src-admin/src/components/SystemHealth/messages.ts', __filename);
+    const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
+    const instance = (id, common, native = {}) => ({
+        _id: `system.adapter.${id}`,
+        type: 'instance',
+        common: { name: id.split('.')[0], host: 'boat', enabled: true, ...common },
+        native,
+    });
+    const instances = {
+        'system.adapter.admin.0': instance('admin.0', {}, { port: 8081, secure: false, bind: '0.0.0.0' }),
+        'system.adapter.web.0': instance('web.0', {}, { port: 8082, secure: false, bind: '0.0.0.0' }),
+        'system.adapter.vis-2.0': instance('vis-2.0', {
+            localLinks: { _default: '%web_protocol%://%ip%:%web_port%/vis-2/edit.html' },
+        }),
+    };
+    const hosts = {
+        'system.host.boat': { _id: 'system.host.boat', type: 'host', common: { name: 'boat' }, native: {} },
+    };
+    const socket = {
+        getObjectViewSystem: async type => (type === 'instance' ? instances : hosts),
+        getCurrentInstance: async () => 'admin.0',
+    };
+    before(() => {
+        global.window = { location: { hostname: '192.168.1.129', protocol: 'http:', port: '8081' } };
+    });
+    after(() => {
+        delete global.window;
+    });
+
+    it('resolves the placeholders for the instance that gave the link, as the intro page does', async () => {
+        assert.equal(
+            await resolveLink(
+                socket,
+                'vis-2.0',
+                '%web_protocol%://%ip%:%web_port%/vis-2/edit.html?JaegerDesign&widget=w000400#21_Alarm',
+            ),
+            'http://192.168.1.129:8082/vis-2/edit.html?JaegerDesign&widget=w000400#21_Alarm',
+        );
+    });
+
+    it('keeps a route of admin and a URL without placeholders', async () => {
+        assert.equal(await resolveLink(socket, 'vis-2.0', '#tab-objects'), '#tab-objects');
+        assert.equal(await resolveLink(socket, '', 'https://example.com/a%C3%A4'), 'https://example.com/a%C3%A4');
+    });
+
+    it('gives nothing for placeholders that cannot be resolved', async () => {
+        assert.equal(await resolveLink(socket, '', '%web_protocol%://%ip%:%web_port%/x'), null);
+        // an instance that does not exist has no host
+        assert.equal(await resolveLink(socket, 'flow.0', '%web_protocol%://%ip%:%web_port%/x'), null);
+    });
+
+    it('knows the instance whose link it is', () => {
+        const usage = findingItem(
+            {
+                id: 'missingUsage/vis-2.0/main › view',
+                check: 'missingUsage',
+                lens: 'config',
+                severity: 'warning',
+                subject: 'main › view',
+                value: 'vis-2.0',
+                ids: ['hue.0.lamp'],
+                link: '%web_protocol%://%ip%:%web_port%/vis-2/edit.html?main',
+            },
+            {},
+            t,
+        );
+        assert.equal(usage.source, 'vis-2.0');
+        const own = findingItem(
+            {
+                id: 'iot.0/license',
+                check: 'iot:license',
+                lens: 'config',
+                severity: 'warning',
+                subject: 'iot.0',
+                instance: 'iot.0',
+                message: 'The license expires',
+                link: '#tab-instances/config/system.adapter.iot.0',
+            },
+            {},
+            t,
+        );
+        assert.equal(own.source, 'iot.0');
     });
 });

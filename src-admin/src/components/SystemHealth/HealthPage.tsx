@@ -39,6 +39,7 @@ import {
     VisibilityOutlined,
 } from '@mui/icons-material';
 import type { AdminConnection } from '@iobroker/gui-components';
+import { resolveLink } from '../../helpers/resolveLink';
 import { useHealthDetails } from './api';
 import Cat, { type Pose } from './Cat';
 import CheckIcon, { Battery, LensIcon, Yarn } from './CheckIcon';
@@ -465,6 +466,22 @@ function HealthPageContent({ socket, user, lang, canFix, showNotifications, t: t
         );
     }
 
+    /** Opens the link of a finding, with its placeholders (`%web_port%`, ...) resolved as on the intro page */
+    function openItem(item: Item): void {
+        const link = item.link;
+        if (!link) {
+            return;
+        }
+        resolveLink(socket, item.source || '', link).then(
+            url => {
+                if (!url || !openLink(url)) {
+                    setNote({ text: t('Cannot open the link %s', link), error: true });
+                }
+            },
+            (error: unknown) => setNote({ text: error instanceof Error ? error.message : String(error), error: true }),
+        );
+    }
+
     /** How many points the score gains when all findings of this kind are repaired */
     function renderGain(check: string): React.JSX.Element | null {
         const gain = gains[check];
@@ -589,7 +606,7 @@ function HealthPageContent({ socket, user, lang, canFix, showNotifications, t: t
                         size="small"
                         title={t('Open')}
                         aria-label={t('Open')}
-                        onClick={() => openLink(item.link!)}
+                        onClick={() => openItem(item)}
                     >
                         <OpenInNew fontSize="small" />
                     </IconButton>
@@ -1021,7 +1038,7 @@ function HealthPageContent({ socket, user, lang, canFix, showNotifications, t: t
                                     size="small"
                                     variant="outlined"
                                     startIcon={<OpenInNew />}
-                                    onClick={() => openLink(item.link!)}
+                                    onClick={() => openItem(item)}
                                 >
                                     {t('Open')}
                                 </Button>
@@ -1805,6 +1822,8 @@ function HealthPageContent({ socket, user, lang, canFix, showNotifications, t: t
             ) : null}
             {checksOpen && details ? (
                 <ChecksDialog
+                    socket={socket}
+                    lang={lang}
                     user={user}
                     settings={details.settings}
                     canChange={canChange}

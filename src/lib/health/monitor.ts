@@ -24,6 +24,7 @@ import {
     applyExceptions,
     buildReport,
     changeSettings,
+    issuesWithoutExceptions,
     notificationText,
     readSettings,
     type HealthReport,
@@ -39,7 +40,7 @@ export interface HealthDetails {
     settings: HealthSettings;
     /** May the user change the settings */
     canChange: boolean;
-    /** All issues of the hosts and instances, the ignored ones too */
+    /** All issues of the hosts and instances, the ignored ones too, without the instances that are exceptions */
     issues: Issue[];
     /** The last deep check with all its findings, the ignored ones too */
     audit: Audit | null;
@@ -200,8 +201,8 @@ export class HealthMonitor {
         return {
             settings: this.settings,
             canChange,
-            issues: this.live.issues,
             // what is excepted is not shown either
+            issues: issuesWithoutExceptions(this.live.issues, this.settings.exceptions),
             audit: this.audit && {
                 ...this.audit,
                 findings: applyExceptions(this.audit.findings, this.settings.exceptions),

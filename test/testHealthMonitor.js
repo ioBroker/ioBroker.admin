@@ -1,10 +1,8 @@
 const assert = require('node:assert/strict');
 const { require: requireTs } = require('tsx/cjs/api');
 const { HealthMonitor } = requireTs('../src/lib/health/monitor.ts', __filename);
-const { readSettings, changeSettings, buildReport, applyExceptions, exceptionTest } = requireTs(
-    '../src/lib/health/report.ts',
-    __filename,
-);
+const { readSettings, changeSettings, buildReport, applyExceptions, exceptionTest, issuesWithoutExceptions } =
+    requireTs('../src/lib/health/report.ts', __filename);
 const { fakeAdapter } = require('./fixtures/fakeAdapter');
 
 describe('System health in the admin adapter', () => {
@@ -339,6 +337,71 @@ describe('System health in the admin adapter', () => {
         assert.deepEqual(left[0].fix, { type: 'delete', ids: ['0_userdata.0.old.a', '0_userdata.0.old.b'] });
         assert.deepEqual(left[1].fix.remove, ['hue.0.a']);
         assert.equal(findings[2].ids.length, 3, 'the findings themselves stay as they are');
+    });
+
+    it('hides an instance that is an exception: its issues, its own findings and the usages it reports', () => {
+        const issue = (kind, subject, severity = 'error') => ({
+            id: `${host}/${kind}/${subject}`,
+            host,
+            subject,
+            kind,
+            severity,
+            tab: kind === 'offline' ? 'tab-hosts' : 'tab-instances',
+        });
+        const live = {
+            issues: [
+                issue('stopped', 'shelly.0'),
+                issue('device', 'shelly.0', 'warning'),
+                issue('mode', 'vis-2.0'),
+                issue('stopped', 'shelly.10'),
+                issue('stopped', 'hue.0'),
+                // a host is no instance, even if it is named like one
+                issue('offline', 'shelly.0'),
+            ],
+            incomplete: false,
+            pending: false,
+            startingUntil: 0,
+        };
+        const finding = (id, check, subject, more = {}) => ({
+            id,
+            check,
+            lens: 'devices',
+            severity: 'warning',
+            subject,
+            ...more,
+        });
+        const audit = {
+            checkedAt: 1,
+            findings: [
+                finding('debugLog/shelly.0', 'debugLog', 'shelly.0'),
+                finding('silent/shelly.0.dev', 'silent', 'shelly.0.dev', { value: '30' }),
+                // reported by the adapter itself, about a device with a name of its own
+                finding('shelly:firmware/plug', 'shelly:firmware', 'Plug', { instance: 'shelly.0' }),
+                finding('missingUsage/main', 'missingUsage', 'main', { value: 'vis-2.0', ids: ['hue.0.a'] }),
+                finding('missingUsage/common.x', 'missingUsage', 'common.x', {
+                    value: 'javascript.0',
+                    ids: ['shelly.0.gone', 'hue.0.b'],
+                }),
+                finding('missingUsage/common.y', 'missingUsage', 'common.y', {
+                    value: 'javascript.0',
+                    ids: ['shelly.0.gone'],
+                }),
+            ],
+        };
+        const settings = readSettings({ exceptions: ['shelly.0', 'vis-2.*'] });
+        const report = buildReport(live, audit, settings, new Set());
+        assert.deepEqual(
+            report.issues.map(item => item.id),
+            [`${host}/stopped/shelly.10`, `${host}/stopped/hue.0`, `${host}/offline/shelly.0`],
+        );
+        assert.deepEqual(
+            report.findings.map(item => item.id),
+            ['missingUsage/common.x'],
+        );
+        // the objects of the hidden instance are left out of what the other instances use
+        assert.deepEqual(applyExceptions(audit.findings, settings.exceptions).at(-1).ids, ['hue.0.b']);
+        assert.equal(issuesWithoutExceptions(live.issues, []), live.issues);
+        assert.equal(issuesWithoutExceptions(live.issues, settings.exceptions).length, 3);
     });
 
     it('scores an offline host low only if instances should run on it', () => {
