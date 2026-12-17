@@ -161,6 +161,39 @@ function unconfirmedMessage(finding: Finding, name: string, t: Translate): strin
     return from ? `${text} (${t('sent by %s', from)})` : text;
 }
 
+/** A size of a value, e.g. "312 KB" or "1.4 MB" */
+export function sizeText(characters: number): string {
+    return characters >= 1_000_000
+        ? `${(characters / 1_000_000).toFixed(1)} MB`
+        : `${Math.round(characters / 1000)} KB`;
+}
+
+/** States of the user that nothing uses, in one folder: the value is `count` or `count|instances that do not tell` */
+function unusedMessage(finding: Finding, t: Translate): string {
+    const [count, blind] = (finding.value || '').split('|');
+    const text =
+        count === '1'
+            ? t('One data point in %s was not written for over a year, and nothing uses it', finding.subject)
+            : t('%s data points in %s were not written for over a year, and nothing uses them', count, finding.subject);
+    return blind ? `${text} (${t('%s does not tell what it uses: look there before deleting', blind)})` : text;
+}
+
+/** A password or key in a state: the value is `key` or `password`, and the instance that made the state */
+function secretMessage(finding: Finding, t: Translate): string {
+    const [kind, madeBy] = (finding.value || '').split('|');
+    const text =
+        kind === 'key'
+            ? t(
+                  '%s holds a private key in plain text: whoever may read data points sees it, and so does every backup',
+                  finding.subject,
+              )
+            : t(
+                  '%s looks like a password or token in plain text: whoever may read data points sees it, and so does every backup',
+                  finding.subject,
+              );
+    return madeBy ? `${text} (${t('made by %s', madeBy)})` : text;
+}
+
 export function findingMessage(finding: Finding, names: Record<string, string>, t: Translate): string {
     const name = names[finding.subject] || finding.subject;
     const value = finding.value || '';
@@ -185,6 +218,16 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
             return value === '1'
                 ? t('One object still has settings for the deleted instance %s', finding.subject)
                 : t('%s objects still have settings for the deleted instance %s', value, finding.subject);
+        case 'unusedState':
+            return unusedMessage(finding, t);
+        case 'bigValue':
+            return t(
+                '%s holds a value of %s: every change sends all of it to everyone who listens',
+                finding.subject,
+                sizeText(Number(value)),
+            );
+        case 'plainSecret':
+            return secretMessage(finding, t);
         case 'instanceNoAdapter':
             return t('The adapter of instance %s is not installed', finding.subject);
         case 'instanceUnknownHost':
@@ -469,6 +512,12 @@ export function checkQuip(check: string, t: Translate): string {
             return t('Leftovers of a deleted instance. Only the bones are left.');
         case 'customMissingInstance':
             return t('Notes for someone who has moved out.');
+        case 'unusedState':
+            return t('Boxes in the attic that nobody opened for a year. Not even me.');
+        case 'bigValue':
+            return t('That is not a value, that is a whole hairball.');
+        case 'plainSecret':
+            return t('A secret on a sticky note on the fridge. Even I can read it.');
         default:
             // what an adapter reports about itself: `<adapter>:<kind>`
             return check.includes(':')
@@ -525,6 +574,7 @@ export const CHECKS: { check: string; lens: Lens; title: string }[] = [
     { check: 'noHttps', lens: 'security', title: 'Logins without HTTPS' },
     { check: 'databaseOpen', lens: 'security', title: 'Databases open in the network' },
     { check: 'defaultPassword', lens: 'security', title: 'The default password of the user admin' },
+    { check: 'plainSecret', lens: 'security', title: 'Passwords and keys in plain text in data points' },
     { check: 'noBackup', lens: 'recovery', title: 'No backup' },
     { check: 'oldBackup', lens: 'recovery', title: 'Old backup' },
     { check: 'failedBackup', lens: 'recovery', title: 'Failed backup' },
@@ -532,6 +582,8 @@ export const CHECKS: { check: string; lens: Lens; title: string }[] = [
     { check: 'enumEmpty', lens: 'tidy', title: 'Empty rooms and functions' },
     { check: 'orphanObjects', lens: 'tidy', title: 'Objects of deleted instances' },
     { check: 'customMissingInstance', lens: 'tidy', title: 'Settings of deleted instances in objects' },
+    { check: 'unusedState', lens: 'tidy', title: 'Own data points that nothing uses' },
+    { check: 'bigValue', lens: 'tidy', title: 'Data points with very big values' },
 ];
 
 export const checkTitle = (check: string): string => CHECKS.find(item => item.check === check)?.title || check;

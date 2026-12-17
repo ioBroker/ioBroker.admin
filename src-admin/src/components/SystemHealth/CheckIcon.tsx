@@ -1240,6 +1240,86 @@ const CHECK_PICTURES: Record<string, () => React.JSX.Element> = {
             />
         </g>
     ),
+    // a box in the attic that nobody opened for a year: a cobweb on it
+    unusedState: () => (
+        <>
+            <path
+                d="M6 20h36v22H6z"
+                fill={CARD}
+            />
+            <path
+                d="M4 14h40v6H4z"
+                fill={CARD_LIGHT}
+            />
+            <path
+                d="M20 26h8"
+                stroke={CARD_DARK}
+                strokeWidth="2.4"
+            />
+            <g
+                className="mio-i-swing"
+                strokeWidth="1.4"
+            >
+                <path d="M44 14L33 4M44 14l-5 6M44 14l-14 1" />
+                <path d="M38 8.5q-2 3 2 5M35 6q-3 5 3 8.5M41 11q-1 2 1 3" />
+            </g>
+        </>
+    ),
+    // a weight that is far too heavy for a data point
+    bigValue: () => (
+        <>
+            <path
+                d="M18 14a6 6 0 0 1 12 0"
+                fill="none"
+                strokeWidth="3"
+            />
+            <path
+                className="mio-i-lift"
+                d="M10 18h28l6 24H4z"
+                fill={STEEL}
+            />
+            <path
+                d="M14 30h20M12 36h24"
+                stroke={WHITE}
+                strokeWidth="2"
+            />
+        </>
+    ),
+    // a password on a sticky note at the fridge, and an eye that reads it
+    plainSecret: () => (
+        <>
+            <path
+                d="M4 8h28v26l-6 6H4z"
+                fill={YELLOW}
+            />
+            <path
+                d="M32 34h-6v6"
+                fill="#e8b23f"
+            />
+            <circle
+                cx="12"
+                cy="18"
+                r="4"
+                fill={WHITE}
+            />
+            <path
+                d="M16 18h11M23 18v4M26 18v3"
+                strokeWidth="2.2"
+            />
+            <g className="mio-i-blink">
+                <path
+                    d="M28 34q8-9 16 0-8 9-16 0z"
+                    fill={WHITE}
+                />
+                <circle
+                    cx="36"
+                    cy="34"
+                    r="2.6"
+                    fill={OUT}
+                />
+            </g>
+        </>
+    ),
     // a note for an instance that moved out
     customMissingInstance: () => (
         <>

@@ -21,6 +21,7 @@ import {
     type Values,
 } from './checks';
 import {
+    applyExceptions,
     buildReport,
     changeSettings,
     notificationText,
@@ -200,7 +201,11 @@ export class HealthMonitor {
             settings: this.settings,
             canChange,
             issues: this.live.issues,
-            audit: this.audit,
+            // what is excepted is not shown either
+            audit: this.audit && {
+                ...this.audit,
+                findings: applyExceptions(this.audit.findings, this.settings.exceptions),
+            },
             running: !!this.auditing,
             report: this.report || buildReport(this.live, this.audit, this.settings, this.daemonHosts),
         };

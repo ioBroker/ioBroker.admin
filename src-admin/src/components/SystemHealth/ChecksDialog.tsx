@@ -3,6 +3,7 @@ import {
     Alert,
     Box,
     Button,
+    Chip,
     Dialog,
     DialogActions,
     DialogContent,
@@ -60,6 +61,91 @@ function answerText(source: AdapterHealthSource, t: Translate): string {
         return t('error: %s', source.error);
     }
     return source.count === 1 ? t('1 finding') : t('%s findings', String(source.count));
+}
+
+/**
+ * The objects that are not reported, for the whole system: an ID with everything below it, or a pattern with `*`
+ * and `?`. Mostly for data points that change seldom on purpose, e.g. a setting of a script.
+ */
+function Exceptions({
+    exceptions,
+    canChange,
+    onChange,
+    t,
+}: {
+    exceptions: string[];
+    canChange: boolean;
+    onChange: (change: SettingsChange) => void;
+    t: Translate;
+}): React.JSX.Element {
+    const [text, setText] = React.useState('');
+    const add = (): void => {
+        const id = text.trim();
+        if (id && !exceptions.includes(id)) {
+            onChange({ exceptions: [...exceptions, id] });
+        }
+        setText('');
+    };
+    return (
+        <Box sx={{ mt: 2 }}>
+            <Typography
+                variant="subtitle2"
+                color="text.secondary"
+            >
+                {t('Exceptions')}
+            </Typography>
+            <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ mb: 1 }}
+            >
+                {t(
+                    'Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*',
+                )}
+            </Typography>
+            {exceptions.length ? (
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mb: 1 }}>
+                    {exceptions.map(id => (
+                        <Chip
+                            key={id}
+                            size="small"
+                            label={id}
+                            sx={{ fontFamily: 'monospace' }}
+                            onDelete={
+                                canChange
+                                    ? () => onChange({ exceptions: exceptions.filter(item => item !== id) })
+                                    : undefined
+                            }
+                        />
+                    ))}
+                </Box>
+            ) : null}
+            <Stack
+                direction="row"
+                spacing={1}
+                sx={{ alignItems: 'center' }}
+            >
+                <TextField
+                    size="small"
+                    variant="standard"
+                    disabled={!canChange}
+                    value={text}
+                    placeholder="0_userdata.0.settings.*"
+                    onChange={event => setText(event.target.value)}
+                    onKeyDown={event => event.key === 'Enter' && add()}
+                    slotProps={{ htmlInput: { 'aria-label': t('Exception') } }}
+                    sx={{ flex: 1 }}
+                />
+                <Button
+                    size="small"
+                    disabled={!canChange || !text.trim()}
+                    onClick={add}
+                >
+                    {t('Add')}
+                </Button>
+            </Stack>
+        </Box>
+    );
 }
 
 /**
@@ -387,6 +473,12 @@ export default function ChecksDialog({
                     </Box>
                 ))}
                 {adapters?.length ? renderAdapters(adapters) : null}
+                <Exceptions
+                    exceptions={settings.exceptions || []}
+                    canChange={canChange}
+                    onChange={onChange}
+                    t={t}
+                />
             </DialogContent>
             <DialogActions>
                 <Button

@@ -2611,5 +2611,21 @@
     "Operating system": "System operacyjny",
     "Devices with a weak radio signal": "Urządzenia ze słabym sygnałem radiowym",
     "%s has a weak radio signal (%s)": "%s ma słaby sygnał radiowy (%s)",
-    "It whispers from far away. Even my ears hardly catch it.": "Szepcze z daleka. Nawet moje uszy ledwo to łapią."
+    "It whispers from far away. Even my ears hardly catch it.": "Szepcze z daleka. Nawet moje uszy ledwo to łapią.",
+    "Own data points that nothing uses": "Własne punkty danych, których nic nie używa",
+    "Data points with very big values": "Punkty danych z bardzo dużymi wartościami",
+    "Passwords and keys in plain text in data points": "Hasła i klucze jawnym tekstem w punktach danych",
+    "One data point in %s was not written for over a year, and nothing uses it": "Jeden punkt danych w %s nie był zapisywany od ponad roku i nic go nie używa",
+    "%s data points in %s were not written for over a year, and nothing uses them": "%s punktów danych w %s nie było zapisywanych od ponad roku i nic ich nie używa",
+    "%s does not tell what it uses: look there before deleting": "%s nie podaje, czego używa: sprawdź tam przed usunięciem",
+    "%s holds a private key in plain text: whoever may read data points sees it, and so does every backup": "%s zawiera klucz prywatny jawnym tekstem: widzi go każdy, kto może czytać punkty danych, i jest w każdej kopii zapasowej",
+    "%s looks like a password or token in plain text: whoever may read data points sees it, and so does every backup": "%s wygląda na hasło lub token jawnym tekstem: widzi go każdy, kto może czytać punkty danych, i jest w każdej kopii zapasowej",
+    "made by %s": "utworzone przez %s",
+    "%s holds a value of %s: every change sends all of it to everyone who listens": "%s zawiera wartość o rozmiarze %s: każda zmiana wysyła ją w całości do wszystkich, którzy słuchają",
+    "Boxes in the attic that nobody opened for a year. Not even me.": "Pudła na strychu, których nikt nie otwierał od roku. Nawet ja.",
+    "That is not a value, that is a whole hairball.": "To nie wartość, to cała kula sierści.",
+    "A secret on a sticky note on the fridge. Even I can read it.": "Sekret na karteczce na lodówce. Nawet ja mogę go przeczytać.",
+    "Exceptions": "Wyjątki",
+    "Exception": "Wyjątek",
+    "Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*": "Obiekty, które nie są zgłaszane: ID ze wszystkim poniżej lub wzorzec z * i ?, np. 0_userdata.0.settings.*"
 }

@@ -121,6 +121,10 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: commands that the device has not confirmed (`ack`), also for unreachable devices and adapters that never confirm
 - (@GermanBluefox) Health: Mio can be switched off: a help symbol and plain words instead of the cat
 - (@GermanBluefox) Health: devices with a weak radio signal (RSSI, link quality) at two checks in a row
+- (@GermanBluefox) Health: own data points that nobody wrote for a year and nothing uses
+- (@GermanBluefox) Health: data points of the user with very big values
+- (@GermanBluefox) Health: passwords and private keys in plain text in data points
+- (@GermanBluefox) Health: exceptions by ID or pattern that are never reported
 
 ### 8.3.30 (2026-12-15)
 - (@GermanBluefox) Objects: usages also from adapters without a running instance, e.g. flow (`common.stateUsagesCollector`)

@@ -2611,5 +2611,21 @@
     "Operating system": "Операційна система",
     "Devices with a weak radio signal": "Пристрої зі слабким радіосигналом",
     "%s has a weak radio signal (%s)": "%s має слабкий радіосигнал (%s)",
-    "It whispers from far away. Even my ears hardly catch it.": "Воно шепоче здалека. Навіть мої вуха ледве це ловлять."
+    "It whispers from far away. Even my ears hardly catch it.": "Воно шепоче здалека. Навіть мої вуха ледве це ловлять.",
+    "Own data points that nothing uses": "Власні точки даних, які ніщо не використовує",
+    "Data points with very big values": "Точки даних з дуже великими значеннями",
+    "Passwords and keys in plain text in data points": "Паролі та ключі відкритим текстом у точках даних",
+    "One data point in %s was not written for over a year, and nothing uses it": "Одна точка даних у %s не записувалася понад рік, і ніщо її не використовує",
+    "%s data points in %s were not written for over a year, and nothing uses them": "%s точок даних у %s не записувалися понад рік, і ніщо їх не використовує",
+    "%s does not tell what it uses: look there before deleting": "%s не повідомляє, що використовує: перевірте там перед видаленням",
+    "%s holds a private key in plain text: whoever may read data points sees it, and so does every backup": "%s містить закритий ключ відкритим текстом: його бачить кожен, кому дозволено читати точки даних, і він є в кожній резервній копії",
+    "%s looks like a password or token in plain text: whoever may read data points sees it, and so does every backup": "%s схоже на пароль або токен відкритим текстом: його бачить кожен, кому дозволено читати точки даних, і він є в кожній резервній копії",
+    "made by %s": "створено %s",
+    "%s holds a value of %s: every change sends all of it to everyone who listens": "%s містить значення розміром %s: кожна зміна надсилає його повністю всім, хто підписаний",
+    "Boxes in the attic that nobody opened for a year. Not even me.": "Коробки на горищі, які ніхто не відкривав цілий рік. Навіть я.",
+    "That is not a value, that is a whole hairball.": "Це не значення, це цілий клубок шерсті.",
+    "A secret on a sticky note on the fridge. Even I can read it.": "Секрет на стікері на холодильнику. Навіть я можу його прочитати.",
+    "Exceptions": "Винятки",
+    "Exception": "Виняток",
+    "Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*": "Об’єкти, про які не повідомляється: ID з усім, що під ним, або шаблон з * та ?, наприклад 0_userdata.0.settings.*"
 }

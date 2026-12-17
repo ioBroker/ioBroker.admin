@@ -2611,5 +2611,21 @@
     "Operating system": "Besturingssysteem",
     "Devices with a weak radio signal": "Apparaten met een zwak radiosignaal",
     "%s has a weak radio signal (%s)": "%s heeft een zwak radiosignaal (%s)",
-    "It whispers from far away. Even my ears hardly catch it.": "Het fluistert van ver weg. Zelfs mijn oren vangen het nauwelijks op."
+    "It whispers from far away. Even my ears hardly catch it.": "Het fluistert van ver weg. Zelfs mijn oren vangen het nauwelijks op.",
+    "Own data points that nothing uses": "Eigen datapunten die niets gebruikt",
+    "Data points with very big values": "Datapunten met zeer grote waarden",
+    "Passwords and keys in plain text in data points": "Wachtwoorden en sleutels als platte tekst in datapunten",
+    "One data point in %s was not written for over a year, and nothing uses it": "Eén datapunt in %s is al meer dan een jaar niet geschreven en niets gebruikt het",
+    "%s data points in %s were not written for over a year, and nothing uses them": "%s datapunten in %s zijn al meer dan een jaar niet geschreven en niets gebruikt ze",
+    "%s does not tell what it uses: look there before deleting": "%s vertelt niet wat het gebruikt: kijk daar voor het verwijderen",
+    "%s holds a private key in plain text: whoever may read data points sees it, and so does every backup": "%s bevat een privésleutel als platte tekst: wie datapunten mag lezen ziet hem, en hij staat in elke back-up",
+    "%s looks like a password or token in plain text: whoever may read data points sees it, and so does every backup": "%s lijkt op een wachtwoord of token als platte tekst: wie datapunten mag lezen ziet het, en het staat in elke back-up",
+    "made by %s": "aangemaakt door %s",
+    "%s holds a value of %s: every change sends all of it to everyone who listens": "%s bevat een waarde van %s: elke wijziging stuurt hem in zijn geheel naar iedereen die luistert",
+    "Boxes in the attic that nobody opened for a year. Not even me.": "Dozen op zolder die al een jaar niemand heeft geopend. Zelfs ik niet.",
+    "That is not a value, that is a whole hairball.": "Dat is geen waarde, dat is een hele haarbal.",
+    "A secret on a sticky note on the fridge. Even I can read it.": "Een geheim op een briefje op de koelkast. Zelfs ik kan het lezen.",
+    "Exceptions": "Uitzonderingen",
+    "Exception": "Uitzondering",
+    "Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*": "Objecten die niet gemeld worden: een ID met alles eronder, of een patroon met * en ?, bijv. 0_userdata.0.settings.*"
 }

@@ -2611,5 +2611,21 @@
     "Operating system": "Operating system",
     "Devices with a weak radio signal": "Devices with a weak radio signal",
     "%s has a weak radio signal (%s)": "%s has a weak radio signal (%s)",
-    "It whispers from far away. Even my ears hardly catch it.": "It whispers from far away. Even my ears hardly catch it."
+    "It whispers from far away. Even my ears hardly catch it.": "It whispers from far away. Even my ears hardly catch it.",
+    "Own data points that nothing uses": "Own data points that nothing uses",
+    "Data points with very big values": "Data points with very big values",
+    "Passwords and keys in plain text in data points": "Passwords and keys in plain text in data points",
+    "One data point in %s was not written for over a year, and nothing uses it": "One data point in %s was not written for over a year, and nothing uses it",
+    "%s data points in %s were not written for over a year, and nothing uses them": "%s data points in %s were not written for over a year, and nothing uses them",
+    "%s does not tell what it uses: look there before deleting": "%s does not tell what it uses: look there before deleting",
+    "%s holds a private key in plain text: whoever may read data points sees it, and so does every backup": "%s holds a private key in plain text: whoever may read data points sees it, and so does every backup",
+    "%s looks like a password or token in plain text: whoever may read data points sees it, and so does every backup": "%s looks like a password or token in plain text: whoever may read data points sees it, and so does every backup",
+    "made by %s": "made by %s",
+    "%s holds a value of %s: every change sends all of it to everyone who listens": "%s holds a value of %s: every change sends all of it to everyone who listens",
+    "Boxes in the attic that nobody opened for a year. Not even me.": "Boxes in the attic that nobody opened for a year. Not even me.",
+    "That is not a value, that is a whole hairball.": "That is not a value, that is a whole hairball.",
+    "A secret on a sticky note on the fridge. Even I can read it.": "A secret on a sticky note on the fridge. Even I can read it.",
+    "Exceptions": "Exceptions",
+    "Exception": "Exception",
+    "Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*": "Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*"
 }

@@ -59,5 +59,8 @@
     "Databases open in the network": "Databases die open zijn in het netwerk",
     "The default password of the user admin": "Het standaardwachtwoord van de gebruiker admin",
     "Commands that the device has not confirmed": "Opdrachten die het apparaat niet heeft bevestigd",
-    "Devices with a weak radio signal": "Apparaten met een zwak radiosignaal"
+    "Devices with a weak radio signal": "Apparaten met een zwak radiosignaal",
+    "Own data points that nothing uses": "Eigen datapunten die niets gebruikt",
+    "Data points with very big values": "Datapunten met zeer grote waarden",
+    "Passwords and keys in plain text in data points": "Wachtwoorden en sleutels als platte tekst in datapunten"
 }

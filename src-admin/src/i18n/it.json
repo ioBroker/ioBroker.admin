@@ -2611,5 +2611,21 @@
     "Operating system": "Sistema operativo",
     "Devices with a weak radio signal": "Dispositivi con segnale radio debole",
     "%s has a weak radio signal (%s)": "%s ha un segnale radio debole (%s)",
-    "It whispers from far away. Even my ears hardly catch it.": "Sussurra da lontano. Persino le mie orecchie lo sentono appena."
+    "It whispers from far away. Even my ears hardly catch it.": "Sussurra da lontano. Persino le mie orecchie lo sentono appena.",
+    "Own data points that nothing uses": "Punti dati propri che nulla usa",
+    "Data points with very big values": "Punti dati con valori molto grandi",
+    "Passwords and keys in plain text in data points": "Password e chiavi in chiaro nei punti dati",
+    "One data point in %s was not written for over a year, and nothing uses it": "Un punto dati in %s non viene scritto da oltre un anno e nulla lo usa",
+    "%s data points in %s were not written for over a year, and nothing uses them": "%s punti dati in %s non vengono scritti da oltre un anno e nulla li usa",
+    "%s does not tell what it uses: look there before deleting": "%s non dice cosa usa: controlla lì prima di eliminare",
+    "%s holds a private key in plain text: whoever may read data points sees it, and so does every backup": "%s contiene una chiave privata in chiaro: chi può leggere i punti dati la vede, ed è in ogni backup",
+    "%s looks like a password or token in plain text: whoever may read data points sees it, and so does every backup": "%s sembra una password o un token in chiaro: chi può leggere i punti dati lo vede, ed è in ogni backup",
+    "made by %s": "creato da %s",
+    "%s holds a value of %s: every change sends all of it to everyone who listens": "%s contiene un valore di %s: ogni modifica lo invia per intero a tutti quelli in ascolto",
+    "Boxes in the attic that nobody opened for a year. Not even me.": "Scatole in soffitta che nessuno apre da un anno. Nemmeno io.",
+    "That is not a value, that is a whole hairball.": "Questo non è un valore, è un’intera palla di pelo.",
+    "A secret on a sticky note on the fridge. Even I can read it.": "Un segreto su un post-it sul frigorifero. Persino io riesco a leggerlo.",
+    "Exceptions": "Eccezioni",
+    "Exception": "Eccezione",
+    "Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*": "Oggetti che non vengono segnalati: un ID con tutto ciò che sta sotto, o un modello con * e ?, ad es. 0_userdata.0.settings.*"
 }

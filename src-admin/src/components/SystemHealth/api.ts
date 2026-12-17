@@ -69,6 +69,7 @@ export function applyChange(settings: HealthSettings, change: SettingsChange): H
         notify: change.notify ?? settings.notify,
         checksOff: change.checksOff ?? settings.checksOff,
         ignored: [...ignored, ...(change.ignore || [])],
+        exceptions: change.exceptions ?? settings.exceptions,
         voice: change.voice ? { ...DEFAULT_VOICE, ...settings.voice, ...change.voice } : settings.voice,
     };
 }

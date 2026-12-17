@@ -1236,6 +1236,178 @@ describe('Deep check of the system health', () => {
         assert.ok(result.skipped.includes('weakSignal'));
     });
 
+    it('finds own data points that nothing uses, but keeps what anything may use', () => {
+        const day = 86_400_000;
+        const old = now - 400 * day;
+        const states = {};
+        const own = (id, ts, common = {}, from = 'system.adapter.admin.0') => {
+            objects[id] = { ...state(id, { type: 'number', ...common }), from, ts: old };
+            states[id] = ts === null ? null : { val: 1, ts };
+        };
+        objects['0_userdata.0.convert'] = { _id: '0_userdata.0.convert', type: 'folder', common: {}, native: {} };
+        own('0_userdata.0.convert.a', old);
+        own('0_userdata.0.convert.b', old);
+        own('0_userdata.0.test', old);
+        own('0_userdata.0.room.dimmer', old);
+        own('0_userdata.0.room.fresh', now - 10 * day);
+        // what the instances tell, also for a folder and by a pattern
+        own('0_userdata.0.used.exact', old);
+        own('0_userdata.0.pat.x', old);
+        own('0_userdata.0.fold.y', old);
+        // in the settings of an instance, put together in a script, for voice assistants, logged
+        own('0_userdata.0.cfg.z', old);
+        objects['system.adapter.hue.0'].native = { target: '0_userdata.0.cfg.z' };
+        own('0_userdata.0.dyn.k1', old);
+        objects['script.js.lights'] = {
+            _id: 'script.js.lights',
+            type: 'script',
+            common: { source: "getState('0_userdata.0.dyn.' + name)" },
+            native: {},
+        };
+        own('0_userdata.0.voice', old, { smartName: { de: 'Licht' } });
+        own('0_userdata.0.logged', old, { custom: { 'history.0': { enabled: true } } });
+        // an adapter keeps its data here; of a deleted one it is left over
+        objects['system.adapter.kisshome-research.0'] = instance('kisshome-research.0');
+        own('0_userdata.0.keys', old, {}, 'system.adapter.kisshome-research.0');
+        own('0_userdata.0.leftover', old, {}, 'system.adapter.gone.0');
+        // never written: counts by the age of the object
+        own('0_userdata.0.never', null);
+        own('0_userdata.0.newer', null);
+        objects['0_userdata.0.newer'].ts = now - day;
+        // the states of the scripts are written by them
+        own('javascript.0.mine', old);
+        const usages = {
+            sources: {
+                'javascript.0': {
+                    usages: [
+                        { id: '0_userdata.0.used.exact', where: ['Script'] },
+                        { id: '0_userdata.0.pat.*', pattern: true, where: ['Script'] },
+                        { id: '0_userdata.0.fold', where: ['Script'] },
+                    ],
+                },
+                system: { usages: [] },
+            },
+        };
+        const unused = findings =>
+            findings
+                .filter(f => f.check === 'unusedState')
+                .map(f => [f.subject, f.value, f.ids, f.fix.ids])
+                .sort((a, b) => a[0].localeCompare(b[0]));
+        assert.deepEqual(unused(audit.checkUserStates(objects, states, usages, now)), [
+            [
+                '0_userdata.0',
+                '3',
+                ['0_userdata.0.leftover', '0_userdata.0.never', '0_userdata.0.test'],
+                ['0_userdata.0.leftover', '0_userdata.0.never', '0_userdata.0.test'],
+            ],
+            // a folder of only unused states goes with them
+            [
+                '0_userdata.0.convert',
+                '2',
+                ['0_userdata.0.convert.a', '0_userdata.0.convert.b'],
+                ['0_userdata.0.convert'],
+            ],
+            ['0_userdata.0.room', '1', ['0_userdata.0.room.dimmer'], ['0_userdata.0.room.dimmer']],
+        ]);
+        const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), key);
+        let findings = audit.checkUserStates(objects, states, usages, now);
+        const root = findings.find(f => f.id === 'unusedState/0_userdata.0');
+        assert.equal(root.severity, 'info');
+        assert.equal(root.lens, 'tidy');
+        assert.equal(
+            findingMessage(root, {}, t),
+            '3 data points in 0_userdata.0 were not written for over a year, and nothing uses them',
+        );
+
+        // views that do not tell their usages: said in the finding
+        objects['system.adapter.vis-2.0'] = instance('vis-2.0');
+        findings = audit.checkUserStates(objects, states, usages, now);
+        const blind = findings.find(f => f.id === 'unusedState/0_userdata.0.room');
+        assert.equal(blind.value, '1|vis-2.0');
+        assert.equal(
+            findingMessage(blind, {}, t),
+            'One data point in 0_userdata.0.room was not written for over a year, and nothing uses it (vis-2.0 does not tell what it uses: look there before deleting)',
+        );
+        // an instance that could not tell: nothing is sure
+        usages.sources['javascript.0'].timeout = true;
+        assert.deepEqual(unused(audit.checkUserStates(objects, states, usages, now)), []);
+        assert.deepEqual(unused(audit.checkUserStates(objects, states, null, now)), []);
+    });
+
+    it('finds very big values and passwords or keys in plain text, but never tells them', () => {
+        const key = '-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkq\n-----END PRIVATE KEY-----\n';
+        const states = {};
+        const own = (id, val, from = 'system.adapter.admin.0') => {
+            objects[id] = { ...state(id, { type: typeof val === 'string' ? 'string' : 'json' }), from };
+            states[id] = { val, ts: now };
+        };
+        own('0_userdata.0.table', 'x'.repeat(150_000));
+        own('javascript.0.log', { list: 'y'.repeat(1_200_000) });
+        own('0_userdata.0.small', 'z'.repeat(1000));
+        objects['system.adapter.kisshome-research.0'] = instance('kisshome-research.0');
+        own('0_userdata.0.kisshomeKeys', key, 'system.adapter.kisshome-research.0');
+        own('0_userdata.0.mail.password', 'Geheim123');
+        own('0_userdata.0.mail.token', '');
+        own('0_userdata.0.encrypted', '-----BEGIN ENCRYPTED PRIVATE KEY-----\nabc');
+        own('hue.0.password', 'Geheim456');
+        const findings = audit.checkUserStates(objects, states, null, now);
+        assert.deepEqual(
+            findings.map(f => [f.id, f.severity, f.value]),
+            [
+                ['bigValue/0_userdata.0.table', 'info', '150000'],
+                ['bigValue/javascript.0.log', 'warning', '1200011'],
+                ['plainSecret/0_userdata.0.kisshomeKeys', 'warning', 'key|kisshome-research.0'],
+                ['plainSecret/0_userdata.0.mail.password', 'info', 'password'],
+            ],
+        );
+        assert.ok(!JSON.stringify(findings).includes('MIIEvQ') && !JSON.stringify(findings).includes('Geheim'));
+        const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
+        const message = id =>
+            findingMessage(
+                findings.find(f => f.id === id),
+                {},
+                t,
+            );
+        assert.match(message('bigValue/0_userdata.0.table'), /holds a value of 150 KB/);
+        assert.match(message('bigValue/javascript.0.log'), /holds a value of 1\.2 MB/);
+        assert.match(
+            message('plainSecret/0_userdata.0.kisshomeKeys'),
+            /private key .*\(made by kisshome-research\.0\)$/,
+        );
+        assert.match(message('plainSecret/0_userdata.0.mail.password'), /looks like a password or token/);
+    });
+
+    it('reads the own data points only for their checks, and asks the usages for the unused ones', async () => {
+        objects['0_userdata.0.x'] = state('0_userdata.0.x');
+        objects['javascript.0.y'] = state('javascript.0.y');
+        let read = [];
+        let asked = 0;
+        const source = {
+            getObjects: async () => objects,
+            getStates: async ids => {
+                read = ids;
+                return {};
+            },
+            getUsages: async () => {
+                asked++;
+                return { sources: { 'javascript.0': { usages: [{ id: 'hue.0.gone', where: ['Script'] }] } } };
+            },
+        };
+        await audit.runAudit(source, [], () => now);
+        assert.ok(read.includes('0_userdata.0.x') && read.includes('javascript.0.y'));
+        let result = await audit.runAudit(source, ['unusedState', 'bigValue', 'plainSecret'], () => now);
+        assert.ok(!read.includes('0_userdata.0.x'));
+        assert.ok(['unusedState', 'bigValue', 'plainSecret'].every(check => result.skipped.includes(check)));
+        // the usages are asked for the unused data points, even when the missing ones are not checked
+        asked = 0;
+        result = await audit.runAudit(source, ['missingUsage'], () => now);
+        assert.equal(asked, 1);
+        assert.ok(!result.findings.some(f => f.check === 'missingUsage'));
+        asked = 0;
+        await audit.runAudit(source, ['missingUsage', 'unusedState'], () => now);
+        assert.equal(asked, 0);
+    });
+
     it('wants a recent and successful backup', () => {
         assert.deepEqual(checks(audit.checkBackup(objects, {}, now)), ['noBackup']);
         objects['system.adapter.backitup'] = adapter('backitup');

@@ -59,5 +59,8 @@
     "Databases open in the network": "在网络中开放的数据库",
     "The default password of the user admin": "用户 admin 的默认密码",
     "Commands that the device has not confirmed": "设备未确认的命令",
-    "Devices with a weak radio signal": "无线信号弱的设备"
+    "Devices with a weak radio signal": "无线信号弱的设备",
+    "Own data points that nothing uses": "没有任何地方使用的自有数据点",
+    "Data points with very big values": "值非常大的数据点",
+    "Passwords and keys in plain text in data points": "数据点中的明文密码和密钥"
 }

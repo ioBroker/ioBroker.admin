@@ -2611,5 +2611,21 @@
     "Operating system": "Операционная система",
     "Devices with a weak radio signal": "Устройства со слабым радиосигналом",
     "%s has a weak radio signal (%s)": "У %s слабый радиосигнал (%s)",
-    "It whispers from far away. Even my ears hardly catch it.": "Оно шепчет издалека. Даже мои уши еле это ловят."
+    "It whispers from far away. Even my ears hardly catch it.": "Оно шепчет издалека. Даже мои уши еле это ловят.",
+    "Own data points that nothing uses": "Собственные точки данных, которые ничто не использует",
+    "Data points with very big values": "Точки данных с очень большими значениями",
+    "Passwords and keys in plain text in data points": "Пароли и ключи открытым текстом в точках данных",
+    "One data point in %s was not written for over a year, and nothing uses it": "Одна точка данных в %s не записывалась больше года, и ничто её не использует",
+    "%s data points in %s were not written for over a year, and nothing uses them": "%s точек данных в %s не записывались больше года, и ничто их не использует",
+    "%s does not tell what it uses: look there before deleting": "%s не сообщает, что использует: проверьте там перед удалением",
+    "%s holds a private key in plain text: whoever may read data points sees it, and so does every backup": "%s содержит закрытый ключ открытым текстом: его видит каждый, кому разрешено читать точки данных, и он есть в каждой резервной копии",
+    "%s looks like a password or token in plain text: whoever may read data points sees it, and so does every backup": "%s похоже на пароль или токен открытым текстом: его видит каждый, кому разрешено читать точки данных, и он есть в каждой резервной копии",
+    "made by %s": "создано %s",
+    "%s holds a value of %s: every change sends all of it to everyone who listens": "%s содержит значение размером %s: каждое изменение отправляет его целиком всем, кто подписан",
+    "Boxes in the attic that nobody opened for a year. Not even me.": "Коробки на чердаке, которые никто не открывал целый год. Даже я.",
+    "That is not a value, that is a whole hairball.": "Это не значение, это целый комок шерсти.",
+    "A secret on a sticky note on the fridge. Even I can read it.": "Секрет на стикере на холодильнике. Даже я могу его прочитать.",
+    "Exceptions": "Исключения",
+    "Exception": "Исключение",
+    "Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*": "Объекты, о которых не сообщается: ID со всем, что под ним, или шаблон с * и ?, например 0_userdata.0.settings.*"
 }

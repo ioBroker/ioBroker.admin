@@ -1,7 +1,10 @@
 const assert = require('node:assert/strict');
 const { require: requireTs } = require('tsx/cjs/api');
 const { HealthMonitor } = requireTs('../src/lib/health/monitor.ts', __filename);
-const { readSettings, changeSettings, buildReport } = requireTs('../src/lib/health/report.ts', __filename);
+const { readSettings, changeSettings, buildReport, applyExceptions, exceptionTest } = requireTs(
+    '../src/lib/health/report.ts',
+    __filename,
+);
 const { fakeAdapter } = require('./fixtures/fakeAdapter');
 
 describe('System health in the admin adapter', () => {
@@ -88,6 +91,7 @@ describe('System health in the admin adapter', () => {
             every: 60,
             checksOff: ['device'],
             ignored: [`${host}/stopped/hue.0`],
+            exceptions: [],
             notify: true,
             voice: { brain: 'admin', stt: 'browser', sttModel: '', port: 8444, summary: true },
         });
@@ -145,6 +149,19 @@ describe('System health in the admin adapter', () => {
         } finally {
             Date.now = realNow;
         }
+    });
+
+    it('leaves the exceptions out of the page and the report at once', async () => {
+        await create().start();
+        await monitor.check();
+        const alias = 'aliasMissingTarget/alias.0.light';
+        assert.ok(report().findings.some(finding => finding.id === alias));
+        await monitor.change({ exceptions: ['alias.0.*'] });
+        assert.ok(!report().findings.some(finding => finding.id === alias));
+        assert.ok(!monitor.details(true).audit.findings.some(finding => finding.id === alias));
+        assert.deepEqual(objects['admin.0.health'].native.exceptions, ['alias.0.*']);
+        await monitor.change({ exceptions: [] });
+        assert.ok(monitor.details(true).audit.findings.some(finding => finding.id === alias));
     });
 
     it('tells new errors once in a notification, and again when they come back', async () => {
@@ -241,6 +258,7 @@ describe('System health in the admin adapter', () => {
             every: 60,
             checksOff: [],
             ignored: [],
+            exceptions: [],
             notify: true,
             voice: { brain: 'admin', stt: 'browser', sttModel: '', port: 8444, summary: true },
         });
@@ -248,6 +266,7 @@ describe('System health in the admin adapter', () => {
             every: 60,
             checksOff: [],
             ignored: ['a'],
+            exceptions: [],
             notify: true,
             voice: { brain: 'admin', stt: 'browser', sttModel: '', port: 8444, summary: true },
         });
@@ -258,9 +277,68 @@ describe('System health in the admin adapter', () => {
             every: 180,
             checksOff: [],
             ignored: ['a', 'b'],
+            exceptions: [],
             notify: false,
             voice: { brain: 'admin', stt: 'browser', sttModel: '', port: 8444, summary: true },
         });
+    });
+
+    it('leaves out the exceptions: the ID with everything below it, or a pattern', () => {
+        assert.deepEqual(
+            readSettings({ exceptions: [' 0_userdata.0.config ', '0_userdata.0.config', '', 5] }).exceptions,
+            ['0_userdata.0.config'],
+        );
+        assert.deepEqual(changeSettings(readSettings({}), { exceptions: ['a.0.*'] }).exceptions, ['a.0.*']);
+        const test = exceptionTest(['0_userdata.0.config', 'shelly.0.*#metering#?.online']);
+        assert.ok(test('0_userdata.0.config') && test('0_userdata.0.config.limit'));
+        assert.ok(!test('0_userdata.0.configs'));
+        assert.ok(
+            test('shelly.0.shellyplugsg3#metering#1.online') && !test('shelly.0.shellyplugsg3#metering#12.online'),
+        );
+
+        const findings = [
+            { id: 'silent/shelly.0.dev', check: 'silent', subject: 'shelly.0.dev', value: '30' },
+            {
+                id: 'unusedState/0_userdata.0.config',
+                check: 'unusedState',
+                subject: '0_userdata.0.config',
+                value: '2',
+                ids: ['0_userdata.0.config.a', '0_userdata.0.config.b'],
+                fix: { type: 'delete', ids: ['0_userdata.0.config'] },
+            },
+            {
+                id: 'unusedState/0_userdata.0.old',
+                check: 'unusedState',
+                subject: '0_userdata.0.old',
+                value: '3|vis-2.0',
+                ids: ['0_userdata.0.old.a', '0_userdata.0.old.keep', '0_userdata.0.old.b'],
+                fix: { type: 'delete', ids: ['0_userdata.0.old'] },
+            },
+            {
+                id: 'enumMissingMember/enum.rooms.x',
+                check: 'enumMissingMember',
+                subject: 'enum.rooms.x',
+                ids: ['hue.0.a', 'hue.0.b'],
+                fix: { type: 'enumMembers', id: 'enum.rooms.x', remove: ['hue.0.a', 'hue.0.b'] },
+            },
+        ];
+        assert.equal(applyExceptions(findings, []), findings);
+        const left = applyExceptions(findings, [
+            'shelly.0.dev',
+            '0_userdata.0.config.*',
+            '0_userdata.0.old.keep',
+            'hue.0.b',
+        ]);
+        assert.deepEqual(
+            left.map(f => f.id),
+            ['unusedState/0_userdata.0.old', 'enumMissingMember/enum.rooms.x'],
+        );
+        // the folder is not deleted with the exception in it: only the other data points
+        assert.deepEqual(left[0].ids, ['0_userdata.0.old.a', '0_userdata.0.old.b']);
+        assert.equal(left[0].value, '2|vis-2.0');
+        assert.deepEqual(left[0].fix, { type: 'delete', ids: ['0_userdata.0.old.a', '0_userdata.0.old.b'] });
+        assert.deepEqual(left[1].fix.remove, ['hue.0.a']);
+        assert.equal(findings[2].ids.length, 3, 'the findings themselves stay as they are');
     });
 
     it('scores an offline host low only if instances should run on it', () => {

@@ -59,5 +59,8 @@
     "Databases open in the network": "Базы данных, открытые в сети",
     "The default password of the user admin": "Стандартный пароль пользователя admin",
     "Commands that the device has not confirmed": "Команды, которые устройство не подтвердило",
-    "Devices with a weak radio signal": "Устройства со слабым радиосигналом"
+    "Devices with a weak radio signal": "Устройства со слабым радиосигналом",
+    "Own data points that nothing uses": "Собственные точки данных, которые ничто не использует",
+    "Data points with very big values": "Точки данных с очень большими значениями",
+    "Passwords and keys in plain text in data points": "Пароли и ключи открытым текстом в точках данных"
 }

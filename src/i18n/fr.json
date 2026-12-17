@@ -59,5 +59,8 @@
     "Databases open in the network": "Bases de données ouvertes sur le réseau",
     "The default password of the user admin": "Le mot de passe par défaut de l'utilisateur admin",
     "Commands that the device has not confirmed": "Commandes que l'appareil n'a pas confirmées",
-    "Devices with a weak radio signal": "Appareils avec un signal radio faible"
+    "Devices with a weak radio signal": "Appareils avec un signal radio faible",
+    "Own data points that nothing uses": "Points de données propres que rien n’utilise",
+    "Data points with very big values": "Points de données avec de très grandes valeurs",
+    "Passwords and keys in plain text in data points": "Mots de passe et clés en clair dans des points de données"
 }

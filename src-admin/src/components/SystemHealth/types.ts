@@ -126,6 +126,8 @@ export interface HealthSettings {
     checksOff: string[];
     /** The IDs of the issues and findings that are not to be reported again */
     ignored: string[];
+    /** Objects that are not reported: an ID with everything below it, or a pattern with `*` and `?`. Missing before admin 8.4.0 */
+    exceptions?: string[];
     /** Send a notification when a new error is found */
     notify: boolean;
     /** How the user talks with Mio. Missing before admin 8.4.0 */
@@ -164,6 +166,8 @@ export interface SettingsChange {
     checksOff?: string[];
     ignore?: string[];
     report?: string[];
+    /** All exceptions, as they are to be */
+    exceptions?: string[];
     voice?: Partial<VoiceSettings>;
 }
 

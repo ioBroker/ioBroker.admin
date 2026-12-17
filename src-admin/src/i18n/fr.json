@@ -2611,5 +2611,21 @@
     "Operating system": "Système d'exploitation",
     "Devices with a weak radio signal": "Appareils avec un signal radio faible",
     "%s has a weak radio signal (%s)": "%s a un signal radio faible (%s)",
-    "It whispers from far away. Even my ears hardly catch it.": "Il chuchote de loin. Même mes oreilles l'entendent à peine."
+    "It whispers from far away. Even my ears hardly catch it.": "Il chuchote de loin. Même mes oreilles l'entendent à peine.",
+    "Own data points that nothing uses": "Points de données propres que rien n’utilise",
+    "Data points with very big values": "Points de données avec de très grandes valeurs",
+    "Passwords and keys in plain text in data points": "Mots de passe et clés en clair dans des points de données",
+    "One data point in %s was not written for over a year, and nothing uses it": "Un point de données dans %s n’a pas été écrit depuis plus d’un an, et rien ne l’utilise",
+    "%s data points in %s were not written for over a year, and nothing uses them": "%s points de données dans %s n’ont pas été écrits depuis plus d’un an, et rien ne les utilise",
+    "%s does not tell what it uses: look there before deleting": "%s n’indique pas ce qu’il utilise : vérifiez-y avant de supprimer",
+    "%s holds a private key in plain text: whoever may read data points sees it, and so does every backup": "%s contient une clé privée en clair : quiconque peut lire les points de données la voit, et elle figure dans chaque sauvegarde",
+    "%s looks like a password or token in plain text: whoever may read data points sees it, and so does every backup": "%s ressemble à un mot de passe ou un jeton en clair : quiconque peut lire les points de données le voit, et il figure dans chaque sauvegarde",
+    "made by %s": "créé par %s",
+    "%s holds a value of %s: every change sends all of it to everyone who listens": "%s contient une valeur de %s : chaque modification l’envoie en entier à tous ceux qui écoutent",
+    "Boxes in the attic that nobody opened for a year. Not even me.": "Des cartons au grenier que personne n’a ouverts depuis un an. Même pas moi.",
+    "That is not a value, that is a whole hairball.": "Ce n’est pas une valeur, c’est une boule de poils entière.",
+    "A secret on a sticky note on the fridge. Even I can read it.": "Un secret sur un post-it collé au frigo. Même moi, je peux le lire.",
+    "Exceptions": "Exceptions",
+    "Exception": "Exception",
+    "Objects that are not reported: an ID with everything below it, or a pattern with * and ?, e.g. 0_userdata.0.settings.*": "Objets qui ne sont pas signalés : un ID avec tout ce qui se trouve en dessous, ou un motif avec * et ?, p. ex. 0_userdata.0.settings.*"
 }

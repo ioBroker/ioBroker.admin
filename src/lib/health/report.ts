@@ -14,6 +14,11 @@ export interface HealthSettings {
     checksOff: string[];
     /** The IDs of the issues and findings that are not to be reported again */
     ignored: string[];
+    /**
+     * Objects that are not reported: an ID with everything below it, or a pattern with `*` and `?`, e.g.
+     * `0_userdata.0.config.*`
+     */
+    exceptions: string[];
     /** Send a notification when a new error is found */
     notify: boolean;
     /** How the user talks with Mio. Missing before admin 8.4.0 */
@@ -52,6 +57,7 @@ export const DEFAULT_SETTINGS: HealthSettings = {
     every: 60,
     checksOff: [],
     ignored: [],
+    exceptions: [],
     notify: true,
     voice: DEFAULT_VOICE,
 };
@@ -75,6 +81,9 @@ function readVoice(saved: unknown): VoiceSettings {
 /** At most this many findings are kept as "don't report again": the oldest go first */
 const MAX_IGNORED = 5000;
 
+/** At most this many exceptions */
+const MAX_EXCEPTIONS = 500;
+
 function strings(value: unknown): string[] {
     return Array.isArray(value)
         ? [...new Set(value.filter((item): item is string => typeof item === 'string' && !!item))]
@@ -91,6 +100,11 @@ export function readSettings(native: unknown): HealthSettings {
             typeof saved.every === 'number' && AUDIT_EVERY.includes(saved.every) ? saved.every : DEFAULT_SETTINGS.every,
         checksOff: strings(saved.checksOff),
         ignored: strings(saved.ignored).slice(-MAX_IGNORED),
+        exceptions: strings(
+            Array.isArray(saved.exceptions)
+                ? saved.exceptions.map(item => (typeof item === 'string' ? item.trim() : item))
+                : [],
+        ).slice(0, MAX_EXCEPTIONS),
         notify: saved.notify !== false,
         voice: readVoice(saved.voice),
     };
@@ -103,6 +117,8 @@ export interface SettingsChange {
     checksOff?: string[];
     ignore?: string[];
     report?: string[];
+    /** All exceptions, as they are to be */
+    exceptions?: string[];
     voice?: Partial<VoiceSettings>;
 }
 
@@ -114,6 +130,7 @@ export function changeSettings(settings: HealthSettings, change: SettingsChange)
         notify: change.notify ?? settings.notify,
         checksOff: change.checksOff ?? settings.checksOff,
         ignored: [...settings.ignored.filter(id => !report.includes(id) && !ignore.includes(id)), ...ignore],
+        exceptions: change.exceptions ?? settings.exceptions,
         voice: { ...settings.voice, ...(change.voice && typeof change.voice === 'object' ? change.voice : {}) },
     });
 }
@@ -168,9 +185,86 @@ export function activeIssues(issues: Issue[], settings: HealthSettings): Issue[]
     );
 }
 
+/** Whether an ID is one of the exceptions: the ID itself with everything below it, or a pattern with `*` and `?` */
+export function exceptionTest(exceptions: string[]): (id: string) => boolean {
+    const tests = exceptions.map((exception): ((id: string) => boolean) => {
+        if (/[*?]/.test(exception)) {
+            const regex = new RegExp(
+                `^${exception
+                    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+                    .replace(/\*/g, '.*')
+                    .replace(/\?/g, '.')}$`,
+            );
+            return id => regex.test(id);
+        }
+        return id => id === exception || id.startsWith(`${exception}.`);
+    });
+    return id => tests.some(test => test(id));
+}
+
+/** The repair of a finding without the exceptions: nothing that is excepted is deleted, also not with its parent */
+function fixWithout(
+    fix: Finding['fix'],
+    ids: string[],
+    excepted: (id: string) => boolean,
+    removed: string[],
+): Finding['fix'] {
+    const keeps = (id: string): boolean => !excepted(id) && !removed.some(other => other.startsWith(`${id}.`));
+    switch (fix?.type) {
+        case 'delete': {
+            const remaining = fix.ids.every(keeps) ? fix.ids : ids.filter(keeps);
+            return remaining.length ? { type: 'delete', ids: remaining } : undefined;
+        }
+        case 'enumMembers':
+        case 'sceneMembers': {
+            const remove = fix.remove.filter(id => !excepted(id));
+            return remove.length ? { ...fix, remove } : undefined;
+        }
+        case 'customs': {
+            const remaining = fix.ids.filter(id => !excepted(id));
+            return remaining.length ? { ...fix, ids: remaining } : undefined;
+        }
+        default:
+            return fix;
+    }
+}
+
+/**
+ * The findings without the exceptions: a finding about one of them is left out, and so are the excepted IDs of a
+ * finding, also from its count and its repair
+ */
+export function applyExceptions<T extends Finding>(findings: T[], exceptions: string[]): T[] {
+    if (!exceptions.length) {
+        return findings;
+    }
+    const excepted = exceptionTest(exceptions);
+    const result: T[] = [];
+    for (const finding of findings) {
+        if (excepted(finding.subject)) {
+            continue;
+        }
+        const ids = finding.ids?.filter(id => !excepted(id));
+        if (!ids || !finding.ids || ids.length === finding.ids.length) {
+            result.push(finding);
+            continue;
+        }
+        if (!ids.length) {
+            continue;
+        }
+        const count = String(finding.ids.length);
+        const value =
+            finding.value === count || finding.value?.startsWith(`${count}|`)
+                ? `${ids.length}${finding.value.slice(count.length)}`
+                : finding.value;
+        const removed = finding.ids.filter(excepted);
+        result.push({ ...finding, ids, value, fix: fixWithout(finding.fix, ids, excepted, removed) });
+    }
+    return result;
+}
+
 /** The findings that count: while a host starts, its devices may not be reachable yet */
 export function activeFindings(findings: Finding[], settings: HealthSettings, starting: boolean): Finding[] {
-    return findings.filter(
+    return applyExceptions(findings, settings.exceptions).filter(
         finding =>
             !settings.checksOff.includes(finding.check) &&
             // an adapter switched off after the deep check
@@ -258,6 +352,9 @@ export const CHECK_TITLES: Record<string, string> = {
     silent: 'Sensors that have not reported for more than a day',
     unconfirmed: 'Commands that the device has not confirmed',
     weakSignal: 'Devices with a weak radio signal',
+    unusedState: 'Own data points that nothing uses',
+    bigValue: 'Data points with very big values',
+    plainSecret: 'Passwords and keys in plain text in data points',
     noAuth: 'Access in the network without a password',
     nodeOld: 'Node.js without security updates',
     certificateExpiring: 'Certificates that end soon',

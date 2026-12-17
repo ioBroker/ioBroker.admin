@@ -53,6 +53,9 @@ export type CheckId =
     | 'silent'
     | 'unconfirmed'
     | 'weakSignal'
+    | 'unusedState'
+    | 'bigValue'
+    | 'plainSecret'
     | 'noBackup'
     | 'oldBackup'
     | 'failedBackup'
@@ -98,6 +101,10 @@ export interface UsageSources {
                 active?: boolean;
                 runtime?: boolean;
             }[];
+            /** The instance does not run, did not answer in time or could not tell all its usages */
+            notRunning?: boolean;
+            timeout?: boolean;
+            error?: string;
         }
     >;
 }
@@ -1322,6 +1329,220 @@ export function checkBackup(
     return findings;
 }
 
+/** A state of the user that nobody wrote for this long, and that nothing uses, is reported */
+export const UNUSED_AFTER = 365 * DAY;
+
+/** A value of this many characters is big, ten times as many is a warning */
+export const BIG_VALUE = 100_000;
+
+/**
+ * The adapters a user creates states with: such a state belongs to the user, not to the adapter. What node-red
+ * creates counts as its own: its flows are files, which do not tell what they use
+ */
+const USER_TOOLS = ['admin', 'javascript', 'mcp', 'simple-api', 'rest-api', 'web'];
+
+/**
+ * Adapters that keep the IDs they use in files, not in objects: if they do not tell their usages themselves
+ * (`getStateUsages`), it cannot be seen here whether they use a state
+ */
+const FILE_USERS = ['vis', 'vis-2', 'node-red', 'lovelace', 'jarvis'];
+
+/** The states of the user: in `0_userdata.0` and those that scripts make in `javascript.X` */
+const USER_STATE = /^(0_userdata\.0|javascript\.\d+)\./;
+
+/** Last parts of IDs of states that hold a password or a token */
+const SECRET_NAMES = /^(password|passwort|passwd|pwd|secret|client_?secret|api_?key|access_?token|token)$/i;
+
+/** A private key in PEM, not encrypted */
+const PRIVATE_KEY = /-----BEGIN (?:(?:RSA|EC|DSA|OPENSSH) )?PRIVATE KEY-----/;
+
+/** The states that the checks of the data of the user read */
+export function userStateIds(objects: Objects): string[] {
+    return Object.keys(objects).filter(id => objects[id]?.type === 'state' && USER_STATE.test(id));
+}
+
+/** A pattern of a usage (`*` as wildcard or `/.../flags`) as a regular expression; one that is wrong matches all */
+function usagePattern(pattern: string): RegExp {
+    const regex = /^\/(.+)\/([a-z]*)$/.exec(pattern);
+    try {
+        return regex
+            ? new RegExp(regex[1], regex[2])
+            : new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`);
+    } catch {
+        return /.*/;
+    }
+}
+
+/**
+ * Whether something may use a state: what the instances and the objects tell (`getStateUsages`), an ID of it or of
+ * its parent in the settings of an instance, in a script or in a chart (to find also IDs that a script puts
+ * together), or the adapter that created it is still there. When in doubt, it is used.
+ */
+function usageTest(objects: Objects, usages: UsageSources): (id: string) => boolean {
+    const exact = new Set<string>();
+    const patterns: RegExp[] = [];
+    for (const data of Object.values(usages.sources)) {
+        for (const usage of data.usages) {
+            if (usage.pattern) {
+                patterns.push(usagePattern(usage.id));
+            } else {
+                exact.add(usage.id);
+            }
+        }
+    }
+    const texts: string[] = [];
+    for (const obj of Object.values(objects)) {
+        if (obj?.type === 'instance' || obj?.type === 'chart') {
+            texts.push(JSON.stringify(obj.native || {}));
+        } else if (obj?.type === 'script' && typeof obj.common?.source === 'string') {
+            texts.push(obj.common.source);
+        }
+    }
+    const haystack = texts.join('\n');
+    return id => {
+        const parts = id.split('.');
+        const parent = parts.slice(0, -1).join('.');
+        const common = objects[id]?.common as Partial<ioBroker.StateCommon> | undefined;
+        const creator = instanceOfId((objects[id]?.from || '').replace(/^system\.adapter\./, ''));
+        return (
+            // the state or one of its folders
+            parts.some((_, i) => i > 1 && exact.has(parts.slice(0, i + 1).join('.'))) ||
+            patterns.some(pattern => pattern.test(id)) ||
+            haystack.includes(id) ||
+            (parts.length > 3 && haystack.includes(parent)) ||
+            !!common?.smartName ||
+            Object.values(common?.custom || {}).some(Boolean) ||
+            // an adapter keeps its data here, e.g. keys that survive a new installation
+            (!!creator && !USER_TOOLS.includes(creator.replace(/\.\d+$/, '')) && !!objects[`system.adapter.${creator}`])
+        );
+    };
+}
+
+/**
+ * States of the user that nobody wrote for a year (or never, and the object is a year old) and that nothing uses,
+ * by folder. Only in `0_userdata.0`: the states of the scripts are written by them. Not when an instance could not
+ * tell its usages: then nothing is sure.
+ */
+function checkUnused(
+    objects: Objects,
+    states: Record<string, Pick<ioBroker.State, 'ts'> | null | undefined>,
+    usages: UsageSources,
+    now: number,
+): Finding[] {
+    if (Object.values(usages.sources).some(data => data.notRunning || data.timeout || data.error)) {
+        return [];
+    }
+    const used = usageTest(objects, usages);
+    const unused = new Map<string, string[]>();
+    const all = new Map<string, number>();
+    for (const id of userStateIds(objects)) {
+        if (!id.startsWith('0_userdata.0.')) {
+            continue;
+        }
+        const parent = id.slice(0, id.lastIndexOf('.'));
+        all.set(parent, (all.get(parent) || 0) + 1);
+        const written = states[id]?.ts || 0;
+        const old = written ? now - written > UNUSED_AFTER : now - (objects[id]?.ts || now) > UNUSED_AFTER;
+        if (old && !used(id)) {
+            unused.set(parent, [...(unused.get(parent) || []), id]);
+        }
+    }
+    // the adapters that may use them without telling
+    const blind = Object.keys(objects)
+        .filter(
+            id =>
+                objects[id]?.type === 'instance' &&
+                objects[id]?.common?.enabled &&
+                FILE_USERS.includes(String(objects[id]?.common?.name)) &&
+                !usages.sources[id.replace(/^system\.adapter\./, '')],
+        )
+        .map(id => id.replace(/^system\.adapter\./, ''));
+    return [...unused].map(([parent, ids]): Finding => {
+        // a folder that holds only these states goes with them
+        const whole =
+            parent !== '0_userdata.0' &&
+            all.get(parent) === ids.length &&
+            !Object.keys(objects).some(
+                id => id.startsWith(`${parent}.`) && objects[id]?.type !== 'state' && id !== parent,
+            );
+        return {
+            id: `unusedState/${parent}`,
+            check: 'unusedState',
+            lens: 'tidy',
+            severity: 'info',
+            subject: parent,
+            value: blind.length ? `${ids.length}|${blind.join(', ')}` : String(ids.length),
+            ids: ids.sort(),
+            link: objectLink(parent),
+            fix: { type: 'delete', ids: whole ? [parent] : ids },
+        };
+    });
+}
+
+/** The length of a value as text, as it is stored */
+function valueSize(val: unknown): number {
+    if (typeof val === 'string') {
+        return val.length;
+    }
+    try {
+        return JSON.stringify(val)?.length || 0;
+    } catch {
+        return 0;
+    }
+}
+
+/**
+ * The data of the user: states that nothing uses (with the usages, null if they could not be asked), very big
+ * values and passwords or keys in plain text. The values themselves are never part of a finding.
+ *
+ * @param objects all objects
+ * @param states the states of `userStateIds`
+ * @param usages what the instances and objects tell about the usages, null if not asked
+ * @param now the clock
+ */
+export function checkUserStates(
+    objects: Objects,
+    states: Record<string, Pick<ioBroker.State, 'val' | 'ts'> | null | undefined>,
+    usages: UsageSources | null,
+    now: number,
+): Finding[] {
+    const findings: Finding[] = usages ? checkUnused(objects, states, usages, now) : [];
+    for (const id of userStateIds(objects)) {
+        const val = states[id]?.val;
+        if (val === null || val === undefined) {
+            continue;
+        }
+        const size = valueSize(val);
+        if (size >= BIG_VALUE) {
+            findings.push({
+                id: `bigValue/${id}`,
+                check: 'bigValue',
+                lens: 'tidy',
+                severity: size >= BIG_VALUE * 10 ? 'warning' : 'info',
+                subject: id,
+                value: String(size),
+                link: objectLink(id),
+            });
+        }
+        const key = typeof val === 'string' && PRIVATE_KEY.test(val);
+        const password = !key && typeof val === 'string' && val.trim().length >= 6 && SECRET_NAMES.test(lastPart(id));
+        if (key || password) {
+            const creator = (objects[id]?.from || '').replace(/^system\.adapter\./, '');
+            const madeBy = !USER_TOOLS.includes(creator.replace(/\.\d+$/, '')) && instanceOfId(creator) ? creator : '';
+            findings.push({
+                id: `plainSecret/${id}`,
+                check: 'plainSecret',
+                lens: 'security',
+                severity: key ? 'warning' : 'info',
+                subject: id,
+                value: `${key ? 'key' : 'password'}${madeBy ? `|${madeBy}` : ''}`,
+                link: objectLink(id),
+            });
+        }
+    }
+    return findings;
+}
+
 /** A certificate is reported this long before it ends: acme renews 30 days before, so one that is left is not renewed */
 export const CERTIFICATE_WARN_DAYS = 14;
 
@@ -1649,6 +1870,9 @@ export const COSTLY_CHECKS = [
     'silent',
     'unconfirmed',
     'weakSignal',
+    'unusedState',
+    'bigValue',
+    'plainSecret',
     'databaseOpen',
     'defaultPassword',
 ];
@@ -1674,6 +1898,7 @@ export async function runAudit(
     );
     const hosts = Object.keys(objects).filter(id => objects[id]?.type === 'host');
     const databases = !!source.getBaseSettings && !off.includes('databaseOpen');
+    const userStates = ['unusedState', 'bigValue', 'plainSecret'].some(check => !off.includes(check));
     const stateIds = [
         ...(devices
             ? deviceStateIds(
@@ -1686,10 +1911,11 @@ export async function runAudit(
         ...backupStateIds(objects),
         ...usedResourceStateIds(objects),
         ...(databases ? hosts.map(id => `${id}.alive`) : []),
+        ...(userStates ? userStateIds(objects) : []),
     ];
     let usagesError: string | undefined;
     const [usages, states, adapters, isDefaultPassword] = await Promise.all([
-        off.includes('missingUsage')
+        off.includes('missingUsage') && off.includes('unusedState')
             ? null
             : source.getUsages().catch((error: unknown): null => {
                   usagesError = error instanceof Error ? error.message : String(error);
@@ -1725,11 +1951,12 @@ export async function runAudit(
         }
     }
     const findings = [
-        ...auditObjects(objects, usages, checkedAt, states),
+        ...auditObjects(objects, off.includes('missingUsage') ? null : usages, checkedAt, states),
         ...checkDevices(objects, states, checkedAt, weakNow),
         ...checkBackup(objects, states, checkedAt),
         ...checkDatabases(objects, baseSettings),
         ...checkDefaultPassword(objects, isDefaultPassword),
+        ...(userStates ? checkUserStates(objects, states, off.includes('unusedState') ? null : usages, checkedAt) : []),
         ...(adapters?.findings || []),
     ];
     const names: Record<string, ioBroker.StringOrTranslated> = {};
