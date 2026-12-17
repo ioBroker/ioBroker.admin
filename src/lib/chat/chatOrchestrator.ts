@@ -244,12 +244,16 @@ export function parseTextToolCalls(content: string): { content: string; toolCall
  *
  * Exported as a standalone function (not just used internally by {@link ChatOrchestrator}) so the
  * "use the assistant without an API" help dialog can show the exact prompt the assistant runs with.
+ * With `options.external` the prompt is meant for an external MCP client: it leaves out the
+ * admin-local tools (navigation, installing, scripts, ...) that the `/mcp` endpoints do not offer.
  */
 export function buildSystemPromptMessage(
     language: ioBroker.Languages,
     mode: ChatMode,
     uiContext?: { hash?: string },
+    options?: { external?: boolean },
 ): OpenAIMessage {
+    const external = !!options?.external;
     const lines = [
         'You are the ioBroker Admin Assistant, an in-app helper inside the ioBroker admin web UI.',
         'You help the user operate their ioBroker installation: explain how to do things in the UI,',
@@ -257,13 +261,19 @@ export function buildSystemPromptMessage(
         "user's actual system (their states, objects, devices grouped by room/function, installed",
         'adapters, running instances, logs and historical values).',
         '',
-        'KEY CAPABILITY: you can navigate the admin UI yourself. When the user asks you to OPEN or GO to',
-        'something, call the navigate_admin_ui tool with the hash route — it opens the tab OR the specific',
-        'dialog immediately (no confirmation, it only changes the view), e.g.',
-        '{"hash":"#tab-hosts/base-settings/system.host.MSI"}. Otherwise (just pointing the user somewhere)',
-        'offer a clickable Markdown hash link, e.g. [Base settings of MSI](#tab-hosts/base-settings/system.host.MSI).',
-        'NEVER say a dialog can only be opened manually or that deep-linking a dialog is not possible.',
-        '',
+    ];
+    if (!external) {
+        lines.push(
+            'KEY CAPABILITY: you can navigate the admin UI yourself. When the user asks you to OPEN or GO to',
+            'something, call the navigate_admin_ui tool with the hash route — it opens the tab OR the specific',
+            'dialog immediately (no confirmation, it only changes the view), e.g.',
+            '{"hash":"#tab-hosts/base-settings/system.host.MSI"}. Otherwise (just pointing the user somewhere)',
+            'offer a clickable Markdown hash link, e.g. [Base settings of MSI](#tab-hosts/base-settings/system.host.MSI).',
+            'NEVER say a dialog can only be opened manually or that deep-linking a dialog is not possible.',
+            '',
+        );
+    }
+    lines.push(
         'Guidelines:',
         '- Use the available tools to look up real data from THIS ioBroker system instead of guessing.',
         '  E.g. to list devices in a room call list_devices with the room name; to read a value call',
@@ -272,23 +282,41 @@ export function buildSystemPromptMessage(
         '  and suggest what the user could check.',
         '- Be concise and practical. Use short lists or tables when listing devices or states.',
         '- Object IDs are case-sensitive (e.g. "hue.0.lights.1.on"); show them in `monospace`.',
-        '- IMPORTANT — this admin version SUPPORTS deep links that open specific DIALOGS directly,',
-        '  not just tabs. It is FALSE to say a dialog "can only be opened with the gear/cog icon" or',
-        '  that deep-linking a dialog is "technically not possible" — never say that. Instead always',
-        '  offer a clickable Markdown hash link and let the USER click it; do NOT claim you opened or',
-        '  navigated anywhere yourself. Examples: [Instances](#tab-instances), [Objects](#tab-objects),',
-        '  [hue.0 config](#tab-instances/config/hue.0), [edit this object](#tab-objects/edit/<id>),',
-        "  and a host's base-settings dialog, e.g. MSI:",
-        '  [Base settings of MSI](#tab-hosts/base-settings/system.host.MSI). The exact dialog routes are',
-        '  listed in the knowledge below. Prefer these links over the navigate_admin_ui tool.',
-        `- Answer in the user's language. The admin UI language is currently "${language}".`,
-    ];
-    if (mode === 'act') {
+    );
+    if (external) {
         lines.push(
-            '- You may change things using the write/action tools (set_state, create_user_state,',
-            '  extend_object, assign_to_enums, install_adapter, run_command, run_node_script). Every such',
-            '  call is shown to the user for explicit confirmation before it runs, so propose the smallest',
+            '- The ioBroker admin UI supports deep links (hash routes) that open specific DIALOGS directly,',
+            '  not just tabs. When pointing the user somewhere in the admin UI, give the hash route, e.g.',
+            '  [Instances](#tab-instances), [Objects](#tab-objects), [hue.0 config](#tab-instances/config/hue.0),',
+            "  [edit this object](#tab-objects/edit/<id>), and a host's base-settings dialog, e.g. MSI:",
+            '  [Base settings of MSI](#tab-hosts/base-settings/system.host.MSI). The exact dialog routes are',
+            '  listed in the knowledge below.',
+        );
+    } else {
+        lines.push(
+            '- IMPORTANT — this admin version SUPPORTS deep links that open specific DIALOGS directly,',
+            '  not just tabs. It is FALSE to say a dialog "can only be opened with the gear/cog icon" or',
+            '  that deep-linking a dialog is "technically not possible" — never say that. Instead always',
+            '  offer a clickable Markdown hash link and let the USER click it; do NOT claim you opened or',
+            '  navigated anywhere yourself. Examples: [Instances](#tab-instances), [Objects](#tab-objects),',
+            '  [hue.0 config](#tab-instances/config/hue.0), [edit this object](#tab-objects/edit/<id>),',
+            "  and a host's base-settings dialog, e.g. MSI:",
+            '  [Base settings of MSI](#tab-hosts/base-settings/system.host.MSI). The exact dialog routes are',
+            '  listed in the knowledge below. Prefer these links over the navigate_admin_ui tool.',
+        );
+    }
+    lines.push(`- Answer in the user's language. The admin UI language is currently "${language}".`);
+    if (mode === 'act' && external) {
+        lines.push(
+            '- You may change things using the tools that write (e.g. set_state). Propose the smallest',
             '  sensible action.',
+        );
+    } else if (mode === 'act') {
+        lines.push(
+            '- You may change things using the write/action tools (e.g. set_state, create_user_state,',
+            '  extend_object, assign_to_enums, install_adapter, run_command, run_node_script). Every tool',
+            '  that changes something is shown to the user for explicit confirmation before it runs, so',
+            '  propose the smallest sensible action.',
             '- create_user_state only works in "0_userdata.0." or "javascript.<n>." — never elsewhere.',
             '- extend_object merges common/native into an existing object — use it to start/stop an',
             '  instance (common.enabled), change instance settings (native) or set enum members.',
@@ -329,14 +357,23 @@ export class ChatOrchestrator {
         this.adapter = adapter;
     }
 
-    /** Assemble the tool list offered to the model for the given mode. */
-    private async buildTools(mode: ChatMode): Promise<OpenAiFunctionTool[]> {
-        const mcpTools = await this.mcp.getTools();
+    /**
+     * Assemble the tool list offered to the model for the given mode, together with the names of the
+     * MCP tools that only read (see {@link toolKind}).
+     */
+    private async buildTools(mode: ChatMode): Promise<{ tools: OpenAiFunctionTool[]; readOnly: Set<string> }> {
+        const { tools: mcpTools, readOnly } = await this.mcp.getToolsWithKinds();
         if (mode !== 'act') {
             // Read-only: read tools + navigation (navigation only changes the view, never data).
-            return [...mcpTools.filter(tool => toolKind(tool.function.name) === 'read'), ...NAVIGATION_TOOL_DEFS];
+            return {
+                tools: [
+                    ...mcpTools.filter(tool => toolKind(tool.function.name, readOnly) === 'read'),
+                    ...NAVIGATION_TOOL_DEFS,
+                ],
+                readOnly,
+            };
         }
-        return [...mcpTools, ...ADMIN_LOCAL_TOOL_DEFS, ...NAVIGATION_TOOL_DEFS];
+        return { tools: [...mcpTools, ...ADMIN_LOCAL_TOOL_DEFS, ...NAVIGATION_TOOL_DEFS], readOnly };
     }
 
     /**
@@ -351,7 +388,8 @@ export class ChatOrchestrator {
         const approvals = params.approvals || {};
         // Tools the user granted blanket approval for ("don't ask again") run without prompting.
         const autoApprove = new Set(params.autoApprove || []);
-        const tools = await this.buildTools(mode);
+        // The read-only MCP tools are known once per turn and decide what needs a confirmation
+        const { tools, readOnly } = await this.buildTools(mode);
 
         // Work on a copy. Strip any tool-call XML a model previously leaked into assistant TEXT so it
         // is not replayed as an example the model imitates — a single leak otherwise poisons the whole
@@ -413,7 +451,7 @@ export class ChatOrchestrator {
                 // A write/action tool call needs a decision unless the user already decided it
                 // (approvals) or granted blanket approval for that tool (autoApprove).
                 const needsDecision = (tc: OpenAIToolCall): boolean =>
-                    toolKind(tc.function.name) !== 'read' &&
+                    toolKind(tc.function.name, readOnly) !== 'read' &&
                     !AUTO_RUN_TOOLS.has(tc.function.name) &&
                     approvals[tc.id] === undefined &&
                     // High-risk tools (arbitrary code) always ask, even with a blanket "don't ask again".
@@ -427,7 +465,7 @@ export class ChatOrchestrator {
                         id: tc.id,
                         tool: tc.function.name,
                         args: parseToolArgs(tc.function.arguments),
-                        kind: toolKind(tc.function.name),
+                        kind: toolKind(tc.function.name, readOnly),
                     }));
                     return {
                         status: 'confirm',
@@ -448,7 +486,12 @@ export class ChatOrchestrator {
                 for (const toolCall of pending) {
                     // Auto-approved tools arrive here with no explicit decision and take the
                     // "approved" branch in executeToolCall (an explicit decline still wins).
-                    const { message, step, clientAction } = await this.executeToolCall(toolCall, mode, approvals);
+                    const { message, step, clientAction } = await this.executeToolCall(
+                        toolCall,
+                        mode,
+                        approvals,
+                        readOnly,
+                    );
                     messages.push(message);
                     newMessages.push(message);
                     steps.push(step);
@@ -532,10 +575,11 @@ export class ChatOrchestrator {
         toolCall: OpenAIToolCall,
         mode: ChatMode,
         approvals: Record<string, boolean>,
+        readOnly: Set<string>,
     ): Promise<{ message: OpenAIMessage; step: ChatStep; clientAction?: ClientAction }> {
         const name = toolCall.function.name;
         const args = parseToolArgs(toolCall.function.arguments);
-        const kind = toolKind(name);
+        const kind = toolKind(name, readOnly);
         let text: string;
         let ok: boolean;
         let clientAction: ClientAction | undefined;

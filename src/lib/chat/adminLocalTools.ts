@@ -36,15 +36,21 @@ export function isAdminLocalTool(name: string): boolean {
     return ADMIN_WRITE_TOOLS.has(name) || CLIENT_ACTION_TOOLS.has(name);
 }
 
-/** Classify a tool by name to decide whether it needs confirmation and where it runs. */
-export function toolKind(name: string): ToolKind {
+/**
+ * Classify a tool by name to decide whether it needs confirmation and where it runs.
+ *
+ * @param name tool name
+ * @param mcpReadOnly names of the MCP tools that declare `readOnlyHint: true`. Any other MCP tool counts
+ *   as writing, so a tool without annotations needs confirmation too.
+ */
+export function toolKind(name: string, mcpReadOnly?: Set<string>): ToolKind {
     if (CLIENT_ACTION_TOOLS.has(name)) {
         return 'action';
     }
     if (MCP_WRITE_TOOLS.has(name) || ADMIN_WRITE_TOOLS.has(name)) {
         return 'write';
     }
-    return 'read';
+    return mcpReadOnly?.has(name) ? 'read' : 'write';
 }
 
 /** OpenAI function-tool definitions for the admin-local tools (added in "act" mode). */
