@@ -29,7 +29,7 @@ import {
     IconTrash,
 } from '@iobroker/gui-components';
 
-import type { ObjectsWorker } from '@/Workers/ObjectsWorker';
+import type { ObjectEvent, ObjectsWorker } from '@/Workers/ObjectsWorker';
 
 import ObjectCustomDialog from '../components/Object/ObjectCustomDialog';
 import ObjectBrowserValue from '../components/Object/ObjectBrowserValue';
@@ -97,6 +97,33 @@ interface ObjectsState {
  */
 let lastUsages: Record<string, ObjectBrowserUsage> | null = null;
 
+/** How long changes of objects are collected before the usages are read again: a save often changes several */
+const USAGES_RELOAD_DELAY_MS = 1000;
+
+/**
+ * What of an object tells where states are used: the target of an alias, the members and the name of an enum (it
+ * is the place shown in a marker), the custom settings and the source of a script. These are changed in this tab
+ * too, and the markers must follow. `''` if the object tells nothing.
+ *
+ * @param id ID of the object
+ * @param obj the object, `undefined` if deleted
+ */
+function getUsageSignature(id: string, obj: ioBroker.Object | null | undefined): string {
+    const common = obj?.common as Record<string, any> | undefined;
+    if (!common) {
+        return '';
+    }
+    let own: unknown = null;
+    if (id.startsWith('alias.')) {
+        own = common.alias?.id ?? null;
+    } else if (id.startsWith('enum.')) {
+        own = [common.members ?? null, common.name ?? null];
+    } else if (id.startsWith('script.js.')) {
+        own = [common.source ?? null, common.enabled ?? null];
+    }
+    return own === null && !common.custom ? '' : JSON.stringify([common.custom ?? null, own]);
+}
+
 export default class Objects extends Component<ObjectsProps, ObjectsState> {
     private readonly dialogName: string;
     private filters: Record<string, any>;
@@ -106,6 +133,14 @@ export default class Objects extends Component<ObjectsProps, ObjectsState> {
     private navigateTo: ObjectsNavigation | null = null;
     /** Counts the readings of the usages: only the answer of the last one is taken */
     private usagesRequest = 0;
+    /** Reads the usages again after an object changed, see {@link onObjectsChanged} */
+    private usagesReloadTimer: ReturnType<typeof setTimeout> | null = null;
+    /**
+     * {@link getUsageSignature} of every object that tells usages, as they were when the usages were read last.
+     * Own copy: the objects of the worker are those of the connection, which stores a change before it tells it,
+     * so the old object of a change is not known there.
+     */
+    private usageSignatures: Map<string, string> | null = null;
     private unmounted = false;
 
     constructor(props: ObjectsProps) {
@@ -142,9 +177,55 @@ export default class Objects extends Component<ObjectsProps, ObjectsState> {
         this.wordCache = {};
     }
 
+    componentDidMount(): void {
+        if (this.state.usages !== undefined) {
+            this.props.objectsWorker.registerHandler(this.onObjectsChanged);
+        }
+    }
+
     componentWillUnmount(): void {
         this.unmounted = true;
+        // the object browser keeps the subscription of the worker too, so it is not ended here
+        this.props.objectsWorker.unregisterHandler(this.onObjectsChanged, true);
+        if (this.usagesReloadTimer) {
+            clearTimeout(this.usagesReloadTimer);
+            this.usagesReloadTimer = null;
+        }
     }
+
+    /**
+     * An alias got another target, a state was added to a room, ...: the markers must not show the old usages.
+     * The objects tell only a part of the usages, but the instances may depend on them too, so all is read again.
+     */
+    private onObjectsChanged = (events: ObjectEvent[]): void => {
+        // before the first reading, the tree is still loading and the usages are read after it anyway
+        const signatures = this.usageSignatures;
+        if (!signatures) {
+            return;
+        }
+        let changed = false;
+        for (const { id, obj } of events) {
+            const signature = getUsageSignature(id, obj);
+            if (signature !== (signatures.get(id) || '')) {
+                changed = true;
+                if (signature) {
+                    signatures.set(id, signature);
+                } else {
+                    signatures.delete(id);
+                }
+            }
+        }
+        if (!changed) {
+            return;
+        }
+        if (this.usagesReloadTimer) {
+            clearTimeout(this.usagesReloadTimer);
+        }
+        this.usagesReloadTimer = setTimeout(() => {
+            this.usagesReloadTimer = null;
+            this.loadUsages();
+        }, USAGES_RELOAD_DELAY_MS);
+    };
 
     /**
      * Read where the IDs are used, in the background: it is started only when the tree is there, and the
@@ -156,10 +237,22 @@ export default class Objects extends Component<ObjectsProps, ObjectsState> {
         }
         const request = ++this.usagesRequest;
         this.setState({ usagesLoading: true });
-        Promise.all([
-            loadStateUsages(this.props.socket, undefined, this.props.lang),
-            this.props.objectsWorker.getObjects(),
-        ])
+        this.props.objectsWorker
+            .getObjects()
+            .then(async objects => {
+                // taken before the usages are asked for: a change after it reads them again
+                if (objects) {
+                    const signatures = new Map<string, string>();
+                    for (const [id, obj] of Object.entries(objects)) {
+                        const signature = getUsageSignature(id, obj);
+                        if (signature) {
+                            signatures.set(id, signature);
+                        }
+                    }
+                    this.usageSignatures = signatures;
+                }
+                return [await loadStateUsages(this.props.socket, undefined, this.props.lang), objects] as const;
+            })
             .then(async ([collected, objects]) => {
                 const stateIds = objects ? Object.keys(objects).filter(id => objects[id]?.type === 'state') : [];
                 const usages = await buildUsageMarkers(collected, stateIds, this.props.t);

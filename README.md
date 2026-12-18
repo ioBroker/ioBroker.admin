@@ -110,6 +110,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Updated gui-components to 10.4.17: tooltips for the connection and error icons of a device in the object browser (#3807, #3809)
 - (@GermanBluefox) Hosts: a Docker container is updated to the newest image of its tag from admin, through [iob-docker-agent](https://github.com/ioBroker/iob-docker-agent) on the Docker host: a container icon on the host shows a newer image, the dialog checks for one, updates with a backup before and shows the progress and the result; also from the notifications `dockerUpdate` and `dockerImageUpdateFailed`. Needs js-controller 8.1
 - (@GermanBluefox) Health: an offline Ping target or MQTT client is reported by itself, and no longer its host or the channel of the clients as unreachable (#3818)
+- (@GermanBluefox) Object browser: the usage markers follow a changed alias target, enum, custom setting or script without reopening the tab
 
 ### 8.4.0 (2026-12-17)
 - (@GermanBluefox) Hosts: the updates of the operating system can be installed from admin, the listed packages or the whole system (`apt-get full-upgrade`), and admin shows when the system has to be restarted and restarts it after asking; also from the notifications of the host. Needs js-controller 8.1
