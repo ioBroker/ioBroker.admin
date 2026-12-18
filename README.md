@@ -112,6 +112,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: an offline Ping target or MQTT client is reported by itself, and no longer its host or the channel of the clients as unreachable (#3818)
 - (@GermanBluefox) Object browser: the usage markers follow a changed alias target, enum, custom setting or script without reopening the tab
 - (@GermanBluefox) Health: data points with objects below them, missing folders and channels above the objects of an instance, and objects of adapters that are not installed are reported (#3821)
+- (@GermanBluefox) Health: `STICKY_UNREACH` of hm-rpc no longer reports a device as unreachable: only `UNREACH` tells whether it is reachable now
 
 ### 8.4.0 (2026-12-17)
 - (@GermanBluefox) Hosts: the updates of the operating system can be installed from admin, the listed packages or the whole system (`apt-get full-upgrade`), and admin shows when the system has to be restarted and restarts it after asking; also from the notifications of the host. Needs js-controller 8.1

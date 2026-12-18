@@ -811,6 +811,12 @@ const LOW_BATTERY_NAMES = /^(low_?bat(tery)?|battery_?low)$/i;
 
 const lastPart = (id: string): string => id.slice(id.lastIndexOf('.') + 1);
 
+/**
+ * A reachability that stays set until it is acknowledged, e.g. `STICKY_UNREACH` of hm-rpc: it tells only that the
+ * device was not reachable at some time. Whether it is reachable now is in `UNREACH`, which has the same role
+ */
+const STICKY_REACH_NAMES = /^sticky_?unreach$/i;
+
 /** `<adapter>.<n>.info.connection` is always the connection of the instance itself, whatever its role */
 const CONNECTION_STATE = /^[^.]+\.\d+\.info\.connection$/;
 
@@ -825,11 +831,11 @@ const INFO_STATE = /^[^.]+\.\d+\.info\./;
  * check reports it as the instance without a connection.
  */
 export function deviceRole(id: string, common: Partial<ioBroker.StateCommon> | undefined): string {
-    if (CONNECTION_STATE.test(id)) {
+    const name = lastPart(id);
+    if (CONNECTION_STATE.test(id) || STICKY_REACH_NAMES.test(name)) {
         return '';
     }
     const role = common?.role || '';
-    const name = lastPart(id);
     if (BATTERY_NAMES.test(name) && common?.type !== 'boolean') {
         const unit = common?.unit;
         const percent =

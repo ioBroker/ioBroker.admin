@@ -1018,6 +1018,37 @@ describe('Deep check of the system health', () => {
         );
     });
 
+    it('takes the reachability of hm-rpc from UNREACH, not from STICKY_UNREACH, which has the same role', () => {
+        objects['system.adapter.hm-rpc.0'] = instance('hm-rpc.0');
+        const add = (id, type, common = {}) => (objects[id] = { _id: id, type, common });
+        add('hm-rpc.0.ABC123', 'device');
+        add('hm-rpc.0.ABC123.0', 'channel');
+        objects['hm-rpc.0.ABC123.0.UNREACH'] = state('hm-rpc.0.ABC123.0.UNREACH', {
+            role: 'indicator.maintenance.unreach',
+            type: 'boolean',
+        });
+        objects['hm-rpc.0.ABC123.0.STICKY_UNREACH'] = state('hm-rpc.0.ABC123.0.STICKY_UNREACH', {
+            role: 'indicator.maintenance.unreach',
+            type: 'boolean',
+        });
+        const states = {
+            'system.adapter.hm-rpc.0.alive': { val: true },
+            'hm-rpc.0.info.connection': { val: true },
+            // was not reachable once, and answers again
+            'hm-rpc.0.ABC123.0.UNREACH': { val: false },
+            'hm-rpc.0.ABC123.0.STICKY_UNREACH': { val: true },
+        };
+        const unreachable = () =>
+            audit
+                .checkDevices(objects, states, now)
+                .filter(f => f.check === 'unreachable')
+                .map(f => f.subject);
+        assert.deepEqual(unreachable(), []);
+        states['hm-rpc.0.ABC123.0.UNREACH'] = { val: true };
+        // the device, not one of the two states as a target of a collection
+        assert.deepEqual(unreachable(), ['hm-rpc.0.ABC123']);
+    });
+
     it('finds sensors that have not reported for more than a day', () => {
         const hour = 3_600_000;
         objects['system.adapter.zigbee.0'] = instance('zigbee.0');
