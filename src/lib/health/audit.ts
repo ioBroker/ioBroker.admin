@@ -776,7 +776,33 @@ function deviceAbove(objects: Objects, id: string): string {
  * e.g. a client of an MQTT broker in `mqtt.0.info.clients`, stands for itself.
  */
 function deviceOf(objects: Objects, id: string): string {
-    return deviceAbove(objects, id) || (INFO_STATE.test(id) ? id : id.split('.').slice(0, -1).join('.'));
+    if (INFO_STATE.test(id)) {
+        return id;
+    }
+    return deviceAbove(objects, id) || id.split('.').slice(0, -1).join('.');
+}
+
+/**
+ * Whether the states directly in an object have the same reachability role more than once: then it is a collection of
+ * targets that are reached each by itself, e.g. the hosts of a Ping instance, and no device. A device with
+ * `indicator.unreach` and `indicator.maintenance.unreach` has each role once.
+ */
+function isCollection(objects: Objects, parent: string): boolean {
+    const prefix = `${parent}.`;
+    const roles = new Set<string>();
+    for (const [id, obj] of Object.entries(objects)) {
+        if (obj?.type !== 'state' || !id.startsWith(prefix) || id.includes('.', prefix.length)) {
+            continue;
+        }
+        const role = deviceRole(id, obj.common);
+        if (REACH_ROLES.includes(role)) {
+            if (roles.has(role)) {
+                return true;
+            }
+            roles.add(role);
+        }
+    }
+    return false;
 }
 
 /**
@@ -1188,6 +1214,17 @@ export function checkDevices(
     const battery = new Map<string, string>();
     const unreachable = new Set<string>();
     const down = new Map<string, boolean>();
+    const collections = new Map<string, boolean>();
+    // a target of a collection is unreachable by itself, and not the collection
+    const unreachableOf = (id: string, device: string): string => {
+        if (device === id) {
+            return id;
+        }
+        if (!collections.has(device)) {
+            collections.set(device, isCollection(objects, device));
+        }
+        return collections.get(device) ? id : device;
+    };
     for (const [id, state] of Object.entries(states)) {
         const common = objects[id]?.common as ioBroker.StateCommon | undefined;
         const role = deviceRole(id, common);
@@ -1218,12 +1255,12 @@ export function checkDevices(
             case 'indicator.unreach':
             case 'indicator.maintenance.unreach':
                 if (state.val === true || state.val === 1 || state.val === 'true') {
-                    unreachable.add(device);
+                    unreachable.add(unreachableOf(id, device));
                 }
                 break;
             case 'indicator.reachable':
                 if (state.val === false || state.val === 0 || state.val === 'false') {
-                    unreachable.add(device);
+                    unreachable.add(unreachableOf(id, device));
                 }
                 break;
         }

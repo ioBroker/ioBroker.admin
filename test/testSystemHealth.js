@@ -850,6 +850,7 @@ describe('Deep check of the system health', () => {
         // the clients of a broker are states of the instance: each one stands for itself
         objects['system.adapter.mqtt.0'] = instance('mqtt.0');
         info('mqtt.0');
+        objects['mqtt.0.info.clients'] = { _id: 'mqtt.0.info.clients', type: 'channel', common: { name: 'Clients' } };
         objects['mqtt.0.info.clients.esp32'] = state('mqtt.0.info.clients.esp32', {
             name: 'esp32',
             role: 'indicator.reachable',
@@ -901,6 +902,55 @@ describe('Deep check of the system health', () => {
         assert.deepEqual(
             audit.checkDevices(objects, states, now).map(f => f.subject),
             ['mqtt.0.info.clients.esp32', 'zigbee.0.door', 'cloudy.0.sensor'],
+        );
+    });
+
+    it('reports the offline target of a collection, not the collection', () => {
+        const parent = (id, type) => (objects[id] = { _id: id, type, common: { name: id } });
+        const reachable = id => (objects[id] = state(id, { role: 'indicator.reachable', type: 'boolean' }));
+        // the clients of a broker in their channel
+        objects['system.adapter.mqtt.0'] = instance('mqtt.0');
+        parent('mqtt.0.info', 'channel');
+        parent('mqtt.0.info.clients', 'channel');
+        reachable('mqtt.0.info.clients.client_one');
+        reachable('mqtt.0.info.clients.client_two');
+        // the targets of a Ping instance in the device of its host
+        objects['system.adapter.ping.0'] = instance('ping.0');
+        parent('ping.0.monitoring_host', 'device');
+        reachable('ping.0.monitoring_host.target_one');
+        reachable('ping.0.monitoring_host.target_two');
+        // a device with one flag and other states
+        objects['system.adapter.hue.0'] = instance('hue.0');
+        parent('hue.0.door', 'device');
+        objects['hue.0.door.unreach'] = state('hue.0.door.unreach', { role: 'indicator.unreach', type: 'boolean' });
+        objects['hue.0.door.maintenance_unreach'] = state('hue.0.door.maintenance_unreach', {
+            role: 'indicator.maintenance.unreach',
+            type: 'boolean',
+        });
+        objects['hue.0.door.open'] = state('hue.0.door.open', { role: 'sensor.window', type: 'boolean' });
+        const states = {
+            'system.adapter.mqtt.0.alive': { val: true },
+            'mqtt.0.info.connection': { val: 'client_two' },
+            'mqtt.0.info.clients.client_one': { val: false },
+            'mqtt.0.info.clients.client_two': { val: true },
+            'system.adapter.ping.0.alive': { val: true },
+            'ping.0.info.connection': { val: true },
+            'ping.0.monitoring_host.target_one': { val: false },
+            'ping.0.monitoring_host.target_two': { val: true },
+            'system.adapter.hue.0.alive': { val: true },
+            'hue.0.info.connection': { val: true },
+            'hue.0.door.unreach': { val: true },
+            'hue.0.door.maintenance_unreach': { val: true },
+            'hue.0.door.open': { val: false },
+        };
+        const findings = audit.checkDevices(objects, states, now).filter(f => f.check === 'unreachable');
+        assert.deepEqual(
+            findings.map(f => [f.subject, f.link]),
+            [
+                ['mqtt.0.info.clients.client_one', '#tab-objects/select/mqtt.0.info.clients.client_one'],
+                ['ping.0.monitoring_host.target_one', '#tab-objects/select/ping.0.monitoring_host.target_one'],
+                ['hue.0.door', '#tab-objects/select/hue.0.door'],
+            ],
         );
     });
 
