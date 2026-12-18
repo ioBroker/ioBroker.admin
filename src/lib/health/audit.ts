@@ -686,6 +686,9 @@ export const DEVICE_ROLES = [
     'indicator.reachable',
 ];
 
+/** The reachability that the adapter keeps itself: it tells nothing of whether the device answers */
+const REACH_ROLES = ['indicator.reachable', 'indicator.unreach', 'indicator.maintenance.unreach'];
+
 /** Names of battery levels and of low battery flags, for adapters that give such states only the role `value` */
 const BATTERY_NAMES = /^(batter(y|ie)(_?(level|percent(age)?|pct))?|batt?)$/i;
 const LOW_BATTERY_NAMES = /^(low_?bat(tery)?|battery_?low)$/i;
@@ -1058,9 +1061,8 @@ function silentDevices(
 /** A command that is not confirmed after this time is reported: a device answers within seconds, a sleeping one in minutes */
 export const UNCONFIRMED_AFTER = 10 * 60_000;
 
-/** The reachability that the adapter keeps itself: it tells nothing of whether the device answers */
-const REACH_ROLES = ['indicator.reachable', 'indicator.unreach', 'indicator.maintenance.unreach'];
-const REACH_NAMES = /^(online|available|reachable|unreach|alive|connected)$/i;
+/** The names of the reachability states that the adapter keeps itself, see `REACH_ROLES` */
+const REACH_NAMES =/^(online|available|reachable|unreach|alive|connected)$/i;
 
 /** An instance whose commands to so many devices are not confirmed is reported itself, instead of each device */
 const UNCONFIRMED_DEVICES_OF_ADAPTER = 3;
