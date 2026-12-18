@@ -267,7 +267,9 @@ describe('System health in Admin (isolated browser)', function () {
     it('lets Mio walk across the screen, talk and open the health page', async () => {
         await page.setViewport({ width: 800, height: 600 });
         await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
-        await page.evaluate(() => window.drawStroll({ fromLeft: false, speed: 1500, talk: 300 }));
+        // Mio talks for 2 s: on a slow runner (macOS) a shorter time ended before the checks below had run
+        const talk = 2000;
+        await page.evaluate(talk => window.drawStroll({ fromLeft: false, speed: 1500, talk }), talk);
         await page.waitForSelector('.mio-stroll .mio-walking');
         // from the right to the left: the walking cat looks to the left
         assert.equal(
@@ -288,7 +290,7 @@ describe('System health in Admin (isolated browser)', function () {
         );
         // the bubble stays while the pointer is on it, and a click opens the health page
         await page.hover('.mio-bubble');
-        await new Promise(resolve => setTimeout(resolve, 700));
+        await new Promise(resolve => setTimeout(resolve, talk + 500));
         assert.ok(await page.evaluate(() => !!document.querySelector('.mio-bubble')));
         await page.click('.mio-bubble');
         await page.waitForFunction(() => window.opened === true);
