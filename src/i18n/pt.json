@@ -62,5 +62,8 @@
     "Devices with a weak radio signal": "Dispositivos com sinal de rádio fraco",
     "Own data points that nothing uses": "Pontos de dados próprios que nada usa",
     "Data points with very big values": "Pontos de dados com valores muito grandes",
-    "Passwords and keys in plain text in data points": "Senhas e chaves em texto simples em pontos de dados"
+    "Passwords and keys in plain text in data points": "Senhas e chaves em texto simples em pontos de dados",
+    "Data points with objects below them": "Pontos de dados com objetos abaixo deles",
+    "Missing folders and channels above objects": "Pastas e canais em falta acima de objetos",
+    "Objects of adapters that are not installed": "Objetos de adaptadores que não estão instalados"
 }

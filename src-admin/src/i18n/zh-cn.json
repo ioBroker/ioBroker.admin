@@ -2661,5 +2661,17 @@
     "Hide log": "隐藏日志",
     "iob-docker-agent downloads the newest image of %s, replaces the container with all its settings and starts it. ioBroker cannot be reached for a few minutes, also not the admin if it runs on this host. If ioBroker does not start in the new container, the old one is started again.": "iob-docker-agent 会下载 %s 的最新映像，用它替换容器（保留所有设置）并启动。ioBroker 会有几分钟无法访问；如果 admin 运行在此主机上，admin 也无法访问。如果 ioBroker 无法在新容器中启动，将重新启动旧容器。",
     "Make a backup first": "先创建备份",
-    "With \"iobroker backup\" into the folder of the backups. Recommended.": "使用 \"iobroker backup\" 保存到备份文件夹。推荐。"
+    "With \"iobroker backup\" into the folder of the backups. Recommended.": "使用 \"iobroker backup\" 保存到备份文件夹。推荐。",
+    "Data points with objects below them": "下面还有对象的数据点",
+    "Missing folders and channels above objects": "对象上方缺少的文件夹和通道",
+    "Objects of adapters that are not installed": "未安装适配器的对象",
+    "One data point in %s has objects below it: a data point must not have children": "%s 中有一个数据点下面还有对象：数据点不能有子对象",
+    "%s data points in %s have objects below them: a data point must not have children": "%s 个数据点（%s 中）下面还有对象：数据点不能有子对象",
+    "One folder, channel or device above the objects of %s is missing": "%s 的对象上方缺少一个文件夹、通道或设备",
+    "%s folders, channels or devices above the objects of %s are missing": "缺少 %s 个文件夹、通道或设备（在 %s 的对象上方）",
+    "One object in %s belongs to no installed adapter": "%s 中有一个对象不属于任何已安装的适配器",
+    "%s objects in %s belong to no installed adapter": "%s 个对象（%s 中）不属于任何已安装的适配器",
+    "A leaf that grows branches. Even my scratching post is built better.": "一片长出树枝的叶子。连我的猫爬架都搭得更好。",
+    "Steps are missing on the stairs. I jump, the others stumble.": "楼梯少了几级台阶。我能跳过去，别人会绊倒。",
+    "Boxes with a name on them that nobody here has.": "箱子上写着一个这里谁都没有的名字。"
 }

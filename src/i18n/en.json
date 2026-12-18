@@ -62,5 +62,8 @@
   "Devices with a weak radio signal": "Devices with a weak radio signal",
   "Own data points that nothing uses": "Own data points that nothing uses",
   "Data points with very big values": "Data points with very big values",
-  "Passwords and keys in plain text in data points": "Passwords and keys in plain text in data points"
+  "Passwords and keys in plain text in data points": "Passwords and keys in plain text in data points",
+  "Data points with objects below them": "Data points with objects below them",
+  "Missing folders and channels above objects": "Missing folders and channels above objects",
+  "Objects of adapters that are not installed": "Objects of adapters that are not installed"
 }

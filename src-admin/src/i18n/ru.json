@@ -2661,5 +2661,17 @@
     "Hide log": "Скрыть журнал",
     "iob-docker-agent downloads the newest image of %s, replaces the container with all its settings and starts it. ioBroker cannot be reached for a few minutes, also not the admin if it runs on this host. If ioBroker does not start in the new container, the old one is started again.": "iob-docker-agent загружает новейший образ %s, заменяет контейнер со всеми его настройками и запускает его. Несколько минут ioBroker недоступен, в том числе admin, если он работает на этом хосте. Если ioBroker не запустится в новом контейнере, снова запускается старый.",
     "Make a backup first": "Сначала создать резервную копию",
-    "With \"iobroker backup\" into the folder of the backups. Recommended.": "С помощью \"iobroker backup\" в папку резервных копий. Рекомендуется."
+    "With \"iobroker backup\" into the folder of the backups. Recommended.": "С помощью \"iobroker backup\" в папку резервных копий. Рекомендуется.",
+    "Data points with objects below them": "Точки данных с объектами под ними",
+    "Missing folders and channels above objects": "Отсутствующие папки и каналы над объектами",
+    "Objects of adapters that are not installed": "Объекты неустановленных адаптеров",
+    "One data point in %s has objects below it: a data point must not have children": "Одна точка данных в %s имеет объекты под собой: у точки данных не должно быть дочерних объектов",
+    "%s data points in %s have objects below them: a data point must not have children": "Точки данных (%s) в %s имеют объекты под собой: у точки данных не должно быть дочерних объектов",
+    "One folder, channel or device above the objects of %s is missing": "Над объектами %s отсутствует одна папка, канал или устройство",
+    "%s folders, channels or devices above the objects of %s are missing": "Отсутствуют папки, каналы или устройства (%s) над объектами %s",
+    "One object in %s belongs to no installed adapter": "Один объект в %s не принадлежит ни одному установленному адаптеру",
+    "%s objects in %s belong to no installed adapter": "Объекты (%s) в %s не принадлежат ни одному установленному адаптеру",
+    "A leaf that grows branches. Even my scratching post is built better.": "Лист, из которого растут ветки. Даже моя когтеточка устроена лучше.",
+    "Steps are missing on the stairs. I jump, the others stumble.": "На лестнице не хватает ступенек. Я перепрыгну, а другие споткнутся.",
+    "Boxes with a name on them that nobody here has.": "Коробки с именем, которого здесь ни у кого нет."
 }

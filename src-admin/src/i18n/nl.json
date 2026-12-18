@@ -2661,5 +2661,17 @@
     "Hide log": "Log verbergen",
     "iob-docker-agent downloads the newest image of %s, replaces the container with all its settings and starts it. ioBroker cannot be reached for a few minutes, also not the admin if it runs on this host. If ioBroker does not start in the new container, the old one is started again.": "iob-docker-agent downloadt het nieuwste image van %s, vervangt de container met al zijn instellingen en start hem. ioBroker is enkele minuten niet bereikbaar, ook de admin niet als die op deze host draait. Als ioBroker niet start in de nieuwe container, wordt de oude weer gestart.",
     "Make a backup first": "Eerst een back-up maken",
-    "With \"iobroker backup\" into the folder of the backups. Recommended.": "Met \"iobroker backup\" in de map met back-ups. Aanbevolen."
+    "With \"iobroker backup\" into the folder of the backups. Recommended.": "Met \"iobroker backup\" in de map met back-ups. Aanbevolen.",
+    "Data points with objects below them": "Datapunten met objecten eronder",
+    "Missing folders and channels above objects": "Ontbrekende mappen en kanalen boven objecten",
+    "Objects of adapters that are not installed": "Objecten van adapters die niet geïnstalleerd zijn",
+    "One data point in %s has objects below it: a data point must not have children": "Eén datapunt in %s heeft objecten eronder: een datapunt mag geen kinderen hebben",
+    "%s data points in %s have objects below them: a data point must not have children": "%s datapunten in %s hebben objecten eronder: een datapunt mag geen kinderen hebben",
+    "One folder, channel or device above the objects of %s is missing": "Er ontbreekt één map, kanaal of apparaat boven de objecten van %s",
+    "%s folders, channels or devices above the objects of %s are missing": "Er ontbreken %s mappen, kanalen of apparaten boven de objecten van %s",
+    "One object in %s belongs to no installed adapter": "Eén object in %s hoort bij geen enkele geïnstalleerde adapter",
+    "%s objects in %s belong to no installed adapter": "%s objecten in %s horen bij geen enkele geïnstalleerde adapter",
+    "A leaf that grows branches. Even my scratching post is built better.": "Een blad waar takken uit groeien. Zelfs mijn krabpaal is beter gebouwd.",
+    "Steps are missing on the stairs. I jump, the others stumble.": "Er ontbreken treden aan de trap. Ik spring, de anderen struikelen.",
+    "Boxes with a name on them that nobody here has.": "Dozen met een naam erop die hier niemand heeft."
 }

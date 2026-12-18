@@ -365,6 +365,7 @@ export const CHECK_TITLES: Record<string, string> = {
     scriptUnknownEngine: 'Scripts in a javascript instance that does not exist',
     portConflict: 'Servers on the same port',
     invalidIds: 'IDs with characters that are not allowed',
+    stateWithChildren: 'Data points with objects below them',
     unreachable: 'Devices that cannot be reached',
     lowBattery: 'Almost empty batteries',
     silent: 'Sensors that have not reported for more than a day',
@@ -387,6 +388,8 @@ export const CHECK_TITLES: Record<string, string> = {
     enumEmpty: 'Empty rooms and functions',
     orphanObjects: 'Objects of deleted instances',
     customMissingInstance: 'Settings of deleted instances in objects',
+    namespaceNoAdapter: 'Objects of adapters that are not installed',
+    missingParents: 'Missing folders and channels above objects',
 };
 
 /** One error for the notification */

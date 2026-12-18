@@ -2661,5 +2661,17 @@
     "Hide log": "Nascondi log",
     "iob-docker-agent downloads the newest image of %s, replaces the container with all its settings and starts it. ioBroker cannot be reached for a few minutes, also not the admin if it runs on this host. If ioBroker does not start in the new container, the old one is started again.": "iob-docker-agent scarica l'immagine più recente di %s, sostituisce il container con tutte le sue impostazioni e lo avvia. ioBroker non è raggiungibile per alcuni minuti, nemmeno l'admin se gira su questo host. Se ioBroker non si avvia nel nuovo container, viene riavviato quello vecchio.",
     "Make a backup first": "Esegui prima un backup",
-    "With \"iobroker backup\" into the folder of the backups. Recommended.": "Con \"iobroker backup\" nella cartella dei backup. Consigliato."
+    "With \"iobroker backup\" into the folder of the backups. Recommended.": "Con \"iobroker backup\" nella cartella dei backup. Consigliato.",
+    "Data points with objects below them": "Punti dati con oggetti sotto di sé",
+    "Missing folders and channels above objects": "Cartelle e canali mancanti sopra gli oggetti",
+    "Objects of adapters that are not installed": "Oggetti di adattatori non installati",
+    "One data point in %s has objects below it: a data point must not have children": "Un punto dati in %s ha oggetti sotto di sé: un punto dati non deve avere figli",
+    "%s data points in %s have objects below them: a data point must not have children": "%s punti dati in %s hanno oggetti sotto di sé: un punto dati non deve avere figli",
+    "One folder, channel or device above the objects of %s is missing": "Manca una cartella, un canale o un dispositivo sopra gli oggetti di %s",
+    "%s folders, channels or devices above the objects of %s are missing": "Mancano %s cartelle, canali o dispositivi sopra gli oggetti di %s",
+    "One object in %s belongs to no installed adapter": "Un oggetto in %s non appartiene a nessun adattatore installato",
+    "%s objects in %s belong to no installed adapter": "%s oggetti in %s non appartengono a nessun adattatore installato",
+    "A leaf that grows branches. Even my scratching post is built better.": "Una foglia da cui crescono rami. Persino il mio tiragraffi è costruito meglio.",
+    "Steps are missing on the stairs. I jump, the others stumble.": "Sulla scala mancano dei gradini. Io salto, gli altri inciampano.",
+    "Boxes with a name on them that nobody here has.": "Scatole con sopra un nome che qui nessuno ha."
 }

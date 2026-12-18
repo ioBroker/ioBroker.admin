@@ -679,6 +679,32 @@ const CHECK_PICTURES: Record<string, () => React.JSX.Element> = {
             />
         </>
     ),
+    // a leaf that grows branches: a data point with objects below it
+    stateWithChildren: () => (
+        <>
+            <path
+                d="M6 42C6 22 18 8 38 8c0 20-12 34-32 34z"
+                fill={GREEN}
+            />
+            <path d="M6 42L30 18" />
+            <g className="mio-i-swing">
+                <path
+                    d="M29 32l10 8M14.5 17.5L9 9"
+                    strokeWidth="2.2"
+                />
+                <path
+                    d="M39 40c4-1 7 1 8 4-4 1-7-1-8-4z"
+                    fill={YELLOW}
+                    strokeWidth="2"
+                />
+                <path
+                    d="M9 9c-1-3 0-6 3-7 1 3 0 6-3 7z"
+                    fill={YELLOW}
+                    strokeWidth="2"
+                />
+            </g>
+        </>
+    ),
     // a name with strange characters
     invalidIds: () => (
         <g className="mio-i-swing">
@@ -1239,6 +1265,47 @@ const CHECK_PICTURES: Record<string, () => React.JSX.Element> = {
                 strokeWidth="1.8"
             />
         </g>
+    ),
+    // a box with a name on it that nobody here has
+    namespaceNoAdapter: () => (
+        <>
+            <Box
+                x={4}
+                y={14}
+            />
+            <Badge
+                x={38}
+                y={13}
+                color={ORANGE}
+            >
+                <path d="M-2.6 -2.4a2.6 2.6 0 1 1 3.4 2.5c-.8 .3-.8 .9-.8 1.6M0 4v.1" />
+            </Badge>
+        </>
+    ),
+    // stairs with a missing step: the folder or channel between the objects
+    missingParents: () => (
+        <>
+            <path
+                d="M4 34h12v8H4z"
+                fill={CARD}
+            />
+            <path
+                d="M16 24h12v18H16z"
+                stroke={STEEL}
+                strokeWidth="2"
+                strokeDasharray="3 3"
+            />
+            <path
+                d="M28 14h16v28H28z"
+                fill={CARD}
+            />
+            <path
+                className="mio-i-blink"
+                d="M22 29v5M22 38.5v.1"
+                stroke={RED}
+                strokeWidth="2.8"
+            />
+        </>
     ),
     // a box in the attic that nobody opened for a year: a cobweb on it
     unusedState: () => (

@@ -48,6 +48,9 @@ export type CheckId =
     | 'databaseOpen'
     | 'defaultPassword'
     | 'invalidIds'
+    | 'stateWithChildren'
+    | 'missingParents'
+    | 'namespaceNoAdapter'
     | 'lowBattery'
     | 'unreachable'
     | 'silent'
@@ -119,6 +122,15 @@ const FORBIDDEN_CHARS = /[^._\-/ :!#$%&()+=@^{}|~\p{Ll}\p{Lu}\p{Nd}]/u;
 
 /** Namespaces `<name>.<number>` that belong to no instance */
 const NOT_INSTANCES = ['alias', '0_userdata', 'system', 'enum', 'script', '_design'];
+
+/** The first part of an ID that may be the name of an adapter */
+const ADAPTER_NAME = /^[a-z0-9][a-z0-9_-]*$/;
+
+/**
+ * Adapters whose data points may have data points below them: they mirror MQTT topics, and `a/b` and `a/b/c` may
+ * both carry a value
+ */
+const STATE_CHILDREN_ALLOWED = ['mqtt', 'mqtt-client'];
 
 /**
  * Namespaces `<name>.<number>` that are no instance of their own, with the adapter whose objects they keep: the adapter
@@ -577,6 +589,8 @@ export function checkLeftovers(objects: Objects): Finding[] {
     const findings: Finding[] = [];
     const orphans = new Map<string, string[]>();
     const customs = new Map<string, string[]>();
+    /** Objects outside of an instance, e.g. `hue.admin`, of adapters that are not installed */
+    const strays = new Map<string, string[]>();
     const invalid: string[] = [];
     // e.g. the scenes in `scene.0`: their instance is `scenes.0`
     const used = usedNamespaces(objects);
@@ -586,8 +600,19 @@ export function checkLeftovers(objects: Objects): Finding[] {
             continue;
         }
         const instance = instanceOfId(id);
-        if (instance && !objects[`system.adapter.${instance}`] && !used.has(instance)) {
-            orphans.set(instance, [...(orphans.get(instance) || []), id]);
+        if (instance) {
+            if (!objects[`system.adapter.${instance}`] && !used.has(instance)) {
+                orphans.set(instance, [...(orphans.get(instance) || []), id]);
+            }
+        } else {
+            const namespace = id.split('.')[0];
+            if (
+                ADAPTER_NAME.test(namespace) &&
+                !NOT_INSTANCES.includes(namespace) &&
+                !objects[`system.adapter.${namespace}`]
+            ) {
+                strays.set(namespace, [...(strays.get(namespace) || []), id]);
+            }
         }
         const custom = obj.common?.custom as Record<string, unknown> | undefined;
         if (custom && typeof custom === 'object') {
@@ -632,6 +657,19 @@ export function checkLeftovers(objects: Objects): Finding[] {
             fix: { type: 'customs', instance, ids },
         });
     }
+    // no repair: they may be the folders of files (`meta`), which would stay behind without their object
+    for (const [namespace, ids] of strays) {
+        findings.push({
+            id: `namespaceNoAdapter/${namespace}`,
+            check: 'namespaceNoAdapter',
+            lens: 'tidy',
+            severity: 'info',
+            subject: namespace,
+            value: String(ids.length),
+            ids: ids.sort(),
+            link: objectLink(objects[namespace] ? namespace : ids[0]),
+        });
+    }
     if (invalid.length) {
         findings.push({
             id: 'invalidIds',
@@ -640,6 +678,84 @@ export function checkLeftovers(objects: Objects): Finding[] {
             severity: 'info',
             subject: String(invalid.length),
             ids: invalid.sort(),
+        });
+    }
+    return findings;
+}
+
+/**
+ * The structure of the objects (#3821): a data point with objects below it, which js-controller does not expect, and
+ * the folders, channels or devices that are missing above the objects of an instance. Both are faults of the adapter
+ * that made the objects, so they are only notes.
+ */
+export function checkStructure(objects: Objects): Finding[] {
+    /** The data points with objects below them, by namespace (instance, `0_userdata.0`, `alias.0`, ...) */
+    const withChildren = new Map<string, Set<string>>();
+    /** The missing objects above the objects of an instance, by instance */
+    const missing = new Map<string, Set<string>>();
+    const add = (map: Map<string, Set<string>>, key: string, id: string): void => {
+        let ids = map.get(key);
+        if (!ids) {
+            ids = new Set();
+            map.set(key, ids);
+        }
+        ids.add(id);
+    };
+
+    for (const [id, obj] of Object.entries(objects)) {
+        if (!obj || id.startsWith('_design/')) {
+            continue;
+        }
+        const instance = instanceOfId(id);
+        // the objects of a deleted instance are reported as such
+        if (instance && !objects[`system.adapter.${instance}`]) {
+            continue;
+        }
+        // up to the next object that exists: what is above it is checked with that one
+        for (let end = id.lastIndexOf('.'); end > 0; end = id.lastIndexOf('.', end - 1)) {
+            const parentId = id.slice(0, end);
+            const parent = objects[parentId];
+            if (parent) {
+                if (parent.type === 'state') {
+                    const namespace = instance || parentId.split('.').slice(0, 2).join('.');
+                    if (!STATE_CHILDREN_ALLOWED.includes(namespace.split('.')[0])) {
+                        add(withChildren, namespace, parentId);
+                    }
+                }
+                break;
+            }
+            // the namespace `hue.0` itself needs no object
+            if (instance && parentId.length > instance.length) {
+                add(missing, instance, parentId);
+            }
+        }
+    }
+
+    const findings: Finding[] = [];
+    for (const [namespace, states] of withChildren) {
+        const ids = [...states].sort();
+        findings.push({
+            id: `stateWithChildren/${namespace}`,
+            check: 'stateWithChildren',
+            lens: 'config',
+            severity: 'info',
+            subject: namespace,
+            value: String(ids.length),
+            ids,
+            link: objectLink(ids[0]),
+        });
+    }
+    for (const [instance, parents] of missing) {
+        const ids = [...parents].sort();
+        findings.push({
+            id: `missingParents/${instance}`,
+            check: 'missingParents',
+            lens: 'tidy',
+            severity: 'info',
+            subject: instance,
+            value: String(ids.length),
+            ids,
+            link: objectLink(instance),
         });
     }
     return findings;
@@ -1863,6 +1979,7 @@ export function auditObjects(
         ...checkReferences(objects),
         ...checkUsages(objects, usages),
         ...checkLeftovers(objects),
+        ...checkStructure(objects),
         ...checkEmptyEnums(objects),
         ...checkHosts(objects, now),
         ...checkCertificates(objects, now),

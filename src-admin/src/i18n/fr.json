@@ -2661,5 +2661,17 @@
     "Hide log": "Masquer le journal",
     "iob-docker-agent downloads the newest image of %s, replaces the container with all its settings and starts it. ioBroker cannot be reached for a few minutes, also not the admin if it runs on this host. If ioBroker does not start in the new container, the old one is started again.": "iob-docker-agent télécharge l'image la plus récente de %s, remplace le conteneur avec tous ses paramètres et le démarre. ioBroker est injoignable pendant quelques minutes, l'admin aussi s'il fonctionne sur cet hôte. Si ioBroker ne démarre pas dans le nouveau conteneur, l'ancien est redémarré.",
     "Make a backup first": "Faire d'abord une sauvegarde",
-    "With \"iobroker backup\" into the folder of the backups. Recommended.": "Avec \"iobroker backup\" dans le dossier des sauvegardes. Recommandé."
+    "With \"iobroker backup\" into the folder of the backups. Recommended.": "Avec \"iobroker backup\" dans le dossier des sauvegardes. Recommandé.",
+    "Data points with objects below them": "Points de données avec des objets en dessous",
+    "Missing folders and channels above objects": "Dossiers et canaux manquants au-dessus des objets",
+    "Objects of adapters that are not installed": "Objets d’adaptateurs qui ne sont pas installés",
+    "One data point in %s has objects below it: a data point must not have children": "Un point de données dans %s a des objets en dessous : un point de données ne doit pas avoir d’enfants",
+    "%s data points in %s have objects below them: a data point must not have children": "%s points de données dans %s ont des objets en dessous : un point de données ne doit pas avoir d’enfants",
+    "One folder, channel or device above the objects of %s is missing": "Il manque un dossier, un canal ou un appareil au-dessus des objets de %s",
+    "%s folders, channels or devices above the objects of %s are missing": "Il manque %s dossiers, canaux ou appareils au-dessus des objets de %s",
+    "One object in %s belongs to no installed adapter": "Un objet dans %s n’appartient à aucun adaptateur installé",
+    "%s objects in %s belong to no installed adapter": "%s objets dans %s n’appartiennent à aucun adaptateur installé",
+    "A leaf that grows branches. Even my scratching post is built better.": "Une feuille d’où poussent des branches. Même mon arbre à chat est mieux construit.",
+    "Steps are missing on the stairs. I jump, the others stumble.": "Il manque des marches à l’escalier. Moi je saute, les autres trébuchent.",
+    "Boxes with a name on them that nobody here has.": "Des cartons avec un nom que personne ici ne porte."
 }

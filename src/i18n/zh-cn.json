@@ -62,5 +62,8 @@
     "Devices with a weak radio signal": "无线信号弱的设备",
     "Own data points that nothing uses": "没有任何地方使用的自有数据点",
     "Data points with very big values": "值非常大的数据点",
-    "Passwords and keys in plain text in data points": "数据点中的明文密码和密钥"
+    "Passwords and keys in plain text in data points": "数据点中的明文密码和密钥",
+    "Data points with objects below them": "下面还有对象的数据点",
+    "Missing folders and channels above objects": "对象上方缺少的文件夹和通道",
+    "Objects of adapters that are not installed": "未安装适配器的对象"
 }

@@ -62,5 +62,8 @@
     "Devices with a weak radio signal": "Устройства со слабым радиосигналом",
     "Own data points that nothing uses": "Собственные точки данных, которые ничто не использует",
     "Data points with very big values": "Точки данных с очень большими значениями",
-    "Passwords and keys in plain text in data points": "Пароли и ключи открытым текстом в точках данных"
+    "Passwords and keys in plain text in data points": "Пароли и ключи открытым текстом в точках данных",
+    "Data points with objects below them": "Точки данных с объектами под ними",
+    "Missing folders and channels above objects": "Отсутствующие папки и каналы над объектами",
+    "Objects of adapters that are not installed": "Объекты неустановленных адаптеров"
 }

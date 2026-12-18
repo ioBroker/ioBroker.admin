@@ -62,5 +62,8 @@
     "Devices with a weak radio signal": "Apparaten met een zwak radiosignaal",
     "Own data points that nothing uses": "Eigen datapunten die niets gebruikt",
     "Data points with very big values": "Datapunten met zeer grote waarden",
-    "Passwords and keys in plain text in data points": "Wachtwoorden en sleutels als platte tekst in datapunten"
+    "Passwords and keys in plain text in data points": "Wachtwoorden en sleutels als platte tekst in datapunten",
+    "Data points with objects below them": "Datapunten met objecten eronder",
+    "Missing folders and channels above objects": "Ontbrekende mappen en kanalen boven objecten",
+    "Objects of adapters that are not installed": "Objecten van adapters die niet geïnstalleerd zijn"
 }

@@ -231,6 +231,22 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
             return value === '1'
                 ? t('One object still has settings for the deleted instance %s', finding.subject)
                 : t('%s objects still have settings for the deleted instance %s', value, finding.subject);
+        case 'namespaceNoAdapter':
+            return value === '1'
+                ? t('One object in %s belongs to no installed adapter', finding.subject)
+                : t('%s objects in %s belong to no installed adapter', value, finding.subject);
+        case 'missingParents':
+            return value === '1'
+                ? t('One folder, channel or device above the objects of %s is missing', finding.subject)
+                : t('%s folders, channels or devices above the objects of %s are missing', value, finding.subject);
+        case 'stateWithChildren':
+            return value === '1'
+                ? t('One data point in %s has objects below it: a data point must not have children', finding.subject)
+                : t(
+                      '%s data points in %s have objects below them: a data point must not have children',
+                      value,
+                      finding.subject,
+                  );
         case 'unusedState':
             return unusedMessage(finding, t);
         case 'bigValue':
@@ -490,6 +506,8 @@ export function checkQuip(check: string, t: Translate): string {
             return t('Two want the same seat. Like me and the dog on the sofa.');
         case 'invalidIds':
             return t('Odd characters in the name. Even I do not walk on the keyboard like that.');
+        case 'stateWithChildren':
+            return t('A leaf that grows branches. Even my scratching post is built better.');
         case 'unreachable':
             return t('Out of reach, like the top shelf.');
         case 'lowBattery':
@@ -528,6 +546,10 @@ export function checkQuip(check: string, t: Translate): string {
             return t('Leftovers of a deleted instance. Only the bones are left.');
         case 'customMissingInstance':
             return t('Notes for someone who has moved out.');
+        case 'namespaceNoAdapter':
+            return t('Boxes with a name on them that nobody here has.');
+        case 'missingParents':
+            return t('Steps are missing on the stairs. I jump, the others stumble.');
         case 'unusedState':
             return t('Boxes in the attic that nobody opened for a year. Not even me.');
         case 'bigValue':
@@ -578,6 +600,7 @@ export const CHECKS: { check: string; lens: Lens; title: string }[] = [
     { check: 'scriptUnknownEngine', lens: 'config', title: 'Scripts in a javascript instance that does not exist' },
     { check: 'portConflict', lens: 'config', title: 'Servers on the same port' },
     { check: 'invalidIds', lens: 'config', title: 'IDs with characters that are not allowed' },
+    { check: 'stateWithChildren', lens: 'config', title: 'Data points with objects below them' },
     { check: 'unreachable', lens: 'devices', title: 'Devices that cannot be reached' },
     { check: 'lowBattery', lens: 'devices', title: 'Almost empty batteries' },
     { check: 'silent', lens: 'devices', title: 'Sensors that have not reported for more than a day' },
@@ -598,6 +621,8 @@ export const CHECKS: { check: string; lens: Lens; title: string }[] = [
     { check: 'enumEmpty', lens: 'tidy', title: 'Empty rooms and functions' },
     { check: 'orphanObjects', lens: 'tidy', title: 'Objects of deleted instances' },
     { check: 'customMissingInstance', lens: 'tidy', title: 'Settings of deleted instances in objects' },
+    { check: 'namespaceNoAdapter', lens: 'tidy', title: 'Objects of adapters that are not installed' },
+    { check: 'missingParents', lens: 'tidy', title: 'Missing folders and channels above objects' },
     { check: 'unusedState', lens: 'tidy', title: 'Own data points that nothing uses' },
     { check: 'bigValue', lens: 'tidy', title: 'Data points with very big values' },
 ];

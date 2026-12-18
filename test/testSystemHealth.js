@@ -489,6 +489,70 @@ describe('Deep check of the system health', () => {
         );
     });
 
+    it('reports data points with objects below them, but not in the adapters of MQTT topics', () => {
+        objects['hue.0.lamp'] = { _id: 'hue.0.lamp', type: 'device', common: {} };
+        objects['hue.0.lamp.on.color'] = state('hue.0.lamp.on.color');
+        // below a missing channel: the data point above it is found all the same
+        objects['hue.0.lamp.on.extra.level'] = state('hue.0.lamp.on.extra.level');
+        objects['0_userdata.0.a'] = state('0_userdata.0.a');
+        objects['0_userdata.0.a.b'] = state('0_userdata.0.a.b');
+        objects['system.adapter.mqtt'] = adapter('mqtt');
+        objects['system.adapter.mqtt.0'] = instance('mqtt.0');
+        objects['mqtt.0.home'] = state('mqtt.0.home');
+        objects['mqtt.0.home.light'] = state('mqtt.0.home.light');
+        const findings = audit.checkStructure(objects).filter(f => f.check === 'stateWithChildren');
+        assert.deepEqual(
+            findings.map(f => [f.subject, f.value, f.ids]),
+            [
+                ['hue.0', '1', ['hue.0.lamp.on']],
+                ['0_userdata.0', '1', ['0_userdata.0.a']],
+            ],
+        );
+        assert.ok(findings.every(f => f.severity === 'info' && !f.fix));
+    });
+
+    it('reports the missing folders and channels above the objects of an instance, but not of a deleted one', () => {
+        // the fixture has `hue.0.lamp.on` without `hue.0.lamp`
+        objects['hue.0.info'] = { _id: 'hue.0.info', type: 'channel', common: {} };
+        objects['hue.0.info.connection'] = state('hue.0.info.connection');
+        objects['hue.0.rooms.kitchen.scene.on'] = state('hue.0.rooms.kitchen.scene.on');
+        objects['zigbee.1.lamp.on'] = state('zigbee.1.lamp.on');
+        objects['0_userdata.0.x.y'] = state('0_userdata.0.x.y');
+        const [finding] = audit.checkStructure(objects);
+        assert.equal(finding.check, 'missingParents');
+        assert.equal(finding.subject, 'hue.0');
+        assert.deepEqual(finding.ids, [
+            'hue.0.lamp',
+            'hue.0.rooms',
+            'hue.0.rooms.kitchen',
+            'hue.0.rooms.kitchen.scene',
+        ]);
+        assert.equal(finding.value, '4');
+        assert.equal(audit.checkStructure(objects).length, 1, 'zigbee.1 is deleted, 0_userdata.0 is the users own');
+
+        objects['hue.0.lamp'] = { _id: 'hue.0.lamp', type: 'device', common: {} };
+        objects['hue.0.rooms'] = { _id: 'hue.0.rooms', type: 'folder', common: {} };
+        objects['hue.0.rooms.kitchen'] = { _id: 'hue.0.rooms.kitchen', type: 'folder', common: {} };
+        objects['hue.0.rooms.kitchen.scene'] = { _id: 'hue.0.rooms.kitchen.scene', type: 'channel', common: {} };
+        assert.deepEqual(audit.checkStructure(objects), []);
+    });
+
+    it('reports objects of adapters that are not installed, without a repair', () => {
+        objects['hue.admin'] = { _id: 'hue.admin', type: 'meta', common: {} };
+        objects.knx = { _id: 'knx', type: 'meta', common: {} };
+        objects['knx.admin'] = { _id: 'knx.admin', type: 'meta', common: {} };
+        objects['_design/system'] = { _id: '_design/system', views: {} };
+        objects['enum.rooms'] = { _id: 'enum.rooms', type: 'enum', common: { members: [] } };
+        objects['script.js.common'] = { _id: 'script.js.common', type: 'channel', common: {} };
+        const [finding, ...rest] = audit.checkLeftovers(objects);
+        assert.equal(rest.length, 0);
+        assert.equal(finding.check, 'namespaceNoAdapter');
+        assert.equal(finding.subject, 'knx');
+        assert.deepEqual(finding.ids, ['knx', 'knx.admin']);
+        assert.equal(finding.link, '#tab-objects/select/knx');
+        assert.equal(finding.fix, undefined);
+    });
+
     it('knows when a node.js version gets no security updates any more', () => {
         assert.deepEqual(audit.checkHosts(objects, now), []);
         objects[host].native.process.versions.node = '20.18.0';

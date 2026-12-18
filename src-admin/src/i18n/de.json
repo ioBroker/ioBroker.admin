@@ -2661,5 +2661,17 @@
     "Hide log": "Protokoll ausblenden",
     "iob-docker-agent downloads the newest image of %s, replaces the container with all its settings and starts it. ioBroker cannot be reached for a few minutes, also not the admin if it runs on this host. If ioBroker does not start in the new container, the old one is started again.": "iob-docker-agent lädt das neueste Image von %s herunter, ersetzt den Container mit all seinen Einstellungen und startet ihn. ioBroker ist einige Minuten nicht erreichbar, auch der Admin nicht, wenn er auf diesem Host läuft. Startet ioBroker im neuen Container nicht, wird der alte wieder gestartet.",
     "Make a backup first": "Vorher ein Backup erstellen",
-    "With \"iobroker backup\" into the folder of the backups. Recommended.": "Mit \"iobroker backup\" in den Ordner der Backups. Empfohlen."
+    "With \"iobroker backup\" into the folder of the backups. Recommended.": "Mit \"iobroker backup\" in den Ordner der Backups. Empfohlen.",
+    "Data points with objects below them": "Datenpunkte mit Objekten darunter",
+    "Missing folders and channels above objects": "Fehlende Ordner und Kanäle über Objekten",
+    "Objects of adapters that are not installed": "Objekte von Adaptern, die nicht installiert sind",
+    "One data point in %s has objects below it: a data point must not have children": "Ein Datenpunkt in %s hat Objekte unter sich: ein Datenpunkt darf keine Kinder haben",
+    "%s data points in %s have objects below them: a data point must not have children": "%s Datenpunkte in %s haben Objekte unter sich: ein Datenpunkt darf keine Kinder haben",
+    "One folder, channel or device above the objects of %s is missing": "Ein Ordner, Kanal oder Gerät über den Objekten von %s fehlt",
+    "%s folders, channels or devices above the objects of %s are missing": "%s Ordner, Kanäle oder Geräte über den Objekten von %s fehlen",
+    "One object in %s belongs to no installed adapter": "Ein Objekt in %s gehört zu keinem installierten Adapter",
+    "%s objects in %s belong to no installed adapter": "%s Objekte in %s gehören zu keinem installierten Adapter",
+    "A leaf that grows branches. Even my scratching post is built better.": "Ein Blatt, aus dem Äste wachsen. Sogar mein Kratzbaum ist besser gebaut.",
+    "Steps are missing on the stairs. I jump, the others stumble.": "Auf der Treppe fehlen Stufen. Ich springe, die anderen stolpern.",
+    "Boxes with a name on them that nobody here has.": "Kisten mit einem Namen drauf, den hier keiner hat."
 }
