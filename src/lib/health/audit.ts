@@ -1062,7 +1062,7 @@ function silentDevices(
 export const UNCONFIRMED_AFTER = 10 * 60_000;
 
 /** The names of the reachability states that the adapter keeps itself, see `REACH_ROLES` */
-const REACH_NAMES =/^(online|available|reachable|unreach|alive|connected)$/i;
+const REACH_NAMES = /^(online|available|reachable|unreach|alive|connected)$/i;
 
 /** An instance whose commands to so many devices are not confirmed is reported itself, instead of each device */
 const UNCONFIRMED_DEVICES_OF_ADAPTER = 3;
