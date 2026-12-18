@@ -2680,5 +2680,10 @@
     "Uninstall %s from host %s": "卸载 %s（主机 %s）",
     "%s is still needed on host %s": "%s 在主机 %s 上仍然需要",
     "A toy that nobody plays with. Not even me.": "一个没人玩的玩具。连我都不玩。",
-    "Uninstalled adapters can be installed again from the list of adapters.": "已卸载的适配器可以从适配器列表中重新安装。"
+    "Uninstalled adapters can be installed again from the list of adapters.": "已卸载的适配器可以从适配器列表中重新安装。",
+    "rating question hint": "这看起来像一个问题。开发者不会回复评分：请在 ioBroker 论坛提问，并在 GitHub 上以 issue 报告错误。",
+    "A question in a rating?": "评分里的问题？",
+    "Ask in the forum": "在论坛提问",
+    "Open an issue": "创建 issue",
+    "Send the rating anyway": "仍然发送评分"
 }

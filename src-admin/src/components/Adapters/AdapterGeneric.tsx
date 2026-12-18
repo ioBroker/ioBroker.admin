@@ -60,7 +60,8 @@ import AdapterInstallDialog, {
 import AutoUpgradeConfigDialog, { ICONS } from '@/dialogs/AutoUpgradeConfigDialog';
 
 import IsVisible from '../IsVisible';
-import { extractLicenseTextUrl, extractUrlLink, type RepoInfo } from './Utils';
+import { extractLicenseTextUrl, extractUrlLink, getOfficialGitHubRepo, type RepoInfo } from './Utils';
+import { issuesUrl } from '@/helpers/ratingQuestion';
 import sentryIcon from '../../assets/sentry.svg';
 
 export const genericStyles: Record<string, any> = {
@@ -1261,6 +1262,7 @@ export default abstract class AdapterGeneric<
                 lang={this.props.context.lang}
                 version={this.state.showSetRating.version}
                 adapter={this.props.adapterName}
+                issuesUrl={issuesUrl(getOfficialGitHubRepo(this.props.context.repository[this.props.adapterName]))}
                 currentRating={this.state.showSetRating.rating}
                 onClose={(update?: RatingDialogRepository | null) => {
                     if (update) {

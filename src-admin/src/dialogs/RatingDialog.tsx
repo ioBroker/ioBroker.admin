@@ -20,11 +20,19 @@ import {
     Select,
     Typography,
     Box,
+    Alert,
 } from '@mui/material';
 
-import { HowToVote as VoteIcon, Close as CloseIcon, Info as InfoIcon } from '@mui/icons-material';
+import {
+    HowToVote as VoteIcon,
+    Close as CloseIcon,
+    Info as InfoIcon,
+    Forum as ForumIcon,
+    BugReport as IssueIcon,
+} from '@mui/icons-material';
 
 import type { IobTheme, Translate } from '@iobroker/gui-components';
+import { FORUM_URL, looksLikeQuestion } from '@/helpers/ratingQuestion';
 
 const styles: Record<string, any> = {
     rating: {
@@ -167,6 +175,8 @@ interface RatingDialogProps {
     version: string;
     currentRating: { rating?: { r: number; c: number }; title: string } | undefined;
     adapter: string;
+    /** The issues of the adapter on GitHub, if its repository is known */
+    issuesUrl?: string;
     onClose: (update?: RatingDialogRepository | null) => void;
 }
 
@@ -177,6 +187,8 @@ interface RatingDialogState {
     ratingLang: string;
     filterLang: string;
     commentsByLanguage: Record<string, number>;
+    /** The comment looks like a question: asked before it is sent */
+    askQuestion: boolean;
 }
 
 class RatingDialog extends Component<RatingDialogProps, RatingDialogState> {
@@ -192,6 +204,7 @@ class RatingDialog extends Component<RatingDialogProps, RatingDialogState> {
                 (((window as any)._localStorage as Storage) || window.localStorage).getItem('app.commentLang') ||
                 this.props.lang,
             commentsByLanguage: {},
+            askQuestion: false,
         };
     }
 
@@ -271,6 +284,116 @@ class RatingDialog extends Component<RatingDialogProps, RatingDialogState> {
                 <Typography style={styles.infoText}>{this.props.t('use GitHub for issues')}</Typography>
             </div>
         );
+    }
+
+    /** The links to the places where questions and errors are answered */
+    renderQuestionLinks(): JSX.Element {
+        return (
+            <>
+                <Button
+                    size="small"
+                    color="inherit"
+                    href={FORUM_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    startIcon={<ForumIcon />}
+                >
+                    {this.props.t('Ask in the forum')}
+                </Button>
+                {this.props.issuesUrl ? (
+                    <Button
+                        size="small"
+                        color="inherit"
+                        href={this.props.issuesUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        startIcon={<IssueIcon />}
+                    >
+                        {this.props.t('Open an issue')}
+                    </Button>
+                ) : null}
+            </>
+        );
+    }
+
+    /** Shown while the comment looks like a question, before it is sent */
+    renderQuestionHint(): JSX.Element | null {
+        if (!looksLikeQuestion(this.state.ratingComment)) {
+            return null;
+        }
+        return (
+            <Alert
+                severity="warning"
+                sx={{ mt: 1, textAlign: 'left' }}
+            >
+                {this.props.t('rating question hint')}
+                <Box sx={{ mt: 0.5, ml: -0.5, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                    {this.renderQuestionLinks()}
+                </Box>
+            </Alert>
+        );
+    }
+
+    /** Asks before a comment that looks like a question is sent */
+    renderQuestionDialog(item: { r: number; ts: number } | undefined): JSX.Element | null {
+        if (!this.state.askQuestion) {
+            return null;
+        }
+        return (
+            <Dialog
+                open={!0}
+                onClose={() => this.setState({ askQuestion: false })}
+                maxWidth="xs"
+            >
+                <DialogTitle>{this.props.t('A question in a rating?')}</DialogTitle>
+                <DialogContent>
+                    <Typography>{this.props.t('rating question hint')}</Typography>
+                    <Box sx={{ mt: 2, display: 'flex', flexWrap: 'wrap', gap: 1 }}>{this.renderQuestionLinks()}</Box>
+                </DialogContent>
+                <DialogActions>
+                    <Button
+                        color="grey"
+                        onClick={() => {
+                            this.setState({ askQuestion: false });
+                            this.vote(item, true);
+                        }}
+                    >
+                        {this.props.t('Send the rating anyway')}
+                    </Button>
+                    <Button
+                        variant="contained"
+                        autoFocus
+                        onClick={() => this.setState({ askQuestion: false })}
+                    >
+                        {this.props.t('Back')}
+                    </Button>
+                </DialogActions>
+            </Dialog>
+        );
+    }
+
+    /**
+     * Send the rating, or first ask if the comment looks like a question
+     *
+     * @param item the last rating of this user
+     * @param asked the user was asked about the question already
+     */
+    vote(item: { r: number; ts: number } | undefined, asked = false): void {
+        if (this.state.ratingNumber === item?.r && !this.state.ratingComment) {
+            this.props.onClose();
+            return;
+        }
+        if (!asked && looksLikeQuestion(this.state.ratingComment)) {
+            this.setState({ askQuestion: true });
+            return;
+        }
+        void this.setAdapterRating(
+            this.props.adapter,
+            this.props.version,
+            this.state.ratingNumber || 5,
+            this.state.ratingComment,
+            this.state.ratingLang,
+        ).then(update => this.props.onClose(update));
     }
 
     renderComments(): JSX.Element | null {
@@ -448,6 +571,7 @@ class RatingDialog extends Component<RatingDialogProps, RatingDialogState> {
                                     ))}
                                 </Select>
                             </FormControl>
+                            {this.renderQuestionHint()}
                         </div>
                     ) : null}
                     {this.props.version ? (
@@ -476,19 +600,7 @@ class RatingDialog extends Component<RatingDialogProps, RatingDialogState> {
                             autoFocus
                             color="primary"
                             disabled={!this.state.ratingNumber || this.state.votings === null}
-                            onClick={() => {
-                                if (this.state.ratingNumber !== item?.r || this.state.ratingComment) {
-                                    void this.setAdapterRating(
-                                        this.props.adapter,
-                                        this.props.version,
-                                        this.state.ratingNumber || 5,
-                                        this.state.ratingComment,
-                                        this.state.ratingLang,
-                                    ).then(update => this.props.onClose(update));
-                                } else {
-                                    this.props.onClose();
-                                }
-                            }}
+                            onClick={() => this.vote(item)}
                             startIcon={<VoteIcon />}
                         >
                             {this.props.t('Rate')}
@@ -504,6 +616,7 @@ class RatingDialog extends Component<RatingDialogProps, RatingDialogState> {
                         {this.props.t('Close')}
                     </Button>
                 </DialogActions>
+                {this.renderQuestionDialog(item)}
             </Dialog>
         );
     }

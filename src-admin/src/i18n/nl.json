@@ -2680,5 +2680,10 @@
     "Uninstall %s from host %s": "%s verwijderen van host %s",
     "%s is still needed on host %s": "%s is nog nodig op host %s",
     "A toy that nobody plays with. Not even me.": "Speelgoed waar niemand mee speelt. Zelfs ik niet.",
-    "Uninstalled adapters can be installed again from the list of adapters.": "Verwijderde adapters kunnen opnieuw worden geïnstalleerd via de lijst met adapters."
+    "Uninstalled adapters can be installed again from the list of adapters.": "Verwijderde adapters kunnen opnieuw worden geïnstalleerd via de lijst met adapters.",
+    "rating question hint": "Dit lijkt op een vraag. De ontwikkelaar reageert niet op beoordelingen: stel vragen op het ioBroker-forum en meld fouten als issue op GitHub.",
+    "A question in a rating?": "Een vraag in een beoordeling?",
+    "Ask in the forum": "Vragen op het forum",
+    "Open an issue": "Issue aanmaken",
+    "Send the rating anyway": "Beoordeling toch versturen"
 }

@@ -2680,5 +2680,10 @@
     "Uninstall %s from host %s": "Disinstallare %s dall’host %s",
     "%s is still needed on host %s": "%s è ancora necessario sull’host %s",
     "A toy that nobody plays with. Not even me.": "Un giocattolo con cui nessuno gioca. Nemmeno io.",
-    "Uninstalled adapters can be installed again from the list of adapters.": "Gli adattatori disinstallati possono essere reinstallati dall’elenco degli adattatori."
+    "Uninstalled adapters can be installed again from the list of adapters.": "Gli adattatori disinstallati possono essere reinstallati dall’elenco degli adattatori.",
+    "rating question hint": "Sembra una domanda. Lo sviluppatore non risponde alle valutazioni: fai le domande nel forum di ioBroker e segnala gli errori come issue su GitHub.",
+    "A question in a rating?": "Una domanda in una valutazione?",
+    "Ask in the forum": "Chiedere nel forum",
+    "Open an issue": "Aprire una issue",
+    "Send the rating anyway": "Inviare comunque la valutazione"
 }

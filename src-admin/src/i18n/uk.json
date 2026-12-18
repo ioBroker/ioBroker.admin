@@ -2680,5 +2680,10 @@
     "Uninstall %s from host %s": "Видалити %s з хоста %s",
     "%s is still needed on host %s": "%s досі потрібен на хості %s",
     "A toy that nobody plays with. Not even me.": "Іграшка, якою ніхто не грається. Навіть я.",
-    "Uninstalled adapters can be installed again from the list of adapters.": "Видалені адаптери можна знову встановити зі списку адаптерів."
+    "Uninstalled adapters can be installed again from the list of adapters.": "Видалені адаптери можна знову встановити зі списку адаптерів.",
+    "rating question hint": "Схоже на запитання. Розробник не відповідає на оцінки: ставте запитання на форумі ioBroker, а про помилки повідомляйте як issue на GitHub.",
+    "A question in a rating?": "Запитання в оцінці?",
+    "Ask in the forum": "Запитати на форумі",
+    "Open an issue": "Створити issue",
+    "Send the rating anyway": "Усе одно надіслати оцінку"
 }

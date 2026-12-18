@@ -2680,5 +2680,10 @@
     "Uninstall %s from host %s": "Uninstall %s from host %s",
     "%s is still needed on host %s": "%s is still needed on host %s",
     "A toy that nobody plays with. Not even me.": "A toy that nobody plays with. Not even me.",
-    "Uninstalled adapters can be installed again from the list of adapters.": "Uninstalled adapters can be installed again from the list of adapters."
+    "Uninstalled adapters can be installed again from the list of adapters.": "Uninstalled adapters can be installed again from the list of adapters.",
+    "rating question hint": "This looks like a question. The developer does not answer ratings: ask questions in the ioBroker forum and report errors as an issue on GitHub.",
+    "A question in a rating?": "A question in a rating?",
+    "Ask in the forum": "Ask in the forum",
+    "Open an issue": "Open an issue",
+    "Send the rating anyway": "Send the rating anyway"
 }
