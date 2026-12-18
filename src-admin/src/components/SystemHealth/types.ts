@@ -21,7 +21,9 @@ export type Fix =
     /** Remove the custom settings of an instance from these objects */
     | { type: 'customs'; instance: string; ids: string[] }
     /** Delete objects (with their states), each with its children */
-    | { type: 'delete'; ids: string[] };
+    | { type: 'delete'; ids: string[] }
+    /** Uninstall an adapter from a host (`iobroker del <adapter>` there), e.g. `{ host: 'raspi', adapter: 'hue' }` */
+    | { type: 'uninstall'; host: string; adapter: string };
 
 /** One finding of the deep check */
 export interface Finding {

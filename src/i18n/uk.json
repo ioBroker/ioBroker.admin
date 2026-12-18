@@ -65,5 +65,6 @@
     "Passwords and keys in plain text in data points": "Паролі та ключі відкритим текстом у точках даних",
     "Data points with objects below them": "Точки даних з об’єктами під ними",
     "Missing folders and channels above objects": "Відсутні папки й канали над об’єктами",
-    "Objects of adapters that are not installed": "Об’єкти адаптерів, які не встановлено"
+    "Objects of adapters that are not installed": "Об’єкти адаптерів, які не встановлено",
+    "Adapters without an instance": "Адаптери без екземпляра"
 }

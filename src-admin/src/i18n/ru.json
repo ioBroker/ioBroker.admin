@@ -2673,5 +2673,11 @@
     "%s objects in %s belong to no installed adapter": "Объекты (%s) в %s не принадлежат ни одному установленному адаптеру",
     "A leaf that grows branches. Even my scratching post is built better.": "Лист, из которого растут ветки. Даже моя когтеточка устроена лучше.",
     "Steps are missing on the stairs. I jump, the others stumble.": "На лестнице не хватает ступенек. Я перепрыгну, а другие споткнутся.",
-    "Boxes with a name on them that nobody here has.": "Коробки с именем, которого здесь ни у кого нет."
+    "Boxes with a name on them that nobody here has.": "Коробки с именем, которого здесь ни у кого нет.",
+    "Adapters without an instance": "Адаптеры без экземпляра",
+    "%s is installed on host %s, but has no instance there": "%s установлен на хосте %s, но не имеет там экземпляра",
+    "Uninstall %s from host %s": "Удалить %s с хоста %s",
+    "%s is still needed on host %s": "%s всё ещё нужен на хосте %s",
+    "A toy that nobody plays with. Not even me.": "Игрушка, с которой никто не играет. Даже я.",
+    "Uninstalled adapters can be installed again from the list of adapters.": "Удалённые адаптеры можно снова установить из списка адаптеров."
 }

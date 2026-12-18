@@ -97,6 +97,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (@GermanBluefox) Health: adapters that are installed on a host without an instance there; Mio uninstalls them on that host
 - (@ofri-peretz) Adapter files: requesting a directory under `/adapter/admin/` returns 404 instead of crashing the adapter
 - (@GermanBluefox) Assistant: MCP tools that change something (e.g. `clear_notifications`, `start_backup`, `write_log`) are no longer offered in read mode and need confirmation in act mode (#3812)
 - (@GermanBluefox) Assistant: the prompt for external MCP clients no longer mentions admin-only tools (#3812)

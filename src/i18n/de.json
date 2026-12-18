@@ -65,5 +65,6 @@
     "Passwords and keys in plain text in data points": "Passwörter und Schlüssel im Klartext in Datenpunkten",
     "Data points with objects below them": "Datenpunkte mit Objekten darunter",
     "Missing folders and channels above objects": "Fehlende Ordner und Kanäle über Objekten",
-    "Objects of adapters that are not installed": "Objekte von Adaptern, die nicht installiert sind"
+    "Objects of adapters that are not installed": "Objekte von Adaptern, die nicht installiert sind",
+    "Adapters without an instance": "Adapter ohne Instanz"
 }

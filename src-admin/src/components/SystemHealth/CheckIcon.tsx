@@ -1282,6 +1282,25 @@ const CHECK_PICTURES: Record<string, () => React.JSX.Element> = {
             </Badge>
         </>
     ),
+    // a package that nobody unpacked: it sleeps in its box
+    adapterNoInstance: () => (
+        <>
+            <Box
+                x={4}
+                y={16}
+            />
+            <g
+                className="mio-i-blink"
+                strokeWidth="2"
+            >
+                <path d="M31 2h7l-7 8h7" />
+                <path
+                    d="M42 10h4l-4 4.5h4"
+                    strokeWidth="1.6"
+                />
+            </g>
+        </>
+    ),
     // stairs with a missing step: the folder or channel between the objects
     missingParents: () => (
         <>

@@ -65,5 +65,6 @@
     "Passwords and keys in plain text in data points": "数据点中的明文密码和密钥",
     "Data points with objects below them": "下面还有对象的数据点",
     "Missing folders and channels above objects": "对象上方缺少的文件夹和通道",
-    "Objects of adapters that are not installed": "未安装适配器的对象"
+    "Objects of adapters that are not installed": "未安装适配器的对象",
+    "Adapters without an instance": "没有实例的适配器"
 }

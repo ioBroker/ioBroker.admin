@@ -2673,5 +2673,11 @@
     "%s objects in %s belong to no installed adapter": "%s objetos em %s não pertencem a nenhum adaptador instalado",
     "A leaf that grows branches. Even my scratching post is built better.": "Uma folha da qual crescem galhos. Até o meu arranhador é mais bem construído.",
     "Steps are missing on the stairs. I jump, the others stumble.": "Faltam degraus na escada. Eu salto, os outros tropeçam.",
-    "Boxes with a name on them that nobody here has.": "Caixas com um nome que ninguém aqui tem."
+    "Boxes with a name on them that nobody here has.": "Caixas com um nome que ninguém aqui tem.",
+    "Adapters without an instance": "Adaptadores sem instância",
+    "%s is installed on host %s, but has no instance there": "%s está instalado no host %s, mas não tem lá nenhuma instância",
+    "Uninstall %s from host %s": "Desinstalar %s do host %s",
+    "%s is still needed on host %s": "%s ainda é necessário no host %s",
+    "A toy that nobody plays with. Not even me.": "Um brinquedo com que ninguém brinca. Nem eu.",
+    "Uninstalled adapters can be installed again from the list of adapters.": "Os adaptadores desinstalados podem ser instalados de novo a partir da lista de adaptadores."
 }

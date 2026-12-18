@@ -235,6 +235,8 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
             return value === '1'
                 ? t('One object in %s belongs to no installed adapter', finding.subject)
                 : t('%s objects in %s belong to no installed adapter', value, finding.subject);
+        case 'adapterNoInstance':
+            return t('%s is installed on host %s, but has no instance there', finding.subject, value);
         case 'missingParents':
             return value === '1'
                 ? t('One folder, channel or device above the objects of %s is missing', finding.subject)
@@ -448,6 +450,8 @@ export function fixText(item: Item, t: Translate): string {
                 ? t('Delete one object of %s with its value', item.subject)
                 : t('Delete %s objects of %s with their values', String(count), item.subject);
         }
+        case 'uninstall':
+            return t('Uninstall %s from host %s', fix.adapter, fix.host);
     }
 }
 
@@ -548,6 +552,8 @@ export function checkQuip(check: string, t: Translate): string {
             return t('Notes for someone who has moved out.');
         case 'namespaceNoAdapter':
             return t('Boxes with a name on them that nobody here has.');
+        case 'adapterNoInstance':
+            return t('A toy that nobody plays with. Not even me.');
         case 'missingParents':
             return t('Steps are missing on the stairs. I jump, the others stumble.');
         case 'unusedState':
@@ -622,6 +628,7 @@ export const CHECKS: { check: string; lens: Lens; title: string }[] = [
     { check: 'orphanObjects', lens: 'tidy', title: 'Objects of deleted instances' },
     { check: 'customMissingInstance', lens: 'tidy', title: 'Settings of deleted instances in objects' },
     { check: 'namespaceNoAdapter', lens: 'tidy', title: 'Objects of adapters that are not installed' },
+    { check: 'adapterNoInstance', lens: 'tidy', title: 'Adapters without an instance' },
     { check: 'missingParents', lens: 'tidy', title: 'Missing folders and channels above objects' },
     { check: 'unusedState', lens: 'tidy', title: 'Own data points that nothing uses' },
     { check: 'bigValue', lens: 'tidy', title: 'Data points with very big values' },

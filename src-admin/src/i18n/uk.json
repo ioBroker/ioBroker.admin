@@ -2673,5 +2673,11 @@
     "%s objects in %s belong to no installed adapter": "Об’єкти (%s) у %s не належать жодному встановленому адаптеру",
     "A leaf that grows branches. Even my scratching post is built better.": "Листок, з якого ростуть гілки. Навіть моя дряпка збудована краще.",
     "Steps are missing on the stairs. I jump, the others stumble.": "На сходах бракує сходинок. Я перестрибну, а інші спіткнуться.",
-    "Boxes with a name on them that nobody here has.": "Коробки з іменем, якого тут ні в кого немає."
+    "Boxes with a name on them that nobody here has.": "Коробки з іменем, якого тут ні в кого немає.",
+    "Adapters without an instance": "Адаптери без екземпляра",
+    "%s is installed on host %s, but has no instance there": "%s встановлено на хості %s, але там немає його екземпляра",
+    "Uninstall %s from host %s": "Видалити %s з хоста %s",
+    "%s is still needed on host %s": "%s досі потрібен на хості %s",
+    "A toy that nobody plays with. Not even me.": "Іграшка, якою ніхто не грається. Навіть я.",
+    "Uninstalled adapters can be installed again from the list of adapters.": "Видалені адаптери можна знову встановити зі списку адаптерів."
 }

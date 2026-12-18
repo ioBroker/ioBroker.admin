@@ -25,7 +25,7 @@ const SHOWN_IDS = 10;
 /** The IDs that a repair changes or deletes: the mode or the host of an instance stands in the text itself */
 export function affectedIds(item: Item): string[] {
     const fix = item.fix;
-    if (!fix || fix.type === 'extend') {
+    if (!fix || fix.type === 'extend' || fix.type === 'uninstall') {
         return [];
     }
     if (item.ids?.length) {
@@ -51,6 +51,7 @@ export default function FixDialog({ socket, items, t, plain, onClose }: Props): 
     const [progress, setProgress] = useState(-1);
     const [expanded, setExpanded] = useState<string[]>([]);
     const deletes = items.some(item => selected.includes(item.id) && item.fix?.type === 'delete');
+    const uninstalls = items.some(item => selected.includes(item.id) && item.fix?.type === 'uninstall');
     const chosen = items.filter(item => selected.includes(item.id));
 
     async function run(): Promise<void> {
@@ -59,7 +60,7 @@ export default function FixDialog({ socket, items, t, plain, onClose }: Props): 
         for (let i = 0; i < chosen.length; i++) {
             setProgress(i);
             try {
-                await applyFix(socket, chosen[i].fix!);
+                await applyFix(socket, chosen[i].fix!, t);
                 fixed++;
             } catch (error) {
                 errors.push(`${fixText(chosen[i], t)}: ${error instanceof Error ? error.message : String(error)}`);
@@ -189,6 +190,14 @@ export default function FixDialog({ socket, items, t, plain, onClose }: Props): 
                         sx={{ mt: 2 }}
                     >
                         {t('Deleted objects can only be restored from a backup.')}
+                    </Alert>
+                ) : null}
+                {uninstalls ? (
+                    <Alert
+                        severity="info"
+                        sx={{ mt: 2 }}
+                    >
+                        {t('Uninstalled adapters can be installed again from the list of adapters.')}
                     </Alert>
                 ) : null}
                 {running ? (

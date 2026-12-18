@@ -2673,5 +2673,11 @@
     "%s objects in %s belong to no installed adapter": "%s objecten in %s horen bij geen enkele geïnstalleerde adapter",
     "A leaf that grows branches. Even my scratching post is built better.": "Een blad waar takken uit groeien. Zelfs mijn krabpaal is beter gebouwd.",
     "Steps are missing on the stairs. I jump, the others stumble.": "Er ontbreken treden aan de trap. Ik spring, de anderen struikelen.",
-    "Boxes with a name on them that nobody here has.": "Dozen met een naam erop die hier niemand heeft."
+    "Boxes with a name on them that nobody here has.": "Dozen met een naam erop die hier niemand heeft.",
+    "Adapters without an instance": "Adapters zonder instantie",
+    "%s is installed on host %s, but has no instance there": "%s is geïnstalleerd op host %s, maar heeft daar geen instantie",
+    "Uninstall %s from host %s": "%s verwijderen van host %s",
+    "%s is still needed on host %s": "%s is nog nodig op host %s",
+    "A toy that nobody plays with. Not even me.": "Speelgoed waar niemand mee speelt. Zelfs ik niet.",
+    "Uninstalled adapters can be installed again from the list of adapters.": "Verwijderde adapters kunnen opnieuw worden geïnstalleerd via de lijst met adapters."
 }

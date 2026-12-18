@@ -2673,5 +2673,11 @@
     "%s objects in %s belong to no installed adapter": "%s objects in %s belong to no installed adapter",
     "A leaf that grows branches. Even my scratching post is built better.": "A leaf that grows branches. Even my scratching post is built better.",
     "Steps are missing on the stairs. I jump, the others stumble.": "Steps are missing on the stairs. I jump, the others stumble.",
-    "Boxes with a name on them that nobody here has.": "Boxes with a name on them that nobody here has."
+    "Boxes with a name on them that nobody here has.": "Boxes with a name on them that nobody here has.",
+    "Adapters without an instance": "Adapters without an instance",
+    "%s is installed on host %s, but has no instance there": "%s is installed on host %s, but has no instance there",
+    "Uninstall %s from host %s": "Uninstall %s from host %s",
+    "%s is still needed on host %s": "%s is still needed on host %s",
+    "A toy that nobody plays with. Not even me.": "A toy that nobody plays with. Not even me.",
+    "Uninstalled adapters can be installed again from the list of adapters.": "Uninstalled adapters can be installed again from the list of adapters."
 }

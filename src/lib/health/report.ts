@@ -389,6 +389,7 @@ export const CHECK_TITLES: Record<string, string> = {
     orphanObjects: 'Objects of deleted instances',
     customMissingInstance: 'Settings of deleted instances in objects',
     namespaceNoAdapter: 'Objects of adapters that are not installed',
+    adapterNoInstance: 'Adapters without an instance',
     missingParents: 'Missing folders and channels above objects',
 };
 

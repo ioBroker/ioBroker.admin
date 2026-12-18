@@ -64,6 +64,8 @@ export const TIMING = {
     notifyAfter: 5 * 60_000,
     /** How long a host may take to tell its notifications */
     hostTimeout: 5_000,
+    /** How long a host may take to list its adapters: it reads the io-package.json of each and asks the other hosts */
+    installedTimeout: 20_000,
 };
 
 export interface MonitorOptions {
@@ -232,6 +234,7 @@ export class HealthMonitor {
                     getUsages: this.options.getUsages,
                     getAdapterHealth: this.options.getAdapterHealth,
                     getBaseSettings: host => this.readBaseSettings(host),
+                    getInstalled: host => this.readInstalled(host),
                     // js-controller compares the password, the hash is not read here
                     checkPassword: async (user, password) => {
                         const answer: unknown = await this.adapter.checkPasswordAsync(user, password);
@@ -427,6 +430,32 @@ export class HealthMonitor {
                           }
                         : null,
                 );
+            });
+        });
+    }
+
+    /**
+     * The names of the adapters installed on a host, without js-controller
+     *
+     * @param host name of the host without `system.host.`
+     */
+    private readInstalled(host: string): Promise<string[] | null> {
+        return new Promise(resolve => {
+            const timer = setTimeout(() => resolve(null), this.timing.installedTimeout);
+            this.adapter.sendToHost(`system.host.${host}`, 'getInstalled', null, result => {
+                clearTimeout(timer);
+                if (!result || typeof result !== 'object' || 'error' in result) {
+                    resolve(null);
+                    return;
+                }
+                // the answer also has `hosts`, the versions of all hosts
+                const adapters = Object.entries(result as Record<string, unknown>)
+                    .filter(([name, info]) => {
+                        const adapter = info as { version?: unknown; controller?: boolean } | null;
+                        return name !== 'hosts' && typeof adapter?.version === 'string' && !adapter.controller;
+                    })
+                    .map(([name]) => name);
+                resolve(adapters.sort());
             });
         });
     }

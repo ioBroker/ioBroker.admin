@@ -24,7 +24,9 @@ export type Fix =
     /** Remove the custom settings of an instance from these objects */
     | { type: 'customs'; instance: string; ids: string[] }
     /** Delete objects (with their states), each with its children */
-    | { type: 'delete'; ids: string[] };
+    | { type: 'delete'; ids: string[] }
+    /** Uninstall an adapter from a host (`iobroker del <adapter>` there), e.g. `{ host: 'raspi', adapter: 'hue' }` */
+    | { type: 'uninstall'; host: string; adapter: string };
 
 export type CheckId =
     | 'aliasNoTarget'
@@ -51,6 +53,7 @@ export type CheckId =
     | 'stateWithChildren'
     | 'missingParents'
     | 'namespaceNoAdapter'
+    | 'adapterNoInstance'
     | 'lowBattery'
     | 'unreachable'
     | 'silent'
@@ -679,6 +682,98 @@ export function checkLeftovers(objects: Objects): Finding[] {
             subject: String(invalid.length),
             ids: invalid.sort(),
         });
+    }
+    return findings;
+}
+
+/** The adapters that a host answers in `getInstalled`, by host ID: null if the host did not answer */
+export type InstalledAdapters = Record<string, string[] | null>;
+
+/** A Python adapter cannot be loaded into the Node.js process of a web server, so it is never a web extension there */
+const isPythonAdapter = (common: { platform?: unknown }): boolean =>
+    typeof common.platform === 'string' && common.platform.toLowerCase() === 'python';
+
+/**
+ * The adapters that a web server of the host loads as web extension of an instance on another host: the host needs
+ * their package without an instance of its own. The same conditions under which js-controller (from 8.0 on) puts the
+ * package there and the web adapter loads the extension.
+ *
+ * @param instances the instance objects
+ * @param host the name of the host, without `system.host.`
+ */
+function webExtensionsOfHost(instances: ioBroker.InstanceObject[], host: string): Set<string> {
+    const needed = new Set<string>();
+    const webServers = instances.filter(
+        web => web.common.webExtendable && web.common.enabled && web.common.host === host,
+    );
+    if (!webServers.length) {
+        return needed;
+    }
+    for (const instance of instances) {
+        const { common } = instance;
+        const native = instance.native as { webInstance?: string } | undefined;
+        if (!common.webExtension || !common.host || common.host === host || isPythonAdapter(common)) {
+            continue;
+        }
+        const loaded = webServers.some(
+            web =>
+                (common.enabled || (web.native as { startDisabledExtensions?: boolean })?.startDisabledExtensions) &&
+                (native?.webInstance === '*' || `system.adapter.${native?.webInstance}` === web._id),
+        );
+        if (loaded) {
+            needed.add(instance._id.replace(/^system\.adapter\./, '').replace(/\.\d+$/, ''));
+        }
+    }
+    return needed;
+}
+
+/**
+ * The adapters that are installed on a host, but have no instance there: they take disk space and are updated for
+ * nothing. Mio uninstalls them on that host only (`iobroker del <adapter>` deletes on its own host). Left out:
+ * - the hosts that did not answer: nothing is known about them,
+ * - an adapter with an instance that belongs to no host yet: the first host that sees it takes it,
+ * - an adapter that a web server of the host loads as web extension of an instance on another host,
+ * - js-controller and the adapters that `iobroker del` does not uninstall (`common.nondeletable`).
+ *
+ * @param objects all objects
+ * @param installed the adapters installed on each running host
+ */
+export function checkInstalledAdapters(objects: Objects, installed: InstalledAdapters): Finding[] {
+    const findings: Finding[] = [];
+    const instances = Object.values(objects).filter((obj): obj is ioBroker.InstanceObject => obj?.type === 'instance');
+    const adapterOf = (instance: ioBroker.InstanceObject): string =>
+        instance._id.replace(/^system\.adapter\./, '').replace(/\.\d+$/, '');
+    const unassigned = new Set(instances.filter(instance => !instance.common.host).map(adapterOf));
+
+    for (const [hostId, adapters] of Object.entries(installed)) {
+        if (!adapters) {
+            continue;
+        }
+        const host = hostId.replace(/^system\.host\./, '');
+        const here = new Set(instances.filter(instance => instance.common.host === host).map(adapterOf));
+        const extensions = webExtensionsOfHost(instances, host);
+        for (const adapter of adapters) {
+            const common = objects[`system.adapter.${adapter}`]?.common as ioBroker.AdapterCommon | undefined;
+            if (
+                adapter === 'js-controller' ||
+                common?.nondeletable ||
+                here.has(adapter) ||
+                unassigned.has(adapter) ||
+                extensions.has(adapter)
+            ) {
+                continue;
+            }
+            findings.push({
+                id: `adapterNoInstance/${host}/${adapter}`,
+                check: 'adapterNoInstance',
+                lens: 'tidy',
+                severity: 'info',
+                subject: adapter,
+                value: host,
+                link: '#tab-adapters',
+                fix: { type: 'uninstall', host, adapter },
+            });
+        }
     }
     return findings;
 }
@@ -2028,6 +2123,8 @@ export interface AuditSource {
     getAdapterHealth?(off: string[]): Promise<AdapterHealth>;
     /** The settings of the databases of a running host (`readBaseSettings`), null if it does not answer */
     getBaseSettings?(host: string): Promise<BaseSettings | null>;
+    /** The names of the adapters installed on a running host (`getInstalled`), null if it does not answer */
+    getInstalled?(host: string): Promise<string[] | null>;
     /** Whether the user admin can log in with this password */
     checkPassword?(user: string, password: string): Promise<boolean>;
 }
@@ -2075,6 +2172,7 @@ export const COSTLY_CHECKS = [
     'plainSecret',
     'databaseOpen',
     'defaultPassword',
+    'adapterNoInstance',
 ];
 
 /**
@@ -2098,6 +2196,7 @@ export async function runAudit(
     );
     const hosts = Object.keys(objects).filter(id => objects[id]?.type === 'host');
     const databases = !!source.getBaseSettings && !off.includes('databaseOpen');
+    const adapterPackages = !!source.getInstalled && !off.includes('adapterNoInstance');
     const userStates = ['unusedState', 'bigValue', 'plainSecret'].some(check => !off.includes(check));
     const stateIds = [
         ...(devices
@@ -2110,7 +2209,7 @@ export async function runAudit(
             : []),
         ...backupStateIds(objects),
         ...usedResourceStateIds(objects),
-        ...(databases ? hosts.map(id => `${id}.alive`) : []),
+        ...(databases || adapterPackages ? hosts.map(id => `${id}.alive`) : []),
         ...(userStates ? userStateIds(objects) : []),
     ];
     let usagesError: string | undefined;
@@ -2130,18 +2229,17 @@ export async function runAudit(
             : false,
     ]);
     // a host that does not run is reported by the live check; only the running ones are asked
+    const aliveHosts = hosts.filter(id => states[`${id}.alive`]?.val);
     const baseSettings: Record<string, BaseSettings | null> = {};
-    if (databases) {
-        await Promise.all(
-            hosts
-                .filter(id => states[`${id}.alive`]?.val)
-                .map(async id => {
-                    baseSettings[id] = await source.getBaseSettings!(id.replace(/^system\.host\./, '')).catch(
-                        () => null,
-                    );
-                }),
-        );
-    }
+    const installed: InstalledAdapters = {};
+    await Promise.all([
+        ...(databases ? aliveHosts : []).map(async id => {
+            baseSettings[id] = await source.getBaseSettings!(id.replace(/^system\.host\./, '')).catch(() => null);
+        }),
+        ...(adapterPackages ? aliveHosts : []).map(async id => {
+            installed[id] = await source.getInstalled!(id.replace(/^system\.host\./, '')).catch(() => null);
+        }),
+    ]);
     const checkedAt = now();
     // a signal that is weak now counts from the check where it was weak first; one that is fine again starts over
     const weakNow: Record<string, number> = {};
@@ -2155,6 +2253,7 @@ export async function runAudit(
         ...checkDevices(objects, states, checkedAt, weakNow),
         ...checkBackup(objects, states, checkedAt),
         ...checkDatabases(objects, baseSettings),
+        ...checkInstalledAdapters(objects, installed),
         ...checkDefaultPassword(objects, isDefaultPassword),
         ...(userStates ? checkUserStates(objects, states, off.includes('unusedState') ? null : usages, checkedAt) : []),
         ...(adapters?.findings || []),

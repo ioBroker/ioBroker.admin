@@ -36,7 +36,8 @@ function toProposal(item: Item, t: Translate): Proposal {
         text: fixText(item, t),
         detail: item.message,
         ids: affectedIds(item),
-        deletes: item.fix?.type === 'delete',
+        // uninstalling is done by a click only, like deleting
+        deletes: item.fix?.type === 'delete' || item.fix?.type === 'uninstall',
     };
 }
 
@@ -76,7 +77,7 @@ export function useMioBackend(options: Options): MioBackend {
                 let fixed = 0;
                 for (const item of fixable(ids)) {
                     try {
-                        await applyFix(socket, item.fix!);
+                        await applyFix(socket, item.fix!, t);
                         fixed++;
                     } catch (error) {
                         errors.push(`${fixText(item, t)}: ${error instanceof Error ? error.message : String(error)}`);

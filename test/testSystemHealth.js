@@ -553,6 +553,88 @@ describe('Deep check of the system health', () => {
         assert.equal(finding.fix, undefined);
     });
 
+    it('reports adapters that are installed on a host without an instance there, except those the host needs', () => {
+        const remote = 'system.host.remote';
+        objects[remote] = { _id: remote, type: 'host', common: {}, native: {} };
+        objects['system.adapter.web.0'] = instance('web.0', { host: 'remote', webExtendable: true });
+        // a web server of `remote` loads the web extension of frigate, but not the one of a Python adapter
+        objects['system.adapter.frigate.0'] = instance('frigate.0', { webExtension: 'lib/web.js' }, { webInstance: '*' });
+        objects['system.adapter.pyext.0'] = instance(
+            'pyext.0',
+            { webExtension: 'web.py', platform: 'Python' },
+            { webInstance: 'web.0' },
+        );
+        // the first host that sees it takes it
+        objects['system.adapter.newone.0'] = instance('newone.0', { host: '' });
+        objects['system.adapter.backitup'] = { ...adapter('backitup'), common: { name: 'backitup', nondeletable: true } };
+        const installed = {
+            [host]: ['backitup', 'hue', 'javascript', 'newone', 'sonos'],
+            [remote]: ['frigate', 'hue', 'js-controller', 'newone', 'pyext', 'web'],
+            'system.host.off': null,
+        };
+        const findings = audit.checkInstalledAdapters(objects, installed);
+        assert.deepEqual(
+            findings.map(finding => finding.id),
+            ['adapterNoInstance/local/sonos', 'adapterNoInstance/remote/hue', 'adapterNoInstance/remote/pyext'],
+        );
+        const hue = findings[1];
+        assert.deepEqual(
+            [hue.check, hue.lens, hue.severity, hue.subject, hue.value, hue.link],
+            ['adapterNoInstance', 'tidy', 'info', 'hue', 'remote', '#tab-adapters'],
+        );
+        assert.deepEqual(hue.fix, { type: 'uninstall', host: 'remote', adapter: 'hue' });
+
+        const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), key);
+        const { fixText } = requireTs('../src-admin/src/components/SystemHealth/messages.ts', __filename);
+        assert.equal(findingMessage(hue, {}, t), 'hue is installed on host remote, but has no instance there');
+        assert.equal(fixText({ ...hue, fix: hue.fix }, t), 'Uninstall hue from host remote');
+
+        // a disabled extension is loaded only if the web server starts disabled extensions too
+        objects['system.adapter.frigate.0'].common.enabled = false;
+        assert.ok(
+            audit
+                .checkInstalledAdapters(objects, installed)
+                .some(finding => finding.id === 'adapterNoInstance/remote/frigate'),
+        );
+        objects['system.adapter.web.0'].native.startDisabledExtensions = true;
+        assert.ok(
+            !audit
+                .checkInstalledAdapters(objects, installed)
+                .some(finding => finding.id === 'adapterNoInstance/remote/frigate'),
+        );
+    });
+
+    it('asks the running hosts for their adapters, unless switched off', async () => {
+        objects['system.host.off'] = { _id: 'system.host.off', type: 'host', common: {}, native: {} };
+        const asked = [];
+        const source = {
+            getObjects: async () => objects,
+            getStates: async ids =>
+                Object.fromEntries(ids.filter(id => id === `${host}.alive`).map(id => [id, { val: true }])),
+            getUsages: async () => ({ sources: {} }),
+            getInstalled: async name => {
+                asked.push(name);
+                return ['hue', 'javascript', 'sonos'];
+            },
+        };
+        const ids = result => result.findings.filter(f => f.check === 'adapterNoInstance').map(f => f.id);
+        let result = await audit.runAudit(source, [], () => now);
+        assert.deepEqual(asked, ['local'], 'a host that does not run is not asked');
+        assert.deepEqual(ids(result), ['adapterNoInstance/local/sonos']);
+
+        asked.length = 0;
+        result = await audit.runAudit(source, ['adapterNoInstance'], () => now);
+        assert.deepEqual(asked, []);
+        assert.ok(result.skipped.includes('adapterNoInstance'));
+
+        // a host that does not answer does not break the deep check
+        source.getInstalled = async () => {
+            throw new Error('timeout');
+        };
+        result = await audit.runAudit(source, [], () => now);
+        assert.deepEqual(ids(result), []);
+    });
+
     it('knows when a node.js version gets no security updates any more', () => {
         assert.deepEqual(audit.checkHosts(objects, now), []);
         objects[host].native.process.versions.node = '20.18.0';

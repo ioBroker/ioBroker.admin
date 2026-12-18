@@ -2673,5 +2673,11 @@
     "%s objects in %s belong to no installed adapter": "%s 个对象（%s 中）不属于任何已安装的适配器",
     "A leaf that grows branches. Even my scratching post is built better.": "一片长出树枝的叶子。连我的猫爬架都搭得更好。",
     "Steps are missing on the stairs. I jump, the others stumble.": "楼梯少了几级台阶。我能跳过去，别人会绊倒。",
-    "Boxes with a name on them that nobody here has.": "箱子上写着一个这里谁都没有的名字。"
+    "Boxes with a name on them that nobody here has.": "箱子上写着一个这里谁都没有的名字。",
+    "Adapters without an instance": "没有实例的适配器",
+    "%s is installed on host %s, but has no instance there": "%s 已安装在主机 %s 上，但那里没有它的实例",
+    "Uninstall %s from host %s": "卸载 %s（主机 %s）",
+    "%s is still needed on host %s": "%s 在主机 %s 上仍然需要",
+    "A toy that nobody plays with. Not even me.": "一个没人玩的玩具。连我都不玩。",
+    "Uninstalled adapters can be installed again from the list of adapters.": "已卸载的适配器可以从适配器列表中重新安装。"
 }
