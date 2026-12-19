@@ -119,6 +119,22 @@ async function uninstall(socket: AdminConnection, fix: { host: string; adapter: 
 }
 
 /**
+ * Delete one state with the rights of the user. `socket.getRawSocket()` on purpose: `AdminConnection` has no wrapper
+ * for the command `delState` of the backend.
+ */
+function delState(socket: AdminConnection, id: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+        socket.getRawSocket().emit('delState', id, (error?: Error | string | null) => {
+            if (error) {
+                reject(error instanceof Error ? error : new Error(String(error)));
+            } else {
+                resolve();
+            }
+        });
+    });
+}
+
+/**
  * Delete states that have no object. The report may be some minutes old, so Mio looks again first: an instance that
  * was created again keeps all of them, and a state that has an object again keeps it.
  */
@@ -132,7 +148,7 @@ async function deleteStates(
     }
     await inSlices(fix.ids, async id => {
         if (!(await socket.getObject(id))) {
-            await socket.delState(id);
+            await delState(socket, id);
         }
     });
 }
