@@ -17,6 +17,9 @@ function changed(key: string): void {
 /** Mio pops up with problems and gives their number to the menu entry while Admin is open */
 export const watchKey = (user: string): string => `SystemHealth.${user}`;
 
+/** Mio pops up with the first problem; the number on the menu entry stays without it */
+export const popupKey = (user: string): string => `SystemHealth.${user}.popup`;
+
 /** Mio is there at all: without him, a help symbol and plain words (see `plain.tsx`) */
 export const mioKey = (user: string): string => `SystemHealth.${user}.mio`;
 

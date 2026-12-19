@@ -9,7 +9,7 @@ import FixDialog from './FixDialog';
 import { HelpFigure, plainTranslate, useMioShown } from './plain';
 import { PlainContext } from './plainContext';
 import { issueItem, issueMessage, quip, type Item } from './messages';
-import { catKey, moveLocalSettings, muteKey, readMuted, strollKey, useStoredFlag, watchKey } from './storage';
+import { catKey, moveLocalSettings, muteKey, popupKey, readMuted, strollKey, useStoredFlag, watchKey } from './storage';
 import Stroll from './Stroll';
 import type { Issue } from './types';
 
@@ -68,6 +68,8 @@ export default function SystemHealth({
     // the switches are on the health page, in "What Mio checks"
     const [enabled] = useStoredFlag(watchKey(user));
     const [showCat] = useStoredFlag(catKey(user));
+    // without the pop-up, the problems still count on the menu entry
+    const [popupOn] = useStoredFlag(popupKey(user));
     const [muted, setMuted] = useState(() => readMuted(mutedKey));
     // may the user say "Don't report again": known when Mio pops up the first time
     const [canChange, setCanChange] = useState<boolean | null>(null);
@@ -95,12 +97,12 @@ export default function SystemHealth({
     }, [socket, user, lang]);
 
     useEffect(() => {
-        if (alert && canChange === null) {
+        if (popupOn && alert && canChange === null) {
             requestHealth(socket, { cmd: 'get' }, lang)
                 .then(details => setCanChange(details.canChange))
                 .catch(() => setCanChange(false));
         }
-    }, [alert, canChange, socket, lang]);
+    }, [popupOn, alert, canChange, socket, lang]);
 
     useEffect(() => onCount?.(count, error), [count, error, onCount]);
     // nothing to count any more when Mio is gone, e.g. for another host
@@ -228,7 +230,7 @@ export default function SystemHealth({
         );
     }
 
-    const showAlert = alert && alert.id !== closed;
+    const showAlert = popupOn && alert && alert.id !== closed;
     // without Mio, nothing sits on the overview or walks across the screen
     const showIdle = !alert && mio && overview && showCat && !!report?.settled && !active.length;
     // on the overview Mio sits there anyway, and a pop-up is more important than a walk

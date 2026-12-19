@@ -22,7 +22,7 @@ import type { AdminConnection } from '@iobroker/gui-components';
 import { adminHref } from '../../helpers/utils';
 import CheckIcon, { LensIcon } from './CheckIcon';
 import { CHECKS, LENS_TITLES, type Translate } from './messages';
-import { catKey, mioKey, strollKey, useStoredFlag, watchKey } from './storage';
+import { catKey, mioKey, popupKey, strollKey, useStoredFlag, watchKey } from './storage';
 import { AUDIT_EVERY, LENSES, type AdapterHealthSource, type HealthSettings, type SettingsChange } from './types';
 
 /** The choices for the deep check in the background, by minutes */
@@ -295,6 +295,7 @@ export default function ChecksDialog({
     t,
 }: Props): React.JSX.Element {
     const [watch, setWatch] = useStoredFlag(watchKey(user));
+    const [popup, setPopup] = useStoredFlag(popupKey(user));
     const [mio, setMio] = useStoredFlag(mioKey(user));
     const [cat, setCat] = useStoredFlag(catKey(user));
     const [stroll, setStroll] = useStoredFlag(strollKey(user));
@@ -447,6 +448,19 @@ export default function ChecksDialog({
                             />
                         }
                         label={t('Monitor system health')}
+                    />
+                </Box>
+                <Box>
+                    <FormControlLabel
+                        disabled={!watch}
+                        control={
+                            <Switch
+                                size="small"
+                                checked={watch && popup}
+                                onChange={(_event, checked) => setPopup(checked)}
+                            />
+                        }
+                        label={t('Pop up with problems')}
                     />
                 </Box>
                 <Box>
