@@ -2685,5 +2685,6 @@
     "A question in a rating?": "A question in a rating?",
     "Ask in the forum": "Ask in the forum",
     "Open an issue": "Open an issue",
-    "Send the rating anyway": "Send the rating anyway"
+    "Send the rating anyway": "Send the rating anyway",
+    "rating report on GitHub": "Better report a problem on GitHub, then it gets fixed. A rating only sends it out into the universe, and the developer has no way to react to it."
 }

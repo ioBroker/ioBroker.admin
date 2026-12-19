@@ -327,6 +327,7 @@ class RatingDialog extends Component<RatingDialogProps, RatingDialogState> {
                 sx={{ mt: 1, textAlign: 'left' }}
             >
                 {this.props.t('rating question hint')}
+                <Box sx={{ mt: 0.5 }}>{this.props.t('rating report on GitHub')}</Box>
                 <Box sx={{ mt: 0.5, ml: -0.5, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                     {this.renderQuestionLinks()}
                 </Box>
@@ -348,6 +349,7 @@ class RatingDialog extends Component<RatingDialogProps, RatingDialogState> {
                 <DialogTitle>{this.props.t('A question in a rating?')}</DialogTitle>
                 <DialogContent>
                     <Typography>{this.props.t('rating question hint')}</Typography>
+                    <Typography sx={{ mt: 1 }}>{this.props.t('rating report on GitHub')}</Typography>
                     <Box sx={{ mt: 2, display: 'flex', flexWrap: 'wrap', gap: 1 }}>{this.renderQuestionLinks()}</Box>
                 </DialogContent>
                 <DialogActions>

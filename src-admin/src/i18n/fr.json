@@ -2685,5 +2685,6 @@
     "A question in a rating?": "Une question dans une évaluation ?",
     "Ask in the forum": "Demander sur le forum",
     "Open an issue": "Ouvrir une issue",
-    "Send the rating anyway": "Envoyer l’évaluation quand même"
+    "Send the rating anyway": "Envoyer l’évaluation quand même",
+    "rating report on GitHub": "Mieux vaut signaler le problème sur GitHub, il sera alors corrigé. Une évaluation ne fait que l’envoyer dans l’univers, sans que le développeur puisse y réagir."
 }

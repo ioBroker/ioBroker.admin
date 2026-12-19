@@ -2685,5 +2685,6 @@
     "A question in a rating?": "Pytanie w ocenie?",
     "Ask in the forum": "Zapytaj na forum",
     "Open an issue": "Utwórz issue",
-    "Send the rating anyway": "Wyślij ocenę mimo to"
+    "Send the rating anyway": "Wyślij ocenę mimo to",
+    "rating report on GitHub": "Lepiej zgłosić problem na GitHubie, wtedy zostanie naprawiony. Ocena wysyła go tylko w kosmos, a deweloper nie ma jak na to zareagować."
 }

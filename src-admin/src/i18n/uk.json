@@ -2685,5 +2685,6 @@
     "A question in a rating?": "Запитання в оцінці?",
     "Ask in the forum": "Запитати на форумі",
     "Open an issue": "Створити issue",
-    "Send the rating anyway": "Усе одно надіслати оцінку"
+    "Send the rating anyway": "Усе одно надіслати оцінку",
+    "rating report on GitHub": "Краще повідомити про проблему на GitHub, тоді її виправлять. Оцінка лише відправляє її у всесвіт, і розробник ніяк не може відреагувати."
 }

@@ -93,6 +93,7 @@ describe('Rating dialog (isolated browser)', function () {
     it('points to the forum and the issues before a question is sent, and sends it only when asked to', async () => {
         await page.type(comment, 'How do I add a second bridge?');
         await page.waitForFunction(() => document.body.textContent.includes('This looks like a question'));
+        assert.ok((await text()).includes('Better report a problem on GitHub'));
         const links = await page.$$eval('a', nodes => nodes.map(node => [node.textContent, node.href]));
         assert.deepEqual(links, [
             ['Ask in the forum', 'https://forum.iobroker.net/'],
@@ -102,6 +103,10 @@ describe('Rating dialog (isolated browser)', function () {
         // the question first, nothing is sent
         await click('Rate');
         await page.waitForFunction(() => document.body.textContent.includes('A question in a rating?'));
+        const askText = await page.$$eval('[role="dialog"]', nodes =>
+            nodes.map(node => node.textContent).find(content => content.includes('A question in a rating?')),
+        );
+        assert.ok(askText.includes('Better report a problem on GitHub'));
         assert.deepEqual(await votes(), []);
         await click('Back');
         await page.waitForFunction(() => !document.body.textContent.includes('A question in a rating?'));

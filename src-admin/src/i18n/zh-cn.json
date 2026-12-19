@@ -2685,5 +2685,6 @@
     "A question in a rating?": "评分里的问题？",
     "Ask in the forum": "在论坛提问",
     "Open an issue": "创建 issue",
-    "Send the rating anyway": "仍然发送评分"
+    "Send the rating anyway": "仍然发送评分",
+    "rating report on GitHub": "最好在 GitHub 上报告问题，这样它会被修复。评分只会把它发送到宇宙中，开发者无法对此作出回应。"
 }
