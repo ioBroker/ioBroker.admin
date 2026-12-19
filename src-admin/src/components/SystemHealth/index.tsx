@@ -247,10 +247,7 @@ export default function SystemHealth({
         if (total < 95) {
             return t('I see that the last check gave %s of 100.', String(total));
         }
-        const lines = [
-            t('I have nothing to report.'),
-            quip(null, t),
-        ];
+        const lines = [t('I have nothing to report.'), quip(null, t)];
         return lines[Math.floor(Math.random() * lines.length)];
     }
     const message = useRef(strollMessage);
