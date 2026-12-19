@@ -80,8 +80,8 @@ import { useMioShown } from './SystemHealth/plain';
 import { ChristmasHat } from './Christmas';
 
 /** Mio as the icon of the health page, or a help symbol for those who switched him off */
-function MioIcon({ user }: { user: string }): JSX.Element {
-    const shown = useMioShown(user);
+function MioIcon(): JSX.Element {
+    const shown = useMioShown();
     return shown ? (
         <span style={{ display: 'inline-block', width: 24, lineHeight: 0 }}>
             <Cat pose="icon" />
@@ -1330,9 +1330,9 @@ class Drawer extends Component<DrawerProps, DrawerState> {
      * serialisable, because `tabsEditSystemConfig` clones the tabs through JSON. The shortcut of an adapter
      * that has no icon of its own therefore gets the fallback here and not in `getTabs`
      */
-    static tabIcon(tab: AdminTab, user: string): JSX.Element {
+    static tabIcon(tab: AdminTab): JSX.Element {
         if (tab.name === 'tab-health') {
-            return <MioIcon user={user} />;
+            return <MioIcon />;
         }
         if (tabsInfo[tab.name]?.icon) {
             return tabsInfo[tab.name].icon as JSX.Element;
@@ -1396,7 +1396,7 @@ class Drawer extends Component<DrawerProps, DrawerState> {
                     // dragging while entries are hidden would move an entry to a position the user cannot see
                     canDrag={this.props.editMenuList && !filter}
                     name={tab.name}
-                    iconJSX={Drawer.tabIcon(tab, this.props.user?.id || 'admin')}
+                    iconJSX={Drawer.tabIcon(tab)}
                     _id={tab.name}
                     selected={selected}
                     tab={tab}
@@ -1455,7 +1455,7 @@ class Drawer extends Component<DrawerProps, DrawerState> {
                                 handleNavigation(tab.name);
                             }
                         }}
-                        icon={Drawer.tabIcon(tab, this.props.user?.id || 'admin')}
+                        icon={Drawer.tabIcon(tab)}
                         text={tab.title || ''}
                         secondaryText={tab.subtitle}
                         selected={selected}

@@ -76,7 +76,6 @@ import VoiceCall from './voiceMode/VoiceCall';
 
 interface Props {
     socket: AdminConnection;
-    user: string;
     lang: ioBroker.Languages;
     /** May the user change objects: without, Mio only reports */
     canFix: boolean;
@@ -248,9 +247,9 @@ const TALK_POSES: Partial<Record<MioPhase, Pose>> = {
  * The health page: a score of 0 - 100, the findings by area, and Mio, who repairs what the user allows. The admin
  * adapter checks the system; the page shows what it found and repairs with the rights of the user.
  */
-function HealthPageContent({ socket, user, lang, canFix, showNotifications, t: translate }: Props): React.JSX.Element {
+function HealthPageContent({ socket, lang, canFix, showNotifications, t: translate }: Props): React.JSX.Element {
     // without Mio: a help symbol in his place, plain words and no jokes
-    const mio = useMioShown(user);
+    const mio = useMioShown();
     const t = useMemo(() => (mio ? translate : plainTranslate(translate)), [mio, translate]);
     const { details, error, checking: running, check: refresh, change } = useHealthDetails(socket, lang);
     // for the whole system: what is ignored or not checked here does not pop up or count either
@@ -1865,7 +1864,6 @@ function HealthPageContent({ socket, user, lang, canFix, showNotifications, t: t
                 <ChecksDialog
                     socket={socket}
                     lang={lang}
-                    user={user}
                     settings={details.settings}
                     canChange={canChange}
                     onChange={change}
@@ -1942,7 +1940,7 @@ function HealthPageContent({ socket, user, lang, canFix, showNotifications, t: t
 
 /** The health page, whose pictures leave out the paws of Mio when the user switched him off */
 export default function HealthPage(props: Props): React.JSX.Element {
-    const mio = useMioShown(props.user);
+    const mio = useMioShown();
     return (
         <PlainContext.Provider value={!mio}>
             <HealthPageContent {...props} />

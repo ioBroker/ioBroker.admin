@@ -97,6 +97,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (@GermanBluefox) Switches of Mio and the Christmas decoration are kept in `system.config`
 - (@GermanBluefox) Health: a device of an instance is no longer counted again from `info.clients` (#3832)
 - (@GermanBluefox) Health: states without an object; Mio deletes those of deleted instances (#3824)
 - (@GermanBluefox) Updated gui-components to 10.4.18: the usage button in the object browser is as big as the other icons

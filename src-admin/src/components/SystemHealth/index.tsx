@@ -9,7 +9,8 @@ import FixDialog from './FixDialog';
 import { HelpFigure, plainTranslate, useMioShown } from './plain';
 import { PlainContext } from './plainContext';
 import { issueItem, issueMessage, quip, type Item } from './messages';
-import { catKey, moveLocalSettings, muteKey, popupKey, readMuted, strollKey, useStoredFlag, watchKey } from './storage';
+import { moveLocalSettings, muteKey, readMuted } from './storage';
+import { useHealthSwitch } from '../../helpers/adminSettings';
 import Stroll from './Stroll';
 import { christmasNow } from '../Christmas/useChristmas';
 import type { Issue } from './types';
@@ -63,20 +64,20 @@ export default function SystemHealth({
     onCount,
     t: translate,
 }: Props): React.JSX.Element {
-    const mio = useMioShown(user);
+    const mio = useMioShown();
     const t = useMemo(() => (mio ? translate : plainTranslate(translate)), [mio, translate]);
     const mutedKey = muteKey(user);
     // the switches are on the health page, in "What Mio checks"
-    const [enabled] = useStoredFlag(watchKey(user));
-    const [showCat] = useStoredFlag(catKey(user));
+    const [enabled] = useHealthSwitch('watch');
+    const [showCat] = useHealthSwitch('cat');
     // without the pop-up, the problems still count on the menu entry
-    const [popupOn] = useStoredFlag(popupKey(user));
+    const [popupOn] = useHealthSwitch('popup');
     const [muted, setMuted] = useState(() => readMuted(mutedKey));
     // may the user say "Don't report again": known when Mio pops up the first time
     const [canChange, setCanChange] = useState<boolean | null>(null);
     const [closed, setClosed] = useState('');
     const [fixing, setFixing] = useState<Item[]>([]);
-    const [strollOn] = useStoredFlag(strollKey(user));
+    const [strollOn] = useHealthSwitch('stroll');
     const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
     const [stroll, setStroll] = useState<{ message: string; fromLeft: boolean } | null>(null);
     const [nextStroll, setNextStroll] = useState(() => Date.now() + between(FIRST_STROLL));

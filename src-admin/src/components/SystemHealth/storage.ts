@@ -1,79 +1,29 @@
-import { useCallback, useEffect, useState } from 'react';
 import type { AdminConnection } from '@iobroker/gui-components';
+import {
+    adminSettingsLoaded,
+    adminSettingsNow,
+    changeAdminSettings,
+    type HealthSwitch,
+} from '../../helpers/adminSettings';
 import { requestHealth } from './api';
 
 /**
- * What each user decides for the browser: whether Mio pops up and counts on the menu entry, sits on the overview and
- * walks across the screen. What Mio checks and reports is set for the whole system, in the admin adapter.
+ * What each user kept in the browser before. Whether Mio pops up, sits on the overview and walks is now set for the
+ * whole system in `system.config` (see `helpers/adminSettings.ts`), and what he checks in the admin adapter. Only the
+ * problems that the user muted for a day stay in the browser.
  */
 
-/** Tells the other components in the same window that a value changed: `storage` fires only in other windows */
-const EVENT = 'SystemHealth.list';
-
-function changed(key: string): void {
-    window.dispatchEvent(new CustomEvent(EVENT, { detail: key }));
-}
-
-/** Mio pops up with problems and gives their number to the menu entry while Admin is open */
-export const watchKey = (user: string): string => `SystemHealth.${user}`;
-
-/** Mio pops up with the first problem; the number on the menu entry stays without it */
-export const popupKey = (user: string): string => `SystemHealth.${user}.popup`;
-
-/** Mio is there at all: without him, a help symbol and plain words (see `plain.tsx`) */
-export const mioKey = (user: string): string => `SystemHealth.${user}.mio`;
-
-/** Mio sits on the overview when all is well */
-export const catKey = (user: string): string => `SystemHealth.${user}.cat`;
-
-/** Mio walks across the screen now and then */
-export const strollKey = (user: string): string => `SystemHealth.${user}.stroll`;
+/** Until admin 8.4.1, the switches of Mio in the browser, by user: "false" if switched off */
+const SWITCH_KEYS: Record<HealthSwitch, (user: string) => string> = {
+    watch: user => `SystemHealth.${user}`,
+    popup: user => `SystemHealth.${user}.popup`,
+    mio: user => `SystemHealth.${user}.mio`,
+    cat: user => `SystemHealth.${user}.cat`,
+    stroll: user => `SystemHealth.${user}.stroll`,
+};
 
 /** The problems that the user muted for a day, with the time until when */
 export const muteKey = (user: string): string => `SystemHealth.${user}.muted`;
-
-/** A value in the browser storage, the same in every component that uses the key */
-function useStored<T>(
-    key: string,
-    read: (key: string) => T,
-    write: (key: string, value: T) => void,
-): [T, (value: T) => void] {
-    const [value, setValue] = useState(() => read(key));
-
-    useEffect(() => {
-        setValue(read(key));
-        const onChange = (event: Event): void => {
-            const changed = event instanceof CustomEvent ? event.detail : (event as StorageEvent).key;
-            if (changed === key) {
-                setValue(read(key));
-            }
-        };
-        window.addEventListener(EVENT, onChange);
-        window.addEventListener('storage', onChange);
-        return () => {
-            window.removeEventListener(EVENT, onChange);
-            window.removeEventListener('storage', onChange);
-        };
-    }, [key, read]);
-
-    const update = useCallback((updated: T) => write(key, updated), [key, write]);
-    return [value, update];
-}
-
-/** A switch that is on unless the user switched it off */
-function readFlag(key: string): boolean {
-    return window.localStorage.getItem(key) !== 'false';
-}
-
-function writeFlag(key: string, on: boolean): void {
-    window.localStorage.setItem(key, String(on));
-    changed(key);
-}
-
-/** A switch in the browser storage, on by default, the same in every component that uses the key */
-export function useStoredFlag(key: string): [boolean, (on: boolean) => void] {
-    return useStored(key, readFlag, writeFlag);
-}
 
 export function readMuted(key: string): Record<string, number> {
     try {
@@ -108,6 +58,9 @@ export async function moveLocalSettings(
     user: string,
     lang: ioBroker.Languages,
 ): Promise<void> {
+    await moveLocalSwitches(user).catch(() => {
+        // e.g. without the right to change `system.config`: tried again the next time
+    });
     const prefix = `SystemHealth.${user}.`;
     const keys = Object.keys(window.localStorage).filter(
         key =>
@@ -144,4 +97,25 @@ export async function moveLocalSettings(
         window.localStorage.setItem(muteKey(user), JSON.stringify(muted));
     }
     keys.filter(key => key !== muteKey(user)).forEach(key => window.localStorage.removeItem(key));
+}
+
+/**
+ * Until admin 8.4.1 the switches of Mio were kept in the browser. What was switched off there goes to `system.config`
+ * once, if nobody set the switches for the whole system yet; then the browser forgets them. If `system.config` cannot
+ * be written, they stay and are tried again when admin is opened the next time.
+ *
+ * @param user the ID of the user
+ */
+async function moveLocalSwitches(user: string): Promise<void> {
+    const keys = Object.entries(SWITCH_KEYS).map(([name, key]) => [name, key(user)] as [HealthSwitch, string]);
+    const stored = keys.filter(([, key]) => window.localStorage.getItem(key) !== null);
+    // without the settings of the system, it is not known whether somebody set them already
+    if (!stored.length || !adminSettingsLoaded()) {
+        return;
+    }
+    const off = stored.filter(([, key]) => window.localStorage.getItem(key) === 'false');
+    if (off.length && !adminSettingsNow().health) {
+        await changeAdminSettings({ health: Object.fromEntries(off.map(([name]) => [name, false])) });
+    }
+    stored.forEach(([, key]) => window.localStorage.removeItem(key));
 }

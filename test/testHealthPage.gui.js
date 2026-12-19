@@ -192,10 +192,11 @@ describe('Health page with Mio (isolated browser)', function () {
         // Mio in the background is switched here as well: without it, the cat on the overview cannot be shown
         const [watch] = await page.$$('xpath/.//label[contains(., "Systemzustand überwachen")]//input');
         await watch.click();
-        await page.waitForFunction(() => localStorage.getItem('SystemHealth.tester') === 'false');
+        // for the whole system, in `system.config`
+        await page.waitForFunction(() => window.objects['system.config']?.common.admin?.health?.watch === false);
         await page.waitForSelector('xpath/.//label[contains(., "Kater Mio bei")]//input[@disabled]');
         await watch.click();
-        await page.waitForFunction(() => localStorage.getItem('SystemHealth.tester') === 'true');
+        await page.waitForFunction(() => window.objects['system.config']?.common.admin?.health?.watch === true);
         await page.waitForSelector('xpath/.//label[contains(., "Kater Mio bei")]//input[not(@disabled)]');
         // the deep check in the background: every hour unless the user chooses otherwise
         const every = '[aria-labelledby="mio-checks-title"] [role="combobox"]';
@@ -279,8 +280,8 @@ describe('Health page with Mio (isolated browser)', function () {
         await click('Was Mio prüft');
         await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
         assert.match(await text(), /Nur Administratoren dürfen das ändern/);
-        // the switches of the browser stay with the user
-        await page.waitForSelector('xpath/.//label[contains(., "Systemzustand überwachen")]//input[not(@disabled)]');
+        // the switches of Mio are in `system.config`, for the whole system too
+        await page.waitForSelector('xpath/.//label[contains(., "Systemzustand überwachen")]//input[@disabled]');
         await page.waitForSelector(
             'xpath/.//label[contains(., "Neue Fehler als Benachrichtigung melden")]//input[@disabled]',
         );
@@ -662,7 +663,7 @@ describe('Health page with Mio (isolated browser)', function () {
         await click('Was Mio prüft');
         await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
         await (await page.$(mioSwitch)).click();
-        await page.waitForFunction(() => localStorage.getItem('SystemHealth.tester.mio') === 'false');
+        await page.waitForFunction(() => window.objects['system.config']?.common.admin?.health?.mio === false);
         // without him, he neither sits on the overview nor walks across the screen
         await page.waitForSelector('xpath/.//label[contains(., "Kater Mio bei")]//input[@disabled]');
         await page.waitForFunction(
@@ -685,7 +686,7 @@ describe('Health page with Mio (isolated browser)', function () {
         await click('Was geprüft wird');
         await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
         await (await page.$(mioSwitch)).click();
-        await page.waitForFunction(() => localStorage.getItem('SystemHealth.tester.mio') === 'true');
+        await page.waitForFunction(() => window.objects['system.config']?.common.admin?.health?.mio === true);
         const [done] = await page.$$('xpath/.//div[@role="dialog"]//button[contains(., "Schließen")]');
         await done.click();
         await page.waitForSelector('.mio-figure');

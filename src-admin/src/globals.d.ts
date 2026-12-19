@@ -1,6 +1,10 @@
+import type { AdminGuiSettings } from './helpers/adminSettings';
+
 declare global {
     namespace ioBroker {
         interface SystemConfigCommon {
+            /** Switches of the admin GUI for every browser and user, e.g. whether Mio is shown */
+            admin?: AdminGuiSettings;
             /**
              * The "Did you know ...?" dialog is not shown when admin is opened.
              * It is set by the checkbox in that dialog and can be switched back on in the system settings.

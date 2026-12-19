@@ -1,32 +1,28 @@
 import { useSyncExternalStore } from 'react';
 
+import {
+    adminSettingsLoaded,
+    adminSettingsNow,
+    changeAdminSettings,
+    subscribeAdminSettings,
+} from '../../helpers/adminSettings';
 import { christmasSeason, isChristmasTime, isNewYearTime, msUntilMidnight } from '../../helpers/christmas';
 
-/** Holds the Christmas season in which the decoration was hidden in this browser */
-export const CHRISTMAS_STORAGE_KEY = 'App.christmasOff';
+/** Until admin 8.4.1, the Christmas season in which the decoration was hidden in this browser */
+const LOCAL_KEY = 'App.christmasOff';
 
 export interface ChristmasState {
     /** It is Christmas time: the switch to hide the decoration is offered */
     time: boolean;
-    /** The decoration is shown: Christmas time, and not hidden in this browser */
+    /** The decoration is shown: Christmas time, and not hidden for this ioBroker */
     active: boolean;
     /** New Year's Eve or later: Mio wishes a happy new year */
     newYear: boolean;
 }
 
-/** Only if the browser has no storage: the switch lasts until the page is loaded again */
-let hiddenWithoutStorage: string | null = null;
-
-/**
- * Per browser on purpose: not `window._localStorage`, which the synchronized admin settings share with every
- * browser of this ioBroker
- */
+/** For every browser and user: in `system.config`, so that a browser that deletes its data does not forget it */
 function hiddenIn(season: number): boolean {
-    try {
-        return window.localStorage.getItem(CHRISTMAS_STORAGE_KEY) === String(season);
-    } catch {
-        return hiddenWithoutStorage === String(season);
-    }
+    return adminSettingsNow().christmasOff === season;
 }
 
 function compute(now = new Date()): ChristmasState {
@@ -57,12 +53,7 @@ function schedule(): void {
     );
 }
 
-/** Another tab of this browser switched the decoration */
-function onStorage(event: StorageEvent): void {
-    if (event.key === CHRISTMAS_STORAGE_KEY) {
-        refresh();
-    }
-}
+let unsubscribeSettings: (() => void) | null = null;
 
 /** A timer may fire late in a sleeping tab or computer: check again when the page is seen again */
 function onVisible(): void {
@@ -76,7 +67,8 @@ function subscribe(listener: () => void): () => void {
     if (listeners.size === 1) {
         refresh();
         schedule();
-        window.addEventListener('storage', onStorage);
+        // another browser, or this one, switched the decoration
+        unsubscribeSettings = subscribeAdminSettings(refresh);
         document.addEventListener('visibilitychange', onVisible);
     }
     return () => {
@@ -86,7 +78,8 @@ function subscribe(listener: () => void): () => void {
                 clearTimeout(timer);
                 timer = null;
             }
-            window.removeEventListener('storage', onStorage);
+            unsubscribeSettings?.();
+            unsubscribeSettings = null;
             document.removeEventListener('visibilitychange', onVisible);
         }
     };
@@ -102,17 +95,31 @@ export function christmasNow(): ChristmasState {
     return compute();
 }
 
-/** Hides the decoration in this browser until next December, or shows it again */
+/** Hides the decoration for this ioBroker until next December, or shows it again */
 export function setChristmasHidden(hidden: boolean): void {
-    hiddenWithoutStorage = hidden ? String(christmasSeason(new Date())) : null;
+    changeAdminSettings({ christmasOff: hidden ? christmasSeason(new Date()) : 0 }).catch(e =>
+        console.warn(`Cannot save system.config: ${(e as Error).message}`),
+    );
+}
+
+/**
+ * Until admin 8.4.1 the decoration was hidden in the browser. If it was hidden there in this season, and nobody
+ * switched it for the whole system yet, it goes to `system.config` once; then the browser forgets it.
+ */
+export async function moveLocalChristmasSwitch(): Promise<void> {
+    let stored: string | null = null;
     try {
-        if (hidden) {
-            window.localStorage.setItem(CHRISTMAS_STORAGE_KEY, String(christmasSeason(new Date())));
-        } else {
-            window.localStorage.removeItem(CHRISTMAS_STORAGE_KEY);
-        }
+        stored = window.localStorage.getItem(LOCAL_KEY);
     } catch {
-        // no storage: the switch cannot be remembered
+        return;
     }
-    refresh();
+    if (stored === null || !adminSettingsLoaded()) {
+        return;
+    }
+    const season = christmasSeason(new Date());
+    if (stored === String(season) && adminSettingsNow().christmasOff === undefined) {
+        // without the right to change `system.config` it stays and is tried again the next time
+        await changeAdminSettings({ christmasOff: season });
+    }
+    window.localStorage.removeItem(LOCAL_KEY);
 }

@@ -1,17 +1,17 @@
 /**
  * Without Mio: for those who do not want the cat, the system status shows a help symbol that does not move in his
- * place, and says the same in plain words, without his jokes. The switch is in "What is checked", in this browser.
+ * place, and says the same in plain words, without his jokes. The switch is in "What is checked", for the whole system.
  */
 import React from 'react';
 import { Box } from '@mui/material';
 import { HelpOutlineOutlined } from '@mui/icons-material';
-import { mioKey, useStoredFlag } from './storage';
+import { useHealthSwitch } from '../../helpers/adminSettings';
 
 export { plainTranslate } from './plainTexts';
 
-/** Whether the user wants Mio: on by default */
-export function useMioShown(user: string): boolean {
-    return useStoredFlag(mioKey(user))[0];
+/** Whether Mio is wanted: on by default */
+export function useMioShown(): boolean {
+    return useHealthSwitch('mio')[0];
 }
 
 /** The help symbol in the place of Mio: it does not move */

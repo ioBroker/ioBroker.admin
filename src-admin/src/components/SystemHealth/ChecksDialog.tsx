@@ -22,7 +22,7 @@ import type { AdminConnection } from '@iobroker/gui-components';
 import { adminHref } from '../../helpers/utils';
 import CheckIcon, { LensIcon } from './CheckIcon';
 import { CHECKS, LENS_TITLES, type Translate } from './messages';
-import { catKey, mioKey, popupKey, strollKey, useStoredFlag, watchKey } from './storage';
+import { useHealthSwitch } from '../../helpers/adminSettings';
 import { AUDIT_EVERY, LENSES, type AdapterHealthSource, type HealthSettings, type SettingsChange } from './types';
 
 /** The choices for the deep check in the background, by minutes */
@@ -39,7 +39,6 @@ const EVERY_TITLES: Record<number, string> = {
 interface Props {
     socket: AdminConnection;
     lang: ioBroker.Languages;
-    user: string;
     /** The settings for the whole system, from the admin adapter */
     settings: HealthSettings;
     /** May the user change them: only administrators */
@@ -279,13 +278,12 @@ function Exceptions({
 }
 
 /**
- * What Mio checks: in this browser, whether he pops up, sits and walks; for the whole system, how often the admin
+ * What Mio checks, for the whole system: whether he pops up, sits and walks (in `system.config`), how often the admin
  * adapter checks in the background, whether it sends notifications, and a switch per kind of finding, by area.
  */
 export default function ChecksDialog({
     socket,
     lang,
-    user,
     settings,
     canChange,
     onChange,
@@ -294,11 +292,11 @@ export default function ChecksDialog({
     adapterChecks,
     t,
 }: Props): React.JSX.Element {
-    const [watch, setWatch] = useStoredFlag(watchKey(user));
-    const [popup, setPopup] = useStoredFlag(popupKey(user));
-    const [mio, setMio] = useStoredFlag(mioKey(user));
-    const [cat, setCat] = useStoredFlag(catKey(user));
-    const [stroll, setStroll] = useStoredFlag(strollKey(user));
+    const [watch, setWatch] = useHealthSwitch('watch');
+    const [popup, setPopup] = useHealthSwitch('popup');
+    const [mio, setMio] = useHealthSwitch('mio');
+    const [cat, setCat] = useHealthSwitch('cat');
+    const [stroll, setStroll] = useHealthSwitch('stroll');
     const off = settings.checksOff;
 
     /**
@@ -436,10 +434,19 @@ export default function ChecksDialog({
                     variant="subtitle2"
                     color="text.secondary"
                 >
-                    {t('In this browser')}
+                    {t('For the whole system')}
                 </Typography>
+                {!canChange ? (
+                    <Alert
+                        severity="info"
+                        sx={{ my: 1 }}
+                    >
+                        {t('Only administrators may change this.')}
+                    </Alert>
+                ) : null}
                 <Box>
                     <FormControlLabel
+                        disabled={!canChange}
                         control={
                             <Switch
                                 size="small"
@@ -452,7 +459,7 @@ export default function ChecksDialog({
                 </Box>
                 <Box>
                     <FormControlLabel
-                        disabled={!watch}
+                        disabled={!canChange || !watch}
                         control={
                             <Switch
                                 size="small"
@@ -465,6 +472,7 @@ export default function ChecksDialog({
                 </Box>
                 <Box>
                     <FormControlLabel
+                        disabled={!canChange}
                         control={
                             <Switch
                                 size="small"
@@ -477,7 +485,7 @@ export default function ChecksDialog({
                 </Box>
                 <Box>
                     <FormControlLabel
-                        disabled={!watch || !mio}
+                        disabled={!canChange || !watch || !mio}
                         control={
                             <Switch
                                 size="small"
@@ -490,7 +498,7 @@ export default function ChecksDialog({
                 </Box>
                 <Box>
                     <FormControlLabel
-                        disabled={!watch || !mio}
+                        disabled={!canChange || !watch || !mio}
                         control={
                             <Switch
                                 size="small"
@@ -501,21 +509,6 @@ export default function ChecksDialog({
                         label={t('Mio walks across the screen now and then')}
                     />
                 </Box>
-                <Typography
-                    variant="subtitle2"
-                    color="text.secondary"
-                    sx={{ mt: 2 }}
-                >
-                    {t('For the whole system')}
-                </Typography>
-                {!canChange ? (
-                    <Alert
-                        severity="info"
-                        sx={{ my: 1 }}
-                    >
-                        {t('Only administrators may change this.')}
-                    </Alert>
-                ) : null}
                 <TextField
                     select
                     variant="standard"

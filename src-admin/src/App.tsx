@@ -128,7 +128,8 @@ import ukLocal from './i18n/uk.json';
 import zhCNLocal from './i18n/zh-cn.json';
 import { isChunkLoadError, lazyWithReload, onPreloadError } from './helpers/lazyWithReload';
 import { onRouteLinkClick, setLocationHash } from './helpers/locationHash';
-import { ChristmasToggle } from './components/Christmas';
+import { ChristmasToggle, moveLocalChristmasSwitch } from './components/Christmas';
+import { connectAdminSettings } from './helpers/adminSettings';
 
 // Tabs
 /**
@@ -1445,6 +1446,9 @@ class App extends Router<AppProps, AppState> {
                         this.adaptersWorker ||= new AdaptersWorker(this.socket);
                         this.repositoryWorker ||= new RepositoryWorker(this.socket, I18n.getLanguage());
                         this.objectsWorker ||= new ObjectsWorker(this.socket);
+                        // the switches of Mio and of the Christmas decoration, read beside the rest; the page
+                        // waits for them below, so that Mio does not pop up before it is known whether he may
+                        const adminSettings = connectAdminSettings(this.socket);
 
                         const newState: Partial<AppState> = {
                             lang: this.socket.systemLang,
@@ -1514,6 +1518,13 @@ class App extends Router<AppProps, AppState> {
                                 this.showAlert((e as Error).toString(), 'error');
                             }
                         }
+
+                        // read by now as a rule; a host that does not answer must not hold the start up for long
+                        await Promise.race([adminSettings, new Promise(resolve => setTimeout(resolve, 2_000))]);
+                        // until admin 8.4.1 the decoration was hidden in the browser only
+                        void moveLocalChristmasSwitch().catch(() => {
+                            // tried again when admin is opened the next time
+                        });
 
                         this.setState(newState as AppState, () => this.setCurrentTabTitle());
 
@@ -2857,7 +2868,6 @@ class App extends Router<AppProps, AppState> {
                     <Suspense fallback={<Connecting loading />}>
                         <HealthPage
                             socket={this.socket}
-                            user={this.state.user?.id || 'admin'}
                             lang={I18n.getLanguage()}
                             canFix={hasPermission(this.socket, { type: 'object', operation: 'write' })}
                             showNotifications={this.showHostNotifications}
