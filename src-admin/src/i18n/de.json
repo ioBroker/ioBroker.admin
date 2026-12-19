@@ -2292,7 +2292,7 @@
     "Every 3 hours": "Alle 3 Stunden",
     "Every 6 hours": "Alle 6 Stunden",
     "Once a day": "Einmal am Tag",
-    "Show the cat Mio on the overview when all is well": "Katze Mio bei störungsfreiem Betrieb auf der Übersicht zeigen",
+    "Show the cat Mio on the overview when all is well": "Kater Mio bei störungsfreiem Betrieb auf der Übersicht zeigen",
     "Mio walks across the screen now and then": "Mio läuft ab und zu über den Bildschirm",
     "The host has just started. Mio waits until %s before reporting instances that are not running.": "Der Host ist gerade gestartet. Instanzen, die nicht laufen, meldet Mio erst ab %s.",
     "%s has an unsupported mode \"%s\". The adapter specifies \"%s\".": "Für %s ist „%s“ eingestellt. Der Adapter unterstützt diesen Modus nicht und gibt „%s“ vor.",

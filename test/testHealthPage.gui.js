@@ -193,10 +193,10 @@ describe('Health page with Mio (isolated browser)', function () {
         const [watch] = await page.$$('xpath/.//label[contains(., "Systemzustand überwachen")]//input');
         await watch.click();
         await page.waitForFunction(() => localStorage.getItem('SystemHealth.tester') === 'false');
-        await page.waitForSelector('xpath/.//label[contains(., "Katze Mio")]//input[@disabled]');
+        await page.waitForSelector('xpath/.//label[contains(., "Kater Mio bei")]//input[@disabled]');
         await watch.click();
         await page.waitForFunction(() => localStorage.getItem('SystemHealth.tester') === 'true');
-        await page.waitForSelector('xpath/.//label[contains(., "Katze Mio")]//input[not(@disabled)]');
+        await page.waitForSelector('xpath/.//label[contains(., "Kater Mio bei")]//input[not(@disabled)]');
         // the deep check in the background: every hour unless the user chooses otherwise
         const every = '[aria-labelledby="mio-checks-title"] [role="combobox"]';
         assert.equal(await page.$eval(every, element => element.textContent), 'Jede Stunde');
@@ -658,13 +658,13 @@ describe('Health page with Mio (isolated browser)', function () {
     });
 
     it('does without Mio: a help symbol that does not move and plain words', async () => {
-        const mioSwitch = 'xpath/.//label[contains(., "Kater Mio")]//input';
+        const mioSwitch = 'xpath/.//label[contains(., "Kater Mio zeigen")]//input';
         await click('Was Mio prüft');
         await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
         await (await page.$(mioSwitch)).click();
         await page.waitForFunction(() => localStorage.getItem('SystemHealth.tester.mio') === 'false');
         // without him, he neither sits on the overview nor walks across the screen
-        await page.waitForSelector('xpath/.//label[contains(., "Katze Mio")]//input[@disabled]');
+        await page.waitForSelector('xpath/.//label[contains(., "Kater Mio bei")]//input[@disabled]');
         await page.waitForFunction(
             () => document.getElementById('mio-checks-title').textContent === 'Was geprüft wird',
         );
