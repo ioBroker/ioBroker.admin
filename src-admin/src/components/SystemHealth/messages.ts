@@ -208,6 +208,24 @@ function secretMessage(finding: Finding, t: Translate): string {
     return madeBy ? `${text} (${t('made by %s', madeBy)})` : text;
 }
 
+/** States without an object: the value is `count|deleted|from`, `deleted` when their instance is deleted */
+function stateNoObjectMessage(finding: Finding, t: Translate): string {
+    const [count, deleted, from] = (finding.value || '').split('|');
+    if (deleted) {
+        return count === '1'
+            ? t('One state of the deleted instance %s has no object', finding.subject)
+            : t('%s states of the deleted instance %s have no object', count, finding.subject);
+    }
+    const text =
+        count === '1'
+            ? t('One state in %s has no object', finding.subject)
+            : t('%s states in %s have no object', count, finding.subject);
+    // written by someone else than the instance itself or one of its plugins (`esphome.0.plugins.docker`): it would come back
+    return from && from !== finding.subject && !from.startsWith(`${finding.subject}.`)
+        ? `${text} (${t('last written by %s: probably a script or view still uses it', from)})`
+        : text;
+}
+
 export function findingMessage(finding: Finding, names: Record<string, string>, t: Translate): string {
     const name = names[finding.subject] || finding.subject;
     const value = finding.value || '';
@@ -242,6 +260,8 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
             return value === '1'
                 ? t('One folder, channel or device above the objects of %s is missing', finding.subject)
                 : t('%s folders, channels or devices above the objects of %s are missing', value, finding.subject);
+        case 'stateNoObject':
+            return stateNoObjectMessage(finding, t);
         case 'stateWithChildren':
             return value === '1'
                 ? t('One data point in %s has objects below it: a data point must not have children', finding.subject)
@@ -451,6 +471,10 @@ export function fixText(item: Item, t: Translate): string {
                 ? t('Delete one object of %s with its value', item.subject)
                 : t('Delete %s objects of %s with their values', String(count), item.subject);
         }
+        case 'deleteStates':
+            return fix.ids.length === 1
+                ? t('Delete one state without an object of %s', fix.instance)
+                : t('Delete %s states without an object of %s', String(fix.ids.length), fix.instance);
         case 'uninstall':
             return t('Uninstall %s from host %s', fix.adapter, fix.host);
     }
@@ -564,6 +588,8 @@ export function checkQuip(check: string, t: Translate): string {
             return t('A toy that nobody plays with. Not even me.');
         case 'missingParents':
             return t('Steps are missing on the stairs. I jump, the others stumble.');
+        case 'stateNoObject':
+            return t('Values without a name. Ghosts that still leave footprints.');
         case 'unusedState':
             return t('Boxes in the attic that nobody opened for a year. Not even me.');
         case 'bigValue':
@@ -638,6 +664,7 @@ export const CHECKS: { check: string; lens: Lens; title: string }[] = [
     { check: 'namespaceNoAdapter', lens: 'tidy', title: 'Objects of adapters that are not installed' },
     { check: 'adapterNoInstance', lens: 'tidy', title: 'Adapters without an instance' },
     { check: 'missingParents', lens: 'tidy', title: 'Missing folders and channels above objects' },
+    { check: 'stateNoObject', lens: 'tidy', title: 'States without an object' },
     { check: 'unusedState', lens: 'tidy', title: 'Own data points that nothing uses' },
     { check: 'bigValue', lens: 'tidy', title: 'Data points with very big values' },
 ];

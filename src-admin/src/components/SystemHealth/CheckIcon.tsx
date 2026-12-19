@@ -1435,6 +1435,20 @@ const CHECK_PICTURES: Record<string, () => React.JSX.Element> = {
             />
         </>
     ),
+    // values without a name: a ghost that still leaves footprints
+    stateNoObject: () => (
+        <>
+            <path
+                d="M6 40.5h4M15 36.5h4M24 40.5h4"
+                strokeWidth="3"
+            />
+            <Ghost
+                x={26}
+                y={6}
+                scale={1.4}
+            />
+        </>
+    ),
 };
 
 /** A paw for what has no picture, e.g. a check of a newer admin */
