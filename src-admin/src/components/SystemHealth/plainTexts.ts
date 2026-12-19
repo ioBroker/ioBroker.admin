@@ -23,7 +23,6 @@ export const PLAIN: Record<string, string> = {
     'Mio is sniffing around your system...': 'Checking the system...',
     'Mio sums it up...': 'Summing up...',
     'Mio can fix %s of them': '%s of them can be fixed',
-    'What Mio checks': 'What is checked',
     'The host has just started. Mio waits until %s before reporting instances that are not running.':
         'The host has just started. Instances that are not running are reported from %s on.',
     'Mio could not ask the scripts and views: %s': 'The scripts and views could not be asked: %s',

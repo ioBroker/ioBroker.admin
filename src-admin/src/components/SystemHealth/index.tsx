@@ -65,7 +65,7 @@ export default function SystemHealth({
     const mio = useMioShown(user);
     const t = useMemo(() => (mio ? translate : plainTranslate(translate)), [mio, translate]);
     const mutedKey = muteKey(user);
-    // the switches are on the health page, in "What Mio checks"
+    // the switches are on the health page, in "Settings"
     const [enabled] = useStoredFlag(watchKey(user));
     const [showCat] = useStoredFlag(catKey(user));
     // without the pop-up, the problems still count on the menu entry

@@ -2686,5 +2686,9 @@
     "Ask in the forum": "Zapytaj na forum",
     "Open an issue": "Utwórz issue",
     "Send the rating anyway": "Wyślij ocenę mimo to",
-    "rating report on GitHub": "Lepiej zgłosić problem na GitHubie, wtedy zostanie naprawiony. Ocena wysyła go tylko w kosmos, a deweloper nie ma jak na to zareagować."
+    "rating report on GitHub": "Lepiej zgłosić problem na GitHubie, wtedy zostanie naprawiony. Ocena wysyła go tylko w kosmos, a deweloper nie ma jak na to zareagować.",
+    "Display": "Wygląd",
+    "Monitoring": "Nadzór",
+    "Show the cat Mio": "Pokazuj kota Mio",
+    "Off: a help symbol, and no playful remarks about the findings.": "Wyłączone: symbol pomocy i bez żartobliwych uwag przy wynikach."
 }

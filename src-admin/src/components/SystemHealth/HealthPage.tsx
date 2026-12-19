@@ -1583,7 +1583,7 @@ function HealthPageContent({ socket, user, lang, canFix, showNotifications, t: t
                             startIcon={<Tune />}
                             onClick={() => setChecksOpen(true)}
                         >
-                            {t('What Mio checks')}
+                            {t('Settings')}
                         </Button>
                         {audit ? (
                             <Typography

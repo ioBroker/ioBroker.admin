@@ -2686,5 +2686,9 @@
     "Ask in the forum": "Perguntar no fórum",
     "Open an issue": "Abrir um issue",
     "Send the rating anyway": "Enviar a avaliação mesmo assim",
-    "rating report on GitHub": "É melhor comunicar o problema no GitHub, assim ele é corrigido. Uma avaliação apenas o envia para o universo, sem que o programador possa reagir."
+    "rating report on GitHub": "É melhor comunicar o problema no GitHub, assim ele é corrigido. Uma avaliação apenas o envia para o universo, sem que o programador possa reagir.",
+    "Display": "Apresentação",
+    "Monitoring": "Monitorização",
+    "Show the cat Mio": "Mostrar o gato Mio",
+    "Off: a help symbol, and no playful remarks about the findings.": "Desligado: um símbolo de ajuda e sem comentários lúdicos sobre os resultados."
 }

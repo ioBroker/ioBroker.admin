@@ -1,6 +1,6 @@
 /**
  * Without Mio: for those who do not want the cat, the system status shows a help symbol that does not move in his
- * place, and says the same in plain words, without his jokes. The switch is in "What is checked", in this browser.
+ * place, and says the same in plain words, without his jokes. The switch is in "Settings", in this browser.
  */
 import React from 'react';
 import { Box } from '@mui/material';

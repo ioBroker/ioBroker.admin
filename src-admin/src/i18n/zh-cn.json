@@ -2686,5 +2686,9 @@
     "Ask in the forum": "在论坛提问",
     "Open an issue": "创建 issue",
     "Send the rating anyway": "仍然发送评分",
-    "rating report on GitHub": "最好在 GitHub 上报告问题，这样它会被修复。评分只会把它发送到宇宙中，开发者无法对此作出回应。"
+    "rating report on GitHub": "最好在 GitHub 上报告问题，这样它会被修复。评分只会把它发送到宇宙中，开发者无法对此作出回应。",
+    "Display": "显示",
+    "Monitoring": "监控",
+    "Show the cat Mio": "显示猫咪 Mio",
+    "Off: a help symbol, and no playful remarks about the findings.": "关闭：显示帮助图标，检查结果旁没有俏皮说明。"
 }
