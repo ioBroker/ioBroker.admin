@@ -2690,5 +2690,11 @@
     "Display": "Display",
     "Monitoring": "Monitoring",
     "Show the cat Mio": "Show the cat Mio",
-    "Off: a help symbol, and no playful remarks about the findings.": "Off: a help symbol, and no playful remarks about the findings."
+    "Off: a help symbol, and no playful remarks about the findings.": "Off: a help symbol, and no playful remarks about the findings.",
+    "How should Health look?": "How should Health look?",
+    "The checks stay the same. You can change this later in Settings.": "The checks stay the same. You can change this later in Settings.",
+    "Plain": "Plain",
+    "With Mio": "With Mio",
+    "A help symbol and factual texts, without playful remarks.": "A help symbol and factual texts, without playful remarks.",
+    "The cat Mio, with his remarks about the findings.": "The cat Mio, with his remarks about the findings."
 }

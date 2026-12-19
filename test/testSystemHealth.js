@@ -1750,6 +1750,8 @@ describe('System status without Mio', () => {
         'Show the cat Mio on the overview when all is well',
         'Mio walks across the screen now and then',
         'Nothing to chase. Mio plays with his ball of yarn.',
+        'With Mio',
+        'The cat Mio, with his remarks about the findings.',
     ];
 
     it('has plain words for every text that names Mio', () => {

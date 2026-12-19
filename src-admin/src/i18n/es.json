@@ -2690,5 +2690,11 @@
     "Display": "Presentación",
     "Monitoring": "Supervisión",
     "Show the cat Mio": "Mostrar el gato Mio",
-    "Off: a help symbol, and no playful remarks about the findings.": "Desactivado: un símbolo de ayuda y ningún comentario juguetón sobre los hallazgos."
+    "Off: a help symbol, and no playful remarks about the findings.": "Desactivado: un símbolo de ayuda y ningún comentario juguetón sobre los hallazgos.",
+    "How should Health look?": "¿Cómo debe verse Salud?",
+    "The checks stay the same. You can change this later in Settings.": "Las comprobaciones no cambian. Puedes cambiarlo después en Ajustes.",
+    "Plain": "Sobrio",
+    "With Mio": "Con Mio",
+    "A help symbol and factual texts, without playful remarks.": "Un símbolo de ayuda y textos objetivos, sin comentarios juguetones.",
+    "The cat Mio, with his remarks about the findings.": "El gato Mio, con sus comentarios sobre los hallazgos."
 }

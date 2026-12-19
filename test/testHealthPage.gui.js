@@ -70,6 +70,8 @@ describe('Health page with Mio (isolated browser)', function () {
             ),
         );
         await page.goto('http://localhost/');
+        // bestehende Tests: Nutzer hat Mio schon gewählt, sonst käme zuerst der Wahldialog
+        await page.evaluate(() => localStorage.setItem('SystemHealth.tester.mio', 'true'));
         const css = bundle.outputFiles.find(file => file.path.endsWith('.css'));
         if (css) {
             await page.addStyleTag({ content: css.text });
@@ -655,6 +657,26 @@ describe('Health page with Mio (isolated browser)', function () {
                 Reflect.deleteProperty(window.objects, `system.adapter.assistant.${n}`);
             }
         });
+    });
+
+    it('asks once how Health should look, and keeps the choice', async () => {
+        await page.evaluate(() => {
+            localStorage.removeItem('SystemHealth.tester.mio');
+            window.dispatchEvent(new CustomEvent('SystemHealth.list', { detail: 'SystemHealth.tester.mio' }));
+        });
+        await page.waitForSelector('[aria-labelledby="mio-choice-title"]');
+        assert.equal(await page.$eval('#mio-choice-title', element => element.textContent), 'Wie soll Gesundheit aussehen?');
+        await click('Sachlich');
+        await page.waitForSelector('[aria-labelledby="mio-choice-title"]', { hidden: true });
+        await page.waitForFunction(() => localStorage.getItem('SystemHealth.tester.mio') === 'false');
+        assert.ok(await page.$('.mio-help svg'), 'plain mode after the choice');
+
+        // zurück auf Mio, damit die folgenden Tests wieder mit der Katze laufen
+        await page.evaluate(() => {
+            localStorage.setItem('SystemHealth.tester.mio', 'true');
+            window.dispatchEvent(new CustomEvent('SystemHealth.list', { detail: 'SystemHealth.tester.mio' }));
+        });
+        await page.waitForSelector('.mio-figure');
     });
 
     it('does without Mio: a help symbol that does not move and plain words', async () => {

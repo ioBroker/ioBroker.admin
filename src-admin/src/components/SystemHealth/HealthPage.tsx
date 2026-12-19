@@ -44,6 +44,7 @@ import { useHealthDetails } from './api';
 import Cat, { type Pose } from './Cat';
 import CheckIcon, { Battery, LensIcon, Yarn } from './CheckIcon';
 import ChecksDialog from './ChecksDialog';
+import MioChoiceDialog from './MioChoiceDialog';
 import FixDialog from './FixDialog';
 import {
     checkQuip,
@@ -61,6 +62,7 @@ import {
     type Translate,
 } from './messages';
 import { HelpFigure, plainTranslate, useMioShown } from './plain';
+import { mioKey, useMioChosen, useStoredFlag } from './storage';
 import { PlainContext } from './plainContext';
 import ScoreRing from './ScoreRing';
 import { DEFAULT_VOICE, LENSES, type Lens, type Severity } from './types';
@@ -244,6 +246,9 @@ const TALK_POSES: Partial<Record<MioPhase, Pose>> = {
 function HealthPageContent({ socket, user, lang, canFix, showNotifications, t: translate }: Props): React.JSX.Element {
     // without Mio: a help symbol in his place, plain words and no jokes
     const mio = useMioShown(user);
+    // erste Öffnung: noch keine bewusste Wahl, deshalb den Dialog zeigen
+    const mioChosen = useMioChosen(user);
+    const [, setMio] = useStoredFlag(mioKey(user));
     const t = useMemo(() => (mio ? translate : plainTranslate(translate)), [mio, translate]);
     const { details, error, checking: running, check: refresh, change } = useHealthDetails(socket, lang);
     // for the whole system: what is ignored or not checked here does not pop up or count either
@@ -1818,6 +1823,12 @@ function HealthPageContent({ socket, user, lang, canFix, showNotifications, t: t
                     onChange={change}
                     onClose={() => setVoiceOpen(false)}
                     t={t}
+                />
+            ) : null}
+            {!mioChosen ? (
+                <MioChoiceDialog
+                    t={translate}
+                    onChoose={withMio => setMio(withMio)}
                 />
             ) : null}
             {checksOpen && details ? (

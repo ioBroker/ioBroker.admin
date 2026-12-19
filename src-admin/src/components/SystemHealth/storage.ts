@@ -75,6 +75,33 @@ export function useStoredFlag(key: string): [boolean, (on: boolean) => void] {
     return useStored(key, readFlag, writeFlag);
 }
 
+/**
+ * Ob der Nutzer schon gewählt hat, ob Mio erscheint.
+ * Fehlt der Schlüssel, gilt bisher „an“ – die Wahl soll aber einmal bewusst fallen, ohne den Standard still umzudrehen.
+ */
+export function useMioChosen(user: string): boolean {
+    const key = mioKey(user);
+    const [chosen, setChosen] = useState(() => window.localStorage.getItem(key) !== null);
+
+    useEffect(() => {
+        const read = (): void => setChosen(window.localStorage.getItem(key) !== null);
+        const onChange = (event: Event): void => {
+            const changedKey = event instanceof CustomEvent ? event.detail : (event as StorageEvent).key;
+            if (changedKey === key) {
+                read();
+            }
+        };
+        window.addEventListener(EVENT, onChange);
+        window.addEventListener('storage', onChange);
+        return () => {
+            window.removeEventListener(EVENT, onChange);
+            window.removeEventListener('storage', onChange);
+        };
+    }, [key]);
+
+    return chosen;
+}
+
 export function readMuted(key: string): Record<string, number> {
     try {
         const saved = JSON.parse(window.localStorage.getItem(key) || '{}');

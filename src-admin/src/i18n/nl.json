@@ -2690,5 +2690,11 @@
     "Display": "Weergave",
     "Monitoring": "Bewaking",
     "Show the cat Mio": "De kat Mio tonen",
-    "Off: a help symbol, and no playful remarks about the findings.": "Uit: een helpsymbool en geen speelse opmerkingen bij de bevindingen."
+    "Off: a help symbol, and no playful remarks about the findings.": "Uit: een helpsymbool en geen speelse opmerkingen bij de bevindingen.",
+    "How should Health look?": "Hoe moet Gezondheid eruitzien?",
+    "The checks stay the same. You can change this later in Settings.": "De controles blijven hetzelfde. Je kunt dit later wijzigen onder Instellingen.",
+    "Plain": "Zakelijk",
+    "With Mio": "Met Mio",
+    "A help symbol and factual texts, without playful remarks.": "Een helpsymbool en zakelijke teksten, zonder speelse opmerkingen.",
+    "The cat Mio, with his remarks about the findings.": "De kat Mio, met zijn opmerkingen bij de bevindingen."
 }
