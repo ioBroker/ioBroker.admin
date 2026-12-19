@@ -96,6 +96,9 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (GermanBluefox) Health: a client in `info.clients` that the instance also has as its own device is no longer reported a second time (#3832)
+
 ### 8.4.1 (2026-12-19)
 - (@GermanBluefox) Health: "Free up disk space" for old backups, logs, temporary files and caches
 - (@GermanBluefox) Christmas decoration from December 1 to January 5, can be switched off

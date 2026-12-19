@@ -991,13 +991,46 @@ function deviceAbove(objects: Objects, id: string): string {
     return channel;
 }
 
+/** A client of an instance, e.g. `sonoff.0.info.clients.Apfel`, with the instance and the name */
+const CLIENT_STATE = /^([^.]+\.\d+)\.info\.clients\.([^.]+)$/;
+
+/** The first level of an instance, e.g. `sonoff.0.Apfel`, but not `sonoff.0.info` */
+const TOP_OBJECT = /^[^.]+\.\d+\.(?!info(\.|$))[^.]+/;
+
+/**
+ * The objects on the first level of instances that are devices: a device, channel or folder, or something with a
+ * reachability (`indicator.reachable` or `statusStates.onlineId`) below it
+ */
+function ownDevices(objects: Objects): Set<string> {
+    const devices = new Set<string>();
+    for (const [id, obj] of Object.entries(objects)) {
+        const top = TOP_OBJECT.exec(id)?.[0];
+        if (!top) {
+            continue;
+        }
+        if (top === id && obj && ['device', 'channel', 'folder'].includes(obj.type)) {
+            devices.add(top);
+        } else if (obj?.type === 'state' && obj.common?.role === 'indicator.reachable' && id !== top) {
+            devices.add(top);
+        }
+        const status = (obj?.common as { statusStates?: { onlineId?: string } } | undefined)?.statusStates;
+        const onlineTop = status?.onlineId && TOP_OBJECT.exec(status.onlineId)?.[0];
+        if (onlineTop) {
+            devices.add(onlineTop);
+        }
+    }
+    return devices;
+}
+
 /**
  * The device of a state: the nearest device or channel above it, else its parent. A state about the instance itself,
- * e.g. a client of an MQTT broker in `mqtt.0.info.clients`, stands for itself.
+ * e.g. a client of an MQTT broker in `mqtt.0.info.clients`, stands for itself. A client that the instance has as its
+ * own device too, e.g. `sonoff.0.info.clients.Apfel` with `sonoff.0.Apfel`, is no device: it gives an empty string.
  */
-function deviceOf(objects: Objects, id: string): string {
+function deviceOf(objects: Objects, id: string, devices: () => Set<string>): string {
     if (INFO_STATE.test(id)) {
-        return id;
+        const client = CLIENT_STATE.exec(id);
+        return client && devices().has(`${client[1]}.${client[2]}`) ? '' : id;
     }
     return deviceAbove(objects, id) || id.split('.').slice(0, -1).join('.');
 }
@@ -1444,6 +1477,9 @@ export function checkDevices(
         }
         return collections.get(device) ? id : device;
     };
+    // computed once, and only if an instance has clients
+    let devices: Set<string> | undefined;
+    const getDevices = (): Set<string> => (devices ||= ownDevices(objects));
     for (const [id, state] of Object.entries(states)) {
         const common = objects[id]?.common as ioBroker.StateCommon | undefined;
         const role = deviceRole(id, common);
@@ -1457,7 +1493,10 @@ export function checkDevices(
         if (down.get(instance)) {
             continue;
         }
-        const device = deviceOf(objects, id);
+        const device = deviceOf(objects, id, getDevices);
+        if (!device) {
+            continue;
+        }
         switch (role) {
             case 'indicator.lowbat':
             case 'indicator.maintenance.lowbat':
