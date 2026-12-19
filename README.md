@@ -96,6 +96,9 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- (@GermanBluefox) The prompt for external MCP clients no longer mentions admin-local tools in the knowledge part (#3812)
+
 ### 8.4.2 (2026-12-19)
 - (@GermanBluefox) Health: icon and widget sets are no longer adapters without an instance (#3837)
 - (@GermanBluefox) Switches of Mio and the Christmas decoration are kept in `system.config`

@@ -344,7 +344,11 @@ export function buildSystemPromptMessage(
                 'they are when helpful.',
         );
     }
-    lines.push('', 'ioBroker how-to knowledge (use this to guide the user precisely):', renderAssistantKnowledge());
+    lines.push(
+        '',
+        'ioBroker how-to knowledge (use this to guide the user precisely):',
+        renderAssistantKnowledge({ external }),
+    );
     return { role: 'system', content: lines.join('\n') };
 }
 
