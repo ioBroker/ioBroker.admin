@@ -636,7 +636,7 @@ object ID: show it with name, color and icon
 
 This field-type just has an effect on the UI.
 Passwords and other sensitive data should be stored encrypted!
-To do this, the key must be provided in the io-package.json under [nativeEncrypted](https://github.com/ioBroker/ioBroker.js-controller#automatically-encryptdecrypt-configuration-fields).
+To do this, the key must be provided in the io-package.json under [encryptedNative](https://github.com/ioBroker/ioBroker.js-controller#automatically-encryptdecrypt-configuration-fields).
 Additionally, you can protect this property from being served to other adapters but `admin` and `cloud` by adding it to `protectedNative` in `io-package.json` file.
 
 | Property    | Description                                                                                             |

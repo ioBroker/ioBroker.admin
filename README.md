@@ -96,7 +96,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 8.4.1 (2026-12-19)
 - (@GermanBluefox) Health: "Free up disk space" for old backups, logs, temporary files and caches
 - (@GermanBluefox) Christmas decoration from December 1 to January 5, can be switched off
 - (@GermanBluefox) Added a switch to turn off the pop-ups of the system status (#3822)
@@ -167,15 +167,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Shows where states and objects are used (tab "Usage", markers and filter in the objects tab, warning before deleting)
 - (@GermanBluefox) Sentry no longer sends a session on every page load (session tracking off, only errors are reported)
 - (@GermanBluefox) The filter of the quick access tab stays at the top while the cards scroll
-
-### 8.3.27 (2026-12-10)
-- (@GermanBluefox) Symbol in the menu while an AI client accesses ioBroker over MCP (#3783)
-- (@GermanBluefox) No backup hint in Docker if BackItUp is not installed
-- (@GermanBluefox) Warn and require confirmation when installing a listed adapter from a different GitHub repository (fork) (#3774)
-- (@GermanBluefox) Booleans show the texts of `common.states` with the keys "0"/"1" in the objects tab and in the value editor (#3771, #3772)
-- (@GermanBluefox) Fixed German translation of "Create a copy" (#3788)
-- (@ofri-peretz) Log search: a compressed log file that disappears while it is read no longer crashes the adapter
-- (@GermanBluefox) Role `indicator.maintenance.unreach` in the object editor (#3792)
 
 ## License
 
