@@ -11,6 +11,7 @@ import { PlainContext } from './plainContext';
 import { issueItem, issueMessage, quip, type Item } from './messages';
 import { catKey, moveLocalSettings, muteKey, popupKey, readMuted, strollKey, useStoredFlag, watchKey } from './storage';
 import Stroll from './Stroll';
+import { christmasNow } from '../Christmas/useChristmas';
 import type { Issue } from './types';
 
 interface Props {
@@ -252,6 +253,17 @@ export default function SystemHealth({
             t('Nothing to report. I will do another round.'),
             quip(null, t),
         ];
+        const christmas = christmasNow();
+        if (christmas.active) {
+            lines.push(
+                ...(christmas.newYear
+                    ? [t('Happy New Year! I hid from the fireworks under the sofa.')]
+                    : [
+                          t('I looked under the tree. Nothing for me yet.'),
+                          t('I only wear this hat because you are watching.'),
+                      ]),
+            );
+        }
         return lines[Math.floor(Math.random() * lines.length)];
     }
     const message = useRef(strollMessage);

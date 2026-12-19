@@ -97,6 +97,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (@GermanBluefox) Christmas: from the 1st of December to the 5th of January the logo wears a hat and Mio dresses up; the tree button in the menu hides it in this browser
 - (@GermanBluefox) Added a switch to turn off the pop-ups of the system status while the number on "Health" stays (#3822)
 - (@dodoshell) An answer of the assistant, Mio, the log search, the usages or the health check for a tab that was closed in the meantime no longer stops admin (#3825)
 - (@GermanBluefox) Rating: a comment with a question mark is not sent at once; the dialog says that the developer does not answer ratings and links the forum and the issues of the adapter
