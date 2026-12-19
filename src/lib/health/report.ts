@@ -232,7 +232,8 @@ function fixWithout(
             const remove = fix.remove.filter(id => !excepted(id));
             return remove.length ? { ...fix, remove } : undefined;
         }
-        case 'customs': {
+        case 'customs':
+        case 'deleteStates': {
             const remaining = fix.ids.filter(id => !excepted(id));
             return remaining.length ? { ...fix, ids: remaining } : undefined;
         }
@@ -391,6 +392,7 @@ export const CHECK_TITLES: Record<string, string> = {
     namespaceNoAdapter: 'Objects of adapters that are not installed',
     adapterNoInstance: 'Adapters without an instance',
     missingParents: 'Missing folders and channels above objects',
+    stateNoObject: 'States without an object',
 };
 
 /** One error for the notification */

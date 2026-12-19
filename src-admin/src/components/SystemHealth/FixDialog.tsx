@@ -50,7 +50,9 @@ export default function FixDialog({ socket, items, t, plain, onClose }: Props): 
     const [selected, setSelected] = useState<string[]>(() => items.map(item => item.id));
     const [progress, setProgress] = useState(-1);
     const [expanded, setExpanded] = useState<string[]>([]);
-    const deletes = items.some(item => selected.includes(item.id) && item.fix?.type === 'delete');
+    const deletes = items.some(
+        item => selected.includes(item.id) && (item.fix?.type === 'delete' || item.fix?.type === 'deleteStates'),
+    );
     const uninstalls = items.some(item => selected.includes(item.id) && item.fix?.type === 'uninstall');
     const chosen = items.filter(item => selected.includes(item.id));
 

@@ -25,6 +25,8 @@ export type Fix =
     | { type: 'customs'; instance: string; ids: string[] }
     /** Delete objects (with their states), each with its children */
     | { type: 'delete'; ids: string[] }
+    /** Delete states that have no object, of the deleted instance `instance`, e.g. `hue.1` */
+    | { type: 'deleteStates'; instance: string; ids: string[] }
     /** Uninstall an adapter from a host (`iobroker del <adapter>` there), e.g. `{ host: 'raspi', adapter: 'hue' }` */
     | { type: 'uninstall'; host: string; adapter: string };
 
@@ -52,6 +54,7 @@ export type CheckId =
     | 'invalidIds'
     | 'stateWithChildren'
     | 'missingParents'
+    | 'stateNoObject'
     | 'namespaceNoAdapter'
     | 'adapterNoInstance'
     | 'lowBattery'
@@ -854,6 +857,88 @@ export function checkStructure(objects: Objects): Finding[] {
         });
     }
     return findings;
+}
+
+/** `system.adapter.<adapter>.upload` has no object on purpose: js-controller shows there how far an upload is */
+const UPLOAD_STATE = /^system\.adapter\.[^.]+\.upload$/;
+
+/** A state without an object is reported only when it was not written for this long: an adapter may write it first */
+export const STATE_NO_OBJECT_AFTER = 60 * 60_000;
+
+/** The states without an object, whose `ts` and `from` are read for {@link checkStatesWithoutObject} */
+export function stateWithoutObjectIds(objects: Objects, stateIds: string[]): string[] {
+    return stateIds.filter(id => !objects[id] && !UPLOAD_STATE.test(id));
+}
+
+/**
+ * Where a state without an object belongs: `<adapter>.<n>`, also for `system.adapter.<adapter>.<n>.*`, with the
+ * instance if it is one; else `system.host.<name>` or the first part of the ID
+ */
+function stateNamespace(id: string): { namespace: string; instance: string | null } {
+    const own = id.match(/^system\.adapter\.([^.]+\.\d+)(\.|$)/);
+    if (own) {
+        return { namespace: own[1], instance: own[1] };
+    }
+    const numbered = id.match(/^([^.]+\.\d+)(\.|$)/);
+    if (numbered) {
+        return { namespace: numbered[1], instance: instanceOfId(id) };
+    }
+    const parts = id.split('.');
+    return { namespace: parts.slice(0, id.startsWith('system.host.') ? 3 : 1).join('.'), instance: null };
+}
+
+/**
+ * States without an object (#3824): the object browser does not show them, so nobody notices them. One note per
+ * namespace, with the instance that wrote the newest of them. Left out are the states written in the last hour (an
+ * adapter may write a state before it creates the object) and `system.adapter.<adapter>.upload`. Only the states of
+ * a deleted instance are deleted: those of an existing one would come back while a script or view still writes them.
+ *
+ * @param objects all objects
+ * @param stateIds the states without an object, see {@link stateWithoutObjectIds}
+ * @param states these states, for `ts` and `from`
+ * @param now the clock
+ */
+export function checkStatesWithoutObject(
+    objects: Objects,
+    stateIds: string[],
+    states: Record<string, (Pick<ioBroker.State, 'ts'> & { from?: string }) | null | undefined>,
+    now: number,
+): Finding[] {
+    const used = usedNamespaces(objects);
+    const groups = new Map<string, { instance: string | null; ids: string[]; ts: number; from: string }>();
+    for (const id of stateWithoutObjectIds(objects, stateIds)) {
+        const state = states[id];
+        // deleted meanwhile, or written just before its object
+        if (!state || (state.ts && now - state.ts < STATE_NO_OBJECT_AFTER)) {
+            continue;
+        }
+        const { namespace, instance } = stateNamespace(id);
+        let group = groups.get(namespace);
+        if (!group) {
+            group = { instance, ids: [], ts: -1, from: '' };
+            groups.set(namespace, group);
+        }
+        group.ids.push(id);
+        if ((state.ts || 0) > group.ts) {
+            group.ts = state.ts || 0;
+            group.from = (state.from || '').replace(/^system\.(adapter|user)\./, '');
+        }
+    }
+    return [...groups].map(([namespace, group]): Finding => {
+        const instance = group.instance;
+        const deleted = !!instance && !objects[`system.adapter.${instance}`] && !used.has(instance);
+        const ids = group.ids.sort();
+        return {
+            id: `stateNoObject/${namespace}`,
+            check: 'stateNoObject',
+            lens: 'tidy',
+            severity: 'info',
+            subject: namespace,
+            value: `${ids.length}|${deleted ? 'deleted' : ''}|${group.from}`,
+            ids,
+            fix: deleted && instance ? { type: 'deleteStates', instance, ids } : undefined,
+        };
+    });
 }
 
 /**
@@ -2157,6 +2242,8 @@ export interface AuditSource {
     getObjects(): Promise<Objects>;
     /** The states with these IDs, missing ones may be left out */
     getStates(ids: string[]): Promise<Record<string, ioBroker.State | null | undefined>>;
+    /** The IDs of all states, without their values, not asked if not set */
+    getStateIds?(): Promise<string[]>;
     /** What the scripts, views, ... use (see `collectStateUsages`) */
     getUsages(): Promise<UsageSources>;
     /** What the adapters report about themselves (see `collectAdapterHealth`), not asked if not set */
@@ -2213,6 +2300,7 @@ export const COSTLY_CHECKS = [
     'databaseOpen',
     'defaultPassword',
     'adapterNoInstance',
+    'stateNoObject',
 ];
 
 /**
@@ -2230,7 +2318,18 @@ export async function runAudit(
     now: () => number = Date.now,
     weakSince: Record<string, number> = {},
 ): Promise<Audit> {
-    const objects = await source.getObjects();
+    const withoutObject = !!source.getStateIds && !off.includes('stateNoObject');
+    // IDs that cannot be read skip only this check, also when `getStateIds` throws at once
+    const readStateIds = async (): Promise<string[]> => {
+        try {
+            return withoutObject ? await source.getStateIds!() : [];
+        } catch {
+            return [];
+        }
+    };
+    const [objects, allStateIds] = await Promise.all([source.getObjects(), readStateIds()]);
+    // only for these the values are read, for `ts` and `from`
+    const orphanStateIds = stateWithoutObjectIds(objects, allStateIds);
     const devices = ['lowBattery', 'unreachable', 'silent', 'unconfirmed', 'weakSignal'].some(
         check => !off.includes(check),
     );
@@ -2251,6 +2350,7 @@ export async function runAudit(
         ...usedResourceStateIds(objects),
         ...(databases || adapterPackages ? hosts.map(id => `${id}.alive`) : []),
         ...(userStates ? userStateIds(objects) : []),
+        ...orphanStateIds,
     ];
     let usagesError: string | undefined;
     const [usages, states, adapters, isDefaultPassword] = await Promise.all([
@@ -2294,6 +2394,7 @@ export async function runAudit(
         ...checkBackup(objects, states, checkedAt),
         ...checkDatabases(objects, baseSettings),
         ...checkInstalledAdapters(objects, installed),
+        ...checkStatesWithoutObject(objects, orphanStateIds, states, checkedAt),
         ...checkDefaultPassword(objects, isDefaultPassword),
         ...(userStates ? checkUserStates(objects, states, off.includes('unusedState') ? null : usages, checkedAt) : []),
         ...(adapters?.findings || []),

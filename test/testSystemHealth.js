@@ -537,6 +537,58 @@ describe('Deep check of the system health', () => {
         assert.deepEqual(audit.checkStructure(objects), []);
     });
 
+    it('reports states without an object by namespace, and deletes only those of deleted instances', () => {
+        const old = { val: 1, ts: Date.UTC(2020, 0, 1), from: 'system.adapter.hue.1' };
+        const states = {
+            'hue.1.lamp.on': old,
+            'system.adapter.hue.1.alive': { val: false, ts: Date.UTC(2019, 0, 1), from: 'system.host.boat' },
+            'hue.0.gone': { val: 1, ts: Date.UTC(2021, 0, 1), from: 'system.adapter.web.0' },
+            // written in the last hour: its object may follow
+            'hue.0.fresh': { val: 1, ts: now - 60_000, from: 'system.adapter.hue.0' },
+            'system.host.boat.old': old,
+            'system.adapter.hue.upload': { val: 0, ts: Date.UTC(2020, 0, 1) },
+            'hue.0.lamp.on': old,
+        };
+        const ids = Object.keys(states);
+        assert.deepEqual(audit.stateWithoutObjectIds(objects, ids), [
+            'hue.1.lamp.on',
+            'system.adapter.hue.1.alive',
+            'hue.0.gone',
+            'hue.0.fresh',
+            'system.host.boat.old',
+        ]);
+        const findings = audit.checkStatesWithoutObject(objects, ids, states, now);
+        assert.deepEqual(
+            findings.map(f => [f.subject, f.value, f.ids, f.fix]),
+            [
+                [
+                    'hue.1',
+                    '2|deleted|hue.1',
+                    ['hue.1.lamp.on', 'system.adapter.hue.1.alive'],
+                    {
+                        type: 'deleteStates',
+                        instance: 'hue.1',
+                        ids: ['hue.1.lamp.on', 'system.adapter.hue.1.alive'],
+                    },
+                ],
+                ['hue.0', '1||web.0', ['hue.0.gone'], undefined],
+                ['system.host.boat', '1||hue.1', ['system.host.boat.old'], undefined],
+            ],
+        );
+        assert.ok(findings.every(f => f.check === 'stateNoObject' && f.lens === 'tidy' && f.severity === 'info'));
+        const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
+        assert.equal(findingMessage(findings[0], {}, t), '2 states of the deleted instance hue.1 have no object');
+        assert.equal(
+            findingMessage(findings[1], {}, t),
+            'One state in hue.0 has no object (last written by web.0: probably a script or view still uses it)',
+        );
+        // a plugin of the instance itself, e.g. `system.adapter.esphome.0.plugins.docker`, is no script or view
+        assert.equal(
+            findingMessage({ ...findings[1], subject: 'esphome.0', value: '1||esphome.0.plugins.docker' }, {}, t),
+            'One state in esphome.0 has no object',
+        );
+    });
+
     it('reports objects of adapters that are not installed, without a repair', () => {
         objects['hue.admin'] = { _id: 'hue.admin', type: 'meta', common: {} };
         objects.knx = { _id: 'knx', type: 'meta', common: {} };

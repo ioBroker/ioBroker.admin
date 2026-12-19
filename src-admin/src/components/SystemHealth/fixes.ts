@@ -24,6 +24,7 @@ export function fixSize(fix: Fix): number {
     switch (fix.type) {
         case 'customs':
         case 'delete':
+        case 'deleteStates':
             return fix.ids.length;
         default:
             return 1;
@@ -117,6 +118,41 @@ async function uninstall(socket: AdminConnection, fix: { host: string; adapter: 
     }
 }
 
+/**
+ * Delete one state with the rights of the user. `socket.getRawSocket()` on purpose: `AdminConnection` has no wrapper
+ * for the command `delState` of the backend.
+ */
+function delState(socket: AdminConnection, id: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+        socket.getRawSocket().emit('delState', id, (error?: Error | string | null) => {
+            if (error) {
+                reject(error instanceof Error ? error : new Error(String(error)));
+            } else {
+                resolve();
+            }
+        });
+    });
+}
+
+/**
+ * Delete states that have no object. The report may be some minutes old, so Mio looks again first: an instance that
+ * was created again keeps all of them, and a state that has an object again keeps it.
+ */
+async function deleteStates(
+    socket: AdminConnection,
+    fix: { instance: string; ids: string[] },
+    t: Translate,
+): Promise<void> {
+    if (await socket.getObject(`system.adapter.${fix.instance}`)) {
+        throw new Error(t('Instance %s exists again', fix.instance));
+    }
+    await inSlices(fix.ids, async id => {
+        if (!(await socket.getObject(id))) {
+            await delState(socket, id);
+        }
+    });
+}
+
 /** Apply one repair */
 export async function applyFix(socket: AdminConnection, fix: Fix, t: Translate): Promise<void> {
     switch (fix.type) {
@@ -162,6 +198,10 @@ export async function applyFix(socket: AdminConnection, fix: Fix, t: Translate):
 
         case 'delete':
             await inSlices(fix.ids, id => socket.delObjects(id, false));
+            return;
+
+        case 'deleteStates':
+            await deleteStates(socket, fix, t);
             return;
 
         case 'uninstall':
