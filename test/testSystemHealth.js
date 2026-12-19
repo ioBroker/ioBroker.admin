@@ -619,8 +619,12 @@ describe('Deep check of the system health', () => {
         // the first host that sees it takes it
         objects['system.adapter.newone.0'] = instance('newone.0', { host: '' });
         objects['system.adapter.backitup'] = { ...adapter('backitup'), common: { name: 'backitup', nondeletable: true } };
+        // only files, without an instance on purpose: pictures that the views link, and the widgets of vis (#3837)
+        for (const name of ['icons-icons8', 'vis-bars']) {
+            objects[`system.adapter.${name}`] = { ...adapter(name), common: { name, onlyWWW: true, mode: 'none' } };
+        }
         const installed = {
-            [host]: ['backitup', 'hue', 'javascript', 'newone', 'sonos'],
+            [host]: ['backitup', 'hue', 'icons-icons8', 'javascript', 'newone', 'sonos', 'vis-bars'],
             [remote]: ['frigate', 'hue', 'js-controller', 'newone', 'pyext', 'web'],
             'system.host.off': null,
         };

@@ -736,7 +736,9 @@ function webExtensionsOfHost(instances: ioBroker.InstanceObject[], host: string)
  * - the hosts that did not answer: nothing is known about them,
  * - an adapter with an instance that belongs to no host yet: the first host that sees it takes it,
  * - an adapter that a web server of the host loads as web extension of an instance on another host,
- * - js-controller and the adapters that `iobroker del` does not uninstall (`common.nondeletable`).
+ * - js-controller and the adapters that `iobroker del` does not uninstall (`common.nondeletable`),
+ * - the adapters that only bring files (`common.onlyWWW`), e.g. icon sets and widget sets (#3837): vis uses the
+ *   widgets of every installed package, and the views link the pictures of an icon set without an instance.
  *
  * @param objects all objects
  * @param installed the adapters installed on each running host
@@ -760,6 +762,7 @@ export function checkInstalledAdapters(objects: Objects, installed: InstalledAda
             if (
                 adapter === 'js-controller' ||
                 common?.nondeletable ||
+                common?.onlyWWW ||
                 here.has(adapter) ||
                 unassigned.has(adapter) ||
                 extensions.has(adapter)

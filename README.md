@@ -97,6 +97,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (@GermanBluefox) Health: icon and widget sets are no longer adapters without an instance (#3837)
 - (@GermanBluefox) Switches of Mio and the Christmas decoration are kept in `system.config`
 - (@GermanBluefox) Health: a device of an instance is no longer counted again from `info.clients` (#3832)
 - (@GermanBluefox) Health: states without an object; Mio deletes those of deleted instances (#3824)
