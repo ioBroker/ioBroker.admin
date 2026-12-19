@@ -97,7 +97,8 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
-* (GermanBluefox) Health: a client in `info.clients` that the instance also has as its own device is no longer reported a second time (#3832)
+- (@GermanBluefox) Health: a device of an instance is no longer counted again from `info.clients` (#3832)
+- (@GermanBluefox) Updated gui-components to 10.4.18: the usage button in the object browser is as big as the other icons
 
 ### 8.4.1 (2026-12-19)
 - (@GermanBluefox) Health: "Free up disk space" for old backups, logs, temporary files and caches
