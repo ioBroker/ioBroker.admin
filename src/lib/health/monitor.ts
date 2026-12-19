@@ -105,6 +105,25 @@ async function readStates(
     return Object.assign({}, ...results) as Record<string, ioBroker.State | null | undefined>;
 }
 
+/** The first characters of the IDs of states, for {@link readStateIds} */
+const STATE_ID_STARTS = [...'0123456789_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+
+/**
+ * The IDs of all states. An adapter can read states only with their values: they are read by the first character of
+ * their ID, one after the other, so that a large system does not send all values at once, and only the IDs are kept.
+ * A part that fails is left out.
+ */
+async function readStateIds(adapter: ioBroker.Adapter): Promise<string[]> {
+    const ids = new Set<string>();
+    for (const start of STATE_ID_STARTS) {
+        const states = await adapter
+            .getForeignStatesAsync(`${start}*`)
+            .catch((): Record<string, ioBroker.State> => ({}));
+        Object.keys(states).forEach(id => ids.add(id));
+    }
+    return [...ids];
+}
+
 function rowsOf<T extends ioBroker.Object>(view: { rows?: { id: string; value: T }[] } | undefined): Record<string, T> {
     return Object.fromEntries((view?.rows || []).filter(row => row.value).map(row => [row.id, row.value]));
 }
@@ -231,6 +250,7 @@ export class HealthMonitor {
                         return objects;
                     },
                     getStates: ids => readStates(this.adapter, ids),
+                    getStateIds: () => readStateIds(this.adapter),
                     getUsages: this.options.getUsages,
                     getAdapterHealth: this.options.getAdapterHealth,
                     getBaseSettings: host => this.readBaseSettings(host),

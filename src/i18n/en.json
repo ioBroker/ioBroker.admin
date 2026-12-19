@@ -65,6 +65,7 @@
   "Passwords and keys in plain text in data points": "Passwords and keys in plain text in data points",
   "Data points with objects below them": "Data points with objects below them",
   "Missing folders and channels above objects": "Missing folders and channels above objects",
+  "States without an object": "States without an object",
   "Objects of adapters that are not installed": "Objects of adapters that are not installed",
   "Adapters without an instance": "Adapters without an instance"
 }

@@ -24,6 +24,7 @@ export function fixSize(fix: Fix): number {
     switch (fix.type) {
         case 'customs':
         case 'delete':
+        case 'deleteStates':
             return fix.ids.length;
         default:
             return 1;
@@ -117,6 +118,25 @@ async function uninstall(socket: AdminConnection, fix: { host: string; adapter: 
     }
 }
 
+/**
+ * Delete states that have no object. The report may be some minutes old, so Mio looks again first: an instance that
+ * was created again keeps all of them, and a state that has an object again keeps it.
+ */
+async function deleteStates(
+    socket: AdminConnection,
+    fix: { instance: string; ids: string[] },
+    t: Translate,
+): Promise<void> {
+    if (await socket.getObject(`system.adapter.${fix.instance}`)) {
+        throw new Error(t('Instance %s exists again', fix.instance));
+    }
+    await inSlices(fix.ids, async id => {
+        if (!(await socket.getObject(id))) {
+            await socket.delState(id);
+        }
+    });
+}
+
 /** Apply one repair */
 export async function applyFix(socket: AdminConnection, fix: Fix, t: Translate): Promise<void> {
     switch (fix.type) {
@@ -162,6 +182,10 @@ export async function applyFix(socket: AdminConnection, fix: Fix, t: Translate):
 
         case 'delete':
             await inSlices(fix.ids, id => socket.delObjects(id, false));
+            return;
+
+        case 'deleteStates':
+            await deleteStates(socket, fix, t);
             return;
 
         case 'uninstall':
