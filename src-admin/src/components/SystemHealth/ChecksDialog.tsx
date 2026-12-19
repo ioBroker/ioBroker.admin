@@ -279,8 +279,9 @@ function Exceptions({
 }
 
 /**
- * What Mio checks: in this browser, whether he pops up, sits and walks; for the whole system, how often the admin
- * adapter checks in the background, whether it sends notifications, and a switch per kind of finding, by area.
+ * Settings of the system status: in this browser, how it is shown and whether it is watched; for the whole system,
+ * how often the admin adapter checks in the background, whether it sends notifications, and a switch per kind of
+ * finding, by area.
  */
 export default function ChecksDialog({
     socket,
@@ -430,13 +431,20 @@ export default function ChecksDialog({
             fullWidth
             aria-labelledby="mio-checks-title"
         >
-            <DialogTitle id="mio-checks-title">{t('What Mio checks')}</DialogTitle>
+            <DialogTitle id="mio-checks-title">{t('Settings')}</DialogTitle>
             <DialogContent dividers>
                 <Typography
                     variant="subtitle2"
                     color="text.secondary"
                 >
                     {t('In this browser')}
+                </Typography>
+                <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ mt: 1 }}
+                >
+                    {t('Monitoring')}
                 </Typography>
                 <Box>
                     <FormControlLabel
@@ -463,6 +471,13 @@ export default function ChecksDialog({
                         label={t('Pop up with problems')}
                     />
                 </Box>
+                <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ mt: 1.5 }}
+                >
+                    {t('Display')}
+                </Typography>
                 <Box>
                     <FormControlLabel
                         control={
@@ -472,8 +487,15 @@ export default function ChecksDialog({
                                 onChange={(_event, checked) => setMio(checked)}
                             />
                         }
-                        label={t('Show the cat Mio: without him, a help symbol and plain words')}
+                        label={t('Show the cat Mio')}
                     />
+                    <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{ display: 'block', pl: 4.5, mt: -0.5, mb: 0.5 }}
+                    >
+                        {t('Off: a help symbol, and no playful remarks about the findings.')}
+                    </Typography>
                 </Box>
                 <Box>
                     <FormControlLabel

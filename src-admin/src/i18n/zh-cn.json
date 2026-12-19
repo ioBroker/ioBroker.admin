@@ -2686,5 +2686,15 @@
     "Ask in the forum": "在论坛提问",
     "Open an issue": "创建 issue",
     "Send the rating anyway": "仍然发送评分",
-    "rating report on GitHub": "最好在 GitHub 上报告问题，这样它会被修复。评分只会把它发送到宇宙中，开发者无法对此作出回应。"
+    "rating report on GitHub": "最好在 GitHub 上报告问题，这样它会被修复。评分只会把它发送到宇宙中，开发者无法对此作出回应。",
+    "Display": "显示",
+    "Monitoring": "监控",
+    "Show the cat Mio": "显示猫咪 Mio",
+    "Off: a help symbol, and no playful remarks about the findings.": "关闭：显示帮助图标，检查结果旁没有俏皮说明。",
+    "How should Health look?": "健康页面应如何显示？",
+    "The checks stay the same. You can change this later in Settings.": "检查内容不变。之后可在设置中更改。",
+    "Plain": "简洁",
+    "With Mio": "使用 Mio",
+    "A help symbol and factual texts, without playful remarks.": "帮助图标和客观文字，没有俏皮说明。",
+    "The cat Mio, with his remarks about the findings.": "猫咪 Mio，并显示他对检查结果的说明。"
 }

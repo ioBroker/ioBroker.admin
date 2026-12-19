@@ -97,6 +97,8 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (@crunchip77) Health: the settings button says "Settings" and splits display (the cat) from monitoring and the checks
+- (@crunchip77) Health: the first visit asks once whether the page is plain or with the cat Mio
 - (@GermanBluefox) Added a switch to turn off the pop-ups of the system status while the number on "Health" stays (#3822)
 - (@dodoshell) An answer of the assistant, Mio, the log search, the usages or the health check for a tab that was closed in the meantime no longer stops admin (#3825)
 - (@GermanBluefox) Rating: a comment with a question mark is not sent at once; the dialog says that the developer does not answer ratings and links the forum and the issues of the adapter

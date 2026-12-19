@@ -2686,5 +2686,15 @@
     "Ask in the forum": "Demander sur le forum",
     "Open an issue": "Ouvrir une issue",
     "Send the rating anyway": "Envoyer l’évaluation quand même",
-    "rating report on GitHub": "Mieux vaut signaler le problème sur GitHub, il sera alors corrigé. Une évaluation ne fait que l’envoyer dans l’univers, sans que le développeur puisse y réagir."
+    "rating report on GitHub": "Mieux vaut signaler le problème sur GitHub, il sera alors corrigé. Une évaluation ne fait que l’envoyer dans l’univers, sans que le développeur puisse y réagir.",
+    "Display": "Affichage",
+    "Monitoring": "Surveillance",
+    "Show the cat Mio": "Afficher le chat Mio",
+    "Off: a help symbol, and no playful remarks about the findings.": "Désactivé : un symbole d’aide, et aucun commentaire ludique sur les constats.",
+    "How should Health look?": "Comment Santé doit-il s’afficher ?",
+    "The checks stay the same. You can change this later in Settings.": "Les contrôles restent les mêmes. Vous pourrez changer cela plus tard dans Réglages.",
+    "Plain": "Sobre",
+    "With Mio": "Avec Mio",
+    "A help symbol and factual texts, without playful remarks.": "Un symbole d’aide et des textes factuels, sans commentaires ludiques.",
+    "The cat Mio, with his remarks about the findings.": "Le chat Mio, avec ses commentaires sur les constats."
 }

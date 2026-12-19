@@ -2686,5 +2686,15 @@
     "Ask in the forum": "Спросить на форуме",
     "Open an issue": "Создать issue",
     "Send the rating anyway": "Всё равно отправить оценку",
-    "rating report on GitHub": "Лучше сообщить о проблеме на GitHub, тогда её исправят. Оценка просто отправляет её во вселенную, и разработчик никак не может отреагировать."
+    "rating report on GitHub": "Лучше сообщить о проблеме на GitHub, тогда её исправят. Оценка просто отправляет её во вселенную, и разработчик никак не может отреагировать.",
+    "Display": "Оформление",
+    "Monitoring": "Наблюдение",
+    "Show the cat Mio": "Показывать кота Мио",
+    "Off: a help symbol, and no playful remarks about the findings.": "Выкл.: значок справки и без шутливых замечаний к находкам.",
+    "How should Health look?": "Как должно выглядеть «Здоровье»?",
+    "The checks stay the same. You can change this later in Settings.": "Проверки остаются теми же. Позже это можно изменить в «Настройках».",
+    "Plain": "Строго",
+    "With Mio": "С Мио",
+    "A help symbol and factual texts, without playful remarks.": "Значок справки и деловые тексты, без шутливых замечаний.",
+    "The cat Mio, with his remarks about the findings.": "Кот Мио со своими замечаниями к находкам."
 }

@@ -167,6 +167,8 @@ describe('Talking with Mio when admin runs over HTTP (isolated browser)', functi
                 : request.continue(),
         );
         await page.goto('http://mio.test/');
+        // Der Wahldialog liegt sonst über dem Mikrofon und der Klick trifft die Überschrift
+        await page.evaluate(() => localStorage.setItem('SystemHealth.tester.mio', 'true'));
         const css = bundle.outputFiles.find(file => file.path.endsWith('.css'));
         if (css) {
             await page.addStyleTag({ content: css.text });

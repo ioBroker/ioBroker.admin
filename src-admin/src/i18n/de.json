@@ -2686,5 +2686,15 @@
     "Ask in the forum": "Im Forum fragen",
     "Open an issue": "Issue anlegen",
     "Send the rating anyway": "Bewertung trotzdem senden",
-    "rating report on GitHub": "Melden Sie ein Problem besser auf GitHub, dann wird es behoben. Mit einer Bewertung schicken Sie es nur ins Universum, ohne dass der Entwickler darauf reagieren kann."
+    "rating report on GitHub": "Melden Sie ein Problem besser auf GitHub, dann wird es behoben. Mit einer Bewertung schicken Sie es nur ins Universum, ohne dass der Entwickler darauf reagieren kann.",
+    "Display": "Darstellung",
+    "Monitoring": "Überwachung",
+    "Show the cat Mio": "Den Kater Mio zeigen",
+    "Off: a help symbol, and no playful remarks about the findings.": "Aus: Hilfesymbol, keine spielerischen Kommentare zu den Befunden.",
+    "How should Health look?": "Wie soll Gesundheit aussehen?",
+    "The checks stay the same. You can change this later in Settings.": "Die Prüfungen bleiben gleich. Später änderbar unter Einstellungen.",
+    "Plain": "Sachlich",
+    "With Mio": "Mit Mio",
+    "A help symbol and factual texts, without playful remarks.": "Hilfesymbol und sachliche Texte, ohne spielerische Kommentare.",
+    "The cat Mio, with his remarks about the findings.": "Der Kater Mio, mit seinen Kommentaren zu den Befunden."
 }
