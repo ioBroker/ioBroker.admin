@@ -220,8 +220,8 @@ function stateNoObjectMessage(finding: Finding, t: Translate): string {
         count === '1'
             ? t('One state in %s has no object', finding.subject)
             : t('%s states in %s have no object', count, finding.subject);
-    // written by someone else than the instance itself: it would come back
-    return from && from !== finding.subject
+    // written by someone else than the instance itself or one of its plugins (`esphome.0.plugins.docker`): it would come back
+    return from && from !== finding.subject && !from.startsWith(`${finding.subject}.`)
         ? `${text} (${t('last written by %s: probably a script or view still uses it', from)})`
         : text;
 }

@@ -109,15 +109,22 @@ async function readStates(
 const STATE_ID_STARTS = [...'0123456789_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'];
 
 /**
- * The IDs of all states. An adapter can read states only with their values: they are read by the first character of
- * their ID, one after the other, so that a large system does not send all values at once, and only the IDs are kept.
- * A part that fails is left out.
+ * For a pattern, js-controller takes the IDs from the state objects, so a state without an object is never returned.
+ * Only its maintenance mode (for the admin user) reads the IDs from the states database. The types of the adapter do
+ * not know `maintenance`, hence no literal argument.
+ */
+const ALL_STATES = { user: 'system.user.admin', maintenance: true } as const;
+
+/**
+ * The IDs of all states, also of those without an object (see {@link ALL_STATES}). An adapter can read states only
+ * with their values: they are read by the first character of their ID, one after the other, so that a large system
+ * does not send all values at once, and only the IDs are kept. A part that fails is left out.
  */
 async function readStateIds(adapter: ioBroker.Adapter): Promise<string[]> {
     const ids = new Set<string>();
     for (const start of STATE_ID_STARTS) {
         const states = await adapter
-            .getForeignStatesAsync(`${start}*`)
+            .getForeignStatesAsync(`${start}*`, ALL_STATES)
             .catch((): Record<string, ioBroker.State> => ({}));
         Object.keys(states).forEach(id => ids.add(id));
     }

@@ -582,6 +582,11 @@ describe('Deep check of the system health', () => {
             findingMessage(findings[1], {}, t),
             'One state in hue.0 has no object (last written by web.0: probably a script or view still uses it)',
         );
+        // a plugin of the instance itself, e.g. `system.adapter.esphome.0.plugins.docker`, is no script or view
+        assert.equal(
+            findingMessage({ ...findings[1], subject: 'esphome.0', value: '1||esphome.0.plugins.docker' }, {}, t),
+            'One state in esphome.0 has no object',
+        );
     });
 
     it('reports objects of adapters that are not installed, without a repair', () => {
