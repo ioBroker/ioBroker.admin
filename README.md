@@ -96,7 +96,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 8.4.2 (2026-12-19)
 - (@GermanBluefox) Health: icon and widget sets are no longer adapters without an instance (#3837)
 - (@GermanBluefox) Switches of Mio and the Christmas decoration are kept in `system.config`
 - (@GermanBluefox) Health: a device of an instance is no longer counted again from `info.clients` (#3832)
@@ -169,11 +169,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 ### 8.3.29 (2026-12-12)
 - (@GermanBluefox) Instances: no port from the configuration for adapters that report their ports themselves, e.g. sonoff with an external broker (sonoff#650)
 - (@GermanBluefox) Hosts: the information of a host that comes online is read again instead of staying "offline" (#3795)
-
-### 8.3.28 (2026-12-11)
-- (@GermanBluefox) Shows where states and objects are used (tab "Usage", markers and filter in the objects tab, warning before deleting)
-- (@GermanBluefox) Sentry no longer sends a session on every page load (session tracking off, only errors are reported)
-- (@GermanBluefox) The filter of the quick access tab stays at the top while the cards scroll
 
 ## License
 

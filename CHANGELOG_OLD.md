@@ -1,4 +1,9 @@
 # Older changes
+## 8.3.28 (2026-12-11)
+- (@GermanBluefox) Shows where states and objects are used (tab "Usage", markers and filter in the objects tab, warning before deleting)
+- (@GermanBluefox) Sentry no longer sends a session on every page load (session tracking off, only errors are reported)
+- (@GermanBluefox) The filter of the quick access tab stays at the top while the cards scroll
+
 ## 8.3.27 (2026-12-10)
 - (@GermanBluefox) Symbol in the menu while an AI client accesses ioBroker over MCP (#3783)
 - (@GermanBluefox) No backup hint in Docker if BackItUp is not installed
