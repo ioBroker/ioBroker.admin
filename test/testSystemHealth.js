@@ -958,8 +958,7 @@ describe('Deep check of the system health', () => {
             'hue.0.flag.low_battery',
             'hue.0.info.connection',
             'hue.0.lamp.battery',
-            // not for the batteries, but for the last report of the device
-            'hue.0.volt.battery',
+            // a battery voltage alone makes no sensor whose last report counts (#3834)
             'system.adapter.hue.0.alive',
         ]);
         assert.deepEqual(audit.deviceStateIds(objects, false).sort(), [
@@ -1331,6 +1330,79 @@ describe('Deep check of the system health', () => {
         states['zigbee.0.info.connection'].val = true;
         states['system.adapter.zigbee.0.alive'].val = false;
         assert.deepEqual(audit.checkDevices(objects, states, now), []);
+    });
+
+    it('takes no button, remote control or presence for a silent sensor', () => {
+        const hour = 3_600_000;
+        const old = now - 3 * 24 * hour;
+        const device = (id, name) => (objects[id] = { _id: id, type: 'device', common: { name } });
+        const states = {};
+        for (const id of ['hm-rpc.1', 'hue.1', 'unifi-network.0']) {
+            objects[`system.adapter.${id}`] = instance(id);
+            states[`system.adapter.${id}.alive`] = { val: true, ack: true, ts: now };
+            states[`${id}.info.connection`] = { val: true, ack: true, ts: now };
+        }
+        // a push-button and a doorbell of Homematic send only when they are pressed, the battery and RSSI with it (#3834)
+        device('hm-rpc.1.KEY0001', 'Klingel');
+        objects['hm-rpc.1.KEY0001.0.UNREACH'] = state('hm-rpc.1.KEY0001.0.UNREACH', {
+            role: 'indicator.unreach',
+            type: 'boolean',
+            write: false,
+        });
+        objects['hm-rpc.1.KEY0001.0.LOWBAT'] = state('hm-rpc.1.KEY0001.0.LOWBAT', {
+            role: 'indicator.lowbat',
+            type: 'boolean',
+            write: false,
+        });
+        objects['hm-rpc.1.KEY0001.0.RSSI_DEVICE'] = state('hm-rpc.1.KEY0001.0.RSSI_DEVICE', {
+            role: 'value.rssi',
+            write: false,
+        });
+        objects['hm-rpc.1.KEY0001.1.PRESS_SHORT'] = state('hm-rpc.1.KEY0001.1.PRESS_SHORT', { role: 'button' });
+        states['hm-rpc.1.KEY0001.0.UNREACH'] = { val: false, ack: true, ts: old };
+        states['hm-rpc.1.KEY0001.0.LOWBAT'] = { val: false, ack: true, ts: old };
+        states['hm-rpc.1.KEY0001.0.RSSI_DEVICE'] = { val: -60, ack: true, ts: old };
+        // a dimmer switch of Hue: a battery, its events and its reachability
+        device('hue.1.Dimmer', 'Dimmer');
+        objects['hue.1.Dimmer.battery'] = state('hue.1.Dimmer.battery', { role: 'value.battery', write: false });
+        objects['hue.1.Dimmer.buttonevent'] = state('hue.1.Dimmer.buttonevent', { role: 'state', write: false });
+        objects['hue.1.Dimmer.reachable'] = state('hue.1.Dimmer.reachable', {
+            role: 'indicator.reachable',
+            write: false,
+        });
+        states['hue.1.Dimmer.battery'] = { val: 80, ack: true, ts: old };
+        states['hue.1.Dimmer.buttonevent'] = { val: 1002, ack: true, ts: old };
+        states['hue.1.Dimmer.reachable'] = { val: true, ack: true, ts: old };
+        // a phone that left the WLAN: its presence, no reachability (#3833)
+        device('unifi-network.0.clients.users.aabbccddeeff', 'Handy');
+        objects['unifi-network.0.clients.users.aabbccddeeff.isOnline'] = state(
+            'unifi-network.0.clients.users.aabbccddeeff.isOnline',
+            { role: 'sensor.presence', type: 'boolean', write: false },
+        );
+        objects['unifi-network.0.clients.users.aabbccddeeff.signal'] = state(
+            'unifi-network.0.clients.users.aabbccddeeff.signal',
+            { role: 'value.rssi', write: false },
+        );
+        states['unifi-network.0.clients.users.aabbccddeeff.isOnline'] = { val: false, ack: true, ts: old };
+        states['unifi-network.0.clients.users.aabbccddeeff.signal'] = { val: -60, ack: true, ts: old };
+        assert.deepEqual(audit.checkDevices(objects, states, now), []);
+
+        // a window contact of Homematic measures: it is still reported when it is silent
+        device('hm-rpc.1.WIN0001', 'Fenster');
+        objects['hm-rpc.1.WIN0001.0.RSSI_DEVICE'] = state('hm-rpc.1.WIN0001.0.RSSI_DEVICE', {
+            role: 'value.rssi',
+            write: false,
+        });
+        objects['hm-rpc.1.WIN0001.1.STATE'] = state('hm-rpc.1.WIN0001.1.STATE', {
+            role: 'sensor.window',
+            write: false,
+        });
+        states['hm-rpc.1.WIN0001.0.RSSI_DEVICE'] = { val: -60, ack: true, ts: old };
+        states['hm-rpc.1.WIN0001.1.STATE'] = { val: false, ack: true, ts: old };
+        assert.deepEqual(
+            audit.checkDevices(objects, states, now).map(f => [f.check, f.subject]),
+            [['silent', 'hm-rpc.1.WIN0001']],
+        );
     });
 
     it('finds commands that the device has not confirmed', () => {

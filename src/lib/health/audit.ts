@@ -1052,6 +1052,12 @@ const COMPUTING_ADAPTERS = [
 
 const isSensorRole = (role: string | undefined): boolean => !!role && /^(value|sensor)(\.|$)/.test(role);
 
+/**
+ * The presence of a person or of a phone, e.g. a client in the WLAN: it may stay the same for days, and it is no
+ * reachability of a device either (#3833)
+ */
+const PRESENCE_ROLE = 'sensor.presence';
+
 /** Last parts of IDs that tell of a battery or a radio, for adapters that give such states only the role `value` */
 const RADIO_NAMES =
     /^(batter(y|ie)(_?(level|low|percent(age)?))?|batt?|low_?bat(tery)?|rssi(_\w+)?|link_?quality|lqi|signal_?strength|available|reachable|unreach)$/i;
@@ -1150,9 +1156,10 @@ function isCollection(objects: Objects, parent: string): boolean {
 /**
  * The states that tell when a sensor last reported, with their device: the read-only states of every device that has
  * a sensor (a state with a role `value.*` or `sensor.*`) and a battery or a radio. Without the latter, many adapters
- * would count: their channels of events, playlists or settings keep their values for days. Only instances of enabled
- * daemons are asked: an adapter that runs on a schedule writes only now and then, and one that computes its values
- * reports nothing of a device.
+ * would count: their channels of events, playlists or settings keep their values for days. The battery and the radio
+ * are no sensor themselves, and neither is a presence: a button, a remote control or a doorbell sends only when it is
+ * pressed, and a phone may be away for days (#3834). Only instances of enabled daemons are asked: an adapter that runs
+ * on a schedule writes only now and then, and one that computes its values reports nothing of a device.
  */
 function reportStates(objects: Objects): Map<string, string> {
     const sensors = new Set<string>();
@@ -1168,7 +1175,7 @@ function reportStates(objects: Objects): Map<string, string> {
         }
         const role = obj.common?.role;
         const radio = isRadio(id, obj.common);
-        if (isSensorRole(role)) {
+        if (isSensorRole(role) && !radio && role !== PRESENCE_ROLE) {
             sensors.add(device);
         }
         if (radio) {
