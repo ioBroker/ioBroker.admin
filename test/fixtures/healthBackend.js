@@ -1,6 +1,7 @@
 /**
  * The admin adapter in the browser tests: the real monitor of the system health with objects and states in memory,
- * and a socket that answers `admin:health`, delivers the state `admin.0.health.report` and does the repairs.
+ * and a socket that answers `admin:health`, delivers the state `admin.0.health.report` and does the repairs. What the
+ * disk holds (`admin:disk`) the test answers itself with `backend.disk(message)`.
  */
 import { collectAdapterHealth } from '../../src/lib/health/adapters';
 import { HealthMonitor } from '../../src/lib/health/monitor';
@@ -44,6 +45,8 @@ export function createBackend({ objects, states, usages }) {
     /** The messages of the page to Mio (`admin:mio`), the summaries apart */
     backend.mioSent = [];
     backend.summarySent = [];
+    /** The messages of the page to free up disk space (`admin:disk`) */
+    backend.diskSent = [];
     backend.socket = {
         async getCurrentInstance() {
             return 'admin.0';
@@ -62,6 +65,10 @@ export function createBackend({ objects, states, usages }) {
                 // what the test lets Mio answer: `backend.mio(message)`
                 backend.mioSent.push(copy(message));
                 return copy(backend.mio ? await backend.mio(message) : { error: 'Mio has no brain in this test' });
+            }
+            if (instance === 'admin.0' && command === 'admin:disk') {
+                backend.diskSent.push(copy(message));
+                return copy(backend.disk ? await backend.disk(message) : { error: 'No disk in this test' });
             }
             if (instance !== 'admin.0' || command !== 'admin:health') {
                 return null;
@@ -86,6 +93,11 @@ export function createBackend({ objects, states, usages }) {
                     listeners.delete(key);
                 }
             }
+        },
+        async getCompactHosts() {
+            return Object.values(objects)
+                .filter(obj => obj.type === 'host')
+                .map(obj => ({ _id: obj._id, common: { name: obj.common.name } }));
         },
         async getObject(id) {
             return objects[id] ? copy(objects[id]) : null;

@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import { useChristmas } from '../Christmas/useChristmas';
 import './cat.css';
 
 /** `listening`, `thinking` and `speaking`: while the user talks with Mio */
@@ -38,6 +39,9 @@ export default function Cat({ pose }: { pose: Pose }): React.JSX.Element {
     const cream = colors.cream;
     const stripe = colors.stripe;
     const head = walking ? 'translate(56 19) scale(.84)' : asleep ? 'translate(14 55) scale(.82)' : 'translate(28 2)';
+    // In the Christmas time Mio wears a hat, and a scarf while sitting
+    const festive = useChristmas().active;
+    const scarf = festive && !walking && !asleep && pose !== 'icon';
 
     return (
         <svg
@@ -151,6 +155,25 @@ export default function Cat({ pose }: { pose: Pose }): React.JSX.Element {
                         ))}
                     </>
                 ) : null}
+                {scarf ? (
+                    <g
+                        strokeWidth="2.5"
+                        fill="#2f9e57"
+                    >
+                        <path d="M104 99L117 98L120 121L108 123Z" />
+                        <path
+                            d="M108 123l-1 4m5-4.5l0 4.5m5-5l1 4"
+                            strokeWidth="1.8"
+                        />
+                        <path d="M46 93Q82 104 117 92L119 103Q82 117 44 104Z" />
+                        <path
+                            d="M60 98V107M75 99.5V109M90 99V109M104 97V106M106.5 112L119 111"
+                            stroke="#a9e4bd"
+                            strokeWidth="3"
+                            fill="none"
+                        />
+                    </g>
+                ) : null}
                 <g transform={pose === 'icon' ? 'translate(28 2)' : head}>
                     <g className="head">
                         <path d="M10 45Q1 23 7 5Q11 -3 35 18Q51 12 69 18Q91 -2 96 6Q102 22 94 45Q103 59 102 64L97 63L101 71Q82 96 51 91Q19 94 3 71L7 63L1 65Q2 54 10 45Z" />
@@ -249,6 +272,34 @@ export default function Cat({ pose }: { pose: Pose }): React.JSX.Element {
                             fill="none"
                             strokeWidth="2"
                         />
+                        {festive ? (
+                            <g
+                                className="mio-hat"
+                                strokeWidth="2.5"
+                            >
+                                {/* the tip hangs down on the left, behind the head while walking */}
+                                <path
+                                    d="M82 14C79 1 64 -2 47 0C28 2 12 15 7 35C13 28 19 22 27 17Z"
+                                    fill="#d32f2f"
+                                />
+                                <path
+                                    d="M68 7Q58 3 46 4"
+                                    stroke="#f07c7c"
+                                    strokeWidth="3"
+                                    fill="none"
+                                />
+                                <path
+                                    d="M18 17Q52 4 88 14L88 24Q52 14 18 27Z"
+                                    fill="#f7f7f7"
+                                />
+                                <circle
+                                    cx="7"
+                                    cy="37"
+                                    r="6.5"
+                                    fill="#f7f7f7"
+                                />
+                            </g>
+                        ) : null}
                     </g>
                 </g>
                 {asleep ? <path d="M148 95Q166 134 76 129Q59 127 66 116Q70 111 80 112Q123 117 131 103" /> : null}
