@@ -96,6 +96,9 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- (@GermanBluefox) Updated gui-components to 10.4.18: the usage button in the object browser is as big as the other icons
+
 ### 8.4.1 (2026-12-19)
 - (@GermanBluefox) Health: "Free up disk space" for old backups, logs, temporary files and caches
 - (@GermanBluefox) Christmas decoration from December 1 to January 5, can be switched off
