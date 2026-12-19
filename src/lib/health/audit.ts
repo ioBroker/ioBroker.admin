@@ -1076,13 +1076,47 @@ function deviceAbove(objects: Objects, id: string): string {
     return channel;
 }
 
+/** A client of an instance, e.g. `sonoff.0.info.clients.Apfel`, with the instance and the name */
+const CLIENT_STATE = /^([^.]+\.\d+)\.info\.clients\.([^.]+)$/;
+
+/** The first level of an instance, e.g. `sonoff.0.Apfel`, but not `sonoff.0.info` */
+const TOP_OBJECT = /^[^.]+\.\d+\.(?!info(\.|$))[^.]+/;
+
+/**
+ * The objects on the first level of instances that tell their reachability themselves: a state of a reachability
+ * role below it, or a `statusStates.onlineId` that points into it. A folder alone does not count: `mqtt.0` mirrors
+ * the topics, and a Shelly Gen2 publishes below its client ID (`mqtt.0.shellyplus1pm-a8032ab12345`), so its client
+ * in `mqtt.0.info.clients` is the only state that tells whether it is connected.
+ */
+function ownDevices(objects: Objects): Set<string> {
+    const devices = new Set<string>();
+    for (const [id, obj] of Object.entries(objects)) {
+        const top = TOP_OBJECT.exec(id)?.[0];
+        if (!top) {
+            continue;
+        }
+        const role = (obj?.common as ioBroker.StateCommon | undefined)?.role;
+        if (obj?.type === 'state' && id !== top && role && REACH_ROLES.includes(role)) {
+            devices.add(top);
+        }
+        const status = (obj?.common as { statusStates?: { onlineId?: string } } | undefined)?.statusStates;
+        const onlineTop = status?.onlineId && TOP_OBJECT.exec(status.onlineId)?.[0];
+        if (onlineTop) {
+            devices.add(onlineTop);
+        }
+    }
+    return devices;
+}
+
 /**
  * The device of a state: the nearest device or channel above it, else its parent. A state about the instance itself,
- * e.g. a client of an MQTT broker in `mqtt.0.info.clients`, stands for itself.
+ * e.g. a client of an MQTT broker in `mqtt.0.info.clients`, stands for itself. A client that the instance has as its
+ * own device too, e.g. `sonoff.0.info.clients.Apfel` with `sonoff.0.Apfel`, is no device: it gives an empty string.
  */
-function deviceOf(objects: Objects, id: string): string {
+function deviceOf(objects: Objects, id: string, devices: () => Set<string>): string {
     if (INFO_STATE.test(id)) {
-        return id;
+        const client = CLIENT_STATE.exec(id);
+        return client && devices().has(`${client[1]}.${client[2]}`) ? '' : id;
     }
     return deviceAbove(objects, id) || id.split('.').slice(0, -1).join('.');
 }
@@ -1529,6 +1563,9 @@ export function checkDevices(
         }
         return collections.get(device) ? id : device;
     };
+    // computed once, and only if an instance has clients
+    let devices: Set<string> | undefined;
+    const getDevices = (): Set<string> => (devices ||= ownDevices(objects));
     for (const [id, state] of Object.entries(states)) {
         const common = objects[id]?.common as ioBroker.StateCommon | undefined;
         const role = deviceRole(id, common);
@@ -1542,7 +1579,10 @@ export function checkDevices(
         if (down.get(instance)) {
             continue;
         }
-        const device = deviceOf(objects, id);
+        const device = deviceOf(objects, id, getDevices);
+        if (!device) {
+            continue;
+        }
         switch (role) {
             case 'indicator.lowbat':
             case 'indicator.maintenance.lowbat':
