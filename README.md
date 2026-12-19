@@ -97,6 +97,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (@GermanBluefox) Health: states without an object, grouped by instance; Mio deletes them only when the instance no longer exists (#3824)
 - (@dodoshell) An answer of the assistant, Mio, the log search, the usages or the health check for a tab that was closed in the meantime no longer stops admin (#3825)
 - (@GermanBluefox) Health: adapters that are installed on a host without an instance there; Mio uninstalls them on that host
 - (@ofri-peretz) Adapter files: requesting a directory under `/adapter/admin/` returns 404 instead of crashing the adapter

@@ -37,7 +37,7 @@ function toProposal(item: Item, t: Translate): Proposal {
         detail: item.message,
         ids: affectedIds(item),
         // uninstalling is done by a click only, like deleting
-        deletes: item.fix?.type === 'delete' || item.fix?.type === 'uninstall',
+        deletes: item.fix?.type === 'delete' || item.fix?.type === 'deleteStates' || item.fix?.type === 'uninstall',
     };
 }
 
