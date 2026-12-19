@@ -455,135 +455,134 @@ export function fixText(item: Item, t: Translate): string {
     }
 }
 
-/** What Mio says about the most important finding */
+/** Kurzer Hinweis von Mio zum wichtigsten Befund: ruhig, in der Ich-Form, ohne Katzenwitz */
 export function quip(lens: Lens | null, t: Translate): string {
     switch (lens) {
         case 'running':
-            return t('Someone is taking a nap. That is actually my job.');
+            return t('I see a host or instance that is not running.');
         case 'config':
-            return t('Something points into the void. I chased it, there was nothing.');
+            return t('I found a reference to an object that is missing.');
         case 'devices':
-            return t('A device does not answer. I already meowed.');
+            return t('I do not get an answer from a device.');
         case 'security':
-            return t('The door is open. Not even I would leave it like that.');
+            return t('I see a security setting that is too open.');
         case 'recovery':
-            return t('I have nine lives. Your ioBroker has only one.');
+            return t('I do not see a recent usable backup.');
         case 'tidy':
-            return t('Leftovers everywhere. I can tidy up if you let me.');
+            return t('I can clean up leftover objects if you allow it.');
         default:
-            return t('All is well. I will lie down again.');
+            return t('I see no problems.');
     }
 }
 
-/** What Mio says about a kind of finding */
+/** Kurzer Hinweis von Mio zu einer Befundart: nicht derselbe Satz wie der Befund selbst */
 export function checkQuip(check: string, t: Translate): string {
     switch (check) {
         case 'offline':
-            return t('Even with cat eyes I see nothing over there.');
+            return t('I cannot reach this host.');
         case 'stopped':
-            return t('Fast asleep. Wake it up, or I will sit on its keyboard.');
+            return t('I can start it again if you want.');
         case 'controller':
-            return t('The line to the controller is cut. I did not chew on it, promise.');
+            return t('I lost the connection to the controller.');
         case 'device':
-            return t('No answer from the device. I meowed twice.');
+            return t('I get no answer from the device or service.');
         case 'mode':
-            return t('It runs in a mode the adapter does not know. Like a cat that barks.');
+            return t('I see a mode that this adapter does not support.');
         case 'debugLog':
-            return t('Chatty as a bird. The log grows and grows.');
+            return t('I see a very detailed log. That fills the disk quickly.');
         case 'notification':
-            return t('The host has something to say. Listen to it.');
+            return t('I see a system notification from the host.');
         case 'aliasNoTarget':
-            return t('An alias that points at nothing. Not even I chase that.');
+            return t('I see an alias without a target.');
         case 'aliasMissingTarget':
-            return t('This alias chases a ghost.');
+            return t('I see an alias that points to a missing object.');
         case 'missingUsage':
-            return t('Somebody talks to ghosts here.');
+            return t('I see a script or view that uses a missing object.');
         case 'sceneMissingMember':
-            return t('Some actors have left the scene.');
+            return t('I see a scene that refers to a missing object.');
         case 'instanceNoAdapter':
-            return t('A puzzle with a missing piece.');
+            return t('I see an instance whose adapter is not installed.');
         case 'instanceUnknownHost':
-            return t('It wants to live in a house that does not exist.');
+            return t('I see an instance on a host that does not exist.');
         case 'scriptUnknownEngine':
-            return t('A script without an engine goes nowhere.');
+            return t('I see a script that needs an adapter that is not installed.');
         case 'portConflict':
-            return t('Two want the same seat. Like me and the dog on the sofa.');
+            return t('I see two instances on the same port.');
         case 'invalidIds':
-            return t('Odd characters in the name. Even I do not walk on the keyboard like that.');
+            return t('I see an object ID with characters that cause problems.');
         case 'stateWithChildren':
-            return t('A leaf that grows branches. Even my scratching post is built better.');
+            return t('I see a data point with objects below it.');
         case 'unreachable':
-            return t('Out of reach, like the top shelf.');
+            return t('I cannot reach this device.');
         case 'lowBattery':
-            return t('Hungry batteries. Feed them before they faint.');
+            return t('I see a battery that is almost empty.');
         case 'silent':
-            return t('Quiet as a mouse. Suspicious.');
+            return t('I have not heard from this device for a long time.');
         case 'unconfirmed':
-            return t('It heard you, but does not nod. Fine for a cat, odd for a switch.');
+            return t('I have not seen a confirmation of the last command.');
         case 'weakSignal':
-            return t('It whispers from far away. Even my ears hardly catch it.');
+            return t('I see a weak radio signal.');
         case 'noAuth':
-            return t('The door is wide open. Even the cat from next door could walk in.');
+            return t('I see a server that asks for no password.');
         case 'nodeOld':
-            return t('Old cats are cute. Old Node.js is not.');
+            return t('I see a Node.js version without security updates.');
         case 'certificateExpiring':
-            return t('Its best-before date is near. I can smell it already.');
+            return t('I see a certificate that expires soon.');
         case 'certificateExpired':
-            return t('Past its best-before date. Even I would not eat that.');
+            return t('I see a certificate that has expired.');
         case 'noHttps':
-            return t('Passwords on a postcard. The postman reads along.');
+            return t('I see a password that is sent without HTTPS.');
         case 'databaseOpen':
-            return t('The fridge is open. Everybody helps themselves.');
+            return t('I see a database that is open in the network without a password.');
         case 'defaultPassword':
-            return t('The key is under the doormat. Every burglar looks there first.');
+            return t('I see that admin still has the default password.');
         case 'noBackup':
-            return t('The box is empty, only a moth flies out.');
+            return t('I do not find a backup.');
         case 'oldBackup':
-            return t('The backup is so old that a spider lives in it.');
+            return t('I see that the last backup is too old.');
         case 'failedBackup':
-            return t('The last backup fell off the table. Not my fault this time.');
+            return t('I see that the last backup failed.');
         case 'enumMissingMember':
-            return t('The list counts ghosts.');
+            return t('I see a list with an object that does not exist.');
         case 'enumEmpty':
-            return t('Empty. Only tumbleweed rolls through.');
+            return t('I see an empty list.');
         case 'orphanObjects':
-            return t('Leftovers of a deleted instance. Only the bones are left.');
+            return t('I see objects of a deleted instance.');
         case 'customMissingInstance':
-            return t('Notes for someone who has moved out.');
+            return t('I see settings of an instance that no longer exists.');
         case 'namespaceNoAdapter':
-            return t('Boxes with a name on them that nobody here has.');
+            return t('I see objects of an adapter that is not installed.');
         case 'adapterNoInstance':
-            return t('A toy that nobody plays with. Not even me.');
+            return t('I see an adapter without an instance on this host.');
         case 'missingParents':
-            return t('Steps are missing on the stairs. I jump, the others stumble.');
+            return t('I see missing folders or channels above these objects.');
         case 'unusedState':
-            return t('Boxes in the attic that nobody opened for a year. Not even me.');
+            return t('I have not seen this data point used for a long time.');
         case 'bigValue':
-            return t('That is not a value, that is a whole hairball.');
+            return t('I see a stored value that is unusually large.');
         case 'plainSecret':
-            return t('A secret on a sticky note on the fridge. Even I can read it.');
+            return t('I see a password or key in plain text.');
         default:
             // what an adapter reports about itself: `<adapter>:<kind>`
-            return check.includes(':')
-                ? t('%s reported this itself. I only carried it in, like a mouse.', check.split(':')[0])
-                : '';
+            return check.includes(':') ? t('%s reported this. I am passing it on.', check.split(':')[0]) : '';
     }
 }
 
+/** Bewertung mit Mio als Sprecher, ohne Schnurren oder Fell */
 export function mood(score: number, t: Translate): string {
     if (score >= 100) {
-        return t('Mio purrs: everything is fine');
+        return t('Mio sees: everything is fine');
     }
     if (score >= 90) {
-        return t('Mio is relaxed');
+        return t('Mio sees: almost everything is fine');
     }
     if (score >= 75) {
-        return t('Mio keeps an eye on it');
+        return t('Mio sees: some things need attention');
     }
     if (score >= 50) {
-        return t('Mio is restless');
+        return t('Mio sees: several problems need attention');
     }
-    return t("Mio's fur is standing on end");
+    return t('Mio sees: serious problems');
 }
 
 /**

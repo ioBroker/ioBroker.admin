@@ -47,6 +47,11 @@ export const PLAIN: Record<string, string> = {
     'Mio keeps an eye on it': 'Some things need attention',
     'Mio is restless': 'Several problems need attention',
     "Mio's fur is standing on end": 'Serious problems',
+    'Mio sees: everything is fine': 'Everything is fine',
+    'Mio sees: almost everything is fine': 'Almost everything is fine',
+    'Mio sees: some things need attention': 'Some things need attention',
+    'Mio sees: several problems need attention': 'Several problems need attention',
+    'Mio sees: serious problems': 'Serious problems',
 };
 
 /** Translates as `t`, but the texts that name Mio in plain words */

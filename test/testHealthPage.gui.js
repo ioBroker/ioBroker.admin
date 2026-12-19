@@ -328,7 +328,7 @@ describe('Health page with Mio (isolated browser)', function () {
         // the icon of the adapter instead of a picture of Mio, and a line of Mio
         await page.waitForSelector('img[src="adapter/iot/iot.png"]');
         assert.ok(await page.$eval('img[src="adapter/iot/iot.png"]', img => img.complete && img.naturalWidth > 0));
-        assert.match(await text(), /Das meldet iot selbst/);
+        assert.match(await text(), /iot hat das gemeldet\. Ich gebe es weiter/);
         // the link of the adapter opens its page in a new window
         const card = `xpath/.//div[contains(@class, "MuiPaper-outlined")][.//p[contains(., "${message}")]]`;
         const [open] = await page.$$(`${card}//button[contains(., "Öffnen")]`);
@@ -679,7 +679,7 @@ describe('Health page with Mio (isolated browser)', function () {
         assert.match(words, /Was geprüft wird/);
         assert.match(words, /Was zuerst Aufmerksamkeit braucht:/);
         // and no jokes about the findings
-        assert.doesNotMatch(words, /still wie eine Maus/i);
+        assert.doesNotMatch(words, /Ich habe von diesem Gerät lange nichts gehört/i);
 
         // back on: Mio is there again
         await click('Was geprüft wird');

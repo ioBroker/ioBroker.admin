@@ -240,16 +240,15 @@ export default function SystemHealth({
     function strollMessage(): string {
         if (count) {
             return count === 1
-                ? t('One problem is waiting for you under "Health".')
-                : t('%s problems are waiting for you under "Health".', String(count));
+                ? t('I found one problem under "Health".')
+                : t('I found %s problems under "Health".', String(count));
         }
         const total = report?.checkedAt && Date.now() - report.checkedAt < SCORE_AGE ? report.score : 100;
         if (total < 95) {
-            return t('The last check gave %s of 100. Shall I show you?', String(total));
+            return t('I see that the last check gave %s of 100.', String(total));
         }
         const lines = [
-            t('Just checking on %s. All quiet.', 'ioBroker'),
-            t('Nothing to report. I will do another round.'),
+            t('I have nothing to report.'),
             quip(null, t),
         ];
         return lines[Math.floor(Math.random() * lines.length)];
