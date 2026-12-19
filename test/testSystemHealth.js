@@ -1114,6 +1114,11 @@ describe('Deep check of the system health', () => {
         // a client of a broker without a device of its own stands for itself
         objects['system.adapter.mqtt.0'] = instance('mqtt.0');
         reachable('mqtt.0.info.clients.foo');
+        // a Shelly Gen2 publishes below its client ID: the folder of its topics tells nothing about the connection
+        const shelly = 'shellyplus1pm-a8032ab12345';
+        objects[`mqtt.0.${shelly}`] = { _id: `mqtt.0.${shelly}`, type: 'folder', common: { name: shelly } };
+        objects[`mqtt.0.${shelly}.online`] = state(`mqtt.0.${shelly}.online`, { role: 'variable', type: 'boolean' });
+        reachable(`mqtt.0.info.clients.${shelly}`);
         const states = {
             'system.adapter.sonoff.0.alive': { val: true },
             'sonoff.0.info.connection': { val: true },
@@ -1122,13 +1127,15 @@ describe('Deep check of the system health', () => {
             'system.adapter.mqtt.0.alive': { val: true },
             'mqtt.0.info.connection': { val: true },
             'mqtt.0.info.clients.foo': { val: false },
+            [`mqtt.0.${shelly}.online`]: { val: false },
+            [`mqtt.0.info.clients.${shelly}`]: { val: false },
         };
         assert.deepEqual(
             audit
                 .checkDevices(objects, states, now)
                 .filter(f => f.check === 'unreachable')
                 .map(f => f.subject),
-            ['sonoff.0.Apfel', 'mqtt.0.info.clients.foo'],
+            ['sonoff.0.Apfel', 'mqtt.0.info.clients.foo', `mqtt.0.info.clients.${shelly}`],
         );
     });
 

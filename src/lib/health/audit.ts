@@ -998,8 +998,10 @@ const CLIENT_STATE = /^([^.]+\.\d+)\.info\.clients\.([^.]+)$/;
 const TOP_OBJECT = /^[^.]+\.\d+\.(?!info(\.|$))[^.]+/;
 
 /**
- * The objects on the first level of instances that are devices: a device, channel or folder, or something with a
- * reachability (`indicator.reachable` or `statusStates.onlineId`) below it
+ * The objects on the first level of instances that tell their reachability themselves: a state of a reachability
+ * role below it, or a `statusStates.onlineId` that points into it. A folder alone does not count: `mqtt.0` mirrors
+ * the topics, and a Shelly Gen2 publishes below its client ID (`mqtt.0.shellyplus1pm-a8032ab12345`), so its client
+ * in `mqtt.0.info.clients` is the only state that tells whether it is connected.
  */
 function ownDevices(objects: Objects): Set<string> {
     const devices = new Set<string>();
@@ -1008,9 +1010,8 @@ function ownDevices(objects: Objects): Set<string> {
         if (!top) {
             continue;
         }
-        if (top === id && obj && ['device', 'channel', 'folder'].includes(obj.type)) {
-            devices.add(top);
-        } else if (obj?.type === 'state' && obj.common?.role === 'indicator.reachable' && id !== top) {
+        const role = (obj?.common as ioBroker.StateCommon | undefined)?.role;
+        if (obj?.type === 'state' && id !== top && role && REACH_ROLES.includes(role)) {
             devices.add(top);
         }
         const status = (obj?.common as { statusStates?: { onlineId?: string } } | undefined)?.statusStates;
