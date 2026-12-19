@@ -1775,7 +1775,7 @@ function HealthPageContent({ socket, user, lang, canFix, showNotifications, t: t
                                     color="text.secondary"
                                     sx={{ fontStyle: 'italic' }}
                                 >
-                                    {mio ? t('Nothing to chase. Mio plays with his ball of yarn.') : ''}
+                                    {mio ? t('I see no open problems.') : ''}
                                 </Typography>
                             </Box>
                         </Paper>
