@@ -68,6 +68,7 @@ import {
     type SearchLogFilesResult,
 } from './lib/logSearch';
 import { collectStateUsages, isAdministrator, type CollectedStateUsages } from './lib/stateUsages';
+import { pushToUI } from './lib/uiPush';
 import { collectAdapterHealth } from './lib/health/adapters';
 import { HEALTH_CHANNEL, HealthMonitor, type HealthDetails } from './lib/health/monitor';
 import { DEFAULT_VOICE, type SettingsChange, type VoiceSettings } from './lib/health/report';
@@ -1246,10 +1247,7 @@ class Admin extends Adapter {
                 return;
             }
             sent = true;
-            this.sendToUI({
-                clientId,
-                data: { type: UI_PUSH_MESSAGE_TYPE, requestId, ...response },
-            }).catch(e => {
+            pushToUI(this, { clientId, data: { type: UI_PUSH_MESSAGE_TYPE, requestId, ...response } }, e => {
                 // The tab was closed, or the subscription was dropped in the meantime.
                 this.uiPushSessions.delete(session);
                 this.log.warn(
