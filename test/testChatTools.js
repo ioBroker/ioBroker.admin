@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { require: requireTs } = require('tsx/cjs/api');
-const { toolKind } = requireTs('../src/lib/chat/adminLocalTools.ts', __filename);
+const { toolKind, ADMIN_LOCAL_TOOL_DEFS, NAVIGATION_TOOL_DEFS } = requireTs('../src/lib/chat/adminLocalTools.ts', __filename);
 const { ChatOrchestrator, buildSystemPromptMessage } = requireTs('../src/lib/chat/chatOrchestrator.ts', __filename);
 
 function def(name) {
@@ -107,10 +107,24 @@ describe('Tools of the assistant', () => {
             }
         });
 
+        it('leaves out the admin-local tools in the knowledge', () => {
+            const names = [...ADMIN_LOCAL_TOOL_DEFS, ...NAVIGATION_TOOL_DEFS].map(tool => tool.function.name);
+            for (const mode of ['read', 'act']) {
+                const prompt = buildSystemPromptMessage('en', mode, undefined, { external: true }).content;
+                for (const name of names) {
+                    assert.ok(!prompt.includes(name), `${name} is in the ${mode} prompt`);
+                }
+                assert.ok(!prompt.includes('confirmed by the user'));
+                assert.ok(!prompt.includes('Each run is confirmed'));
+            }
+        });
+
         it('keeps them in the prompt of the admin', () => {
             const prompt = buildSystemPromptMessage('en', 'act').content;
             assert.ok(prompt.includes('KEY CAPABILITY'));
             assert.ok(prompt.includes('explicit confirmation'));
+            assert.ok(prompt.includes('run via the run_command tool'));
+            assert.ok(prompt.includes('(run_node_script)'));
         });
     });
 });
