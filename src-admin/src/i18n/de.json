@@ -2686,5 +2686,9 @@
     "Ask in the forum": "Im Forum fragen",
     "Open an issue": "Issue anlegen",
     "Send the rating anyway": "Bewertung trotzdem senden",
-    "rating report on GitHub": "Melden Sie ein Problem besser auf GitHub, dann wird es behoben. Mit einer Bewertung schicken Sie es nur ins Universum, ohne dass der Entwickler darauf reagieren kann."
+    "rating report on GitHub": "Melden Sie ein Problem besser auf GitHub, dann wird es behoben. Mit einer Bewertung schicken Sie es nur ins Universum, ohne dass der Entwickler darauf reagieren kann.",
+    "Display": "Darstellung",
+    "Monitoring": "Überwachung",
+    "Show the cat Mio": "Den Kater Mio zeigen",
+    "Off: a help symbol, and no playful remarks about the findings.": "Aus: Hilfesymbol, keine spielerischen Kommentare zu den Befunden."
 }

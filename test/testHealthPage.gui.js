@@ -187,7 +187,7 @@ describe('Health page with Mio (isolated browser)', function () {
         await page.waitForFunction(() => !/Nicht gemeldet/.test(document.body.textContent));
 
         // switched off in the settings, the check does not count and is not listed
-        await click('Was Mio prüft');
+        await click('Einstellungen');
         await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
         // Mio in the background is switched here as well: without it, the cat on the overview cannot be shown
         const [watch] = await page.$$('xpath/.//label[contains(., "Systemzustand überwachen")]//input');
@@ -228,7 +228,7 @@ describe('Health page with Mio (isolated browser)', function () {
     it('hides an instance with everything that is reported about it, and shows it again', async () => {
         const title = 'Sensoren, die sich seit über einem Tag nicht gemeldet haben';
         await page.waitForFunction(t => document.body.textContent.includes(t), {}, title);
-        await click('Was Mio prüft');
+        await click('Einstellungen');
         await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
         const input = 'input[aria-label="Instanz ausblenden"]';
         // the instances of all hosts, with their icons
@@ -255,7 +255,7 @@ describe('Health page with Mio (isolated browser)', function () {
         assert.ok(!(await text()).includes('hue.0'), 'nothing about hue.0 is reported');
 
         // shown again: the findings are there without a new check
-        await click('Was Mio prüft');
+        await click('Einstellungen');
         await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
         await page.click(
             'xpath/.//div[@role="dialog"]//div[contains(@class, "MuiChip")][contains(., "hue.0")]//*[contains(@class, "MuiChip-deleteIcon")]',
@@ -276,7 +276,7 @@ describe('Health page with Mio (isolated browser)', function () {
         });
         await page.waitForFunction(() => !/Nicht mehr melden/.test(document.body.textContent));
         assert.match(await text(), /Alias alias\.0\.light/);
-        await click('Was Mio prüft');
+        await click('Einstellungen');
         await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
         assert.match(await text(), /Nur Administratoren dürfen das ändern/);
         // the switches of the browser stay with the user
@@ -336,7 +336,7 @@ describe('Health page with Mio (isolated browser)', function () {
         assert.deepEqual(await page.evaluate(() => window.opened), ['https://iobroker.pro/accountLicenses']);
 
         // the settings list the adapter, how it answered and what it reported
-        await click('Was Mio prüft');
+        await click('Einstellungen');
         await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
         const dialog = await page.$eval('[aria-labelledby="mio-checks-title"]', element => element.textContent);
         assert.match(dialog, /Was Adapter über sich selbst melden/);
@@ -659,14 +659,14 @@ describe('Health page with Mio (isolated browser)', function () {
 
     it('does without Mio: a help symbol that does not move and plain words', async () => {
         const mioSwitch = 'xpath/.//label[contains(., "Kater Mio")]//input';
-        await click('Was Mio prüft');
+        await click('Einstellungen');
         await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
         await (await page.$(mioSwitch)).click();
         await page.waitForFunction(() => localStorage.getItem('SystemHealth.tester.mio') === 'false');
         // without him, he neither sits on the overview nor walks across the screen
         await page.waitForSelector('xpath/.//label[contains(., "Katze Mio")]//input[@disabled]');
         await page.waitForFunction(
-            () => document.getElementById('mio-checks-title').textContent === 'Was geprüft wird',
+            () => document.getElementById('mio-checks-title').textContent === 'Einstellungen',
         );
         const [close] = await page.$$('xpath/.//div[@role="dialog"]//button[contains(., "Schließen")]');
         await close.click();
@@ -676,20 +676,20 @@ describe('Health page with Mio (isolated browser)', function () {
         assert.ok(await page.$('.mio-help svg'), 'the help symbol');
         const words = await text();
         assert.doesNotMatch(words, /Mio/);
-        assert.match(words, /Was geprüft wird/);
+        assert.match(words, /Einstellungen/);
         assert.match(words, /Was zuerst Aufmerksamkeit braucht:/);
         // and no jokes about the findings
         assert.doesNotMatch(words, /still wie eine Maus/i);
 
         // back on: Mio is there again
-        await click('Was geprüft wird');
+        await click('Einstellungen');
         await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
         await (await page.$(mioSwitch)).click();
         await page.waitForFunction(() => localStorage.getItem('SystemHealth.tester.mio') === 'true');
         const [done] = await page.$$('xpath/.//div[@role="dialog"]//button[contains(., "Schließen")]');
         await done.click();
         await page.waitForSelector('.mio-figure');
-        assert.match(await text(), /Was Mio prüft/);
+        assert.match(await text(), /Einstellungen/);
     });
 
     it('wakes up an instance that is not running', async () => {

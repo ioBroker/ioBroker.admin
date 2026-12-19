@@ -2686,5 +2686,9 @@
     "Ask in the forum": "Vragen op het forum",
     "Open an issue": "Issue aanmaken",
     "Send the rating anyway": "Beoordeling toch versturen",
-    "rating report on GitHub": "Meld een probleem liever op GitHub, dan wordt het opgelost. Met een beoordeling verdwijnt het alleen in het universum, zonder dat de ontwikkelaar erop kan reageren."
+    "rating report on GitHub": "Meld een probleem liever op GitHub, dan wordt het opgelost. Met een beoordeling verdwijnt het alleen in het universum, zonder dat de ontwikkelaar erop kan reageren.",
+    "Display": "Weergave",
+    "Monitoring": "Bewaking",
+    "Show the cat Mio": "De kat Mio tonen",
+    "Off: a help symbol, and no playful remarks about the findings.": "Uit: een helpsymbool en geen speelse opmerkingen bij de bevindingen."
 }
