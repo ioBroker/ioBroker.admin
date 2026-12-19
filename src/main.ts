@@ -11,8 +11,8 @@
 import * as semver from 'semver';
 import axios from 'axios';
 import { readFileSync, existsSync } from 'node:fs';
-import { platform } from 'node:os';
-import { join } from 'node:path';
+import { homedir, platform, tmpdir, userInfo } from 'node:os';
+import { join, normalize } from 'node:path';
 import { randomBytes } from 'node:crypto';
 
 import {
@@ -73,6 +73,17 @@ import { collectAdapterHealth } from './lib/health/adapters';
 import { HEALTH_CHANNEL, HealthMonitor, type HealthDetails } from './lib/health/monitor';
 import { DEFAULT_VOICE, type SettingsChange, type VoiceSettings } from './lib/health/report';
 import { VoiceServer } from './lib/health/voiceServer';
+import {
+    askApt,
+    cleanDisk,
+    CLEANUP_KEYS,
+    remoteContext,
+    remoteDiskReport,
+    scanDisk,
+    type CleanupSelection,
+    type DiskContext,
+    type DiskReport,
+} from './lib/health/disk';
 import {
     askAssistant,
     askPiAgent,
@@ -142,6 +153,21 @@ const CURRENT_MAX_MAJOR_NPM = 10;
 
 /** How often the reminder about a not recommended Node.js version is repeated for one host */
 const NODE_RECOMMENDED_REMINDER_MS = 7 * 24 * ONE_HOUR_MS;
+
+/** What the page asks to delete on the disk: lists of paths by kind, anything else is dropped */
+function cleanSelection(selection: unknown): CleanupSelection {
+    const result: CleanupSelection = {};
+    if (!selection || typeof selection !== 'object') {
+        return result;
+    }
+    for (const key of CLEANUP_KEYS) {
+        const list = (selection as Record<string, unknown>)[key];
+        if (Array.isArray(list)) {
+            result[key] = list.filter((id): id is string => typeof id === 'string').slice(0, 10_000);
+        }
+    }
+    return result;
+}
 
 /** If this process runs in a container (Docker, or Podman) */
 function isRunningInDocker(): boolean {
@@ -569,6 +595,10 @@ class Admin extends Adapter {
                 void this.processMio(obj);
                 return;
             }
+            if (obj.command === 'admin:disk') {
+                void this.processDisk(obj);
+                return;
+            }
             if (obj.command.startsWith('admin:')) {
                 return this.processNotificationsGui(obj);
             }
@@ -718,6 +748,113 @@ class Admin extends Adapter {
         } catch (error) {
             respond({ error: error instanceof Error ? error.message : String(error) });
         }
+    }
+
+    /**
+     * Handle `admin:disk` from the health page: free up disk space.
+     *
+     * - `scan` `{host?}`: what can go on a host, answers a `DiskReport`. Admin looks at the disk of its own host itself;
+     *   for another host it answers the commands for the shell, with the folders that the object of the host tells.
+     * - `clean` `{selection}`: delete the chosen files and folders on the host of this instance, answers
+     *   `{freed, deleted, errors, report}` with the report after it.
+     *
+     * Only for administrators: the names of the backups and files are nobody else's business, deleting them even less.
+     *
+     * @param obj the message object
+     */
+    private async processDisk(obj: ioBroker.Message): Promise<void> {
+        const respond = this.buildPushResponder<Record<string, unknown>>(obj);
+        const fail = (error: unknown): void =>
+            respond({ error: error instanceof Error ? error.message : String(error) });
+        const user = this.getUiSession(obj)?.user;
+        if (!user || !(await isAdministrator(this, user))) {
+            fail('Only an administrator may free up disk space');
+            return;
+        }
+        const message = (obj.message && typeof obj.message === 'object' ? obj.message : {}) as {
+            cmd?: string;
+            host?: unknown;
+            selection?: unknown;
+        };
+        const host =
+            typeof message.host === 'string' && message.host ? message.host.replace(/^system\.host\./, '') : this.host;
+        try {
+            if (message.cmd === 'scan') {
+                respond({ ...(host === this.host ? await scanDisk(this.diskContext()) : await this.remoteDisk(host)) });
+            } else if (message.cmd === 'clean') {
+                if (host !== this.host) {
+                    fail(`Admin deletes only on its own host ${this.host}`);
+                    return;
+                }
+                const result = await cleanDisk(this.diskContext(), cleanSelection(message.selection));
+                this.log.info(
+                    `Freed ${Math.round(result.freed / 1024 / 1024)} MB on the disk for ${user}: ${result.deleted} files and folders deleted${
+                        result.errors.length ? `, ${result.errors.length} could not be deleted` : ''
+                    }`,
+                );
+                respond({ ...result, report: await scanDisk(this.diskContext()) });
+            } else {
+                fail(`Unknown command: ${String(message.cmd)}`);
+            }
+        } catch (error) {
+            this.log.debug(`Disk: ${error instanceof Error ? error.message : String(error)}`);
+            fail(error);
+        }
+    }
+
+    /** Where things are on the host of this instance */
+    private diskContext(): DiskContext {
+        const rootDir = normalize(join(controllerDir, '..', '..'));
+        let dataDir: string;
+        try {
+            dataDir = normalize(getAbsoluteDefaultDataDir()).replace(/[/\\]$/, '');
+        } catch {
+            dataDir = join(rootDir, 'iobroker-data');
+        }
+        this.logLocation ||= detectLogLocation({ controllerDir, dataDir });
+        let user = 'iobroker';
+        try {
+            user = userInfo().username;
+        } catch {
+            // no user name on this system
+        }
+        return {
+            host: this.host,
+            platform: process.platform,
+            docker: isRunningInDocker(),
+            rootDir,
+            dataDir,
+            controllerDir,
+            log: { directory: this.logLocation.directory, prefix: this.logLocation.prefix },
+            homeDir: homedir(),
+            user,
+            tmpDir: tmpdir(),
+            npmCache: process.env.npm_config_cache || undefined,
+            uid: process.getuid?.(),
+            autoremovable: askApt(),
+        };
+    }
+
+    /**
+     * What can go on another host: admin cannot look at its disk, so only the commands for the shell, and the size of
+     * the drive that js-controller reports there (in MB)
+     *
+     * @param host the name of the host
+     */
+    private async remoteDisk(host: string): Promise<DiskReport> {
+        const obj = await this.getForeignObjectAsync(`system.host.${host}`);
+        if (obj?.type !== 'host') {
+            throw new Error(`Unknown host ${host}`);
+        }
+        const [size, free] = await Promise.all([
+            this.getForeignStateAsync(`system.host.${host}.diskSize`),
+            this.getForeignStateAsync(`system.host.${host}.diskFree`),
+        ]);
+        const disk =
+            Number(size?.val) > 0 && Number.isFinite(Number(free?.val))
+                ? { size: Number(size!.val) * 1024 * 1024, free: Number(free!.val) * 1024 * 1024 }
+                : null;
+        return remoteDiskReport(remoteContext(host, obj), disk);
     }
 
     /**

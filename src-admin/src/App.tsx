@@ -128,6 +128,7 @@ import ukLocal from './i18n/uk.json';
 import zhCNLocal from './i18n/zh-cn.json';
 import { isChunkLoadError, lazyWithReload, onPreloadError } from './helpers/lazyWithReload';
 import { onRouteLinkClick, setLocationHash } from './helpers/locationHash';
+import { ChristmasToggle } from './components/Christmas';
 
 // Tabs
 /**
@@ -3676,6 +3677,7 @@ class App extends Router<AppProps, AppState> {
                         />
                     </IsVisible>
                 ) : null}
+                <ChristmasToggle t={I18n.t} />
                 <IsVisible
                     name="admin.appBar.expertMode"
                     config={this.adminGuiConfig}

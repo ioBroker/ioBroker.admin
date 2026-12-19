@@ -24,6 +24,7 @@ import {
     Block,
     ChatBubbleOutlined,
     CheckCircleOutlined,
+    CleaningServicesOutlined,
     Close,
     Mic,
     Send,
@@ -44,6 +45,7 @@ import { useHealthDetails } from './api';
 import Cat, { type Pose } from './Cat';
 import CheckIcon, { Battery, LensIcon, Yarn } from './CheckIcon';
 import ChecksDialog from './ChecksDialog';
+import DiskDialog from './DiskDialog';
 import FixDialog from './FixDialog';
 import {
     checkQuip,
@@ -116,6 +118,11 @@ function groupItems(list: Item[]): Item[][] {
         }
     }
     return [...groups.values()];
+}
+
+/** The notification of js-controller that the disk of a host is almost full */
+function isDiskNotification(item: Item): boolean {
+    return item.id.endsWith('/notification/diskSpaceIssues');
 }
 
 function scoreColor(value: number): 'success' | 'info' | 'warning' | 'error' {
@@ -251,6 +258,8 @@ function HealthPageContent({ socket, user, lang, canFix, showNotifications, t: t
     const checksOff = details?.settings.checksOff || [];
     const canChange = !!details?.canChange;
     const [checksOpen, setChecksOpen] = useState(false);
+    // the host of the dialog to free up disk space: '' for that of admin, null when it is closed
+    const [diskHost, setDiskHost] = useState<string | null>(null);
     const [lens, setLens] = useState<Lens | null>(null);
     const [open, setOpen] = useState<string[]>([]);
     const [showIgnored, setShowIgnored] = useState(false);
@@ -590,6 +599,17 @@ function HealthPageContent({ socket, user, lang, canFix, showNotifications, t: t
                         onClick={() => setFixing([item])}
                     >
                         <AutoFixHigh fontSize="small" />
+                    </IconButton>
+                ) : null}
+                {item.notification && item.host && canChange && isDiskNotification(item) ? (
+                    <IconButton
+                        size="small"
+                        color="primary"
+                        title={t('Free up disk space')}
+                        aria-label={t('Free up disk space')}
+                        onClick={() => setDiskHost(item.host!)}
+                    >
+                        <CleaningServicesOutlined fontSize="small" />
                     </IconButton>
                 ) : null}
                 {item.notification && item.host && showNotifications ? (
@@ -1025,6 +1045,17 @@ function HealthPageContent({ socket, user, lang, canFix, showNotifications, t: t
                                 </Button>
                             ) : null}
                             {isIgnored ? null : renderAsk([item])}
+                            {item.notification && item.host && canChange && isDiskNotification(item) ? (
+                                <Button
+                                    size="small"
+                                    variant="contained"
+                                    disableElevation
+                                    startIcon={<CleaningServicesOutlined />}
+                                    onClick={() => setDiskHost(item.host!)}
+                                >
+                                    {t('Free up disk space')}
+                                </Button>
+                            ) : null}
                             {item.notification && item.host && showNotifications ? (
                                 <Button
                                     size="small"
@@ -1585,6 +1616,16 @@ function HealthPageContent({ socket, user, lang, canFix, showNotifications, t: t
                         >
                             {t('What Mio checks')}
                         </Button>
+                        {canChange ? (
+                            <Button
+                                variant="outlined"
+                                color="inherit"
+                                startIcon={<CleaningServicesOutlined />}
+                                onClick={() => setDiskHost('')}
+                            >
+                                {t('Free up disk space')}
+                            </Button>
+                        ) : null}
                         {audit ? (
                             <Typography
                                 variant="caption"
@@ -1838,6 +1879,16 @@ function HealthPageContent({ socket, user, lang, canFix, showNotifications, t: t
                         }
                     }}
                     t={t}
+                />
+            ) : null}
+            {diskHost !== null ? (
+                <DiskDialog
+                    socket={socket}
+                    host={diskHost || undefined}
+                    t={t}
+                    lang={lang}
+                    plain={!mio}
+                    onClose={() => setDiskHost(null)}
                 />
             ) : null}
             {fixing.length ? (
