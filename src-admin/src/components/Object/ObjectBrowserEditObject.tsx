@@ -373,6 +373,7 @@ export const DEFAULT_ROLES: { role: string; type?: ioBroker.CommonType; w?: bool
     { role: 'sensor.lock', type: 'boolean', w: false },
     { role: 'sensor.motion', type: 'boolean', w: false },
     { role: 'sensor.noise', type: 'boolean', w: false },
+    { role: 'sensor.presence', type: 'boolean', w: false },
     { role: 'sensor.rain', type: 'boolean', w: false },
     { role: 'sensor.window', type: 'boolean', w: false },
     { role: 'state', type: 'mixed' },
