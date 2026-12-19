@@ -133,6 +133,28 @@ When a finding can be repaired, Mio asks whether he shall do it. In the bubble, 
 
 Browsers give the microphone only to secure pages: HTTPS or `localhost`. There, the voice mode opens above admin. When admin runs over HTTP on another host, Mio says so in his speech bubble and offers "Open Mio with HTTPS": the page asks the admin adapter for a small HTTPS server (message `admin:mio`, `{cmd: 'server'}`) and opens its page in a tab of its own, `https://<host>:<port>/mio-voice`, with only Mio on it. The first tap on him starts the talk (the browser lets a page speak only after a tap). The tab has the whole voice mode, but no data and no connection to ioBroker: it asks the page of admin with `postMessage` (`ask`, `transcribe`, `repair`), which asks Mio over its socket and repairs with its user, and sends the answer back. The admin tab must stay open; meanwhile its bubble says that Mio talks on his own page, with "Show the page" and "End the conversation". The tab accepts only a page of admin of the same host name that opened it, and the page only messages of its own tab. The server has only this page, its script and style (`adminWww/mio-voice/`, built from `voiceMode/page.tsx`) and `/ping`, no login and no data. It uses the certificate of admin, or the self-signed default certificate of ioBroker, whose warning the browser shows once ("Advanced", continue). It stops when no tab used it for 15 minutes and is reported in the registry of used ports. In Docker, the port must be mapped as well.
 
+## Free up disk space
+
+The button "Free up disk space" on the health page, and on the notification of js-controller that the disk of a host is almost full, opens a dialog with what can go on a host, by kind, and the size of its drive. Only administrators see it: the admin adapter answers the message `admin:disk` only for them.
+
+On the host of the admin instance, the admin adapter looks at the disk itself (`{cmd: 'scan'}`) and deletes, after the user chose and confirmed it, what the user of ioBroker may delete (`{cmd: 'clean', selection}`). It looks again first and deletes only what it found itself, never a path that the page names on its own; what it deleted is logged with the user.
+
+| Kind                         | What                                                                                                                                                                                                  |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Old backups                  | `backups` of ioBroker and BackItUp. The newest 3 of each kind (the name without the numbers of the date) stay, unless the user picks them                                                             |
+| Old backups of the databases | `iobroker-data/backup-objects`, the backups of the objects and states that js-controller makes every few hours; the newest 3 of each kind stay                                                        |
+| Old log files                | the log files of ioBroker that were not written for a day                                                                                                                                             |
+| Temporary files              | `tmp` of js-controller and of the installation, older than an hour, and the entries of the user of ioBroker in the temporary folder of the system, older than a day (only if it is on the same drive) |
+| Leftovers of npm             | folders like `node_modules/.iobroker.hue-AbCd1234` that an interrupted installation left, older than an hour                                                                                          |
+| npm cache                    | `~/.npm/_cacache` of the user of ioBroker: npm loads again what it needs                                                                                                                              |
+| apt cache                    | `/var/cache/apt/archives`: only root may delete it, the dialog offers `sudo apt-get clean`                                                                                                            |
+| Logs of the system           | the journal of systemd above 100 MB and rotated logs in `/var/log`: only root, `journalctl --vacuum-size` and `find ... -delete`                                                                      |
+| Packages nobody needs        | what `apt-get -s autoremove` would remove, e.g. old kernels: only root, `sudo apt-get autoremove --purge`                                                                                             |
+
+A folder on another drive than the data of ioBroker, e.g. a share of a NAS mounted on `backups`, is shown, but not offered: deleting there frees nothing on this drive. What only root may delete is shown from 1 MB on. In Docker the commands of apt and systemd are left out, and the commands run without `sudo`.
+
+For another host the admin adapter cannot look at the disk: the dialog shows the commands for the shell, first to look (`df`, `du`, `journalctl --disk-usage`), then to clean up, with the folders that the object of the host tells (`common.cmd`, the user and home in `native.process.env`). Every kind has these commands on the host of admin too, under "Everything as commands for the shell". There are no commands for Windows.
+
 ## In the admin adapter
 
 The admin adapter writes the result to these states, for scripts, views and the history:

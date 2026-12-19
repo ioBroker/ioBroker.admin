@@ -748,4 +748,105 @@ describe('Health page with Mio (isolated browser)', function () {
             () => !/javascript\.0 ist aktiviert, läuft aber nicht/.test(document.body.textContent),
         );
     });
+
+    it('frees up disk space: deletes what the user chose and offers the commands for root', async () => {
+        await page.evaluate(() => {
+            const GB = 1024 ** 3;
+            const backup = (day, keep) => ({
+                id: `/opt/iobroker/backups/iobroker_2026_12_0${day}-02_00_00_backupiobroker.tar.gz`,
+                name: `iobroker_2026_12_0${day}-02_00_00_backupiobroker.tar.gz`,
+                size: 0.4 * GB,
+                mtime: Date.UTC(2026, 11, day),
+                ...(keep ? { keep: true } : {}),
+            });
+            const report = after => ({
+                host: 'home',
+                scanned: true,
+                platform: 'linux',
+                docker: false,
+                disk: { size: 32 * GB, free: after ? 2.6 * GB : 1.4 * GB },
+                checkedAt: Date.now(),
+                look: ["df -h '/opt/iobroker'"],
+                categories: [
+                    {
+                        key: 'backups',
+                        paths: ['/opt/iobroker/backups'],
+                        size: after ? 0 : 0.8 * GB,
+                        canDelete: true,
+                        items: after
+                            ? [backup(5, true), backup(4, true), backup(3, true)]
+                            : [backup(5, true), backup(4, true), backup(3, true), backup(2), backup(1)],
+                        commands: ['sudo -H -u iobroker rm -- ...'],
+                    },
+                    ...(after
+                        ? []
+                        : [
+                              {
+                                  key: 'logs',
+                                  paths: ['/opt/iobroker/log'],
+                                  size: 0.1 * GB,
+                                  canDelete: true,
+                                  items: [
+                                      {
+                                          id: '/opt/iobroker/log/iobroker.2026-12-01.log',
+                                          name: 'iobroker.2026-12-01.log',
+                                          size: 0.1 * GB,
+                                          mtime: Date.UTC(2026, 11, 1),
+                                      },
+                                  ],
+                                  commands: ['sudo -H -u iobroker find ...'],
+                              },
+                          ]),
+                    {
+                        key: 'aptCache',
+                        paths: ['/var/cache/apt/archives'],
+                        size: 0.3 * GB,
+                        canDelete: false,
+                        root: true,
+                        commands: ['sudo apt-get clean'],
+                    },
+                ],
+            });
+            window.backend.disk = message =>
+                message.cmd === 'scan'
+                    ? report(false)
+                    : { freed: 0.8 * GB, deleted: 2, errors: [], report: report(true) };
+        });
+        await click('Speicherplatz freigeben');
+        // what admin deletes itself and what only root may delete
+        await page.waitForFunction(() => /1\.2 GB können auf home freigegeben werden/.test(document.body.textContent));
+        assert.match(await text(), /1\.4 GB von 32\.0 GB frei/);
+        assert.match(await text(), /Nur root darf das löschen/);
+        assert.match(await text(), /sudo apt-get clean/);
+        // the newest backups stay: proposed are the two old ones
+        await click('5 Einträge');
+        await page.waitForFunction(
+            () => document.querySelectorAll('[data-category="backups"] input:checked').length === 3,
+        );
+        // without the log files
+        await page.click('input[aria-label="Alte Logdateien"]');
+        await click('819.2 MB löschen');
+        await page.waitForFunction(() => /819\.2 MB endgültig löschen\?/.test(document.body.textContent));
+        await click('Ja, löschen');
+        await page.waitForFunction(() =>
+            /819\.2 MB freigegeben: 2 Dateien und Ordner gelöscht/.test(document.body.textContent),
+        );
+        const sent = await page.evaluate(() => window.backend.diskSent);
+        assert.deepEqual(sent[0], { cmd: 'scan' });
+        assert.deepEqual(sent[1], {
+            cmd: 'clean',
+            host: 'home',
+            selection: {
+                backups: [
+                    '/opt/iobroker/backups/iobroker_2026_12_02-02_00_00_backupiobroker.tar.gz',
+                    '/opt/iobroker/backups/iobroker_2026_12_01-02_00_00_backupiobroker.tar.gz',
+                ],
+                logs: [],
+            },
+        });
+        // the report after it: nothing more to delete by admin
+        assert.match(await text(), /2\.6 GB von 32\.0 GB frei/);
+        await click('Schließen');
+        await page.waitForFunction(() => !document.querySelector('[aria-labelledby="mio-disk-title"]'));
+    });
 });

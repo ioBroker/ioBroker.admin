@@ -99,26 +99,30 @@ The icons may not be reused in other projects without the proper flaticon licens
 ### **WORK IN PROGRESS**
 - (@crunchip77) Health: the settings button says "Settings" and splits display (the cat) from monitoring and the checks
 - (@crunchip77) Health: the first visit asks once whether the page is plain or with the cat Mio
-- (@GermanBluefox) Added a switch to turn off the pop-ups of the system status while the number on "Health" stays (#3822)
-- (@dodoshell) An answer of the assistant, Mio, the log search, the usages or the health check for a tab that was closed in the meantime no longer stops admin (#3825)
-- (@GermanBluefox) Rating: a comment with a question mark is not sent at once; the dialog says that the developer does not answer ratings and links the forum and the issues of the adapter
-- (@GermanBluefox) Health: adapters that are installed on a host without an instance there; Mio uninstalls them on that host
-- (@ofri-peretz) Adapter files: requesting a directory under `/adapter/admin/` returns 404 instead of crashing the adapter
-- (@GermanBluefox) Assistant: MCP tools that change something (e.g. `clear_notifications`, `start_backup`, `write_log`) are no longer offered in read mode and need confirmation in act mode (#3812)
-- (@GermanBluefox) Assistant: the prompt for external MCP clients no longer mentions admin-only tools (#3812)
-- (@searchformyusername) Log search includes the last hour of the day when the clocks go back (#3813)
-- (@GermanBluefox) Health: "Open" resolves the placeholders of a link (`%web_port%`, ...) as the intro page does, e.g. of a vis-2 view
-- (@GermanBluefox) Health: an instance can be hidden in "What Mio checks", with everything that is reported about it or by it
-- (@GermanBluefox) Health: the summary of Mio asks the assistant as a free question (`purpose: 'chat'`): its rules read "Seite 21_Alarm" of the findings as a command and set an alarm
-- (@GermanBluefox) Health: the scenes in `scene.0` are no longer reported as objects of a deleted instance, so a repair no longer deletes them (#3817)
-- (@GermanBluefox) Health: missing members of scenes are found: the check looked for scenes of an adapter `scene` instead of `scenes`
-- (@GermanBluefox) Safari over plain HTTP no longer loads the whole page again on a click in the object browser or when a link, Mio, the assistant, the notifications or the usages open another tab (#3819)
-- (@GermanBluefox) Updated gui-components to 10.4.17: tooltips for the connection and error icons of a device in the object browser (#3807, #3809)
-- (@GermanBluefox) Hosts: a Docker container is updated to the newest image of its tag from admin, through [iob-docker-agent](https://github.com/ioBroker/iob-docker-agent) on the Docker host: a container icon on the host shows a newer image, the dialog checks for one, updates with a backup before and shows the progress and the result; also from the notifications `dockerUpdate` and `dockerImageUpdateFailed`. Needs js-controller 8.1
-- (@GermanBluefox) Health: an offline Ping target or MQTT client is reported by itself, and no longer its host or the channel of the clients as unreachable (#3818)
-- (@GermanBluefox) Object browser: the usage markers follow a changed alias target, enum, custom setting or script without reopening the tab
-- (@GermanBluefox) Health: data points with objects below them, missing folders and channels above the objects of an instance, and objects of adapters that are not installed are reported (#3821)
-- (@GermanBluefox) Health: `STICKY_UNREACH` of hm-rpc no longer reports a device as unreachable: only `UNREACH` tells whether it is reachable now
+
+### 8.4.1 (2026-12-19)
+- (@GermanBluefox) Health: "Free up disk space" for old backups, logs, temporary files and caches
+- (@GermanBluefox) Christmas decoration from December 1 to January 5, can be switched off
+- (@GermanBluefox) Added a switch to turn off the pop-ups of the system status (#3822)
+- (@dodoshell) Admin no longer stops when the answer for a closed tab cannot be delivered (#3825)
+- (@GermanBluefox) Rating: a comment with a question points to the forum and the issues
+- (@GermanBluefox) Health: uninstall adapters that have no instance on a host
+- (@ofri-peretz) Adapter files: a directory under `/adapter/admin/` returns 404 instead of a crash
+- (@GermanBluefox) Assistant: MCP tools that change something need a confirmation (#3812)
+- (@GermanBluefox) Assistant: the prompt for external MCP clients lists no admin-only tools (#3812)
+- (@searchformyusername) Log search includes the last hour when the clocks go back (#3813)
+- (@GermanBluefox) Health: "Open" resolves placeholders like `%web_port%` in links
+- (@GermanBluefox) Health: instances can be hidden in "What Mio checks"
+- (@GermanBluefox) Health: the summary of Mio no longer triggers commands of the assistant
+- (@GermanBluefox) Health: scenes in `scene.0` are no longer deleted by a repair (#3817)
+- (@GermanBluefox) Health: missing members of scenes are found
+- (@GermanBluefox) Safari over plain HTTP no longer reloads the page on navigation (#3819)
+- (@GermanBluefox) Updated gui-components to 10.4.17 (#3807, #3809)
+- (@GermanBluefox) Hosts: update a Docker container to its newest image via [iob-docker-agent](https://github.com/ioBroker/iob-docker-agent)
+- (@GermanBluefox) Health: an offline Ping target or MQTT client is reported by itself (#3818)
+- (@GermanBluefox) Object browser: usage markers follow changes without reopening the tab
+- (@GermanBluefox) Health: reports misplaced objects, missing folders and objects of removed adapters (#3821)
+- (@GermanBluefox) Health: `STICKY_UNREACH` of hm-rpc no longer marks a device as unreachable
 
 ### 8.4.0 (2026-12-17)
 - (@GermanBluefox) Hosts: the updates of the operating system can be installed from admin, the listed packages or the whole system (`apt-get full-upgrade`), and admin shows when the system has to be restarted and restarts it after asking; also from the notifications of the host. Needs js-controller 8.1
@@ -167,15 +171,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Shows where states and objects are used (tab "Usage", markers and filter in the objects tab, warning before deleting)
 - (@GermanBluefox) Sentry no longer sends a session on every page load (session tracking off, only errors are reported)
 - (@GermanBluefox) The filter of the quick access tab stays at the top while the cards scroll
-
-### 8.3.27 (2026-12-10)
-- (@GermanBluefox) Symbol in the menu while an AI client accesses ioBroker over MCP (#3783)
-- (@GermanBluefox) No backup hint in Docker if BackItUp is not installed
-- (@GermanBluefox) Warn and require confirmation when installing a listed adapter from a different GitHub repository (fork) (#3774)
-- (@GermanBluefox) Booleans show the texts of `common.states` with the keys "0"/"1" in the objects tab and in the value editor (#3771, #3772)
-- (@GermanBluefox) Fixed German translation of "Create a copy" (#3788)
-- (@ofri-peretz) Log search: a compressed log file that disappears while it is read no longer crashes the adapter
-- (@GermanBluefox) Role `indicator.maintenance.unreach` in the object editor (#3792)
 
 ## License
 

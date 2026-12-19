@@ -77,6 +77,7 @@ import { isPermissionError, lockedText, missingTabPermissions } from '@/helpers/
 import { adminHref } from '@/helpers/utils';
 import Cat from './SystemHealth/Cat';
 import { useMioShown } from './SystemHealth/plain';
+import { ChristmasHat } from './Christmas';
 
 /** Mio as the icon of the health page, or a help symbol for those who switched him off */
 function MioIcon({ user }: { user: string }): JSX.Element {
@@ -236,7 +237,8 @@ const styles: Record<string, any> = {
         display: 'flex',
         // justifyContent: 'center',
         // marginLeft: 48,
-        marginTop: 5,
+        // Padding, not margin: the Christmas hat on the logo reaches into it, and the overflow is hidden
+        paddingTop: 5,
         marginBottom: 5,
         // The buttons beside it keep their size, the logo gives way: without this the version label
         // would push the filter button out of the narrow drawer
@@ -1263,12 +1265,15 @@ class Drawer extends Component<DrawerProps, DrawerState> {
                             />
                         </div>
                     ) : (
-                        <Avatar
-                            onClick={() => handleNavigation('easy')}
-                            style={styles.logoSize}
-                            alt="ioBroker"
-                            src="img/no-image.svg"
-                        />
+                        <span style={{ position: 'relative', display: 'inline-block' }}>
+                            <Avatar
+                                onClick={() => handleNavigation('easy')}
+                                style={styles.logoSize}
+                                alt="ioBroker"
+                                src="img/no-image.svg"
+                            />
+                            <ChristmasHat />
+                        </span>
                     )}
                 </a>
                 {!this.props.adminGuiConfig.icon && this.props.versionAdmin && (

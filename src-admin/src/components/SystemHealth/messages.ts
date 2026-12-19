@@ -1,5 +1,6 @@
 import type { Fix, Finding, Issue, Lens, Severity } from './types';
 import { setLocationHash } from '../../helpers/locationHash';
+import { christmasNow } from '../Christmas/useChristmas';
 
 export type Translate = (key: string, ...args: string[]) => string;
 
@@ -470,8 +471,15 @@ export function quip(lens: Lens | null, t: Translate): string {
             return t('I have nine lives. Your ioBroker has only one.');
         case 'tidy':
             return t('Leftovers everywhere. I can tidy up if you let me.');
-        default:
+        default: {
+            const christmas = christmasNow();
+            if (christmas.active) {
+                return christmas.newYear
+                    ? t('All is well. Happy New Year!')
+                    : t('All is well. I am guarding the presents.');
+            }
             return t('All is well. I will lie down again.');
+        }
     }
 }
 
