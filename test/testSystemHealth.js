@@ -538,7 +538,7 @@ describe('Deep check of the system health', () => {
     });
 
     it('reports states without an object by namespace, and deletes only those of deleted instances', () => {
-        const old ={ val: 1, ts: Date.UTC(2020, 0, 1), from: 'system.adapter.hue.1' };
+        const old = { val: 1, ts: Date.UTC(2020, 0, 1), from: 'system.adapter.hue.1' };
         const states = {
             'hue.1.lamp.on': old,
             'system.adapter.hue.1.alive': { val: false, ts: Date.UTC(2019, 0, 1), from: 'system.host.boat' },

@@ -2279,10 +2279,15 @@ export async function runAudit(
     weakSince: Record<string, number> = {},
 ): Promise<Audit> {
     const withoutObject = !!source.getStateIds && !off.includes('stateNoObject');
-    const [objects, allStateIds] = await Promise.all([
-        source.getObjects(),
-        withoutObject ? source.getStateIds!().catch((): string[] => []) : [],
-    ]);
+    // IDs that cannot be read skip only this check, also when `getStateIds` throws at once
+    const readStateIds = async (): Promise<string[]> => {
+        try {
+            return withoutObject ? await source.getStateIds!() : [];
+        } catch {
+            return [];
+        }
+    };
+    const [objects, allStateIds] = await Promise.all([source.getObjects(), readStateIds()]);
     // only for these the values are read, for `ts` and `from`
     const orphanStateIds = stateWithoutObjectIds(objects, allStateIds);
     const devices = ['lowBattery', 'unreachable', 'silent', 'unconfirmed', 'weakSignal'].some(
