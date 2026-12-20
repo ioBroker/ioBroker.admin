@@ -786,13 +786,14 @@ export function checkInstalledAdapters(objects: Objects, installed: InstalledAda
 
 /**
  * The structure of the objects (#3821): a data point with objects below it, which js-controller does not expect, and
- * the folders, channels or devices that are missing above the objects of an instance. Both are faults of the adapter
- * that made the objects, so they are only notes.
+ * the folders, channels or devices that are missing above the objects of an instance or of `0_userdata.0`. Both are
+ * faults of the adapter or user that made the objects, so they are only notes. The alias tree is not checked: its
+ * objects only point to others, and folders above them are often left out.
  */
 export function checkStructure(objects: Objects): Finding[] {
-    /** The data points with objects below them, by namespace (instance, `0_userdata.0`, `alias.0`, ...) */
+    /** The data points with objects below them, by namespace (instance, `0_userdata.0`, ...) */
     const withChildren = new Map<string, Set<string>>();
-    /** The missing objects above the objects of an instance, by instance */
+    /** The missing objects above the objects of an instance or of `0_userdata.0`, by namespace */
     const missing = new Map<string, Set<string>>();
     const add = (map: Map<string, Set<string>>, key: string, id: string): void => {
         let ids = map.get(key);
@@ -804,7 +805,8 @@ export function checkStructure(objects: Objects): Finding[] {
     };
 
     for (const [id, obj] of Object.entries(objects)) {
-        if (!obj || id.startsWith('_design/')) {
+        // the alias tree is special: its objects only point to others
+        if (!obj || id.startsWith('_design/') || id.startsWith('alias.')) {
             continue;
         }
         const instance = instanceOfId(id);
@@ -812,6 +814,8 @@ export function checkStructure(objects: Objects): Finding[] {
         if (instance && !objects[`system.adapter.${instance}`]) {
             continue;
         }
+        // the users own objects are checked like those of an instance; system, enum and script belong to js-controller
+        const owner = instance || (id.startsWith('0_userdata.0.') ? '0_userdata.0' : null);
         // up to the next object that exists: what is above it is checked with that one
         for (let end = id.lastIndexOf('.'); end > 0; end = id.lastIndexOf('.', end - 1)) {
             const parentId = id.slice(0, end);
@@ -825,9 +829,9 @@ export function checkStructure(objects: Objects): Finding[] {
                 }
                 break;
             }
-            // the namespace `hue.0` itself needs no object
-            if (instance && parentId.length > instance.length) {
-                add(missing, instance, parentId);
+            // the namespaces `hue.0` and `0_userdata.0` themselves need no object
+            if (owner && parentId.length > owner.length) {
+                add(missing, owner, parentId);
             }
         }
     }
@@ -846,17 +850,17 @@ export function checkStructure(objects: Objects): Finding[] {
             link: objectLink(ids[0]),
         });
     }
-    for (const [instance, parents] of missing) {
+    for (const [namespace, parents] of missing) {
         const ids = [...parents].sort();
         findings.push({
-            id: `missingParents/${instance}`,
+            id: `missingParents/${namespace}`,
             check: 'missingParents',
             lens: 'tidy',
             severity: 'info',
-            subject: instance,
+            subject: namespace,
             value: String(ids.length),
             ids,
-            link: objectLink(instance),
+            link: objectLink(namespace),
         });
     }
     return findings;
