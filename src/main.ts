@@ -321,6 +321,9 @@ class Admin extends Adapter {
     /** Where the log files of this host are. Found at the first search in the Log tab */
     private logLocation: LogLocation | null = null;
 
+    /** Resolved when `getData()` has read all objects into memory (`objects`). Never rejects */
+    private objectsLoaded: Promise<void> | null = null;
+
     /**
      * GUI sessions, by the secret this adapter handed out when the page subscribed for pushed answers.
      *
@@ -2707,6 +2710,8 @@ class Admin extends Adapter {
         const jsControllerVersion = this.getJsControllerVersion();
 
         const today = Date.now();
+        // Number of objects, counted only if a message needs it
+        let noObjects: number | null = null;
         for (const message of messages) {
             if (!message) {
                 continue;
@@ -2782,19 +2787,22 @@ class Admin extends Adapter {
                 }
             }
 
-            if (showIt && message['number-of-objects']) {
-                const res = await this.getObjectListAsync({ include_docs: true });
-                const noObjects = res.rows.length;
-
-                showIt = eval(`${noObjects} ${message['number-of-objects']}`);
-            }
-
             if (showIt && message['objects-db-type']) {
                 const objectsDbType = await this.getObjectsDbType();
 
                 if (!message['objects-db-type'].includes(objectsDbType)) {
                     showIt = false;
                 }
+            }
+
+            if (showIt && message['number-of-objects']) {
+                if (noObjects === null) {
+                    // count the objects in memory, and not load them all from the database again
+                    await this.objectsLoaded;
+                    noObjects = Object.keys(objects).length;
+                }
+
+                showIt = eval(`${noObjects} ${message['number-of-objects']}`);
             }
 
             if (showIt) {
@@ -3593,8 +3601,11 @@ class Admin extends Adapter {
 
         checkCommonObjects(this).catch((e: Error) => this.log.warn(`Cannot check common objects: ${e?.message}`));
 
-        this.getData(
-            adapter => (webServer = new Web(adapter.config, adapter, this.initSocket.bind(this), { systemLanguage })),
+        this.objectsLoaded = new Promise<void>(resolve =>
+            this.getData(adapter => {
+                resolve();
+                webServer = new Web(adapter.config, adapter, this.initSocket.bind(this), { systemLanguage });
+            }),
         );
 
         if (
