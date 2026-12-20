@@ -304,11 +304,12 @@ function runners(context: DiskContext): { asUser: (cmd: string) => string; asRoo
 
 /**
  * Deletes all but the newest backups of each kind (see {@link backupKind}): when there are too many to list them one
- * by one, or on another host, where the names are not known
+ * by one, or on another host, where the names are not known. `ls -F` marks what is no file, so that folders and
+ * links do not count, and executable files with `*`, as on a share
  */
 function oldBackupsCommand(directory: string, pattern: string, asUser: (cmd: string) => string): string {
-    const old = `{ kind = $0; sub(/.*\\//, "", kind); sub(/${BACKUP_DATE_AWK}/, "#", kind) } ++count[kind] > ${KEEP_BACKUPS}`;
-    return `ls -1td ${shellQuote(directory)}/${pattern} 2>/dev/null | awk '${old}' | ${asUser(`xargs -r -d '\\n' rm --`)}`;
+    const old = `/[\\/@=|]$/ { next } { sub(/[*]$/, ""); kind = $0; sub(/.*\\//, "", kind); sub(/${BACKUP_DATE_AWK}/, "#", kind) } ++count[kind] > ${KEEP_BACKUPS}`;
+    return `ls -1tdF ${shellQuote(directory)}/${pattern} 2>/dev/null | awk '${old}' | ${asUser(`xargs -r -d '\\n' rm --`)}`;
 }
 
 /** Deletes the listed files, ten in a line */

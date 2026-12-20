@@ -1,6 +1,17 @@
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
-const { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } = require('node:fs');
+const { execFileSync, spawnSync } = require('node:child_process');
+const {
+    chmodSync,
+    existsSync,
+    lutimesSync,
+    mkdirSync,
+    mkdtempSync,
+    readdirSync,
+    rmSync,
+    symlinkSync,
+    utimesSync,
+    writeFileSync,
+} = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { require: requireTs } = require('tsx/cjs/api');
@@ -179,8 +190,8 @@ describe('Free up disk space', () => {
     });
 
     it('the command for too many backups keeps the same files as admin', async function () {
-        if (process.platform !== 'linux') {
-            // `xargs -d` is only known by GNU and BusyBox
+        if (!String(spawnSync('xargs', ['--version']).stdout).includes('GNU')) {
+            // others do not know `xargs -d`
             this.skip();
         }
         const directory = join(context.rootDir, 'backups');
@@ -190,19 +201,36 @@ describe('Free up disk space', () => {
         }
         file(join(directory, 'zigbee.0_2026_11_01-02_00_00_backupiobroker.tar.gz'), 10, 48 * DAY);
         file(join(directory, 'zigbee.1_2026_11_01-02_00_00_backupiobroker.tar.gz'), 10, 48 * DAY);
+        // an executable file, e.g. on a share, is a backup too
+        chmodSync(join(directory, 'zigbee.1_2026_11_01-02_00_00_backupiobroker.tar.gz'), 0o755);
+        // newer links and folders are no backups, and what is in a folder is not touched, wherever the shell is
+        const others = [];
+        for (let i = 1; i <= 4; i++) {
+            others.push(`iobroker_2099_01_0${i}-02_00_00_backupiobroker.tar.gz`, `influxDB_2099_01_0${i}-02_00_00`);
+            symlinkSync(join(context.dataDir, 'linked'), join(directory, others.at(-2)));
+            lutimesSync(join(directory, others.at(-2)), new Date(NOW), new Date(NOW));
+            file(join(directory, others.at(-1), `inner${i}`), 10);
+        }
+        const cwd = join(root, 'cwd');
+        for (let i = 1; i <= 4; i++) {
+            file(join(cwd, `inner${i}`), 10);
+        }
         // without sudo
         const report = await scanDisk({ ...context, docker: true });
         const backups = report.categories.find(category => category.key === 'backups');
         assert.equal(backups.commands.length, 1);
-        execFileSync('sh', ['-c', backups.commands[0]]);
+        execFileSync('sh', ['-c', backups.commands[0]], { cwd });
+        assert.equal(readdirSync(cwd).length, 4);
         assert.deepEqual(
-            readdirSync(directory).sort(),
+            readdirSync(directory)
+                .filter(name => !others.includes(name))
+                .sort(),
             backups.items
                 .filter(item => item.keep)
                 .map(item => item.name)
                 .sort(),
         );
-        assert.equal(readdirSync(directory).length, 7);
+        assert.equal(readdirSync(directory).length, 7 + others.length);
     });
 
     it('deletes only what it found itself, also a kept backup when the user chose it', async () => {
@@ -266,7 +294,7 @@ describe('Free up disk space', () => {
         const backups = report.categories.find(category => category.key === 'backups');
         assert.equal(
             backups.commands[0],
-            `ls -1td '/srv/iob/backups'/* 2>/dev/null | awk '{ kind = $0; sub(/.*\\//, "", kind); sub(/[0-9][0-9][0-9][0-9][-_][0-9][0-9][-_][0-9][0-9][-_][0-9][0-9][-_][0-9][0-9]([-_][0-9][0-9])?/, "#", kind) } ++count[kind] > 3' | sudo -H -u iob xargs -r -d '\\n' rm --`,
+            `ls -1tdF '/srv/iob/backups'/* 2>/dev/null | awk '/[\\/@=|]$/ { next } { sub(/[*]$/, ""); kind = $0; sub(/.*\\//, "", kind); sub(/[0-9][0-9][0-9][0-9][-_][0-9][0-9][-_][0-9][0-9][-_][0-9][0-9][-_][0-9][0-9]([-_][0-9][0-9])?/, "#", kind) } ++count[kind] > 3' | sudo -H -u iob xargs -r -d '\\n' rm --`,
         );
         // the temporary folders of ioBroker may not be there
         const tmp = report.categories.find(category => category.key === 'tmp');
