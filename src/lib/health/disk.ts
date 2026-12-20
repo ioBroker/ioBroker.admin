@@ -304,12 +304,13 @@ function runners(context: DiskContext): { asUser: (cmd: string) => string; asRoo
 
 /**
  * Deletes all but the newest backups of each kind (see {@link backupKind}): when there are too many to list them one
- * by one, or on another host, where the names are not known. `ls -F` marks what is no file, so that folders and
- * links do not count, and executable files with `*`, as on a share
+ * by one, or on another host, where the names are not known. Only files directly in the folder count, with their
+ * absolute path. The slash after the folder is for a folder that is a link itself
  */
 function oldBackupsCommand(directory: string, pattern: string, asUser: (cmd: string) => string): string {
-    const old = `/[\\/@=|]$/ { next } { sub(/[*]$/, ""); kind = $0; sub(/.*\\//, "", kind); sub(/${BACKUP_DATE_AWK}/, "#", kind) } ++count[kind] > ${KEEP_BACKUPS}`;
-    return `ls -1tdF ${shellQuote(directory)}/${pattern} 2>/dev/null | awk '${old}' | ${asUser(`xargs -r -d '\\n' rm --`)}`;
+    const files = `find ${shellQuote(`${directory}/`)} -maxdepth 1 -type f -name ${shellQuote(pattern)} -printf '%T@ %p\\n'`;
+    const old = `{ sub(/^[^ ]+ /, ""); kind = $0; sub(/.*\\//, "", kind); sub(/${BACKUP_DATE_AWK}/, "#", kind) } ++count[kind] > ${KEEP_BACKUPS}`;
+    return `${files} 2>/dev/null | sort -rn | awk '${old}' | ${asUser(`xargs -r -d '\\n' rm --`)}`;
 }
 
 /** Deletes the listed files, ten in a line */

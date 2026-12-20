@@ -191,7 +191,7 @@ describe('Free up disk space', () => {
 
     it('the command for too many backups keeps the same files as admin', async function () {
         if (!String(spawnSync('xargs', ['--version']).stdout).includes('GNU')) {
-            // others do not know `xargs -d`
+            // others do not know `xargs -d` and `find -printf`
             this.skip();
         }
         const directory = join(context.rootDir, 'backups');
@@ -294,7 +294,7 @@ describe('Free up disk space', () => {
         const backups = report.categories.find(category => category.key === 'backups');
         assert.equal(
             backups.commands[0],
-            `ls -1tdF '/srv/iob/backups'/* 2>/dev/null | awk '/[\\/@=|]$/ { next } { sub(/[*]$/, ""); kind = $0; sub(/.*\\//, "", kind); sub(/[0-9][0-9][0-9][0-9][-_][0-9][0-9][-_][0-9][0-9][-_][0-9][0-9][-_][0-9][0-9]([-_][0-9][0-9])?/, "#", kind) } ++count[kind] > 3' | sudo -H -u iob xargs -r -d '\\n' rm --`,
+            `find '/srv/iob/backups/' -maxdepth 1 -type f -name '*' -printf '%T@ %p\\n' 2>/dev/null | sort -rn | awk '{ sub(/^[^ ]+ /, ""); kind = $0; sub(/.*\\//, "", kind); sub(/[0-9][0-9][0-9][0-9][-_][0-9][0-9][-_][0-9][0-9][-_][0-9][0-9][-_][0-9][0-9]([-_][0-9][0-9])?/, "#", kind) } ++count[kind] > 3' | sudo -H -u iob xargs -r -d '\\n' rm --`,
         );
         // the temporary folders of ioBroker may not be there
         const tmp = report.categories.find(category => category.key === 'tmp');
