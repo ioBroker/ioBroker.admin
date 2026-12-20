@@ -100,6 +100,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) The prompt for external MCP clients no longer mentions admin-local tools in the knowledge part (#3812)
 - (@GermanBluefox) Health: buttons and remote controls are no silent sensors (#3834)
 - (@GermanBluefox) Health: a presence (`sensor.presence`) is no silent sensor (#3833)
+- (@GermanBluefox) Custom settings of not installed adapters are shown in the object custom dialog and can be deleted (#3843)
 
 ### 8.4.2 (2026-12-19)
 - (@GermanBluefox) Health: icon and widget sets are no longer adapters without an instance (#3837)

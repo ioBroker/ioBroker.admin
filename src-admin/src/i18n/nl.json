@@ -2741,5 +2741,9 @@
     "at least %s": "minstens %s",
     "js-controller saves the objects and states every few hours. The newest %s of each kind stay.": "js-controller slaat de objecten en states om de paar uur op. De nieuwste %s van elke soort blijven bewaard.",
     "newest": "nieuwste",
-    "npm cache": "npm-cache"
+    "npm cache": "npm-cache",
+    "Adapter is not installed": "Adapter is niet geïnstalleerd",
+    "Delete settings": "Instellingen verwijderen",
+    "Keep settings": "Instellingen behouden",
+    "Settings exist in %s objects": "Instellingen bestaan in %s objecten"
 }

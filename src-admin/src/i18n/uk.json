@@ -2741,5 +2741,9 @@
     "at least %s": "щонайменше %s",
     "js-controller saves the objects and states every few hours. The newest %s of each kind stay.": "js-controller зберігає об'єкти та стани кожні кілька годин. Найновіші %s кожного виду залишаються.",
     "newest": "найновіша",
-    "npm cache": "Кеш npm"
+    "npm cache": "Кеш npm",
+    "Adapter is not installed": "Адаптер не встановлено",
+    "Delete settings": "Видалити налаштування",
+    "Keep settings": "Залишити налаштування",
+    "Settings exist in %s objects": "Налаштування є в %s об'єктах"
 }
