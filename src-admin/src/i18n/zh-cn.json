@@ -2741,5 +2741,9 @@
     "at least %s": "至少 %s",
     "js-controller saves the objects and states every few hours. The newest %s of each kind stay.": "js-controller 每隔几小时保存一次对象和状态。每种类型保留最新的 %s 个。",
     "newest": "最新",
-    "npm cache": "npm 缓存"
+    "npm cache": "npm 缓存",
+    "Adapter is not installed": "适配器未安装",
+    "Delete settings": "删除设置",
+    "Keep settings": "保留设置",
+    "Settings exist in %s objects": "%s 个对象中存在设置"
 }
