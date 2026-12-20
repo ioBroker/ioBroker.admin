@@ -29,6 +29,7 @@ import {
     Mic,
     Send,
     SettingsVoice,
+    SnoozeOutlined,
     ExpandLess,
     ExpandMore,
     NotificationsOutlined,
@@ -94,6 +95,9 @@ const GROUP_PREVIEW = 5;
 
 /** The kinds of findings that are shown as small cards, each with its own picture: like devices on a shelf */
 const TILES = ['lowBattery', 'unreachable', 'silent', 'unconfirmed', 'weakSignal', 'stopped'];
+
+/** The findings that can wait until their device is reachable again */
+const UNTIL_BACK_CHECKS = ['unreachable', 'silent'];
 
 /** How many small cards of a group are shown before "Show all" */
 const TILE_PREVIEW = 8;
@@ -254,6 +258,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
     const { details, error, checking: running, check: refresh, change } = useHealthDetails(socket, lang);
     // for the whole system: what is ignored or not checked here does not pop up or count either
     const ignored = details?.settings.ignored || [];
+    const untilBack = details?.settings.untilBack || [];
     const checksOff = details?.settings.checksOff || [];
     const canChange = !!details?.canChange;
     const [checksOpen, setChecksOpen] = useState(false);
@@ -544,6 +549,25 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         change(ignore ? { ignore: ids } : { report: ids });
     }
 
+    /** May the finding wait until its device is reachable again */
+    function canWait(item: Item, isIgnored: boolean): boolean {
+        return canChange && !isIgnored && UNTIL_BACK_CHECKS.includes(item.check);
+    }
+
+    /** Under "Not reported": the finding is reported again when its device is back */
+    function renderUntilBack(item: Item): React.JSX.Element | null {
+        return untilBack.includes(item.id) ? (
+            <Typography
+                variant="caption"
+                color="text.secondary"
+                component="div"
+                sx={{ fontStyle: 'italic' }}
+            >
+                {t('until reachable again')}
+            </Typography>
+        ) : null;
+    }
+
     /** A finding in the list of its group: one line with small buttons */
     function renderMember(item: Item): React.JSX.Element {
         const isIgnored = ignored.includes(item.id);
@@ -568,6 +592,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         {item.message}
                     </Typography>
                     {renderSubject(item)}
+                    {renderUntilBack(item)}
                     {item.ids?.length ? (
                         <Typography
                             variant="caption"
@@ -642,6 +667,16 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         ) : (
                             <VisibilityOffOutlined fontSize="small" />
                         )}
+                    </IconButton>
+                ) : null}
+                {canWait(item, isIgnored) ? (
+                    <IconButton
+                        size="small"
+                        title={t("Don't report until it is reachable again")}
+                        aria-label={t("Don't report until it is reachable again")}
+                        onClick={() => change({ untilBack: [item.id] })}
+                    >
+                        <SnoozeOutlined fontSize="small" />
                     </IconButton>
                 ) : null}
             </>
@@ -771,6 +806,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                             {item.subject}
                         </Typography>
                     ) : null}
+                    {renderUntilBack(item)}
                 </Box>
                 <Stack
                     direction="row"
@@ -890,6 +926,16 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                     {isIgnored ? t('Report these again') : t("Don't report these again")}
                                 </Button>
                             ) : null}
+                            {canWait(first, isIgnored) ? (
+                                <Button
+                                    size="small"
+                                    color="inherit"
+                                    startIcon={<SnoozeOutlined />}
+                                    onClick={() => change({ untilBack: group.map(item => item.id) })}
+                                >
+                                    {t("Don't report these until they are reachable again")}
+                                </Button>
+                            ) : null}
                             {canChange && first.check !== 'offline' ? (
                                 <Button
                                     size="small"
@@ -989,6 +1035,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                             {isIgnored ? null : renderGain(item.check)}
                         </Stack>
                         {renderSubject(item)}
+                        {renderUntilBack(item)}
                         {renderQuip(item)}
                         {item.ids?.length ? (
                             <>
@@ -1081,6 +1128,16 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                     onClick={() => toggleIgnore(item)}
                                 >
                                     {isIgnored ? t('Unmute') : t("Don't report again")}
+                                </Button>
+                            ) : null}
+                            {canWait(item, isIgnored) ? (
+                                <Button
+                                    size="small"
+                                    color="inherit"
+                                    startIcon={<SnoozeOutlined />}
+                                    onClick={() => change({ untilBack: [item.id] })}
+                                >
+                                    {t("Don't report until it is reachable again")}
                                 </Button>
                             ) : null}
                         </Stack>

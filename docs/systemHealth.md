@@ -10,6 +10,7 @@ The admin adapter reads with its own rights and never acknowledges notifications
 
 - Muting a finding for 24 hours applies to that finding in this browser only. It no longer pops up, but still counts on the menu item and is listed on the page.
 - "Don't report again" is offered to administrators for the findings of an instance, e.g. an adapter whose device is switched off for good. The finding no longer pops up and no longer counts on the menu item, for all users, until it is reported again on the page ("Not reported"). Other findings of the same instance are still reported: ignoring a lost device connection does not hide a stopped process.
+- "Don't report until it is reachable again" is offered to administrators for devices that cannot be reached and sensors that have not reported, e.g. an irrigation valve that is put away for the winter. The finding is hidden like with "Don't report again" and is marked "until reachable again" under "Not reported". When a deep check no longer finds it, it is reported again from then on, so a later outage pops up again (#3844). A missing finding counts only if the instance of the device is enabled, running and connected, no host is starting, the check is switched on and the device is no exception; otherwise the finding stays hidden.
 - Closing the pop-up hides it for the current visit while the issue persists.
 - Petting the cat only plays an animation.
 

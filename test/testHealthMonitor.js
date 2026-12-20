@@ -1,8 +1,17 @@
 const assert = require('node:assert/strict');
 const { require: requireTs } = require('tsx/cjs/api');
 const { HealthMonitor } = requireTs('../src/lib/health/monitor.ts', __filename);
-const { readSettings, changeSettings, buildReport, applyExceptions, exceptionTest, issuesWithoutExceptions } =
-    requireTs('../src/lib/health/report.ts', __filename);
+const {
+    readSettings,
+    changeSettings,
+    buildReport,
+    applyExceptions,
+    exceptionTest,
+    issuesWithoutExceptions,
+    recoveryJudge,
+    releaseRecovered,
+    untilBackInstance,
+} = requireTs('../src/lib/health/report.ts', __filename);
 const { fakeAdapter } = require('./fixtures/fakeAdapter');
 
 describe('System health in the admin adapter', () => {
@@ -256,6 +265,7 @@ describe('System health in the admin adapter', () => {
             every: 60,
             checksOff: [],
             ignored: [],
+            untilBack: [],
             exceptions: [],
             notify: true,
             voice: { brain: 'admin', stt: 'browser', sttModel: '', port: 8444, summary: true },
@@ -264,6 +274,7 @@ describe('System health in the admin adapter', () => {
             every: 60,
             checksOff: [],
             ignored: ['a'],
+            untilBack: [],
             exceptions: [],
             notify: true,
             voice: { brain: 'admin', stt: 'browser', sttModel: '', port: 8444, summary: true },
@@ -275,10 +286,62 @@ describe('System health in the admin adapter', () => {
             every: 180,
             checksOff: [],
             ignored: ['a', 'b'],
+            untilBack: [],
             exceptions: [],
             notify: false,
             voice: { brain: 'admin', stt: 'browser', sttModel: '', port: 8444, summary: true },
         });
+    });
+
+    describe('Not reported until the device is reachable again', () => {
+        const id = 'unreachable/zigbee.0.valve';
+        const settings = changeSettings(readSettings({ ignored: ['a'] }), { untilBack: [id] });
+        const running = new Set(['zigbee.0']);
+
+        it('hides the finding until the device is back, and "report" or "ignore" end the waiting', () => {
+            assert.deepEqual(settings.ignored, ['a', id]);
+            assert.deepEqual(settings.untilBack, [id]);
+            assert.equal(buildReport(liveOf(), auditOf([finding(id)]), settings, new Set()).findings.length, 0);
+            const reported = changeSettings(settings, { report: [id] });
+            assert.deepEqual([reported.ignored, reported.untilBack], [['a'], []]);
+            // "don't report again" makes it for good
+            const ignored = changeSettings(settings, { ignore: [id] });
+            assert.deepEqual([ignored.ignored, ignored.untilBack], [['a', id], []]);
+            // `back` does not touch what is not reported for good
+            assert.deepEqual(changeSettings(settings, { back: [id, 'a'] }).ignored, ['a']);
+            assert.equal(untilBackInstance('silent/hm-rpc.1.ABC123.0'), 'hm-rpc.1');
+            assert.equal(untilBackInstance('lowBattery/zigbee.0.valve'), null);
+        });
+
+        it('reports the finding again when the device is back', () => {
+            const released = releaseRecovered(settings, [], recoveryJudge(settings, [], 0, running));
+            assert.deepEqual([released.ignored, released.untilBack], [['a'], []]);
+        });
+
+        it('keeps waiting while the device is unreachable, the instance is stopped or a host is starting', () => {
+            assert.equal(releaseRecovered(settings, [finding(id)], recoveryJudge(settings, [], 0, running)), null);
+            assert.equal(releaseRecovered(settings, [], recoveryJudge(settings, [], 0, new Set())), null);
+            assert.equal(releaseRecovered(settings, [], recoveryJudge(settings, [], Date.now(), running)), null);
+            assert.equal(releaseRecovered(settings, [], recoveryJudge(settings, ['unreachable'], 0, running)), null);
+        });
+
+        it('keeps waiting for a device that is an exception', () => {
+            for (const exception of ['zigbee.0.valve', 'zigbee.0', 'zigbee.*']) {
+                const excepted = changeSettings(settings, { exceptions: [exception] });
+                assert.equal(releaseRecovered(excepted, [], recoveryJudge(excepted, [], 0, running)), null);
+            }
+        });
+
+        function finding(findingId) {
+            const [check, subject] = findingId.split('/');
+            return { id: findingId, check, lens: 'devices', severity: 'warning', subject };
+        }
+        function auditOf(findings) {
+            return { findings, checkedAt: Date.now(), names: {}, skipped: [] };
+        }
+        function liveOf() {
+            return { issues: [], incomplete: false, pending: false, startingUntil: 0 };
+        }
     });
 
     it('leaves out the exceptions: the ID with everything below it, or a pattern', () => {

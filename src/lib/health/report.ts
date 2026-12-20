@@ -15,6 +15,11 @@ export interface HealthSettings {
     /** The IDs of the issues and findings that are not to be reported again */
     ignored: string[];
     /**
+     * The IDs of the findings about devices that are not reported until the device is reachable again. They are in
+     * `ignored` too. Missing before admin 8.4.3
+     */
+    untilBack: string[];
+    /**
      * Objects that are not reported: an ID with everything below it, or a pattern with `*` and `?`, e.g.
      * `0_userdata.0.config.*`. An instance (`shelly.0`) hides also what is reported about it or by it
      */
@@ -57,6 +62,7 @@ export const DEFAULT_SETTINGS: HealthSettings = {
     every: 60,
     checksOff: [],
     ignored: [],
+    untilBack: [],
     exceptions: [],
     notify: true,
     voice: DEFAULT_VOICE,
@@ -100,6 +106,7 @@ export function readSettings(native: unknown): HealthSettings {
             typeof saved.every === 'number' && AUDIT_EVERY.includes(saved.every) ? saved.every : DEFAULT_SETTINGS.every,
         checksOff: strings(saved.checksOff),
         ignored: strings(saved.ignored).slice(-MAX_IGNORED),
+        untilBack: strings(saved.untilBack).slice(-MAX_IGNORED),
         exceptions: strings(
             Array.isArray(saved.exceptions)
                 ? saved.exceptions.map(item => (typeof item === 'string' ? item.trim() : item))
@@ -117,6 +124,10 @@ export interface SettingsChange {
     checksOff?: string[];
     ignore?: string[];
     report?: string[];
+    /** Not reported until the device is reachable again: added to `ignored` too */
+    untilBack?: string[];
+    /** The devices are reachable again: removed from `untilBack` and from `ignored` */
+    back?: string[];
     /** All exceptions, as they are to be */
     exceptions?: string[];
     voice?: Partial<VoiceSettings>;
@@ -125,14 +136,83 @@ export interface SettingsChange {
 export function changeSettings(settings: HealthSettings, change: SettingsChange): HealthSettings {
     const report = strings(change.report);
     const ignore = strings(change.ignore);
+    const untilBack = strings(change.untilBack);
+    // only what waits for its device: a finding that is not reported for good stays so
+    const back = strings(change.back).filter(id => settings.untilBack.includes(id));
+    const changed = [...report, ...ignore, ...untilBack, ...back];
     return readSettings({
         every: change.every ?? settings.every,
         notify: change.notify ?? settings.notify,
         checksOff: change.checksOff ?? settings.checksOff,
-        ignored: [...settings.ignored.filter(id => !report.includes(id) && !ignore.includes(id)), ...ignore],
+        ignored: [...settings.ignored.filter(id => !changed.includes(id)), ...ignore, ...untilBack],
+        untilBack: [...settings.untilBack.filter(id => !changed.includes(id)), ...untilBack],
         exceptions: change.exceptions ?? settings.exceptions,
         voice: { ...settings.voice, ...(change.voice && typeof change.voice === 'object' ? change.voice : {}) },
     });
+}
+
+/** The checks whose findings can wait until the device is reachable again */
+export const UNTIL_BACK_CHECKS: string[] = ['unreachable', 'silent'];
+
+/**
+ * The findings that waited until their device is reachable again and are not in the deep check any more: they are
+ * reported again from now on. A finding is released only if `canJudge` tells that its absence means something, e.g.
+ * that the instance of the device runs.
+ *
+ * @param settings the settings
+ * @param findings all findings of the deep check that just finished
+ * @param canJudge whether the absence of the finding with this ID tells that the device is back
+ * @returns the new settings, or null if nothing changed
+ */
+export function releaseRecovered(
+    settings: HealthSettings,
+    findings: Pick<Finding, 'id'>[],
+    canJudge: (id: string) => boolean,
+): HealthSettings | null {
+    const found = new Set(findings.map(finding => finding.id));
+    const back = settings.untilBack.filter(id => !found.has(id) && canJudge(id));
+    return back.length ? changeSettings(settings, { back }) : null;
+}
+
+/** The instance of the device of a finding that can wait until the device is back, e.g. `zigbee.0`, or null */
+export function untilBackInstance(id: string): string | null {
+    const slash = id.indexOf('/');
+    if (slash < 0 || !UNTIL_BACK_CHECKS.includes(id.slice(0, slash))) {
+        return null;
+    }
+    return /^[^.]+\.\d+(?=\.)/.exec(id.slice(slash + 1))?.[0] || null;
+}
+
+/**
+ * Whether the absence of a finding tells that its device is back, for {@link releaseRecovered}: the instance of the
+ * device runs and is connected, no host is starting, the check ran and the device is not an exception
+ *
+ * @param settings the settings
+ * @param skipped the checks that the deep check skipped
+ * @param startingUntil until when a host is starting, 0 if none is
+ * @param running the instances that are enabled, alive and not disconnected from their devices
+ */
+export function recoveryJudge(
+    settings: HealthSettings,
+    skipped: string[],
+    startingUntil: number,
+    running: Set<string>,
+): (id: string) => boolean {
+    const excepted = exceptionTest(settings.exceptions);
+    return id => {
+        const instance = untilBackInstance(id);
+        const check = id.slice(0, id.indexOf('/'));
+        const device = id.slice(id.indexOf('/') + 1);
+        return (
+            !startingUntil &&
+            !!instance &&
+            running.has(instance) &&
+            !skipped.includes(check) &&
+            !settings.checksOff.includes(check) &&
+            !excepted(device) &&
+            !excepted(instance)
+        );
+    };
 }
 
 /** What the states of the instances, the hosts and their notifications tell right now, for all hosts */
