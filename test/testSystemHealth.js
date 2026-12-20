@@ -489,7 +489,7 @@ describe('Deep check of the system health', () => {
         );
     });
 
-    it('reports data points with objects below them, but not in the adapters of MQTT topics', () => {
+    it('reports data points with objects below them, but not in the adapters of MQTT topics and not in alias', () => {
         objects['hue.0.lamp'] = { _id: 'hue.0.lamp', type: 'device', common: {} };
         objects['hue.0.lamp.on.color'] = state('hue.0.lamp.on.color');
         // below a missing channel: the data point above it is found all the same
@@ -500,6 +500,8 @@ describe('Deep check of the system health', () => {
         objects['system.adapter.mqtt.0'] = instance('mqtt.0');
         objects['mqtt.0.home'] = state('mqtt.0.home');
         objects['mqtt.0.home.light'] = state('mqtt.0.home.light');
+        objects['alias.0.room'] = state('alias.0.room', { alias: { id: 'hue.0.lamp.on' } });
+        objects['alias.0.room.light'] = state('alias.0.room.light', { alias: { id: 'hue.0.lamp.on' } });
         const findings = audit.checkStructure(objects).filter(f => f.check === 'stateWithChildren');
         assert.deepEqual(
             findings.map(f => [f.subject, f.value, f.ids]),
@@ -511,29 +513,31 @@ describe('Deep check of the system health', () => {
         assert.ok(findings.every(f => f.severity === 'info' && !f.fix));
     });
 
-    it('reports the missing folders and channels above the objects of an instance, but not of a deleted one', () => {
+    it('reports the missing folders and channels above the objects of instances and 0_userdata.0, not of alias', () => {
         // the fixture has `hue.0.lamp.on` without `hue.0.lamp`
         objects['hue.0.info'] = { _id: 'hue.0.info', type: 'channel', common: {} };
         objects['hue.0.info.connection'] = state('hue.0.info.connection');
         objects['hue.0.rooms.kitchen.scene.on'] = state('hue.0.rooms.kitchen.scene.on');
         objects['zigbee.1.lamp.on'] = state('zigbee.1.lamp.on');
         objects['0_userdata.0.x.y'] = state('0_userdata.0.x.y');
-        const [finding] = audit.checkStructure(objects);
-        assert.equal(finding.check, 'missingParents');
-        assert.equal(finding.subject, 'hue.0');
-        assert.deepEqual(finding.ids, [
-            'hue.0.lamp',
-            'hue.0.rooms',
-            'hue.0.rooms.kitchen',
-            'hue.0.rooms.kitchen.scene',
-        ]);
-        assert.equal(finding.value, '4');
-        assert.equal(audit.checkStructure(objects).length, 1, 'zigbee.1 is deleted, 0_userdata.0 is the users own');
+        objects['0_userdata.0.top'] = state('0_userdata.0.top');
+        objects['alias.0.room.light'] = state('alias.0.room.light', { alias: { id: 'hue.0.lamp.on' } });
+        const findings = audit.checkStructure(objects);
+        assert.ok(findings.every(f => f.check === 'missingParents' && f.severity === 'info' && !f.fix));
+        assert.deepEqual(
+            findings.map(f => [f.subject, f.value, f.ids]),
+            [
+                ['hue.0', '4', ['hue.0.lamp', 'hue.0.rooms', 'hue.0.rooms.kitchen', 'hue.0.rooms.kitchen.scene']],
+                ['0_userdata.0', '1', ['0_userdata.0.x']],
+            ],
+            'zigbee.1 is deleted, 0_userdata.0 itself needs no object, alias is not checked',
+        );
 
         objects['hue.0.lamp'] = { _id: 'hue.0.lamp', type: 'device', common: {} };
         objects['hue.0.rooms'] = { _id: 'hue.0.rooms', type: 'folder', common: {} };
         objects['hue.0.rooms.kitchen'] = { _id: 'hue.0.rooms.kitchen', type: 'folder', common: {} };
         objects['hue.0.rooms.kitchen.scene'] = { _id: 'hue.0.rooms.kitchen.scene', type: 'channel', common: {} };
+        objects['0_userdata.0.x'] = { _id: '0_userdata.0.x', type: 'folder', common: {} };
         assert.deepEqual(audit.checkStructure(objects), []);
     });
 
