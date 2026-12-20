@@ -27,6 +27,9 @@ import {
     issuesWithoutExceptions,
     notificationText,
     readSettings,
+    recoveryJudge,
+    releaseRecovered,
+    untilBackInstance,
     type HealthReport,
     type HealthSettings,
     type Live,
@@ -273,10 +276,15 @@ export class HealthMonitor {
                 this.audit?.weakSignals,
             )
                 .then(
-                    audit => {
+                    async audit => {
                         this.audit = audit;
                         this.lastCheck = audit.checkedAt;
                         this.failedAt = 0;
+                        try {
+                            await this.releaseRecovered(audit);
+                        } catch (error) {
+                            this.adapter.log.debug(`Cannot report the devices that are back again: ${String(error)}`);
+                        }
                         return audit;
                     },
                     (error: unknown) => {
@@ -345,6 +353,43 @@ export class HealthMonitor {
             native: { ...this.settings },
         });
         await this.publish();
+    }
+
+    /**
+     * After a deep check: the findings that waited until their device is reachable again and are gone are reported
+     * again. That a finding is gone tells something only if the instance of the device runs and is connected, and no
+     * host is starting: otherwise the entry stays.
+     */
+    private async releaseRecovered(audit: Audit): Promise<void> {
+        if (!this.settings.untilBack.length || this.live.startingUntil) {
+            return;
+        }
+        const instances = new Set(this.settings.untilBack.map(untilBackInstance).filter(Boolean) as string[]);
+        const running = new Set<string>();
+        await Promise.all(
+            [...instances].map(async instance => {
+                const [obj, states] = await Promise.all([
+                    this.adapter.getForeignObjectAsync(`system.adapter.${instance}`),
+                    readStates(this.adapter, [`system.adapter.${instance}.alive`, `${instance}.info.connection`]),
+                ]);
+                if (
+                    (obj?.common as ioBroker.InstanceCommon | undefined)?.enabled &&
+                    states[`system.adapter.${instance}.alive`]?.val === true &&
+                    states[`${instance}.info.connection`]?.val !== false
+                ) {
+                    running.add(instance);
+                }
+            }),
+        );
+        const released = releaseRecovered(
+            this.settings,
+            audit.findings,
+            recoveryJudge(this.settings, audit.skipped, this.live.startingUntil, running),
+        );
+        if (released) {
+            // through `change`: another page may have changed the settings in the meantime
+            await this.change({ back: this.settings.untilBack.filter(id => !released.untilBack.includes(id)) });
+        }
     }
 
     /** One look at the hosts and instances, and the deep check when it is due */
