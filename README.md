@@ -101,6 +101,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: buttons and remote controls are no silent sensors (#3834)
 - (@GermanBluefox) Health: a presence (`sensor.presence`) is no silent sensor (#3833)
 - (@GermanBluefox) Health: unreachable devices and silent sensors can be hidden until they are reachable again (#3844)
+- (@GermanBluefox) Daemon adapters with an additional web extension show their real status if `info.extension` is false (#3838)
 
 ### 8.4.2 (2026-12-19)
 - (@GermanBluefox) Health: icon and widget sets are no longer adapters without an instance (#3837)

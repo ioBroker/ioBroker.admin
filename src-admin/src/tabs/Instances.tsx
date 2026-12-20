@@ -564,15 +564,9 @@ class Instances extends Component<InstancesProps, InstancesState> {
                 adapter: common.name || '',
                 version: common.version || '',
                 // The adapter runs as a web-extension (inside a web instance) and therefore has no own process.
-                // Detect this purely via the configuration (common.webExtension + native.webInstance).
                 // Only enabled instances count as "running as web-extension"; disabled ones stay grey.
-                stoppedWhenWebExtension:
-                    obj.common.mode === 'daemon' &&
-                    obj.common.enabled &&
-                    !!obj.common.webExtension &&
-                    !!obj.native.webInstance
-                        ? true
-                        : undefined,
+                // A daemon that reports `info.extension = false` runs its own process besides the extension.
+                stoppedWhenWebExtension: this.isOnlyWebExtension(obj) ? true : undefined,
                 links: [],
             };
 
@@ -898,6 +892,20 @@ class Instances extends Component<InstancesProps, InstancesState> {
         func.call(this.props.socket, '*.info.extension', this.onStateChange);
     }
 
+    // An enabled daemon with `common.webExtension` + `native.webInstance` runs only as web-extension
+    // (inside a web instance) and has no own process, unless it reports `info.extension = false`.
+    isOnlyWebExtension(obj: ioBroker.InstanceObject): boolean {
+        if (
+            obj?.common?.mode !== 'daemon' ||
+            !obj.common.enabled ||
+            !obj.common.webExtension ||
+            !obj.native?.webInstance
+        ) {
+            return false;
+        }
+        return this.states[`${obj._id.replace('system.adapter.', '')}.info.extension`]?.val !== false;
+    }
+
     // returns:
     // grey   - daemon / disabled
     // green  - daemon / run, connected, alive
@@ -915,7 +923,7 @@ class Instances extends Component<InstancesProps, InstancesState> {
             const connected = this.states[`${obj._id}.connected`];
             const connection = this.states[`${obj._id.replace('system.adapter.', '')}.info.connection`];
             // The adapter runs as a web-extension inside a web instance => it has no own process, treat it as running
-            if (common.webExtension && obj.native.webInstance) {
+            if (this.isOnlyWebExtension(obj)) {
                 return 'green';
             }
 
@@ -1123,7 +1131,8 @@ class Instances extends Component<InstancesProps, InstancesState> {
                 port,
                 usedResources,
                 declareUsedResources,
-                stoppedWhenWebExtension: instance.stoppedWhenWebExtension,
+                // `info.extension` can change at any time, so evaluate it with the current states
+                stoppedWhenWebExtension: this.isOnlyWebExtension(instance.obj) ? true : undefined,
                 allowInstanceSettings: this.props.repository[instance.adapter]
                     ? this.props.repository[instance.adapter].allowInstanceSettings
                     : true,
