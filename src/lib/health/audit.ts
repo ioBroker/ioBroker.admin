@@ -68,6 +68,7 @@ export type CheckId =
     | 'noBackup'
     | 'oldBackup'
     | 'failedBackup'
+    | 'ioPackageSchema'
     /** A finding that an adapter reports about itself: `<adapter>:<kind>`, e.g. `iot:licenseExpires` */
     | `${string}:${string}`;
 
@@ -2266,6 +2267,8 @@ export interface AuditSource {
     getBaseSettings?(host: string): Promise<BaseSettings | null>;
     /** The names of the adapters installed on a running host (`getInstalled`), null if it does not answer */
     getInstalled?(host: string): Promise<string[] | null>;
+    /** The adapters on the host of admin whose io-package.json does not match the schema, null without the schema */
+    checkIoPackages?(objects: Objects): Promise<Finding[] | null>;
     /** Whether the user admin can log in with this password */
     checkPassword?(user: string, password: string): Promise<boolean>;
 }
@@ -2315,6 +2318,7 @@ export const COSTLY_CHECKS = [
     'defaultPassword',
     'adapterNoInstance',
     'stateNoObject',
+    'ioPackageSchema',
 ];
 
 /**
@@ -2367,7 +2371,7 @@ export async function runAudit(
         ...orphanStateIds,
     ];
     let usagesError: string | undefined;
-    const [usages, states, adapters, isDefaultPassword] = await Promise.all([
+    const [usages, states, adapters, isDefaultPassword, ioPackages] = await Promise.all([
         off.includes('missingUsage') && off.includes('unusedState')
             ? null
             : source.getUsages().catch((error: unknown): null => {
@@ -2381,6 +2385,10 @@ export async function runAudit(
         source.checkPassword && !off.includes('defaultPassword')
             ? source.checkPassword('admin', DEFAULT_PASSWORD).catch(() => false)
             : false,
+        // without the schema nothing is reported, not even a note
+        source.checkIoPackages && !off.includes('ioPackageSchema')
+            ? source.checkIoPackages(objects).catch((): null => null)
+            : null,
     ]);
     // a host that does not run is reported by the live check; only the running ones are asked
     const aliveHosts = hosts.filter(id => states[`${id}.alive`]?.val);
@@ -2410,6 +2418,7 @@ export async function runAudit(
         ...checkInstalledAdapters(objects, installed),
         ...checkStatesWithoutObject(objects, orphanStateIds, states, checkedAt),
         ...checkDefaultPassword(objects, isDefaultPassword),
+        ...(ioPackages || []),
         ...(userStates ? checkUserStates(objects, states, off.includes('unusedState') ? null : usages, checkedAt) : []),
         ...(adapters?.findings || []),
     ];

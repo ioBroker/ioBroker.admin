@@ -67,5 +67,6 @@
     "Missing folders and channels above objects": "Dossiers et canaux manquants au-dessus des objets",
     "States without an object": "États sans objet",
     "Objects of adapters that are not installed": "Objets d’adaptateurs qui ne sont pas installés",
-    "Adapters without an instance": "Adaptateurs sans instance"
+    "Adapters without an instance": "Adaptateurs sans instance",
+    "Adapters with an io-package.json that does not match the schema": "Adaptateurs dont le io-package.json ne correspond pas au schéma"
 }

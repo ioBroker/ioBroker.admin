@@ -7,7 +7,15 @@
  * read every few seconds instead.
  */
 import type { AdapterHealth } from './adapters';
-import { runAudit, WEAK_AFTER, type Audit, type BaseSettings, type Objects, type UsageSources } from './audit';
+import {
+    runAudit,
+    WEAK_AFTER,
+    type Audit,
+    type BaseSettings,
+    type Finding,
+    type Objects,
+    type UsageSources,
+} from './audit';
 import {
     checkHealth,
     inspectInstances,
@@ -80,6 +88,8 @@ export interface MonitorOptions {
     getUsages: () => Promise<UsageSources>;
     /** What the adapters report about themselves, not asked if not set */
     getAdapterHealth?: (off: string[]) => Promise<AdapterHealth>;
+    /** The adapters whose io-package.json does not match the schema (`checkInstalledIoPackages`), not checked if not set */
+    checkIoPackages?: (objects: Objects) => Promise<Finding[] | null>;
     /** Other timing, for the tests */
     timing?: Partial<typeof TIMING>;
 }
@@ -265,6 +275,7 @@ export class HealthMonitor {
                     getAdapterHealth: this.options.getAdapterHealth,
                     getBaseSettings: host => this.readBaseSettings(host),
                     getInstalled: host => this.readInstalled(host),
+                    checkIoPackages: this.options.checkIoPackages,
                     // js-controller compares the password, the hash is not read here
                     checkPassword: async (user, password) => {
                         const answer: unknown = await this.adapter.checkPasswordAsync(user, password);

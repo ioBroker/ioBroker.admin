@@ -67,5 +67,6 @@
     "Missing folders and channels above objects": "对象上方缺少的文件夹和通道",
     "States without an object": "没有对象的状态",
     "Objects of adapters that are not installed": "未安装适配器的对象",
-    "Adapters without an instance": "没有实例的适配器"
+    "Adapters without an instance": "没有实例的适配器",
+    "Adapters with an io-package.json that does not match the schema": "io-package.json 不符合架构的适配器"
 }

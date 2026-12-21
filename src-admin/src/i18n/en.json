@@ -2744,5 +2744,8 @@
     "at least %s": "at least %s",
     "js-controller saves the objects and states every few hours. The newest %s of each kind stay.": "js-controller saves the objects and states every few hours. The newest %s of each kind stay.",
     "newest": "newest",
-    "npm cache": "npm cache"
+    "npm cache": "npm cache",
+    "Adapters with an io-package.json that does not match the schema": "Adapters with an io-package.json that does not match the schema",
+    "The io-package.json of %s does not match the current schema (%s findings). You cannot change this yourself: please update the adapter or report it to its developer.": "The io-package.json of %s does not match the current schema (%s findings). You cannot change this yourself: please update the adapter or report it to its developer.",
+    "The package leaflet does not match the box. Only the maker can fix it.": "The package leaflet does not match the box. Only the maker can fix it."
 }

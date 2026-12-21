@@ -2744,5 +2744,8 @@
     "at least %s": "至少 %s",
     "js-controller saves the objects and states every few hours. The newest %s of each kind stay.": "js-controller 每隔几小时保存一次对象和状态。每种类型保留最新的 %s 个。",
     "newest": "最新",
-    "npm cache": "npm 缓存"
+    "npm cache": "npm 缓存",
+    "Adapters with an io-package.json that does not match the schema": "io-package.json 不符合架构的适配器",
+    "The io-package.json of %s does not match the current schema (%s findings). You cannot change this yourself: please update the adapter or report it to its developer.": "%s 的 io-package.json 不符合当前架构（%s 项发现）。您无法自行更改：请更新适配器或报告给其开发者。",
+    "The package leaflet does not match the box. Only the maker can fix it.": "说明书和盒子对不上。只有制造商才能修好。"
 }
