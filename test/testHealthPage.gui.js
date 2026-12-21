@@ -728,6 +728,80 @@ describe('Health page with Mio (isolated browser)', function () {
         );
     });
 
+    it('deletes the old states without an object, keeps the new ones and copies their IDs', async () => {
+        await page.evaluate(() => {
+            const day = 86_400_000;
+            const orphans = { 'admin.0.fresh': { val: 1, ts: Date.now() - day, from: 'system.adapter.web.0' } };
+            for (let i = 10; i < 35; i++) {
+                orphans[`admin.0.0_userdata.0.old.${i}`] = {
+                    val: i,
+                    ts: Date.now() - 400 * day,
+                    from: 'system.adapter.javascript.0',
+                };
+            }
+            Object.assign(window.states, orphans);
+            // the fake adapter knows no patterns: js-controller reads the IDs of all states with them
+            const adapter = window.backend.adapter;
+            window.readStates = adapter.getForeignStatesAsync;
+            adapter.getForeignStatesAsync = async ids =>
+                typeof ids === 'string'
+                    ? Object.fromEntries(
+                          Object.keys(orphans)
+                              .filter(id => id.startsWith(ids[0]) && window.states[id])
+                              .map(id => [id, window.states[id]]),
+                      )
+                    : window.readStates.call(adapter, ids);
+            document.execCommand = () => {
+                window.copied = document.getSelection().toString();
+                return true;
+            };
+        });
+        await click('Erneut prüfen');
+        await page.waitForFunction(() => /26 Zustände in admin\.0 haben kein Objekt/.test(document.body.textContent));
+        assert.match(
+            await text(),
+            /\(zuletzt geschrieben von web\.0: [^)]+\)\. 1 davon nicht zum Löschen angeboten: in den letzten 30 Tagen geschrieben/,
+        );
+        const card =
+            'xpath/.//div[contains(@class, "MuiPaper-outlined")][.//p[contains(., "26 Zustände in admin.0 haben kein Objekt")]]';
+        const [copy] = await page.$$(`${card}//button[@aria-label="IDs als Array für ein Skript kopieren"]`);
+        await copy.evaluate(button => button.click());
+        await page.waitForFunction(() => /Kopiert/.test(document.body.textContent));
+        const copied = new Function(`return ${await page.evaluate(() => window.copied)}`)();
+        assert.equal(copied.length, 26);
+        assert.ok(copied.includes('admin.0.fresh'));
+
+        const [fix] = await page.$$(`${card}//button[contains(., "Mio behebt das")]`);
+        await fix.evaluate(button => button.click());
+        await page.waitForSelector('[aria-labelledby="mio-fix-title"]');
+        await click('Alle anzeigen (25)');
+        const listed = await page.$$eval('[aria-labelledby="mio-fix-title"] li', items =>
+            items.map(li => li.textContent),
+        );
+        assert.equal(listed.length, 25);
+        assert.ok(!listed.includes('admin.0.fresh'));
+        assert.match(
+            await text(),
+            /25 Zustände ohne Objekt von admin\.0 löschen, die seit 30 Tagen niemand geschrieben hat/,
+        );
+        // written again meanwhile: this one stays, too
+        await page.evaluate(() => {
+            window.states['admin.0.0_userdata.0.old.12'].ts = Date.now() - 2 * 3_600_000;
+        });
+        await click('Erlauben');
+        await page.waitForFunction(() => /2 Zustände in admin\.0 haben kein Objekt/.test(document.body.textContent));
+        const left = await page.evaluate(() => Object.keys(window.states).filter(id => id.startsWith('admin.0.')));
+        assert.deepEqual(left.filter(id => !id.startsWith('admin.0.health')).sort(), [
+            'admin.0.0_userdata.0.old.12',
+            'admin.0.fresh',
+        ]);
+        await page.evaluate(() => {
+            window.backend.adapter.getForeignStatesAsync = window.readStates;
+            delete window.states['admin.0.0_userdata.0.old.12'];
+            delete window.states['admin.0.fresh'];
+        });
+    });
+
     it('frees up disk space: deletes what the user chose and offers the commands for root', async () => {
         await page.evaluate(() => {
             const GB = 1024 ** 3;

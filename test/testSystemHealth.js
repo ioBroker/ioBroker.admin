@@ -216,10 +216,12 @@ describe('System health', () => {
 
 describe('Deep check of the system health', () => {
     const audit = requireTs('../src/lib/health/audit.ts', __filename);
-    const { modeFix, findingMessage, commandWaits } = requireTs(
+    const { modeFix, findingMessage, commandWaits, idsAsArray } = requireTs(
         '../src-admin/src/components/SystemHealth/messages.ts',
         __filename,
     );
+    const { applyFix } = requireTs('../src-admin/src/components/SystemHealth/fixes.ts', __filename);
+    const { applyExceptions } = requireTs('../src/lib/health/report.ts', __filename);
     const host = 'system.host.local';
     const now = Date.UTC(2026, 11, 14);
     const instance = (id, common = {}, native = {}) => ({
@@ -541,7 +543,7 @@ describe('Deep check of the system health', () => {
         assert.deepEqual(audit.checkStructure(objects), []);
     });
 
-    it('reports states without an object by namespace, and deletes only those of deleted instances', () => {
+    it('reports states without an object by namespace, and deletes all of deleted instances, else the old ones', () => {
         const old = { val: 1, ts: Date.UTC(2020, 0, 1), from: 'system.adapter.hue.1' };
         const states = {
             'hue.1.lamp.on': old,
@@ -575,22 +577,140 @@ describe('Deep check of the system health', () => {
                         ids: ['hue.1.lamp.on', 'system.adapter.hue.1.alive'],
                     },
                 ],
-                ['hue.0', '1||web.0', ['hue.0.gone'], undefined],
-                ['system.host.boat', '1||hue.1', ['system.host.boat.old'], undefined],
+                [
+                    'hue.0',
+                    '1||web.0|',
+                    ['hue.0.gone'],
+                    { type: 'deleteStates', instance: 'hue.0', ids: ['hue.0.gone'], before: now - 30 * 86_400_000 },
+                ],
+                // what js-controller keeps below `system.` stays, however old it is
+                ['system.host.boat', '1||hue.1|system', ['system.host.boat.old'], undefined],
             ],
         );
         assert.ok(findings.every(f => f.check === 'stateNoObject' && f.lens === 'tidy' && f.severity === 'info'));
         const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
         assert.equal(findingMessage(findings[0], {}, t), '2 states of the deleted instance hue.1 have no object');
+        // nobody wrote it for years: then no script or view does it still
+        assert.equal(findingMessage(findings[1], {}, t), 'One state in hue.0 has no object');
         assert.equal(
-            findingMessage(findings[1], {}, t),
-            'One state in hue.0 has no object (last written by web.0: probably a script or view still uses it)',
+            findingMessage(findings[2], {}, t),
+            'One state in system.host.boat has no object. Not offered for deletion: belongs to the system',
         );
         // a plugin of the instance itself, e.g. `system.adapter.esphome.0.plugins.docker`, is no script or view
         assert.equal(
-            findingMessage({ ...findings[1], subject: 'esphome.0', value: '1||esphome.0.plugins.docker' }, {}, t),
-            'One state in esphome.0 has no object',
+            findingMessage(
+                { ...findings[2], subject: 'esphome.0', value: '1||esphome.0.plugins.docker|recent' },
+                {},
+                t,
+            ),
+            'One state in esphome.0 has no object. Not offered for deletion: written in the last 30 days (would come back)',
         );
+    });
+
+    it('deletes no state without an object that was written lately or that a script, a view or a setting names', () => {
+        const day = 86_400_000;
+        const old = { val: 1, ts: now - 400 * day, from: 'system.adapter.javascript.0' };
+        const states = {
+            // as `setState('0_userdata.0.x')` of a wrong script made it in the namespace of admin
+            'admin.0.0_userdata.0.Counter.Costs.Day': old,
+            'admin.0.just.over': { ...old, ts: now - 30 * day - 1 },
+            'admin.0.just.under': { ...old, ts: now - 30 * day },
+            'admin.0.noTime': { val: 1, from: 'system.adapter.admin.0' },
+            'admin.0.inScript': old,
+            'admin.0.inView': old,
+            'admin.0.inSettings': old,
+            'system.adapter.admin.0.old': old,
+            '0_userdata.0.gone': old,
+        };
+        objects['system.adapter.admin.0'] = instance('admin.0', {}, { source: 'admin.0.inSettings' });
+        objects['script.js.a'] = {
+            _id: 'script.js.a',
+            type: 'script',
+            common: { source: "getState('admin.0.inScript').val" },
+        };
+        const usages = {
+            sources: {
+                'vis-2.0': {
+                    usages: [
+                        { id: 'admin.0.inView', where: ['main'] },
+                        // waits for values that are written: nobody writes these
+                        { id: '*', pattern: true, where: ['all'] },
+                    ],
+                },
+            },
+        };
+        const [admin, user, ...rest] = audit.checkStatesWithoutObject(
+            objects,
+            Object.keys(states),
+            states,
+            now,
+            usages,
+        );
+        assert.deepEqual(rest, []);
+        assert.equal(admin.ids.length, 8);
+        assert.equal(admin.value, '8||javascript.0|recent,system,used');
+        const before = now - 30 * day;
+        assert.deepEqual(admin.fix, {
+            type: 'deleteStates',
+            instance: 'admin.0',
+            ids: ['admin.0.0_userdata.0.Counter.Costs.Day', 'admin.0.just.over'],
+            before,
+        });
+        assert.deepEqual(user.fix, {
+            type: 'deleteStates',
+            instance: '0_userdata.0',
+            ids: ['0_userdata.0.gone'],
+            before,
+        });
+        const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
+        assert.equal(
+            findingMessage(admin, {}, t),
+            '8 states in admin.0 have no object (last written by javascript.0: probably a script or view still uses it). ' +
+                '6 of them not offered for deletion: written in the last 30 days (would come back), ' +
+                'belongs to the system, named in a script or a setting',
+        );
+        // without the usages, what the scripts and the settings name still counts
+        const [blind] = audit.checkStatesWithoutObject(objects, Object.keys(states), states, now, null);
+        assert.deepEqual(blind.fix.ids, [...admin.fix.ids.slice(0, 1), 'admin.0.inView', 'admin.0.just.over']);
+        // an exception is not deleted
+        const [excepted] = applyExceptions([admin], ['admin.0.0_userdata.0.*']);
+        assert.deepEqual(excepted.fix, { ...admin.fix, ids: ['admin.0.just.over'] });
+        const [less] = applyExceptions([admin], ['admin.0.in*']);
+        assert.match(findingMessage(less, {}, t), /^5 states .* 3 of them not offered/);
+    });
+
+    it('deletes old states without an object only when nothing changed since the check', async () => {
+        const before = now - 30 * 86_400_000;
+        const store = {
+            'admin.0.old': { val: 1, ts: before - 1 },
+            'admin.0.written': { val: 1, ts: now },
+            'admin.0.hasObject': { val: 1, ts: before - 1 },
+        };
+        const socket = {
+            getObject: async id => (['system.adapter.admin.0', 'admin.0.hasObject'].includes(id) ? { _id: id } : null),
+            getState: async id => store[id] || null,
+            getRawSocket: () => ({
+                emit: (command, id, cb) => {
+                    assert.equal(command, 'delState');
+                    delete store[id];
+                    cb(null);
+                },
+            }),
+        };
+        const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
+        const fix = { type: 'deleteStates', instance: 'admin.0', ids: [...Object.keys(store), 'admin.0.gone'] };
+        // without the time it is a repair for a deleted instance, and this one exists
+        await assert.rejects(applyFix(socket, fix, t), /Instance admin\.0 exists again/);
+        await applyFix(socket, { ...fix, before }, t);
+        assert.deepEqual(Object.keys(store), ['admin.0.written', 'admin.0.hasObject']);
+    });
+
+    it('copies IDs as an array for a script', () => {
+        assert.equal(idsAsArray(['a.0.b', 'a.0.c']), "['a.0.b', 'a.0.c']");
+        const strange = ["it's", 'a "b"', 'back\\slash', 'x'.repeat(100)];
+        const text = idsAsArray(strange);
+        assert.equal(text.split('\n').length, 6);
+        assert.deepEqual(new Function(`return ${text}`)(), strange);
     });
 
     it('reports objects of adapters that are not installed, without a repair', () => {

@@ -28,7 +28,8 @@ export function affectedIds(item: Item): string[] {
     if (!fix || fix.type === 'extend' || fix.type === 'uninstall') {
         return [];
     }
-    if (item.ids?.length) {
+    // of the states without an object, some may stay
+    if (item.ids?.length && fix.type !== 'deleteStates') {
         return item.ids;
     }
     return fix.type === 'enumMembers' || fix.type === 'sceneMembers' ? fix.remove : fix.ids;
@@ -47,7 +48,13 @@ interface Props {
 
 /** Asks the user whether Mio may do the repairs, and does them */
 export default function FixDialog({ socket, items, t, plain, onClose }: Props): React.JSX.Element {
-    const [selected, setSelected] = useState<string[]>(() => items.map(item => item.id));
+    // the states without an object of an existing instance may be its data: among other repairs, the user chooses them
+    const [selected, setSelected] = useState<string[]>(() => {
+        const mixed = items.some(item => item.check !== items[0].check);
+        return items
+            .filter(item => !mixed || item.fix?.type !== 'deleteStates' || !item.fix.before)
+            .map(item => item.id);
+    });
     const [progress, setProgress] = useState(-1);
     const [expanded, setExpanded] = useState<string[]>([]);
     const deletes = items.some(

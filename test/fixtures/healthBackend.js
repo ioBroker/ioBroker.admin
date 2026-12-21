@@ -105,6 +105,21 @@ export function createBackend({ objects, states, usages }) {
         async getObject(id) {
             return objects[id] ? copy(objects[id]) : null;
         },
+        async getState(id) {
+            return states[id] ? copy(states[id]) : null;
+        },
+        /** Only for `delState`, which the connection of admin has no method for */
+        getRawSocket: () => ({
+            emit(command, id, callback) {
+                if (command !== 'delState') {
+                    callback(`Unknown command ${command}`);
+                    return;
+                }
+                delete states[id];
+                changed();
+                callback(null);
+            },
+        }),
         async getObjectViewSystem(type, start, end) {
             return Object.fromEntries(
                 Object.values(objects)

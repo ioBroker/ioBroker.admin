@@ -26,6 +26,7 @@ import {
     CheckCircleOutlined,
     CleaningServicesOutlined,
     Close,
+    ContentCopy,
     Mic,
     Send,
     SettingsVoice,
@@ -40,7 +41,7 @@ import {
     VisibilityOffOutlined,
     VisibilityOutlined,
 } from '@mui/icons-material';
-import type { AdminConnection } from '@iobroker/gui-components';
+import { Utils, type AdminConnection } from '@iobroker/gui-components';
 import { resolveLink } from '../../helpers/resolveLink';
 import { useHealthDetails } from './api';
 import Cat, { type Pose } from './Cat';
@@ -54,6 +55,7 @@ import {
     commandWaits,
     findingItem,
     fixText,
+    idsAsArray,
     isCheckOff,
     openLink,
     issueItem,
@@ -568,6 +570,24 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         ) : null;
     }
 
+    /** Copies all IDs of a finding, also those that are not listed */
+    function renderCopyIds(ids: string[]): React.JSX.Element {
+        const label = t('Copy the IDs as an array for a script');
+        return (
+            <IconButton
+                size="small"
+                title={label}
+                aria-label={label}
+                onClick={() => {
+                    Utils.copyToClipboard(idsAsArray(ids));
+                    setNote({ text: t('Copied'), error: false });
+                }}
+            >
+                <ContentCopy sx={{ fontSize: 14 }} />
+            </IconButton>
+        );
+    }
+
     /** A finding in the list of its group: one line with small buttons */
     function renderMember(item: Item): React.JSX.Element {
         const isIgnored = ignored.includes(item.id);
@@ -601,6 +621,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         >
                             {item.ids.slice(0, 3).join(', ')}
                             {item.ids.length > 3 ? ` ${t('and %s more', String(item.ids.length - 3))}` : ''}
+                            {item.ids.length > 1 ? renderCopyIds(item.ids) : null}
                         </Typography>
                     ) : null}
                 </Box>
@@ -1050,6 +1071,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                 >
                                     {item.ids.length === 1 ? item.ids[0] : t('%s IDs', String(item.ids.length))}
                                 </Button>
+                                {item.ids.length > 1 ? renderCopyIds(item.ids) : null}
                                 <Collapse in={expanded && item.ids.length > 1}>
                                     <Box
                                         component="ul"
@@ -1981,7 +2003,8 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
             <Snackbar
                 open={!!note && !result}
                 autoHideDuration={note?.error ? null : 5000}
-                onClose={() => setNote(null)}
+                // the click that brings the next note would close it at once
+                onClose={(_event, reason) => reason !== 'clickaway' && setNote(null)}
             >
                 <Alert
                     severity={note?.error ? 'error' : 'info'}
