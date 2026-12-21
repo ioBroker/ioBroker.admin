@@ -473,6 +473,7 @@ export const CHECK_TITLES: Record<string, string> = {
     adapterNoInstance: 'Adapters without an instance',
     missingParents: 'Missing folders and channels above objects',
     stateNoObject: 'States without an object',
+    ioPackageSchema: 'Adapters with an io-package.json that does not match the schema',
 };
 
 /** One error for the notification */

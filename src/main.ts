@@ -70,6 +70,7 @@ import {
 import { collectStateUsages, isAdministrator, type CollectedStateUsages } from './lib/stateUsages';
 import { pushToUI } from './lib/uiPush';
 import { collectAdapterHealth } from './lib/health/adapters';
+import { checkInstalledIoPackages } from './lib/health/ioPackageSchema';
 import { HEALTH_CHANNEL, HealthMonitor, type HealthDetails } from './lib/health/monitor';
 import { DEFAULT_VOICE, type SettingsChange, type VoiceSettings } from './lib/health/report';
 import { VoiceServer } from './lib/health/voiceServer';
@@ -1079,6 +1080,7 @@ class Admin extends Adapter {
                     return translated[systemLanguage] || translated.en || text;
                 }),
             getAdapterHealth: off => collectAdapterHealth(this, systemLanguage, off),
+            checkIoPackages: objects => checkInstalledIoPackages(this, objects),
         });
         await this.health.start();
     }

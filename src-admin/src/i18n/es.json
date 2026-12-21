@@ -2744,5 +2744,8 @@
     "at least %s": "al menos %s",
     "js-controller saves the objects and states every few hours. The newest %s of each kind stay.": "js-controller guarda los objetos y estados cada pocas horas. Se conservan las %s más recientes de cada tipo.",
     "newest": "más reciente",
-    "npm cache": "Caché de npm"
+    "npm cache": "Caché de npm",
+    "Adapters with an io-package.json that does not match the schema": "Adaptadores con un io-package.json que no se ajusta al esquema",
+    "The io-package.json of %s does not match the current schema (%s findings). You cannot change this yourself: please update the adapter or report it to its developer.": "El io-package.json de %s no se ajusta al esquema actual (%s hallazgos). No puede cambiarlo usted mismo: actualice el adaptador o comuníquelo a su desarrollador.",
+    "The package leaflet does not match the box. Only the maker can fix it.": "El prospecto no corresponde a la caja. Solo el fabricante puede arreglarlo."
 }

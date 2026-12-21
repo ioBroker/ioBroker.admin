@@ -1282,6 +1282,22 @@ const CHECK_PICTURES: Record<string, () => React.JSX.Element> = {
             </Badge>
         </>
     ),
+    // a box whose package leaflet does not match the form
+    ioPackageSchema: () => (
+        <>
+            <Box
+                x={4}
+                y={14}
+            />
+            <Badge
+                x={38}
+                y={13}
+                color={YELLOW}
+            >
+                <path d="M-2.4 -2.4l4.8 4.8M2.4 -2.4l-4.8 4.8" />
+            </Badge>
+        </>
+    ),
     // a package that nobody unpacked: it sleeps in its box
     adapterNoInstance: () => (
         <>

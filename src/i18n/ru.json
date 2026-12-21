@@ -67,5 +67,6 @@
     "Missing folders and channels above objects": "Отсутствующие папки и каналы над объектами",
     "States without an object": "Состояния без объекта",
     "Objects of adapters that are not installed": "Объекты неустановленных адаптеров",
-    "Adapters without an instance": "Адаптеры без экземпляра"
+    "Adapters without an instance": "Адаптеры без экземпляра",
+    "Adapters with an io-package.json that does not match the schema": "Адаптеры с io-package.json, который не соответствует схеме"
 }

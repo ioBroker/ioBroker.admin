@@ -270,6 +270,12 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
                       value,
                       finding.subject,
                   );
+        case 'ioPackageSchema':
+            return t(
+                'The io-package.json of %s does not match the current schema (%s findings). You cannot change this yourself: please update the adapter or report it to its developer.',
+                finding.subject,
+                value,
+            );
         case 'unusedState':
             return unusedMessage(finding, t);
         case 'bigValue':
@@ -544,6 +550,8 @@ export function checkQuip(check: string, t: Translate): string {
             return t('Odd characters in the name. Even I do not walk on the keyboard like that.');
         case 'stateWithChildren':
             return t('A leaf that grows branches. Even my scratching post is built better.');
+        case 'ioPackageSchema':
+            return t('The package leaflet does not match the box. Only the maker can fix it.');
         case 'unreachable':
             return t('Out of reach, like the top shelf.');
         case 'lowBattery':
@@ -641,6 +649,11 @@ export const CHECKS: { check: string; lens: Lens; title: string }[] = [
     { check: 'portConflict', lens: 'config', title: 'Servers on the same port' },
     { check: 'invalidIds', lens: 'config', title: 'IDs with characters that are not allowed' },
     { check: 'stateWithChildren', lens: 'config', title: 'Data points with objects below them' },
+    {
+        check: 'ioPackageSchema',
+        lens: 'config',
+        title: 'Adapters with an io-package.json that does not match the schema',
+    },
     { check: 'unreachable', lens: 'devices', title: 'Devices that cannot be reached' },
     { check: 'lowBattery', lens: 'devices', title: 'Almost empty batteries' },
     { check: 'silent', lens: 'devices', title: 'Sensors that have not reported for more than a day' },

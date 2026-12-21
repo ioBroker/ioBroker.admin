@@ -2744,5 +2744,8 @@
     "at least %s": "не менее %s",
     "js-controller saves the objects and states every few hours. The newest %s of each kind stay.": "js-controller сохраняет объекты и состояния каждые несколько часов. Самые новые %s каждого вида сохраняются.",
     "newest": "новейшая",
-    "npm cache": "Кэш npm"
+    "npm cache": "Кэш npm",
+    "Adapters with an io-package.json that does not match the schema": "Драйверы с io-package.json, который не соответствует схеме",
+    "The io-package.json of %s does not match the current schema (%s findings). You cannot change this yourself: please update the adapter or report it to its developer.": "io-package.json драйвера %s не соответствует текущей схеме (замечаний: %s). Исправить это самостоятельно нельзя: обновите драйвер или сообщите об этом его разработчику.",
+    "The package leaflet does not match the box. Only the maker can fix it.": "Вкладыш не подходит к коробке. Исправить это может только производитель."
 }
