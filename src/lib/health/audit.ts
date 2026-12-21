@@ -1221,7 +1221,8 @@ function reportStates(objects: Objects): Map<string, string> {
         }
         const role = obj.common?.role;
         const radio = isRadio(id, obj.common);
-        if (isSensorRole(role) && !radio && role !== PRESENCE_ROLE) {
+        // A generic value can be technical status, e.g. AES_KEY on a Homematic push-button (#3858).
+        if (isSensorRole(role) && role !== 'value' && !radio && role !== PRESENCE_ROLE) {
             sensors.add(device);
         }
         if (radio) {
