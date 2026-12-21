@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { require: requireTs } = require('tsx/cjs/api');
-const { HealthMonitor } = requireTs('../src/lib/health/monitor.ts', __filename);
+const { HealthMonitor, clearHealth } = requireTs('../src/lib/health/monitor.ts', __filename);
 const {
     readSettings,
     changeSettings,
@@ -98,6 +98,7 @@ describe('System health in the admin adapter', () => {
             every: 60,
             checksOff: ['device'],
             ignored: [`${host}/stopped/hue.0`],
+            untilBack: [],
             exceptions: [],
             notify: true,
             voice: { brain: 'admin', stt: 'browser', sttModel: '', port: 8444, summary: true },
@@ -216,6 +217,48 @@ describe('System health in the admin adapter', () => {
         await monitor.check();
         await flush();
         assert.deepEqual(adapter.notifications, []);
+    });
+
+    it('leaves the notifications to another admin instance when the health is switched off in the first one', async () => {
+        objects['system.adapter.admin.0'].native.disableHealth = true;
+        objects['system.adapter.admin.1'] = instance('admin.1');
+        states['system.adapter.admin.1.alive'] = { val: true, lc: old };
+        states['system.adapter.admin.1.connected'] = { val: true, lc: old };
+        adapter = fakeAdapter(objects, states, 'admin.1');
+        await create().start();
+        await monitor.tick();
+        assert.ok(adapter.notifications.length, 'admin.1 tells the errors');
+    });
+
+    it('empties the states when the health is switched off, and keeps the settings', async () => {
+        await create().start();
+        await monitor.check();
+        await monitor.change({ checksOff: ['device'] });
+        await flush();
+        monitor.stop();
+        assert.ok(states['admin.0.health.problems'].val > 0);
+
+        await clearHealth(adapter);
+        for (const name of ['report', 'problems', 'errors', 'warnings', 'score', 'lastCheck', 'running']) {
+            const state = states[`admin.0.health.${name}`];
+            assert.equal(state.val, null, name);
+            assert.equal(state.ack, true, name);
+        }
+        assert.deepEqual(objects['admin.0.health'].native.checksOff, ['device']);
+
+        // nothing is written again at the next start, and a missing state is not created
+        const { ts } = states['admin.0.health.report'];
+        delete states['admin.0.health.score'];
+        await new Promise(resolve => setTimeout(resolve, 5));
+        await clearHealth(adapter);
+        assert.equal(states['admin.0.health.report'].ts, ts);
+        assert.equal(states['admin.0.health.score'], undefined);
+
+        // switched on again: it starts with the settings and without the old results
+        await create().start();
+        assert.equal(monitor.details(true).audit, null);
+        assert.deepEqual(monitor.details(true).settings.checksOff, ['device']);
+        assert.ok(report().issues.length);
     });
 
     it('does not tell again after a restart of admin what it told before', async () => {

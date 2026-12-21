@@ -263,7 +263,8 @@
     "oidcScope": "openid profile email",
     "ssoExternalUrl": "",
     "acmeChallenge": true,
-    "disableMcp": true
+    "disableMcp": true,
+    "disableHealth": false
   },
   "protectedNative": [
     "oidcClientSecret"

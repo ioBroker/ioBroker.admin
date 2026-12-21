@@ -19,6 +19,8 @@
   "Client secret": "Client secret",
   "Config": "Configuration page",
   "Disable Assistant": "Disable Assistant in GUI",
+  "Disable Health": "Disable \"Health\" with Mio",
+  "disableHealth_help": "No menu entry \"Health\", no checks of the system, no pop-ups and no notifications",
   "Disable authentication": "Disable authentication",
   "Disable basic authentication": "Disable basic authentication",
   "Discard": "Discard",

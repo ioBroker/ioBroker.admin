@@ -70,7 +70,7 @@ import {
 import { collectStateUsages, isAdministrator, type CollectedStateUsages } from './lib/stateUsages';
 import { pushToUI } from './lib/uiPush';
 import { collectAdapterHealth } from './lib/health/adapters';
-import { HEALTH_CHANNEL, HealthMonitor, type HealthDetails } from './lib/health/monitor';
+import { clearHealth, HEALTH_CHANNEL, HealthMonitor, type HealthDetails } from './lib/health/monitor';
 import { DEFAULT_VOICE, type SettingsChange, type VoiceSettings } from './lib/health/report';
 import { VoiceServer } from './lib/health/voiceServer';
 import {
@@ -127,6 +127,9 @@ const FEATURE_CHECK_TIMEOUT_MS = 5_000;
 /** How long another host may take to check Docker. Its js-controller gives up after 20 seconds itself. */
 const DOCKER_CHECK_HOST_TIMEOUT_MS = 30_000;
 const ERROR_PERMISSION = 'permissionError';
+
+/** The answer to the health page and to Mio if the health is switched off, e.g. to a page that is still open */
+const HEALTH_DISABLED = 'The system health is switched off in the settings of this admin instance';
 
 /** Instance-message type for pushed answers of a long request. Shared verbatim with the frontend. */
 const UI_PUSH_MESSAGE_TYPE = 'pushedAnswer';
@@ -334,7 +337,7 @@ class Admin extends Adapter {
      */
     private readonly uiPushSessions = new Map<string, UiPushSession>();
 
-    /** Mio, who watches the health of the system */
+    /** Mio, who watches the health of the system. Not there if he is switched off (`native.disableHealth`) */
     private health: HealthMonitor | null = null;
     /** The HTTPS page for the microphone of Mio, while somebody talks with him */
     private voiceServer: VoiceServer | null = null;
@@ -737,7 +740,7 @@ class Admin extends Adapter {
         const respond = this.buildPushResponder<HealthDetails | { error: string }>(obj);
         const monitor = this.health;
         if (!monitor) {
-            respond({ error: 'The system health is not watched yet' });
+            respond({ error: this.config.disableHealth ? HEALTH_DISABLED : 'The system health is not watched yet' });
             return;
         }
         const message = (obj.message && typeof obj.message === 'object' ? obj.message : {}) as {
@@ -878,6 +881,10 @@ class Admin extends Adapter {
         const respond = this.buildPushResponder<Record<string, unknown>>(obj);
         const fail = (error: unknown): void =>
             respond({ error: error instanceof Error ? error.message : String(error) });
+        if (this.config.disableHealth) {
+            fail(HEALTH_DISABLED);
+            return;
+        }
         const user = this.getUiSession(obj)?.user as `system.user.${string}` | undefined;
         if (!user) {
             fail('Mio talks only with the user of an admin page');
@@ -3653,7 +3660,11 @@ class Admin extends Adapter {
         void validateUserData0(this).catch(e => this.log.error(`Cannot validate 0_userdata: ${e}`));
         void updateDevicesObject(this).catch(e => this.log.error(`Cannot update devices objects: ${e}`));
         void this.checkWellKnownPasswords().catch(e => this.log.error(`Cannot check well known passwords: ${e}`));
-        void this.startHealth().catch(e => this.log.error(`Cannot watch the system health: ${e}`));
+        if (this.config.disableHealth) {
+            void clearHealth(this).catch(e => this.log.warn(`Cannot clear the system health: ${e}`));
+        } else {
+            void this.startHealth().catch(e => this.log.error(`Cannot watch the system health: ${e}`));
+        }
         this.subscribeForeignObjects(`system.adapter.${this.namespace}.plugins.sentry.enabled`);
     }
 

@@ -14,6 +14,10 @@ The admin adapter reads with its own rights and never acknowledges notifications
 - Closing the pop-up hides it for the current visit while the issue persists.
 - Petting the cat only plays an animation.
 
+## Switching it off completely
+
+"Disable "Health" with Mio" in the settings of the admin instance (`native.disableHealth`, off by default) removes the system status altogether, for every user of this instance: no menu item, no page (`#tab-health` leads to the overview), no pop-ups and no Mio. The admin adapter then checks nothing, asks no host and no adapter, and sends no notifications; it empties the states `admin.<n>.health.*`, except the button `health.check`, which does nothing. What Mio checks and what is not reported stays saved for the day it is switched on again. Another admin instance has its own setting: the first enabled instance that is not switched off sends the notifications.
+
 ## Checks
 
 - A host reporting `alive = false` takes priority over all its instance readings and notifications. Each host is checked with its own instances, and each finding names its host.

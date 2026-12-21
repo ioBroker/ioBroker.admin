@@ -101,6 +101,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: buttons and remote controls are no silent sensors (#3834)
 - (@GermanBluefox) Health: a presence (`sensor.presence`) is no silent sensor (#3833)
 - (@GermanBluefox) Health: unreachable devices and silent sensors can be hidden until they are reachable again (#3844)
+- (@GermanBluefox) Health with Mio can be switched off completely in the settings of admin
 - (@GermanBluefox) News condition `number-of-objects` counts the objects in memory instead of loading them all from the database (#3850)
 - (@GermanBluefox) System health: missing parents are also checked in 0_userdata.0, alias objects are no longer checked for data points with children (#3821)
 

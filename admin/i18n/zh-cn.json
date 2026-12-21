@@ -19,6 +19,8 @@
     "Client secret": "客户端密钥",
     "Config": "配置页面",
     "Disable Assistant": "在图形用户界面中禁用助手",
+    "Disable Health": "禁用“健康”和 Mio",
+    "disableHealth_help": "没有“健康”菜单项，不检查系统，没有弹出窗口，也没有通知",
     "Disable authentication": "禁用身份验证",
     "Disable basic authentication": "禁用基本身份验证",
     "Discard": "丢弃",
