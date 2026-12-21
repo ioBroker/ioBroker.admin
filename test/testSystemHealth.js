@@ -541,6 +541,33 @@ describe('Deep check of the system health', () => {
         assert.deepEqual(audit.checkStructure(objects), []);
     });
 
+    it('tells that missing parents in the namespace of an adapter are fixed by the adapter', () => {
+        const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), key);
+        const finding = subject => ({
+            id: `missingParents/${subject}`,
+            check: 'missingParents',
+            lens: 'tidy',
+            severity: 'info',
+            subject,
+            value: '4',
+        });
+        assert.equal(
+            findingMessage(finding('hue.0'), {}, t),
+            '4 folders, channels or devices above the objects of hue.0 are missing. These objects are created by ' +
+                'the adapter: usually you do not need to do anything. Please check whether the adapter already has ' +
+                'an issue about it, report it there if not, and wait for an update.',
+        );
+        assert.equal(
+            findingMessage({ ...finding('0_userdata.0'), value: '1' }, {}, t),
+            'One folder, channel or device above the objects of 0_userdata.0 is missing',
+        );
+        // scripts create objects in javascript.0
+        assert.equal(
+            findingMessage(finding('javascript.0'), {}, t),
+            '4 folders, channels or devices above the objects of javascript.0 are missing',
+        );
+    });
+
     it('reports states without an object by namespace, and deletes only those of deleted instances', () => {
         const old = { val: 1, ts: Date.UTC(2020, 0, 1), from: 'system.adapter.hue.1' };
         const states = {

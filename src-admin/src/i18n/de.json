@@ -2682,6 +2682,7 @@
     "%s data points in %s have objects below them: a data point must not have children": "%s Datenpunkte in %s haben Objekte unter sich: ein Datenpunkt darf keine Kinder haben",
     "One folder, channel or device above the objects of %s is missing": "Ein Ordner, Kanal oder Gerät über den Objekten von %s fehlt",
     "%s folders, channels or devices above the objects of %s are missing": "%s Ordner, Kanäle oder Geräte über den Objekten von %s fehlen",
+    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "Diese Objekte legt der Adapter an: Normalerweise ist nichts zu tun. Bitte prüfen, ob es beim Adapter schon ein Issue dazu gibt, es sonst dort melden und auf ein Update warten.",
     "One object in %s belongs to no installed adapter": "Ein Objekt in %s gehört zu keinem installierten Adapter",
     "%s objects in %s belong to no installed adapter": "%s Objekte in %s gehören zu keinem installierten Adapter",
     "A leaf that grows branches. Even my scratching post is built better.": "Ein Blatt, aus dem Äste wachsen. Sogar mein Kratzbaum ist besser gebaut.",

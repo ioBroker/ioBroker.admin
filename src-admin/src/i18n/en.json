@@ -2682,6 +2682,7 @@
     "%s data points in %s have objects below them: a data point must not have children": "%s data points in %s have objects below them: a data point must not have children",
     "One folder, channel or device above the objects of %s is missing": "One folder, channel or device above the objects of %s is missing",
     "%s folders, channels or devices above the objects of %s are missing": "%s folders, channels or devices above the objects of %s are missing",
+    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.",
     "One object in %s belongs to no installed adapter": "One object in %s belongs to no installed adapter",
     "%s objects in %s belong to no installed adapter": "%s objects in %s belong to no installed adapter",
     "A leaf that grows branches. Even my scratching post is built better.": "A leaf that grows branches. Even my scratching post is built better.",
