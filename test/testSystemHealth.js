@@ -1483,6 +1483,16 @@ describe('Deep check of the system health', () => {
             write: false,
         });
         objects['hm-rpc.1.KEY0001.1.PRESS_SHORT'] = state('hm-rpc.1.KEY0001.1.PRESS_SHORT', { role: 'button' });
+        // HM-PBI-4-FM also exposes a technical status with the generic role value (#3858)
+        objects['hm-rpc.1.KEY0001.0.AES_KEY'] = state('hm-rpc.1.KEY0001.0.AES_KEY', {
+            role: 'value',
+            type: 'number',
+            read: true,
+            write: false,
+            min: 0,
+            max: 127,
+        });
+        states['hm-rpc.1.KEY0001.0.AES_KEY'] = { val: 0, ack: true, ts: old };
         states['hm-rpc.1.KEY0001.0.UNREACH'] = { val: false, ack: true, ts: old };
         states['hm-rpc.1.KEY0001.0.LOWBAT'] = { val: false, ack: true, ts: old };
         states['hm-rpc.1.KEY0001.0.RSSI_DEVICE'] = { val: -60, ack: true, ts: old };
@@ -1527,6 +1537,37 @@ describe('Deep check of the system health', () => {
             audit.checkDevices(objects, states, now).map(f => [f.check, f.subject]),
             [['silent', 'hm-rpc.1.WIN0001']],
         );
+    });
+
+    it('requires a measurement role to qualify a device, but keeps generic values as reports', () => {
+        const old = now - 3 * 24 * 3_600_000;
+        const device = 'zigbee.0.generic';
+        const value = `${device}.reading`;
+        const radio = `${device}.link_quality`;
+        objects['system.adapter.zigbee.0'] = instance('zigbee.0');
+        objects[device] = { _id: device, type: 'device', common: { name: 'Generic value' } };
+        objects[value] = state(value, { role: 'value', write: false });
+        objects[radio] = state(radio, { role: 'value', write: false });
+        const states = {
+            'system.adapter.zigbee.0.alive': { val: true, ack: true, ts: now },
+            'zigbee.0.info.connection': { val: true, ack: true, ts: now },
+            [value]: { val: 21, ack: true, ts: old },
+            [radio]: { val: 80, ack: true, ts: old },
+        };
+        assert.deepEqual(audit.checkDevices(objects, states, now), []);
+        assert.ok(!audit.deviceStateIds(objects).includes(value));
+
+        // A specific measurement role qualifies the same device, even with a generically labelled radio.
+        objects[value].common.role = 'value.temperature';
+        assert.deepEqual(
+            audit.checkDevices(objects, states, now).map(f => [f.check, f.subject]),
+            [['silent', device]],
+        );
+        assert.ok(audit.deviceStateIds(objects).includes(radio));
+
+        // A fresh generic radio value still counts as a report from a genuine sensor.
+        states[radio].ts = now;
+        assert.deepEqual(audit.checkDevices(objects, states, now), []);
     });
 
     it('finds commands that the device has not confirmed', () => {
