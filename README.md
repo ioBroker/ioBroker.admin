@@ -104,6 +104,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health with Mio can be switched off completely in the settings of admin
 - (@GermanBluefox) News condition `number-of-objects` counts the objects in memory instead of loading them all from the database (#3850)
 - (@GermanBluefox) System health: missing parents are also checked in 0_userdata.0, alias objects are no longer checked for data points with children (#3821)
+- (@GermanBluefox) Health: missing parents in the namespace of an adapter tell that the adapter has to fix them, not the user (#3854)
 
 ### 8.4.2 (2026-12-19)
 - (@GermanBluefox) Health: icon and widget sets are no longer adapters without an instance (#3837)

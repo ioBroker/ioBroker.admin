@@ -2682,6 +2682,7 @@
     "%s data points in %s have objects below them: a data point must not have children": "%s 个数据点（%s 中）下面还有对象：数据点不能有子对象",
     "One folder, channel or device above the objects of %s is missing": "%s 的对象上方缺少一个文件夹、通道或设备",
     "%s folders, channels or devices above the objects of %s are missing": "缺少 %s 个文件夹、通道或设备（在 %s 的对象上方）",
+    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "这些对象由适配器创建：通常您无需执行任何操作。请检查该适配器是否已有相关 issue，如果没有，请在那里报告，并等待更新。",
     "One object in %s belongs to no installed adapter": "%s 中有一个对象不属于任何已安装的适配器",
     "%s objects in %s belong to no installed adapter": "%s 个对象（%s 中）不属于任何已安装的适配器",
     "A leaf that grows branches. Even my scratching post is built better.": "一片长出树枝的叶子。连我的猫爬架都搭得更好。",

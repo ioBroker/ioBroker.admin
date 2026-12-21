@@ -226,6 +226,27 @@ function stateNoObjectMessage(finding: Finding, t: Translate): string {
         : text;
 }
 
+/** Namespaces `<name>.<number>` whose objects the user or scripts make, not an adapter */
+const USER_NAMESPACES = ['0_userdata', 'alias', 'system', 'enum', 'script', 'javascript'];
+
+/** Whether the namespace is the one of an adapter instance, e.g. `hue.0`: the adapter makes its objects */
+export function isAdapterNamespace(namespace: string): boolean {
+    const match = namespace.match(/^([^.]+)\.\d+$/);
+    return !!match && !USER_NAMESPACES.includes(match[1]);
+}
+
+/** Missing objects above the objects of a namespace: those of an adapter must be fixed in the adapter */
+function missingParentsMessage(finding: Finding, t: Translate): string {
+    const value = finding.value || '';
+    const text =
+        value === '1'
+            ? t('One folder, channel or device above the objects of %s is missing', finding.subject)
+            : t('%s folders, channels or devices above the objects of %s are missing', value, finding.subject);
+    return isAdapterNamespace(finding.subject)
+        ? `${text}. ${t('These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.')}`
+        : text;
+}
+
 export function findingMessage(finding: Finding, names: Record<string, string>, t: Translate): string {
     const name = names[finding.subject] || finding.subject;
     const value = finding.value || '';
@@ -257,9 +278,7 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
         case 'adapterNoInstance':
             return t('%s is installed on host %s, but has no instance there', finding.subject, value);
         case 'missingParents':
-            return value === '1'
-                ? t('One folder, channel or device above the objects of %s is missing', finding.subject)
-                : t('%s folders, channels or devices above the objects of %s are missing', value, finding.subject);
+            return missingParentsMessage(finding, t);
         case 'stateNoObject':
             return stateNoObjectMessage(finding, t);
         case 'stateWithChildren':

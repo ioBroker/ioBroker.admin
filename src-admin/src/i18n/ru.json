@@ -2682,6 +2682,7 @@
     "%s data points in %s have objects below them: a data point must not have children": "Точки данных (%s) в %s имеют объекты под собой: у точки данных не должно быть дочерних объектов",
     "One folder, channel or device above the objects of %s is missing": "Над объектами %s отсутствует одна папка, канал или устройство",
     "%s folders, channels or devices above the objects of %s are missing": "Отсутствуют папки, каналы или устройства (%s) над объектами %s",
+    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "Эти объекты создаёт адаптер: обычно вам ничего не нужно делать. Проверьте, есть ли уже issue об этом у адаптера, если нет, сообщите об этом там и дождитесь обновления.",
     "One object in %s belongs to no installed adapter": "Один объект в %s не принадлежит ни одному установленному адаптеру",
     "%s objects in %s belong to no installed adapter": "Объекты (%s) в %s не принадлежат ни одному установленному адаптеру",
     "A leaf that grows branches. Even my scratching post is built better.": "Лист, из которого растут ветки. Даже моя когтеточка устроена лучше.",
