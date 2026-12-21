@@ -1,3 +1,4 @@
+import type { HealthFigure } from '../../../helpers/adminSettings';
 import type { Translate } from '../messages';
 import type { VoiceTexts } from './types';
 
@@ -5,11 +6,12 @@ import type { VoiceTexts } from './types';
  * The texts of the voice mode in the language of the user
  *
  * @param t the translation of admin
- * @param plain without Mio
+ * @param figure who shows the system status: Mio, Iobi or nobody
  */
-export function voiceTexts(t: Translate, plain = false): VoiceTexts {
+export function voiceTexts(t: Translate, figure: HealthFigure = 'mio'): VoiceTexts {
     return {
-        plain,
+        plain: figure === 'none',
+        figure: figure === 'iobi' ? figure : undefined,
         title: t('Talk to Mio'),
         tapToTalk: t('Tap Mio and talk'),
         listening: t('Mio is listening...'),

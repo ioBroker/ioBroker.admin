@@ -75,16 +75,16 @@ import {
 import { retryDelay } from '@/helpers/retryDelay';
 import { isPermissionError, lockedText, missingTabPermissions } from '@/helpers/permissions';
 import { adminHref } from '@/helpers/utils';
-import Cat from './SystemHealth/Cat';
+import Figure from './SystemHealth/Figure';
 import { useMioShown } from './SystemHealth/plain';
 import { ChristmasHat } from './Christmas';
 
-/** Mio as the icon of the health page, or a help symbol for those who switched him off */
+/** Mio or Iobi as the icon of the health page, or a help symbol for those who want neither */
 function MioIcon(): JSX.Element {
     const shown = useMioShown();
     return shown ? (
         <span style={{ display: 'inline-block', width: 24, lineHeight: 0 }}>
-            <Cat pose="icon" />
+            <Figure pose="icon" />
         </span>
     ) : (
         <HealthIcon />

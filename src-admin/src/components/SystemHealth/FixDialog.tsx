@@ -14,7 +14,7 @@ import {
     Typography,
 } from '@mui/material';
 import type { AdminConnection } from '@iobroker/gui-components';
-import Cat from './Cat';
+import Figure from './Figure';
 import { HelpFigure } from './plain';
 import { applyFix } from './fixes';
 import { fixText, type Item, type Translate } from './messages';
@@ -97,7 +97,7 @@ export default function FixDialog({ socket, items, t, plain, onClose }: Props): 
                         <HelpFigure size={48} />
                     ) : (
                         <Box sx={{ width: 64, flexShrink: 0 }}>
-                            <Cat pose={running ? 'walking' : 'sitting'} />
+                            <Figure pose={running ? 'walking' : 'sitting'} />
                         </Box>
                     )}
                     <Box>

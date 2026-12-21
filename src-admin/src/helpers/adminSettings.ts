@@ -12,8 +12,10 @@ export interface AdminGuiSettings {
         watch?: boolean;
         /** Mio pops up with the first problem; the number on the menu entry stays without it */
         popup?: boolean;
-        /** Mio is there at all: without him, a help symbol and plain words */
+        /** Mio, or the figure in `figure`, is there at all: without, a help symbol and plain words */
         mio?: boolean;
+        /** Who shows the system status in the place of Mio */
+        figure?: 'mio' | 'iobi';
         /** Mio sits on the overview when all is well */
         cat?: boolean;
         /** Mio walks across the screen now and then */
@@ -23,7 +25,10 @@ export interface AdminGuiSettings {
     christmasOff?: number;
 }
 
-export type HealthSwitch = keyof NonNullable<AdminGuiSettings['health']>;
+export type HealthSwitch = Exclude<keyof NonNullable<AdminGuiSettings['health']>, 'figure'>;
+
+/** Who shows the system status: the cat Mio, Iobi (the power button of the ioBroker logo) or nobody */
+export type HealthFigure = 'mio' | 'iobi' | 'none';
 
 const ID = 'system.config';
 
@@ -135,6 +140,24 @@ export function useAdminSettings(): AdminGuiSettings {
     return useSyncExternalStore(subscribeAdminSettings, adminSettingsNow);
 }
 
+function saveHealth(health: AdminGuiSettings['health']): void {
+    void changeAdminSettings({ health }).catch(e => console.warn(`Cannot save ${ID}: ${(e as Error).message}`));
+}
+
+/**
+ * Who shows the system status: Mio, unless another figure or none was chosen
+ *
+ * @returns the figure and the function that changes it
+ */
+export function useHealthFigure(): [HealthFigure, (figure: HealthFigure) => void] {
+    const health = useAdminSettings().health;
+    return [
+        health?.mio === false ? 'none' : health?.figure === 'iobi' ? 'iobi' : 'mio',
+        // without a figure, the one that was there before is kept
+        figure => saveHealth(figure === 'none' ? { mio: false } : { mio: true, figure }),
+    ];
+}
+
 /**
  * One switch of Mio: on unless it was switched off
  *
@@ -143,11 +166,5 @@ export function useAdminSettings(): AdminGuiSettings {
  */
 export function useHealthSwitch(name: HealthSwitch): [boolean, (on: boolean) => void] {
     const on = useAdminSettings().health?.[name] !== false;
-    return [
-        on,
-        (value: boolean) =>
-            void changeAdminSettings({ health: { [name]: value } }).catch(e =>
-                console.warn(`Cannot save ${ID}: ${(e as Error).message}`),
-            ),
-    ];
+    return [on, (value: boolean) => saveHealth({ [name]: value })];
 }

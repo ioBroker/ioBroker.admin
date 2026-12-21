@@ -999,7 +999,7 @@ class Admin extends Adapter {
             messages: [
                 {
                     role: 'system',
-                    content: `${system.content || ''}\n\n${mioInstructions(question.context, question.plain)}`,
+                    content: `${system.content || ''}\n\n${mioInstructions(question.context, question.plain, question.figure)}`,
                 },
                 ...question.history,
                 { role: 'user', content: question.text },

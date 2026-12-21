@@ -22,6 +22,8 @@ interface Options {
     onRepaired: (fixed: number, errors: string[]) => void;
     /** Without Mio: the AI does not speak as the cat */
     plain?: boolean;
+    /** The AI speaks as Iobi, not as Mio */
+    figure?: 'iobi';
 }
 
 /**
@@ -51,10 +53,10 @@ export function useMioBackend(options: Options): MioBackend {
     return useMemo<MioBackend>(
         () => ({
             async ask(text, history) {
-                const { socket, context, lang, fixable, t, plain } = latest.current;
+                const { socket, context, lang, fixable, t, plain, figure } = latest.current;
                 const result = await requestMio<{ answer: string; fixes?: string[] }>(
                     socket,
-                    { cmd: 'ask', text, history, context: context(), lang, plain },
+                    { cmd: 'ask', text, history, context: context(), lang, plain, figure },
                     ASK_TIMEOUT,
                 );
                 return {

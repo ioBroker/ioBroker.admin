@@ -2031,12 +2031,14 @@ describe('What Mio reads aloud', () => {
 describe('System status without Mio', () => {
     const fs = require('node:fs');
     const path = require('node:path');
-    const { PLAIN, plainTranslate } = requireTs('../src-admin/src/components/SystemHealth/plainTexts.ts', __filename);
+    const { PLAIN, IOBI, plainTranslate, figureTranslate } = requireTs(
+        '../src-admin/src/components/SystemHealth/plainTexts.ts',
+        __filename,
+    );
     const dir = path.join(__dirname, '..', 'src-admin', 'src', 'components', 'SystemHealth');
     const i18n = path.join(__dirname, '..', 'src-admin', 'src', 'i18n');
     // what may name Mio without him: the switches for him, and what is shown only with him
     const WITH_MIO = [
-        'Show the cat Mio: without him, a help symbol and plain words',
         'Show the cat Mio on the overview when all is well',
         'Mio walks across the screen now and then',
         'Nothing to chase. Mio plays with his ball of yarn.',
@@ -2083,6 +2085,39 @@ describe('System status without Mio', () => {
         const plain = plainTranslate(t);
         assert.equal(plain('Mio fixed %s problems', '3'), '<3 problems fixed>');
         assert.equal(plain('Health'), '<Health>');
+    });
+
+    it('lets Iobi speak instead of Mio, in every language', () => {
+        const english = JSON.parse(fs.readFileSync(path.join(i18n, 'en.json'), 'utf8'));
+        const about = Object.keys(english).filter(key => /\bMio\b/.test(key));
+        assert.ok(about.length > 30, 'the texts are found');
+        for (const [text, own] of Object.entries(IOBI)) {
+            assert.ok(english[text] && english[own], own);
+            assert.equal(own.split('%s').length, text.split('%s').length, own);
+        }
+        for (const file of fs.readdirSync(i18n).filter(file => file.endsWith('.json'))) {
+            const words = JSON.parse(fs.readFileSync(path.join(i18n, file), 'utf8'));
+            const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), words[key] || key);
+            const iobi = figureTranslate('iobi', t);
+            for (const key of [...about, ...Object.keys(IOBI)]) {
+                const said = iobi(key);
+                assert.doesNotMatch(said, /Mio|Мио|Міо/, `${file}: ${said}`);
+                assert.equal(said.split('%s').length, key.split('%s').length, `${file}: ${said}`);
+            }
+            for (const own of Object.values(IOBI)) {
+                assert.ok(words[own], `${file}: ${own}`);
+                assert.ok(file === 'en.json' || words[own] !== own, `${file} is not translated: ${own}`);
+            }
+        }
+    });
+
+    it('keeps the values in the texts of Iobi, also a device that is called Mio', () => {
+        const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), key);
+        const iobi = figureTranslate('iobi', t);
+        assert.equal(iobi('Mio is waking %s', 'Mio $& 1'), 'Iobi is waking Mio $& 1');
+        assert.equal(iobi('%s does not run', 'Mio'), 'Mio does not run');
+        assert.equal(figureTranslate('mio', t), t);
+        assert.equal(figureTranslate('none', t)('Mio fixed %s problems', '3'), '3 problems fixed');
     });
 });
 

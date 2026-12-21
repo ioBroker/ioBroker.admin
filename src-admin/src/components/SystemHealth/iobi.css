@@ -1,0 +1,61 @@
+/* Iobi moves as Mio does (`cat.css`); here is only what is different for a round button */
+.iobi .head {
+    transform-origin: 85px 100px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .iobi .iobi-wave {
+        transform-origin: 41px 68px;
+        animation: iobi-wave 1.6s ease-in-out infinite alternate;
+    }
+
+    .iobi .iobi-standby {
+        animation: iobi-standby 2.4s ease-in-out infinite alternate;
+    }
+
+    .iobi .iobi-alarm {
+        animation: iobi-alarm 0.7s ease-in-out infinite alternate;
+    }
+
+    /* he has shorter legs than Mio: smaller steps */
+    .iobi.mio-walking .stride {
+        animation-name: iobi-step;
+    }
+}
+
+@keyframes iobi-wave {
+    from {
+        transform: rotate(-3deg);
+    }
+    to {
+        transform: rotate(5deg);
+    }
+}
+
+@keyframes iobi-standby {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0.35;
+    }
+}
+
+@keyframes iobi-alarm {
+    to {
+        opacity: 0.45;
+    }
+}
+
+@keyframes iobi-step {
+    0%,
+    100% {
+        transform: rotate(-20deg);
+    }
+    50% {
+        transform: rotate(20deg);
+    }
+    75% {
+        transform: translateY(-4px);
+    }
+}

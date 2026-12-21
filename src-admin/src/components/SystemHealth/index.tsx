@@ -6,11 +6,11 @@ import { requestHealth, useHealthReport } from './api';
 import CheckIcon from './CheckIcon';
 import Companion from './Companion';
 import FixDialog from './FixDialog';
-import { HelpFigure, plainTranslate, useMioShown } from './plain';
-import { PlainContext } from './plainContext';
+import { figureTranslate, HelpFigure } from './plain';
+import { FigureContext } from './plainContext';
 import { issueItem, issueMessage, quip, type Item } from './messages';
 import { moveLocalSettings, muteKey, readMuted } from './storage';
-import { useHealthSwitch } from '../../helpers/adminSettings';
+import { useHealthFigure, useHealthSwitch } from '../../helpers/adminSettings';
 import Stroll from './Stroll';
 import { christmasNow } from '../Christmas/useChristmas';
 import type { Issue } from './types';
@@ -64,8 +64,10 @@ export default function SystemHealth({
     onCount,
     t: translate,
 }: Props): React.JSX.Element {
-    const mio = useMioShown();
-    const t = useMemo(() => (mio ? translate : plainTranslate(translate)), [mio, translate]);
+    const [figure] = useHealthFigure();
+    // Mio, or Iobi in his place
+    const mio = figure !== 'none';
+    const t = useMemo(() => figureTranslate(figure, translate), [figure, translate]);
     const mutedKey = muteKey(user);
     // the switches are on the health page, in "What Mio checks"
     const [enabled] = useHealthSwitch('watch');
@@ -299,7 +301,7 @@ export default function SystemHealth({
         }
     }, [stroll, canStroll]);
     return (
-        <PlainContext.Provider value={!mio}>
+        <FigureContext.Provider value={figure}>
             {enabled && showOverlay && (showAlert || showIdle) ? (
                 <Portal>
                     <Box
@@ -420,6 +422,6 @@ export default function SystemHealth({
                     onClose={() => setFixing([])}
                 />
             ) : null}
-        </PlainContext.Provider>
+        </FigureContext.Provider>
     );
 }

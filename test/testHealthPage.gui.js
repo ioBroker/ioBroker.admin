@@ -659,10 +659,10 @@ describe('Health page with Mio (isolated browser)', function () {
     });
 
     it('does without Mio: a help symbol that does not move and plain words', async () => {
-        const mioSwitch = 'xpath/.//label[contains(., "Kater Mio zeigen")]//input';
+        const choice = name => page.$(`[aria-labelledby="mio-figure-label"] button[value="${name}"]`);
         await click('Was Mio prüft');
         await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
-        await (await page.$(mioSwitch)).click();
+        await (await choice('none')).click();
         await page.waitForFunction(() => window.objects['system.config']?.common.admin?.health?.mio === false);
         // without him, he neither sits on the overview nor walks across the screen
         await page.waitForSelector('xpath/.//label[contains(., "Kater Mio bei")]//input[@disabled]');
@@ -685,12 +685,64 @@ describe('Health page with Mio (isolated browser)', function () {
         // back on: Mio is there again
         await click('Was geprüft wird');
         await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
-        await (await page.$(mioSwitch)).click();
+        await (await choice('mio')).click();
         await page.waitForFunction(() => window.objects['system.config']?.common.admin?.health?.mio === true);
         const [done] = await page.$$('xpath/.//div[@role="dialog"]//button[contains(., "Schließen")]');
         await done.click();
         await page.waitForSelector('.mio-figure');
         assert.match(await text(), /Was Mio prüft/);
+    });
+
+    it('shows Iobi instead of Mio for those who choose him', async () => {
+        const settings = () => page.evaluate(() => window.objects['system.config']?.common.admin?.health);
+        const choice = name => page.$(`[aria-labelledby="mio-figure-label"] button[value="${name}"]`);
+        const close = async () => {
+            const [button] = await page.$$('xpath/.//div[@role="dialog"]//button[contains(., "Schließen")]');
+            await button.click();
+            await page.waitForSelector('[aria-labelledby="mio-checks-title"]', { hidden: true });
+        };
+        await click('Was Mio prüft');
+        await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
+        assert.equal(await (await choice('mio')).evaluate(button => button.getAttribute('aria-pressed')), 'true');
+        await (await choice('iobi')).click();
+        await page.waitForFunction(() => document.getElementById('mio-checks-title').textContent === 'Was Iobi prüft');
+        const { figure, mio } = await settings();
+        assert.deepEqual({ figure, mio }, { figure: 'iobi', mio: true });
+        // he has the switches of Mio
+        await page.waitForSelector('xpath/.//label[contains(., "Iobi auf der Übersicht")]//input[not(@disabled)]');
+        await close();
+
+        assert.ok(await page.$('.mio-figure.iobi'), 'Iobi');
+        assert.equal(await page.$('.mio-figure:not(.iobi)'), null, 'no cat');
+        const words = await text();
+        assert.doesNotMatch(words, /Mio/);
+        assert.match(words, /Was Iobi prüft/);
+        assert.doesNotMatch(words, /Katze|Kater|miaut|schnurrt|Fell/);
+
+        // the AI speaks as him, for a question as in the voice mode
+        await page.evaluate(() => {
+            window.backend.mioSent.length = 0;
+            window.backend.mio = async () => ({ answer: 'Hier spricht Iobi.', fixes: [] });
+        });
+        await page.click('button[aria-label="Iobi schreiben"]');
+        await page.type('input[aria-label="Frag Iobi..."]', 'Wer bist du?');
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => document.body.textContent.includes('Hier spricht Iobi.'));
+        const [question] = await page.evaluate(() => window.backend.mioSent);
+        assert.equal(question.figure, 'iobi');
+        assert.equal(question.plain, false);
+        await page.click('button[aria-label="Gespräch beenden"]');
+
+        // nobody, and then Mio again
+        await click('Was Iobi prüft');
+        await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
+        await (await choice('none')).click();
+        await page.waitForFunction(() => window.objects['system.config'].common.admin.health.mio === false);
+        await (await choice('mio')).click();
+        await page.waitForFunction(() => window.objects['system.config'].common.admin.health.figure === 'mio');
+        await close();
+        await page.waitForSelector('.mio-figure:not(.iobi)');
+        assert.equal(await page.$('.mio-figure.iobi'), null);
     });
 
     it('wakes up an instance that is not running', async () => {
