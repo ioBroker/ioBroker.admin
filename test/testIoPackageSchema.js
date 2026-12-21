@@ -58,9 +58,7 @@ describe('System health: io-package.json against the schema', () => {
     });
 
     it('lists every fault and names the root as /', () => {
-        const [finding] = checkIoPackages(validate, [
-            { name: 'broken', version: '1.0.0', ioPackage: { native: {} } },
-        ]);
+        const [finding] = checkIoPackages(validate, [{ name: 'broken', version: '1.0.0', ioPackage: { native: {} } }]);
         assert.deepEqual(finding.ids, ["/ : must have required property 'common'"]);
         assert.equal(finding.link, undefined);
     });

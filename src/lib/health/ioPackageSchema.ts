@@ -8,7 +8,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import axios from 'axios';
-import { Ajv, type ErrorObject, type ValidateFunction } from 'ajv';
+import { Ajv, type AnySchema, type ErrorObject, type ValidateFunction } from 'ajv';
 import { Ajv2020 } from 'ajv/dist/2020';
 import type { Finding, Objects } from './audit';
 
@@ -23,6 +23,9 @@ const META_FILE = 'ioPackageSchema.meta.json';
 const DOWNLOAD_EVERY = 24 * 3_600_000;
 
 const DOWNLOAD_TIMEOUT = 10_000;
+
+/** The longest etag or last-modified that is kept */
+const MAX_HEADER = 200;
 
 /** What is known about the cached schema, for the conditional download */
 interface CacheMeta {
@@ -49,6 +52,11 @@ function readText(file: string): string | null {
     }
 }
 
+/** A header of the download for the meta file: only a string of limited length, else nothing */
+function headerText(value: unknown): string | undefined {
+    return typeof value === 'string' && value.length <= MAX_HEADER ? value : undefined;
+}
+
 /**
  * The validator of the schema, or null if it cannot be compiled. Formats are only checked when ajv-formats is
  * installed: admin does not bring it along.
@@ -73,7 +81,7 @@ async function compile(schema: unknown): Promise<ValidateFunction | null> {
         const options = { strict: false, allErrors: true, validateFormats: !!formats };
         const ajv = draft.includes('2020-12') ? new Ajv2020(options) : new Ajv(options);
         formats?.(ajv);
-        return ajv.compile(schema);
+        return ajv.compile(schema as AnySchema);
     } catch {
         return null;
     }
@@ -114,21 +122,25 @@ export async function loadSchema(adapter: ioBroker.Adapter, now = Date.now()): P
                 timeout: DOWNLOAD_TIMEOUT,
                 headers,
                 responseType: 'text',
-                // the text is kept as it is for the cache
+                // the text is parsed here
                 transformResponse: (data: string) => data,
                 validateStatus: status => status === 200 || (status === 304 && cached !== null),
             });
             if (response.status === 304) {
                 writeFileSync(metaFile, JSON.stringify({ ...meta, downloadedAt: now }));
             } else {
-                const text = String(response.data);
-                const validate = await compile(JSON.parse(text));
+                const parsed: unknown = JSON.parse(String(response.data));
+                const validate = await compile(parsed);
                 if (validate) {
                     try {
+                        // the parsed schema is cached, not the text of the response
+                        if (!parsed || typeof parsed !== 'object') {
+                            throw new Error('the schema is no object');
+                        }
                         mkdirSync(dir, { recursive: true });
-                        writeFileSync(schemaFile, text);
-                        const etag = response.headers.etag as string | undefined;
-                        const lastModified = response.headers['last-modified'] as string | undefined;
+                        writeFileSync(schemaFile, JSON.stringify(parsed));
+                        const etag = headerText(response.headers.etag);
+                        const lastModified = headerText(response.headers['last-modified']);
                         writeFileSync(
                             metaFile,
                             JSON.stringify({ etag, lastModified, downloadedAt: now } satisfies CacheMeta),
@@ -173,10 +185,7 @@ function errorText(error: ErrorObject): string {
  * @param validate the validator of the schema, null if there is none
  * @param packages the installed adapters
  */
-export function checkIoPackages(
-    validate: Validator | null,
-    packages: IoPackageInfo[],
-): Finding[] {
+export function checkIoPackages(validate: Validator | null, packages: IoPackageInfo[]): Finding[] {
     const findings: Finding[] = [];
     if (!validate) {
         return findings;
@@ -274,7 +283,10 @@ export function readIoPackages(objects: Objects): IoPackageInfo[] {
  * @param adapter the admin instance
  * @param objects all objects
  */
-export async function checkInstalledIoPackages(adapter: ioBroker.Adapter, objects: Objects): Promise<Finding[] | null> {
+export async function checkInstalledIoPackages(
+    adapter: ioBroker.Adapter,
+    objects: Objects,
+): Promise<Finding[] | null> {
     try {
         const validate = await loadSchema(adapter);
         if (!validate) {
