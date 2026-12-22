@@ -65,7 +65,8 @@ async function compile(schema: unknown): Promise<ValidateFunction | null> {
     if (!schema || typeof schema !== 'object') {
         return null;
     }
-    const draft = String((schema as { $schema?: unknown }).$schema || '');
+    const declared = (schema as { $schema?: unknown }).$schema;
+    const draft = typeof declared === 'string' ? declared : '';
     let formats: ((ajv: unknown) => unknown) | null = null;
     if (JSON.stringify(schema).includes('"format"')) {
         try {
