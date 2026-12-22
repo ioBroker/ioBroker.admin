@@ -27,9 +27,11 @@ export type Fix =
     | { type: 'delete'; ids: string[] }
     /**
      * Delete states that have no object, of the deleted instance `instance`, e.g. `hue.1`. With `before`, `instance` is
-     * an existing instance or another namespace, and only the states that nobody wrote since then are deleted
+     * an existing instance or another namespace, and only the states that nobody wrote since then are deleted. With
+     * `legacy`, they are the old values of js-controller on the instances themselves (`hue.0`), see
+     * {@link isLegacyInstanceState}: only those that still look like that are deleted
      */
-    | { type: 'deleteStates'; instance: string; ids: string[]; before?: number }
+    | { type: 'deleteStates'; instance: string; ids: string[]; before?: number; legacy?: boolean }
     /** Uninstall an adapter from a host (`iobroker del <adapter>` there), e.g. `{ host: 'raspi', adapter: 'hue' }` */
     | { type: 'uninstall'; host: string; adapter: string };
 
@@ -58,6 +60,7 @@ export type CheckId =
     | 'stateWithChildren'
     | 'missingParents'
     | 'stateNoObject'
+    | 'legacyInstanceState'
     | 'namespaceNoAdapter'
     | 'adapterNoInstance'
     | 'lowBattery'
@@ -901,6 +904,33 @@ function stateNamespace(id: string): { namespace: string; instance: string | nul
 }
 
 /**
+ * The old value that js-controller before 7.2.3 wrote on the instance itself (`hue.0`) instead of on
+ * `hue.0.info.connection` when the instance stopped (js-controller#3472): `false`, confirmed, from the host. Nothing
+ * reads it, and a newer js-controller does not write it again (#3860)
+ *
+ * @param objects all objects
+ * @param id the ID of a state without an object
+ * @param state its value
+ */
+export function isLegacyInstanceState(
+    objects: Objects,
+    id: string,
+    state: { val?: unknown; ack?: boolean; ts?: number; from?: string } | null | undefined,
+): boolean {
+    return (
+        /^[^.]+\.\d+$/.test(id) &&
+        instanceOfId(id) === id &&
+        !!objects[`system.adapter.${id}`] &&
+        !objects[id] &&
+        !!state?.ts &&
+        state.val === false &&
+        state.ack === true &&
+        typeof state.from === 'string' &&
+        state.from.startsWith('system.host.')
+    );
+}
+
+/**
  * States without an object (#3824): the object browser does not show them, so nobody notices them. One note per
  * namespace, with the instance that wrote the newest of them. Left out are the states written in the last hour (an
  * adapter may write a state before it creates the object) and `system.adapter.<adapter>.upload`. All states of a
@@ -909,7 +939,10 @@ function stateNamespace(id: string): { namespace: string; instance: string | nul
  * the settings of an instance name are never deleted then.
  *
  * The value is `count|deleted|from`; for an existing instance also why some are not deleted: `count||from|reasons`,
- * the reasons with commas: `recent`, `system`, `used`.
+ * the reasons with commas: `recent`, `root` (the instance itself), `system`, `used`.
+ *
+ * The old values of js-controller on the instances themselves ({@link isLegacyInstanceState}) are one note of their
+ * own, `legacyInstanceState`, with the newest `from` as value: they are deleted when nobody wrote them since the check.
  *
  * @param objects all objects
  * @param stateIds the states without an object, see {@link stateWithoutObjectIds}
@@ -920,7 +953,10 @@ function stateNamespace(id: string): { namespace: string; instance: string | nul
 export function checkStatesWithoutObject(
     objects: Objects,
     stateIds: string[],
-    states: Record<string, (Pick<ioBroker.State, 'ts'> & { from?: string }) | null | undefined>,
+    states: Record<
+        string,
+        (Pick<ioBroker.State, 'ts'> & { from?: string; val?: unknown; ack?: boolean }) | null | undefined
+    >,
     now: number,
     usages: UsageSources | null = null,
 ): Finding[] {
@@ -928,10 +964,19 @@ export function checkStatesWithoutObject(
     const before = now - STATE_NO_OBJECT_OLD;
     let isUsed: ((id: string) => boolean) | undefined;
     const groups = new Map<string, { instance: string | null; ids: string[]; ts: number; from: string }>();
+    const legacy = { ids: [] as string[], ts: -1, from: '' };
     for (const id of stateWithoutObjectIds(objects, stateIds)) {
         const state = states[id];
         // deleted meanwhile, or written just before its object
         if (!state || (state.ts && now - state.ts < STATE_NO_OBJECT_AFTER)) {
+            continue;
+        }
+        if (isLegacyInstanceState(objects, id, state)) {
+            legacy.ids.push(id);
+            if (state.ts > legacy.ts) {
+                legacy.ts = state.ts;
+                legacy.from = state.from || '';
+            }
             continue;
         }
         const { namespace, instance } = stateNamespace(id);
@@ -946,7 +991,7 @@ export function checkStatesWithoutObject(
             group.from = (state.from || '').replace(/^system\.(adapter|user)\./, '');
         }
     }
-    return [...groups].map(([namespace, group]): Finding => {
+    const findings = [...groups].map(([namespace, group]): Finding => {
         const instance = group.instance;
         const deleted = !!instance && !objects[`system.adapter.${instance}`] && !used.has(instance);
         const ids = group.ids.sort();
@@ -963,7 +1008,7 @@ export function checkStatesWithoutObject(
             finding.fix = { type: 'deleteStates', instance, ids };
             return finding;
         }
-        const kept = new Set<'recent' | 'system' | 'used'>();
+        const kept = new Set<'recent' | 'root' | 'system' | 'used'>();
         const old = ids.filter(id => {
             const ts = states[id]?.ts;
             // without a time it cannot be told how old it is
@@ -973,6 +1018,11 @@ export function checkStatesWithoutObject(
             }
             if (id.startsWith('system.')) {
                 kept.add('system');
+                return false;
+            }
+            // a value on the instance itself is deleted only as the old one of js-controller: else its cause is unknown
+            if (id === instance) {
+                kept.add('root');
                 return false;
             }
             isUsed ||= usageTest(objects, exactUsages(usages));
@@ -988,6 +1038,21 @@ export function checkStatesWithoutObject(
         }
         return finding;
     });
+    if (legacy.ids.length) {
+        const ids = legacy.ids.sort();
+        findings.push({
+            id: 'legacyInstanceState',
+            check: 'legacyInstanceState',
+            lens: 'tidy',
+            severity: 'info',
+            subject: ids.join(', '),
+            value: legacy.from,
+            ids,
+            // a value written since the check is no old one any more
+            fix: { type: 'deleteStates', instance: ids.join(', '), ids, before: legacy.ts + 1, legacy: true },
+        });
+    }
+    return findings;
 }
 
 /**
