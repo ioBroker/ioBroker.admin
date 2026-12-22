@@ -85,16 +85,18 @@ import {
     type DiskReport,
 } from './lib/health/disk';
 import {
+    answerOf,
     askAssistant,
     askPiAgent,
     cleanQuestion,
     cleanSummaryRequest,
     MAX_AUDIO,
     mioInstructions,
-    parseAnswer,
+    questionCheck,
     SUMMARY_QUESTION,
     SummaryCache,
     summarizeWithInstance,
+    summaryCheck,
     summaryInstructions,
     summaryKey,
     transcribeWithAi,
@@ -1011,7 +1013,10 @@ class Admin extends Adapter {
             timeoutMs: resolveRequestTimeout(undefined),
             mode: 'read',
         });
-        return { ...parseAnswer(result.content), clientActions: result.clientActions };
+        return {
+            ...answerOf(this, 'the AI', result.content, questionCheck(question)),
+            clientActions: result.clientActions,
+        };
     }
 
     /**
@@ -1041,7 +1046,7 @@ class Admin extends Adapter {
                 maxTokens: resolveMaxTokens(settings.maxTokens),
                 timeoutMs: resolveRequestTimeout(undefined),
             });
-            return parseAnswer(result.content || '').answer;
+            return answerOf(this, 'the AI', result.content, summaryCheck(request)).answer;
         });
     }
 

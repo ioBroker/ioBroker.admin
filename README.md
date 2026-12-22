@@ -100,6 +100,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@Gaspode69) Health: generic value states such as AES_KEY no longer make push-buttons silent sensors (#3858)
 - (@GermanBluefox) Health: states without an object that nobody wrote for 30 days can be deleted, and all IDs of a finding copied
 - (@GermanBluefox) Health: Iobi, the power button of the ioBroker logo, can be chosen instead of Mio
+- (@GermanBluefox) Health: repeated or garbled text after an answer of the AI is cut off
 
 ### 8.4.3 (2026-12-21)
 - (@GermanBluefox) The prompt for external MCP clients no longer mentions admin-local tools in the knowledge part (#3812)

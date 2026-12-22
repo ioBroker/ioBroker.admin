@@ -9,6 +9,7 @@ const { require: requireTs } = require('tsx/cjs/api');
 const mio = requireTs('../src/lib/health/mio.ts', __filename);
 const { askAssistant, askPiAgent, cleanQuestion, mioInstructions, parseAnswer, transcribeWithAi } = mio;
 const { VoiceServer, VOICE_PATH } = requireTs('../src/lib/health/voiceServer.ts', __filename);
+const { cleanAnswer } = requireTs('../src/lib/health/cleanAnswer.ts', __filename);
 const { changeSettings, readSettings } = requireTs('../src/lib/health/report.ts', __filename);
 const { fakeAdapter } = require('./fixtures/fakeAdapter');
 
@@ -54,6 +55,10 @@ function get(port, path, method = 'GET') {
         req.end();
     });
 }
+
+/** A summary that the model wrote on vitanova, before it went on with garbled text */
+const SUMMARY =
+    'Das System läuft stabil, fast alle Dienste arbeiten, aber Konfiguration und Geräte haben Baustellen. Am wichtigsten sind die Sicherheitslücken in Adaptern wie cross-spawn und protobufjs, dazu verwaiste Aliase, sehr viele tote Verweise in den Vis-Projekten und ein paar nicht erreichbare Geräte wie ein Tablet und eine App. Ich würde zuerst die verwundbaren Pakete mit den zugehörigen Adaptern angehen; akut ist aber nichts ausgefallen.';
 
 describe('Mio talks', () => {
     describe('the answer and the question', () => {
@@ -326,6 +331,99 @@ describe('Mio talks', () => {
             assert.equal(toPiAgent.conversation, 'admin-mio-summary');
             assert.equal(toPiAgent.text, mio.SUMMARY_QUESTION);
             assert.match(toPiAgent.instructions, /two to four short sentences/);
+            // without the earlier summaries in the history: the model repeated them and then wrote garbled text
+            assert.equal(toAssistant.once, true);
+            assert.equal(toPiAgent.once, true);
+        });
+
+        it('cuts off what the model wrote after the summary, and fails when nothing is left', async () => {
+            const logged = [];
+            const adapter = fakeAdapter({}, { 'system.adapter.pi-agent.0.alive': { val: true } });
+            adapter.log = { ...adapter.log, info: line => logged.push(line) };
+            adapter.instanceAnswers['pi-agent.0'] = {
+                answer: `${SUMMARY}\noss_applyswonderingstąпporisiringe${'aer'.repeat(300)}`,
+            };
+            assert.equal(await mio.summarizeWithInstance(adapter, 'pi-agent.0', request), SUMMARY);
+            assert.equal(logged.length, 1);
+            assert.match(logged[0], /cut off \d+ characters .* pi-agent\.0/);
+            adapter.instanceAnswers['pi-agent.0'] = { answer: 'тестgеstractionтесттесттесттесттест' };
+            await assert.rejects(mio.summarizeWithInstance(adapter, 'pi-agent.0', request), /garbled/);
+        });
+    });
+
+    describe('what a model adds after the answer', () => {
+        const request = { context: 'Score 70 of 100\n- id=a | error | adapters | hue.0 does not run', lang: 'de' };
+        const summaryOf = text => cleanAnswer(text, { summaryLang: 'de' });
+
+        it('cuts off the same letters again and again, and words of mixed letters', () => {
+            const garbage = [
+                `oss_applyswonderingstąпporisiringe${'aer'.repeat(300)}`,
+                'mioimрaда',
+                'rgaeraусегатятеcra‑conемstruction',
+                `rgeaergeaтестgеstractionструктураg7k4qg7k4qтест${'тест'.repeat(9)}`,
+            ];
+            for (const tail of garbage) {
+                const { text, cut } = summaryOf(`${SUMMARY}\n${tail}`);
+                assert.equal(text, SUMMARY, tail.slice(0, 20));
+                assert.ok(cut >= tail.length - 2, tail.slice(0, 20));
+                // the same for the answer to a question
+                assert.equal(cleanAnswer(`${SUMMARY}\n${tail}`).text, SUMMARY);
+            }
+            // in the same line: the sentences before it stay
+            assert.equal(
+                summaryOf('Alles gut. Nur hue.0 schläft.тесттесттесттесттест').text,
+                'Alles gut. Nur hue.0 schläft.',
+            );
+            assert.equal(
+                summaryOf('Alles gut. Nur hue.0 schläft. aeraeraeraeraeraer').text,
+                'Alles gut. Nur hue.0 schläft.',
+            );
+            // nothing is left of a garbled answer
+            assert.deepEqual(cleanAnswer('Alles gut, aber dasтестgеstraction'), { text: '', cut: 34 });
+        });
+
+        it('cuts off a word that means nothing, the answer once more and a piece of the question', () => {
+            assert.equal(summaryOf(`${SUMMARY}\noo`).text, SUMMARY);
+            assert.equal(summaryOf(`${SUMMARY}\nmiravreapaerayaverhem`).text, SUMMARY);
+            // said again with a few words less: for a summary, not for the answer to a question
+            const again = SUMMARY.replace(' wie ein Tablet und eine App', '');
+            assert.equal(summaryOf(`${SUMMARY}\n${again}\n${again}`).text, SUMMARY);
+            assert.equal(cleanAnswer(`${SUMMARY}\n${again}`).text, `${SUMMARY}\n${again}`);
+            // the same line again: also for a question
+            assert.equal(cleanAnswer(`${SUMMARY}\n\n${SUMMARY}`).text, SUMMARY);
+            // the time of pi-agent in Russian and then the question, in a German summary
+            const sent = mio.summaryInstructions(request);
+            const echo = `${SUMMARY}\n№12Текущие дата и время: воскресенье, 20.12.2026, 00:30.\n${sent}`;
+            assert.equal(cleanAnswer(echo, mio.summaryCheck(request)).text, SUMMARY);
+            assert.equal(cleanAnswer(`${SUMMARY}\n${sent.split('\n')[0]}`, { sent }).text, SUMMARY);
+        });
+
+        it('keeps what belongs to an answer', () => {
+            const fine = [
+                'ioBroker läuft. Hahaha!',
+                'Сервер работает, но в ioBrokerе есть ошибки.',
+                'ioBroker的系统运行正常，但是hue.0没有运行。',
+                'Lies https://osv.dev/vulnerability/GHSA-ghv9-86vm-4v8m und aktualisiere admin.',
+                'Drei Aliase zeigen ins Leere:\n- alias.0.Technik.AnchorCounter.IN zeigt auf ein Objekt, das es nicht gibt\n- alias.0.Technik.AnchorCounter.MAINTAIN zeigt auf ein Objekt, das es nicht gibt',
+                'В логе ошибка:\nError: connect ECONNREFUSED 127.0.0.1:1883\nЭто значит, что MQTT-брокер не запущен.',
+                'Soll ich den Raum leeren? [[fix:missing:alias.0.Кухня.Licht]]',
+                'Miau! Fast alles gut.\n\nNur der Sensor im Bad schläft. Miau',
+            ];
+            for (const text of fine) {
+                assert.deepEqual(cleanAnswer(text), { text, cut: 0 }, text);
+            }
+            // a summary in Russian is not cut for its letters
+            assert.equal(cleanAnswer('Всё хорошо.\nТолько hue.0 не работает.', { summaryLang: 'ru' }).cut, 0);
+            assert.deepEqual(parseAnswer('Soll ich? [[fix:missing:alias.0.Кухня.Licht]]', { summaryLang: 'de' }), {
+                answer: 'Soll ich?',
+                fixes: ['missing:alias.0.Кухня.Licht'],
+            });
+            // no repair of the garbage after the answer
+            assert.deepEqual(parseAnswer(`Soll ich?\nmioimрaда [[fix:a]]`, {}), {
+                answer: 'Soll ich?',
+                fixes: [],
+                cut: 19,
+            });
         });
     });
 
