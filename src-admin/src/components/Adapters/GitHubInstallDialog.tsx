@@ -716,7 +716,8 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
             if (crossHost) {
                 // Send the file directly to the chosen host with cmdExec. The name is only used as a path, not identity.
                 const base64 = await fileToBase64(file);
-                const fileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+                // Use the verified metadata so a renamed file can never be interpreted as a CLI option.
+                const fileName = `iobroker.${adapterName}-${version.replace(/[^a-zA-Z0-9._-]/g, '_')}.tgz`;
                 installed = await this.props.installFromUrl(fileName, this.state.debug, true, {
                     host,
                     files: [{ name: fileName, file: base64 }],
