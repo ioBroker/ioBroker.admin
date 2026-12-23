@@ -1,4 +1,7 @@
 import React, { Component, createRef, type JSX } from 'react';
+import { DndProvider } from 'react-dnd';
+import { HTML5Backend } from 'react-dnd-html5-backend';
+import { TouchBackend } from 'react-dnd-touch-backend';
 
 import {
     Button,
@@ -23,12 +26,15 @@ import {
     ViewModule as ViewModuleIcon,
     Close as CloseIcon,
     ViewCompact as ViewCompactIcon,
+    Workspaces as WorkspacesIcon,
     Folder as FolderIcon,
     FolderOpen as FolderOpenIcon,
     List as ListIcon,
     Storage as StorageIcon,
     Memory as MemoryIcon,
     DoNotDisturb as LogOffIcon,
+    Edit as EditIcon,
+    Add as AddIcon,
 } from '@mui/icons-material';
 import { FaFilter as FilterListIcon } from 'react-icons/fa';
 
@@ -44,12 +50,27 @@ import {
     TabHeader,
     type Translate,
     IconRefresh,
+    DialogConfirm,
+    TextWithIcon,
 } from '@iobroker/gui-components';
 
 import type { HostInfo } from '@iobroker/socket-client';
 
 import AdminUtils from '@/helpers/AdminUtils';
-import { EXECUTE, hasPermission, lockedText, OBJECT_WRITE, SEND_TO_HOST } from '@/helpers/permissions';
+import {
+    EXECUTE,
+    hasPermission,
+    lockedText,
+    objectLockedText,
+    OBJECT_WRITE,
+    SEND_TO_HOST,
+} from '@/helpers/permissions';
+import {
+    adminSettingsWritable,
+    changeCompactGroupSettings,
+    compactGroupSettings,
+    subscribeAdminSettings,
+} from '@/helpers/adminSettings';
 import { deleteAdapterWhereNotNeeded, type ExecuteCommand } from '@/helpers/adapterCleanup';
 import {
     replaceLink,
@@ -77,6 +98,7 @@ import { clampInstanceTitleWidth, readInstanceTitleWidth, saveInstanceTitleWidth
 import CustomSelectButton from '../components/CustomSelectButton';
 import InstanceFilterDialog from '../components/Instances/InstanceFilterDialog';
 import InstanceCategory from '../components/Instances/InstanceCategory';
+import { CompactGroupDialog, CompactGroupDropTarget, DraggableInstance } from '../components/Instances/CompactGroupDnd';
 import {
     collectUsedResources,
     getDeclareUsedResources,
@@ -206,6 +228,18 @@ interface InstancesState {
     viewMode: boolean;
     titleWidth: number;
     viewCategory: boolean;
+    /** The list shows the instances by the process they run in: own process, js-controller or compact group */
+    viewCompactGroups: boolean;
+    /** The keys of the collapsed groups of that view, see `getCompactGroupKey` */
+    collapsedCompactGroups: string[];
+    /** Whether a host runs the adapters in compact mode, by host name: the current one and those with compact instances */
+    compactHosts: Record<string, boolean>;
+    /** An instance is dragged in the view by compact groups: empty groups and the other hosts are offered too */
+    draggingInstance: boolean;
+    /** The compact group whose name and color are edited */
+    editCompactGroup: { host: string; group: number } | null;
+    /** An instance was dropped on another group or host and the user is asked to confirm the move */
+    moveInstance: { id: string; toKey: string } | null;
     hostInfo: HostInfo | null;
     processes: number | null;
     mem: number | null;
@@ -233,6 +267,16 @@ interface InstancesState {
 }
 
 // every tab should get their data itself from server
+/** A host icon in the head of a group: white below it, as in the host selector of the toolbar */
+const HOST_ICON_STYLE = {
+    width: '24px !important',
+    height: '24px !important',
+    padding: '2px',
+    boxSizing: 'border-box',
+    borderRadius: '3px',
+    background: '#fff',
+};
+
 class Instances extends Component<InstancesProps, InstancesState> {
     static lastScrollPosition = 0;
 
@@ -246,6 +290,11 @@ class Instances extends Component<InstancesProps, InstancesState> {
     private installedPerHost: InstalledAdaptersPerHost = {};
 
     private statesUpdateTimer: ReturnType<typeof setTimeout> | null = null;
+
+    /** Whether `system.host.*.alive` was read: before, every host counts as running */
+    private hostsAliveRead = false;
+
+    private unsubscribeAdminSettings: (() => void) | null = null;
 
     private typingTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -298,6 +347,12 @@ class Instances extends Component<InstancesProps, InstancesState> {
             viewMode: false,
             titleWidth: readInstanceTitleWidth(this.localStorage),
             viewCategory: false,
+            viewCompactGroups: false,
+            collapsedCompactGroups: [],
+            compactHosts: {},
+            draggingInstance: false,
+            editCompactGroup: null,
+            moveInstance: null,
             hostInfo: null,
             processes: null,
             mem: null,
@@ -369,6 +424,8 @@ class Instances extends Component<InstancesProps, InstancesState> {
 
     async componentDidMount(): Promise<void> {
         this.props.instancesWorker.registerHandler(this.getInstances);
+        // the names and colors of the compact groups
+        this.unsubscribeAdminSettings = subscribeAdminSettings(this.onAdminSettings);
         await this.updateData();
         void this.subscribeUsedResources();
         const deleteCustomSupported = await this.props.socket.checkFeatureSupported('DEL_INSTANCE_CUSTOM');
@@ -408,7 +465,14 @@ class Instances extends Component<InstancesProps, InstancesState> {
         this.subscribeStates(true);
         this.props.socket.unsubscribeState(USED_RESOURCES_PATTERN, this.onUsedResourcesChange);
         this.props.instancesWorker.unregisterHandler(this.getInstances);
+        this.unsubscribeAdminSettings?.();
+        this.unsubscribeAdminSettings = null;
     }
+
+    onAdminSettings = (): void => {
+        this._cacheList = null;
+        this.forceUpdate();
+    };
 
     /** The `usedResources` states of all hosts, as far as read or reported */
     private usedResourcesStates: Record<string, ioBroker.State | null | undefined> = {};
@@ -696,6 +760,7 @@ class Instances extends Component<InstancesProps, InstancesState> {
 
         // only for the header: the list does not wait for it
         void this.readMemoryUsage(instances, maxCompactGroupNumber);
+        void this.readCompactModeOfOtherHosts(instances);
     };
 
     /**
@@ -772,6 +837,345 @@ class Instances extends Component<InstancesProps, InstancesState> {
         }
     }
 
+    /**
+     * Reads the compact mode of the other hosts that have instances that run in compact mode if their host allows
+     * it, and the memory of their compact groups. Only for the view by compact groups: a host that is not alive is
+     * not asked, and one host that does not answer does not keep the others back.
+     */
+    async readCompactModeOfOtherHosts(instances: ioBroker.InstanceObject[]): Promise<void> {
+        if (!hasPermission(this.props.socket, SEND_TO_HOST)) {
+            return;
+        }
+        const hosts: string[] = [];
+        instances.forEach(inst => {
+            const host = inst?.common?.host;
+            if (
+                host &&
+                host !== this.props.currentHostName &&
+                inst.common.compact &&
+                inst.common.runAsCompactMode &&
+                !hosts.includes(host) &&
+                this.state.compactHosts[host] === undefined
+            ) {
+                hosts.push(host);
+            }
+        });
+        if (!hosts.length) {
+            return;
+        }
+        let alive: Record<string, ioBroker.State | null | undefined> = {};
+        try {
+            alive = await this.props.socket.getForeignStates(hosts.map(host => `system.host.${host}.alive`));
+        } catch (e) {
+            console.warn(`Cannot read whether the hosts are alive: ${e as Error}`);
+            return;
+        }
+        // a host that is not alive or does not answer counts as without compact mode until the tab is opened again:
+        // the instances are read again on every change, and it is not asked each time
+        const compactHosts: Record<string, boolean> = {};
+        await Promise.all(
+            hosts.map(async host => {
+                compactHosts[host] = false;
+                if (!alive[`system.host.${host}.alive`]?.val) {
+                    return;
+                }
+                try {
+                    const baseSettings = await this.props.socket.readBaseSettings(`system.host.${host}`);
+                    compactHosts[host] = !!baseSettings.config?.system?.compact;
+                } catch (e) {
+                    console.warn(`Cannot read compact mode by host "${host}": ${e as Error}`);
+                }
+            }),
+        );
+        if (this.unmounted) {
+            return;
+        }
+
+        // the memory of the processes of the groups, as `readMemoryUsage` reads it for the current host
+        const memIds: string[] = [];
+        Object.keys(compactHosts)
+            .filter(host => compactHosts[host])
+            .forEach(host => {
+                memIds.push(`system.host.${host}.memRss`);
+                for (let c = 1; c <= this.state.maxCompactGroupNumber; c++) {
+                    memIds.push(`system.host.${host}.compactgroup${c}.memRss`);
+                }
+            });
+        if (memIds.length) {
+            try {
+                const states = await this.props.socket.getForeignStates(memIds);
+                memIds.forEach(id => states[id] && (this.states[id] = states[id]));
+            } catch (e) {
+                console.warn(`Cannot read the memory of the compact groups: ${e as Error}`);
+            }
+        }
+        if (!this.unmounted) {
+            this.setState({ compactHosts: { ...this.state.compactHosts, ...compactHosts } });
+        }
+    }
+
+    /** Whether the host of an instance runs the adapters in compact mode, `false` while it is not known */
+    isHostCompact(host: string): boolean {
+        return host === this.props.currentHostName ? this.state.compact : !!this.state.compactHosts[host];
+    }
+
+    /**
+     * The group of an instance in the view by compact groups: `<host>|own` for an own process, else
+     * `<host>|<number of the group>`, 0 being the process of js-controller. js-controller starts an instance in a
+     * compact group only if its host runs in compact mode, the adapter supports it and the instance is set to it.
+     */
+    getCompactGroupKey(host: string, supportCompact: boolean, runAsCompactMode: boolean, group: unknown): string {
+        if (!supportCompact || !runAsCompactMode || !this.isHostCompact(host)) {
+            return `${host}|own`;
+        }
+        return `${host}|${InstanceGeneric.compactGroupNumber(group as number | string | null | undefined)}`;
+    }
+
+    /** Whether at least one instance runs in a compact group, so that the view by compact groups makes sense */
+    hasCompactGroups(): boolean {
+        return Object.values(this.state.instances || {}).some(
+            inst =>
+                !this.getCompactGroupKey(
+                    inst.host,
+                    inst.compact,
+                    !!inst.obj.common.runAsCompactMode,
+                    inst.obj.common.compactGroup,
+                ).endsWith('|own'),
+        );
+    }
+
+    /** The title and the memory of a group in the view by compact groups */
+    getCompactGroupInfo(
+        key: string,
+        items: InstanceItem[],
+        showHost: boolean,
+        isNew?: boolean,
+    ): { title: string; mem: number | null; group: string; color: string | null } {
+        const pos = key.lastIndexOf('|');
+        const host = key.substring(0, pos);
+        const group = key.substring(pos + 1);
+        let title: string;
+        let mem: number | null = null;
+        const memOf = (id: string): number | null => {
+            const state = this.states[id];
+            return state ? parseFloat(state.val as string) || 0 : null;
+        };
+        if (group === 'own') {
+            title = this.t('Own processes');
+            // each instance has its process
+            const running = items.filter(item => item.running && this.states[`${item.id}.memRss`]);
+            mem = running.length ? running.reduce((sum, item) => sum + this.getMemoryUsage(item.id), 0) : null;
+        } else if (group === '0') {
+            title = this.t('In the process of js-controller');
+            mem = memOf(`system.host.${host}.memRss`);
+        } else if (isNew) {
+            // a group that no instance uses yet, offered while an instance is dragged: it has no process
+            title = this.t('New compact group %s', group);
+        } else {
+            title = this.t('Compact group %s', group);
+            if (group === '1') {
+                title += ` (${this.t('default group')})`;
+            }
+            mem = memOf(`system.host.${host}.compactgroup${group}.memRss`);
+        }
+        const settings = group === 'own' ? null : compactGroupSettings(host, group);
+        if (settings?.name) {
+            title = `${settings.name} (${title})`;
+        }
+        if (showHost) {
+            title += ` · ${host}`;
+        }
+        return { title, mem, group, color: settings?.color || null };
+    }
+
+    /** The group of an instance in the view by compact groups, see `getCompactGroupKey` */
+    getInstanceGroupKey(instance: InstanceEntry): string {
+        return this.getCompactGroupKey(
+            instance.host,
+            !!instance.compact,
+            !!instance.obj.common.runAsCompactMode,
+            instance.obj.common.compactGroup,
+        );
+    }
+
+    /**
+     * Why an instance may not be moved to another group or host, `null` if it may
+     *
+     * @param id the ID of the instance, e.g. `system.adapter.mqtt.0`
+     */
+    instanceMoveLocked(id: string): string | null {
+        const instance = this.state.instances?.[id];
+        if (!instance) {
+            return this.t('No data');
+        }
+        return (
+            lockedText(this.props.socket, [OBJECT_WRITE], this.t) ||
+            objectLockedText(this.props.socket, instance.obj, [], this.t)
+        );
+    }
+
+    /**
+     * Whether an instance may go to a group: an own process anywhere, a compact group only if the adapter supports
+     * it, is no Python adapter, has a process at all and the host runs in compact mode
+     *
+     * @param id the ID of the instance
+     * @param toKey the group, see `getCompactGroupKey`
+     */
+    canMoveInstance(id: string, toKey: string): boolean {
+        const instance = this.state.instances?.[id];
+        if (!instance || this.instanceMoveLocked(id) || this.getInstanceGroupKey(instance) === toKey) {
+            return false;
+        }
+        const pos = toKey.lastIndexOf('|');
+        const host = toKey.substring(0, pos);
+        const group = toKey.substring(pos + 1);
+        if (group === 'own') {
+            return true;
+        }
+        const common = instance.obj.common;
+        return (
+            !!instance.compact &&
+            common.platform?.toLowerCase() !== 'python' &&
+            common.mode !== 'none' &&
+            common.mode !== 'extension' &&
+            this.isHostCompact(host)
+        );
+    }
+
+    /**
+     * Moves an instance to another group or host, after the user confirmed it
+     *
+     * @param id the ID of the instance
+     * @param toKey the group, see `getCompactGroupKey`
+     */
+    async moveInstance(id: string, toKey: string): Promise<void> {
+        const instance = this.state.instances?.[id];
+        if (!instance) {
+            return;
+        }
+        const pos = toKey.lastIndexOf('|');
+        const host = toKey.substring(0, pos);
+        const group = toKey.substring(pos + 1);
+        const common: Partial<ioBroker.InstanceCommon> = {};
+        if (host !== instance.host) {
+            common.host = host;
+        }
+        if (group === 'own') {
+            // on a host without compact mode the instance has its own process anyway
+            if (instance.obj.common.runAsCompactMode && this.isHostCompact(host)) {
+                common.runAsCompactMode = false;
+            }
+        } else {
+            const num = parseInt(group, 10);
+            common.runAsCompactMode = true;
+            common.compactGroup = num;
+            if (num > this.state.maxCompactGroupNumber) {
+                this.onMaxCompactGroupNumber(num);
+            }
+        }
+        try {
+            await this.props.socket.extendObject(id, { common });
+        } catch (e) {
+            window.alert(this.t('Cannot move the instance: %s', (e as Error).message || String(e)));
+        }
+    }
+
+    /** The question before an instance is moved, with what follows from it */
+    renderMoveInstanceDialog(): JSX.Element | null {
+        const move = this.state.moveInstance;
+        const instance = move && this.state.instances?.[move.id];
+        if (!move || !instance) {
+            return null;
+        }
+        const pos = move.toKey.lastIndexOf('|');
+        const host = move.toKey.substring(0, pos);
+        const fromKey = this.getInstanceGroupKey(instance);
+        const from = this.getCompactGroupInfo(fromKey, [], true).title;
+        const to = this.getCompactGroupInfo(move.toKey, [], true).title;
+        const notes: string[] = [];
+        if (instance.obj.common.enabled && instance.mode === 'daemon') {
+            notes.push(this.t('The instance will be restarted for it.'));
+        }
+        if (host !== instance.host) {
+            if (
+                isAdapterMissing({ ...instance.obj, common: { ...instance.obj.common, host } }, this.installedPerHost)
+            ) {
+                notes.push(
+                    this.t(
+                        'The adapter is not installed on host "%s": js-controller installs it there before the instance starts.',
+                        host,
+                    ),
+                );
+            }
+            if (!this.isHostAlive(host)) {
+                notes.push(this.t('Host "%s" does not run: the instance starts there as soon as it runs.', host));
+            }
+            notes.push(this.t('Files that the instance keeps on the host itself stay on "%s".', instance.host));
+        }
+
+        return (
+            <DialogConfirm
+                title={this.t('Move instance')}
+                text={
+                    <>
+                        <div>{this.t('Move instance %s from "%s" to "%s"?', instance.id, from, to)}</div>
+                        {notes.map(note => (
+                            <div
+                                key={note}
+                                style={{ marginTop: 8, opacity: 0.8 }}
+                            >
+                                {note}
+                            </div>
+                        ))}
+                    </>
+                }
+                ok={this.t('Move')}
+                onClose={ok => {
+                    this.setState({ moveInstance: null });
+                    if (ok) {
+                        void this.moveInstance(move.id, move.toKey);
+                    }
+                }}
+            />
+        );
+    }
+
+    /** The dialog that gives a compact group a name and a color */
+    renderCompactGroupDialog(): JSX.Element | null {
+        const edit = this.state.editCompactGroup;
+        if (!edit) {
+            return null;
+        }
+        const key = `${edit.host}|${edit.group}`;
+        const info = this.getCompactGroupInfo(key, [], true);
+        // the title without the name, which is edited
+        const settings = compactGroupSettings(edit.host, edit.group);
+        const title = settings?.name
+            ? info.title.replace(`${settings.name} (`, '').replace(/\)( · |$)/, '$1')
+            : info.title;
+        return (
+            <CompactGroupDialog
+                title={title}
+                value={settings}
+                t={this.t}
+                onClose={value => {
+                    this.setState({ editCompactGroup: null });
+                    if (value !== undefined) {
+                        changeCompactGroupSettings(edit.host, edit.group, value).catch(e =>
+                            window.alert(this.t('Cannot save: %s', (e as Error).message || String(e))),
+                        );
+                    }
+                }}
+            />
+        );
+    }
+
+    onInstanceDragChange = (dragging: boolean): void => {
+        if (this.state.draggingInstance !== dragging && !this.unmounted) {
+            this.setState({ draggingInstance: dragging });
+        }
+    };
+
     getParamsLocalAndPanel(): void {
         let playArrow: 0 | 1 | 2 = 0;
         let filterCompactGroup: string | number = 'All';
@@ -791,6 +1195,13 @@ class Instances extends Component<InstancesProps, InstancesState> {
         const onlyCurrentHost = this.localStorage.getItem('Instances.onlyCurrentHost') === 'true';
         const viewMode = this.localStorage.getItem('Instances.viewMode') === 'true';
         const viewCategory = this.localStorage.getItem('Instances.viewCategory') === 'true';
+        const viewCompactGroups = !viewCategory && this.localStorage.getItem('Instances.viewCompactGroups') === 'true';
+        let collapsedCompactGroups: string[] = [];
+        try {
+            collapsedCompactGroups = JSON.parse(this.localStorage.getItem('Instances.collapsedCompactGroups') || '[]');
+        } catch {
+            // ignore
+        }
 
         if (!filterCompactGroup && filterCompactGroup !== 0) {
             filterCompactGroup = 'All';
@@ -803,6 +1214,8 @@ class Instances extends Component<InstancesProps, InstancesState> {
             playArrow,
             viewMode,
             viewCategory,
+            viewCompactGroups,
+            collapsedCompactGroups: Array.isArray(collapsedCompactGroups) ? collapsedCompactGroups : [],
         });
     }
 
@@ -812,6 +1225,7 @@ class Instances extends Component<InstancesProps, InstancesState> {
         } catch (error) {
             console.log(error);
         }
+        await this.readHostsAlive();
 
         // Deliberately not awaited: a host reads its `node_modules` to answer this and can take seconds
         // for it, and nobody should look at an empty instance list meanwhile. The marks appear as soon
@@ -826,6 +1240,32 @@ class Instances extends Component<InstancesProps, InstancesState> {
             this.subscribed = true;
             this.subscribeStates();
         }
+    }
+
+    /**
+     * Reads which hosts run: an instance on a host that does not run does not run either, also if it otherwise
+     * counts as running, e.g. a daemon with a web extension
+     */
+    async readHostsAlive(): Promise<void> {
+        if (!this.props.hosts.length) {
+            return;
+        }
+        try {
+            const states = await this.props.socket.getForeignStates(this.props.hosts.map(host => `${host._id}.alive`));
+            Object.keys(states).forEach(id => (this.states[id] = states[id]));
+            this.hostsAliveRead = true;
+        } catch (e) {
+            console.warn(`Cannot read whether the hosts are alive: ${e as Error}`);
+        }
+    }
+
+    /**
+     * Whether the host runs, `true` while it is not known
+     *
+     * @param host the name of the host, without `system.host.`
+     */
+    isHostAlive(host: string | undefined): boolean {
+        return !host || !this.hostsAliveRead || !!this.states[`system.host.${host}.alive`]?.val;
     }
 
     /**
@@ -860,7 +1300,7 @@ class Instances extends Component<InstancesProps, InstancesState> {
             (oldState && !state) ||
             (oldState && state && oldState.val !== state.val) ||
             // every update of `alive` lets the status indicator pulse, also if the value stays `true`
-            (oldState && state && oldState.ts !== state.ts && id.endsWith('.alive'))
+            (oldState && state && oldState.ts !== state.ts && id.endsWith('.alive') && id.startsWith('system.adapter.'))
         ) {
             if (this.state.dialog === 'config' && this.state.dialogProp) {
                 if (this.statesUpdateTimer) {
@@ -894,6 +1334,7 @@ class Instances extends Component<InstancesProps, InstancesState> {
         func.call(this.props.socket, 'system.host.*.diskSize', this.onStateChange);
         func.call(this.props.socket, 'system.host.*.diskWarning', this.onStateChange);
         func.call(this.props.socket, 'system.host.*.freemem', this.onStateChange);
+        func.call(this.props.socket, 'system.host.*.alive', this.onStateChange);
         func.call(this.props.socket, '*.info.connection', this.onStateChange);
         func.call(this.props.socket, '*.info.extension', this.onStateChange);
     }
@@ -914,9 +1355,11 @@ class Instances extends Component<InstancesProps, InstancesState> {
             const alive = this.states[`${obj._id}.alive`];
             const connected = this.states[`${obj._id}.connected`];
             const connection = this.states[`${obj._id.replace('system.adapter.', '')}.info.connection`];
-            // The adapter runs as a web-extension inside a web instance => it has no own process, treat it as running
-            if (common.webExtension && obj.native.webInstance) {
-                return 'green';
+            // The adapter runs as a web-extension inside a web instance => it has no own process, treat it as running.
+            // Not if its host does not run, and not if it runs anyway: some have a process of their own besides,
+            // e.g. a Python adapter that brings pictures for the web server
+            if (common.webExtension && obj.native.webInstance && !alive?.val) {
+                return this.isHostAlive(common.host) ? 'green' : mode === 'daemon' ? 'red' : 'orangeDevice';
             }
 
             if (!connected?.val || !alive?.val) {
@@ -1090,9 +1533,16 @@ class Instances extends Component<InstancesProps, InstancesState> {
                     ? null
                     : parseInt(String(rawPort), 10) || null;
 
+            const groupKey = this.getCompactGroupKey(instance.host, supportCompact, compact, compactGroup);
+            const groupSettings = groupKey.endsWith('|own')
+                ? null
+                : compactGroupSettings(instance.host, groupKey.substring(groupKey.lastIndexOf('|') + 1));
+
             const item: InstanceItem = {
                 id,
                 running,
+                compactGroupColor: groupSettings?.color || null,
+                compactGroupTitle: groupSettings?.name || null,
                 host: instance.host,
                 adapterMissing: isAdapterMissing(instance.obj, this.installedPerHost),
                 nameId: instance.id,
@@ -1123,7 +1573,9 @@ class Instances extends Component<InstancesProps, InstancesState> {
                 port,
                 usedResources,
                 declareUsedResources,
-                stoppedWhenWebExtension: instance.stoppedWhenWebExtension,
+                // runs inside the web server only while its host runs, and not if it has a process of its own besides
+                stoppedWhenWebExtension:
+                    instance.stoppedWhenWebExtension && !alive && this.isHostAlive(instance.host) ? true : undefined,
                 allowInstanceSettings: this.props.repository[instance.adapter]
                     ? this.props.repository[instance.adapter].allowInstanceSettings
                     : true,
@@ -1171,7 +1623,7 @@ class Instances extends Component<InstancesProps, InstancesState> {
                     compactGroup === this.state.filterCompactGroup ||
                     this.state.filterCompactGroup === 'All' ||
                     (this.state.filterCompactGroup === 'default' && (compactGroup === null || compactGroup === 1)) ||
-                    (this.state.filterCompactGroup === 'controller' && compactGroup === '0'),
+                    (this.state.filterCompactGroup === 'controller' && compactGroup?.toString() === '0'),
             );
         }
         if (this.state.filterMode) {
@@ -1314,9 +1766,16 @@ class Instances extends Component<InstancesProps, InstancesState> {
             lockedDelete: lockedText(this.props.socket, [EXECUTE], this.t),
         };
 
+        const byCompactGroups =
+            !focus && !this.state.viewMode && this.state.viewCompactGroups && this.hasCompactGroups();
+        const groupKeyOf = (item: InstanceItem): string =>
+            this.getCompactGroupKey(item.host, item.supportCompact, item.compact, item.compactGroup);
+
         // Only one visible handle enters the tab order, including when categories are collapsed.
-        const titleResizeIndex = items.findIndex(
-            item => !!focus || !this.state.viewCategory || this.state.expandedFolder.includes(item.category),
+        const titleResizeIndex = items.findIndex(item =>
+            byCompactGroups
+                ? !this.state.collapsedCompactGroups.includes(groupKeyOf(item))
+                : !!focus || !this.state.viewCategory || this.state.expandedFolder.includes(item.category),
         );
         const list = items.map((item, idx) => {
             const id = item.id;
@@ -1325,6 +1784,8 @@ class Instances extends Component<InstancesProps, InstancesState> {
             if (this.state.viewMode) {
                 return {
                     category: item.category,
+                    item,
+                    groupKey: '',
                     render: (
                         <InstanceCard
                             saveScrollPosition={this.saveScrollPosition}
@@ -1341,6 +1802,8 @@ class Instances extends Component<InstancesProps, InstancesState> {
             }
             return {
                 category: item.category,
+                item,
+                groupKey: byCompactGroups ? groupKeyOf(item) : '',
                 render: (
                     <InstanceRow
                         titleWidth={this.state.titleWidth}
@@ -1377,6 +1840,15 @@ class Instances extends Component<InstancesProps, InstancesState> {
                 >
                     {this.t('all items are filtered out')}
                 </div>
+            );
+        }
+
+        if (byCompactGroups) {
+            // the tabs are outside the drag and drop context of the menu
+            return (
+                <DndProvider backend={AdminUtils.isTouchDevice() ? TouchBackend : HTML5Backend}>
+                    {this.renderCompactGroups(list)}
+                </DndProvider>
             );
         }
 
@@ -1427,6 +1899,167 @@ class Instances extends Component<InstancesProps, InstancesState> {
         }
 
         return list.map(({ render }) => render);
+    }
+
+    /**
+     * The list by the process the instances run in: first the own processes, then the process of js-controller and
+     * the compact groups by their number. On several hosts by host, the current one first.
+     */
+    renderCompactGroups(list: { item: InstanceItem; groupKey: string; render: JSX.Element }[]): JSX.Element[] {
+        const keys: string[] = [];
+        list.forEach(({ groupKey }) => !keys.includes(groupKey) && keys.push(groupKey));
+        const mayMove = !lockedText(this.props.socket, [OBJECT_WRITE], this.t);
+        if (this.state.draggingInstance) {
+            // the instance can also go to a group whose instances are filtered out, to a host without instances,
+            // to the default group and to a new compact group
+            const hosts = this.props.hosts
+                .map(host => host._id.replace(/^system\.host\./, ''))
+                .filter(host => !this.state.onlyCurrentHost || host === this.props.currentHostName);
+            const add = (key: string): void => {
+                !keys.includes(key) && keys.push(key);
+            };
+            Object.values(this.state.instances || {}).forEach(instance => {
+                if (hosts.includes(instance.host)) {
+                    add(this.getInstanceGroupKey(instance));
+                }
+            });
+            hosts.forEach(host => {
+                add(`${host}|own`);
+                if (this.isHostCompact(host)) {
+                    add(`${host}|1`);
+                    let max = 1;
+                    keys.forEach(key => {
+                        if (key.startsWith(`${host}|`)) {
+                            max = Math.max(max, parseInt(key.substring(host.length + 1), 10) || 0);
+                        }
+                    });
+                    add(`${host}|${max + 1}`);
+                }
+            });
+        }
+        const split = (key: string): [string, number] => {
+            const pos = key.lastIndexOf('|');
+            const group = key.substring(pos + 1);
+            return [key.substring(0, pos), group === 'own' ? -1 : parseInt(group, 10)];
+        };
+        keys.sort((a, b) => {
+            const [hostA, groupA] = split(a);
+            const [hostB, groupB] = split(b);
+            if (hostA !== hostB) {
+                if (hostA === this.props.currentHostName) {
+                    return -1;
+                }
+                if (hostB === this.props.currentHostName) {
+                    return 1;
+                }
+                return hostA.localeCompare(hostB);
+            }
+            return groupA - groupB;
+        });
+        const showHost = new Set(keys.map(key => split(key)[0])).size > 1;
+        const mayEdit = adminSettingsWritable();
+
+        return keys.map(key => {
+            const entries = list.filter(({ groupKey }) => groupKey === key);
+            const [host, num] = split(key);
+            // no instance is in the group, not even one that the filter hides: it is only offered to drop on
+            const unused =
+                !entries.length &&
+                !Object.values(this.state.instances || {}).some(instance => this.getInstanceGroupKey(instance) === key);
+            const isNew = unused && num > 1 && !compactGroupSettings(host, num);
+            // the host follows with its icon, as in the rows
+            const info = this.getCompactGroupInfo(
+                key,
+                entries.map(({ item }) => item),
+                false,
+                isNew,
+            );
+            const { group, color } = info;
+            const title = showHost ? (
+                <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+                    {info.title}
+                    <span style={{ margin: '0 8px' }}>·</span>
+                    {/* the icon of the host as large as the icon of the group, TextWithIcon sets 16 px inline. On white as in
+                        the host selector of the toolbar: many host icons are dark and vanish in the dark theme */}
+                    <Box
+                        component="span"
+                        sx={{ display: 'inline-flex', '& img, & svg': HOST_ICON_STYLE }}
+                    >
+                        <TextWithIcon
+                            value={host}
+                            list={this.props.hosts}
+                            removePrefix="system.host."
+                            themeType={this.props.themeType}
+                            lang={this.props.lang}
+                        />
+                    </Box>
+                </span>
+            ) : (
+                info.title
+            );
+            // the process of an unused group ended or ends soon, its memory state is left over
+            const mem = unused ? null : info.mem;
+            const count = !entries.length
+                ? this.t('no instances')
+                : entries.length === 1
+                  ? this.t('1 instance')
+                  : this.t('%s instances', entries.length);
+            const expanded = !this.state.collapsedCompactGroups.includes(key);
+            return (
+                <CompactGroupDropTarget
+                    key={key}
+                    canDrop={id => this.canMoveInstance(id, key)}
+                    onDrop={id => this.setState({ moveInstance: { id, toKey: key } })}
+                >
+                    <InstanceCategory
+                        key={key}
+                        name={key}
+                        title={title}
+                        icon={group === 'own' ? <MemoryIcon /> : isNew ? <AddIcon /> : <WorkspacesIcon />}
+                        color={color || undefined}
+                        info={mem === null ? count : `${count} · ${mem.toFixed(0)} MB`}
+                        actions={
+                            group !== 'own' && mayEdit && !isNew ? (
+                                <Tooltip
+                                    title={this.t('Name and color')}
+                                    slotProps={{ popper: { sx: { pointerEvents: 'none' } } }}
+                                >
+                                    <IconButton
+                                        size="small"
+                                        onClick={() => this.setState({ editCompactGroup: { host, group: num } })}
+                                    >
+                                        <EditIcon fontSize="small" />
+                                    </IconButton>
+                                </Tooltip>
+                            ) : null
+                        }
+                        expanded={expanded}
+                        onExpand={_expanded => {
+                            const collapsedCompactGroups = this.state.collapsedCompactGroups.filter(k => k !== key);
+                            if (!_expanded) {
+                                collapsedCompactGroups.push(key);
+                            }
+                            this.localStorage.setItem(
+                                'Instances.collapsedCompactGroups',
+                                JSON.stringify(collapsedCompactGroups),
+                            );
+                            this.setState({ collapsedCompactGroups });
+                        }}
+                    >
+                        {entries.map(({ item, render }) => (
+                            <DraggableInstance
+                                key={item.id}
+                                id={item.id}
+                                canDrag={mayMove && !this.instanceMoveLocked(item.id)}
+                                onDragChange={this.onInstanceDragChange}
+                            >
+                                {render}
+                            </DraggableInstance>
+                        ))}
+                    </InstanceCategory>
+                </CompactGroupDropTarget>
+            );
+        });
     }
 
     onToggleExpanded = (panel: string, expanded: boolean): void => {
@@ -1745,9 +2378,15 @@ class Instances extends Component<InstancesProps, InstancesState> {
             );
         }
 
+        // the view by compact groups is offered only if at least one instance runs in a compact group
+        const compactGroupsExist = this.hasCompactGroups();
+        const byCompactGroups = !this.state.viewMode && this.state.viewCompactGroups && compactGroupsExist;
+
         return (
             <TabContainer>
                 {this.renderFilterDialog()}
+                {this.renderMoveInstanceDialog()}
+                {this.renderCompactGroupDialog()}
                 <TabHeader>
                     {this.props.menuButtonSpace ? <Box sx={{ width: 40, flexShrink: 0 }} /> : null}
                     <Tooltip
@@ -1773,11 +2412,19 @@ class Instances extends Component<InstancesProps, InstancesState> {
                             <IconButton
                                 size="large"
                                 onClick={() => {
-                                    this.setState({ viewCategory: !this.state.viewCategory });
+                                    const viewCategory = !this.state.viewCategory;
                                     this.localStorage.setItem(
                                         'Instances.viewCategory',
-                                        this.state.viewCategory ? 'false' : 'true',
+                                        viewCategory ? 'true' : 'false',
                                     );
+                                    // one grouping at a time
+                                    if (viewCategory) {
+                                        this.localStorage.setItem('Instances.viewCompactGroups', 'false');
+                                    }
+                                    this.setState({
+                                        viewCategory,
+                                        viewCompactGroups: viewCategory ? false : this.state.viewCompactGroups,
+                                    });
                                 }}
                             >
                                 <ListIcon color={this.state.viewCategory ? 'primary' : 'inherit'} />
@@ -1785,7 +2432,80 @@ class Instances extends Component<InstancesProps, InstancesState> {
                         </Tooltip>
                     )}
 
-                    {!this.state.viewMode && this.state.viewCategory && (
+                    {!this.state.viewMode && compactGroupsExist && (
+                        <Tooltip
+                            title={this.t('Group by compact groups')}
+                            slotProps={{ popper: { sx: styles.tooltip } }}
+                        >
+                            <IconButton
+                                size="large"
+                                onClick={() => {
+                                    const viewCompactGroups = !this.state.viewCompactGroups;
+                                    this.localStorage.setItem(
+                                        'Instances.viewCompactGroups',
+                                        viewCompactGroups ? 'true' : 'false',
+                                    );
+                                    if (viewCompactGroups) {
+                                        this.localStorage.setItem('Instances.viewCategory', 'false');
+                                    }
+                                    this.setState({
+                                        viewCompactGroups,
+                                        viewCategory: viewCompactGroups ? false : this.state.viewCategory,
+                                    });
+                                }}
+                            >
+                                <WorkspacesIcon color={byCompactGroups ? 'primary' : 'inherit'} />
+                            </IconButton>
+                        </Tooltip>
+                    )}
+
+                    {!this.state.viewMode && byCompactGroups && (
+                        <>
+                            <Tooltip
+                                title={this.t('expand all')}
+                                slotProps={{ popper: { sx: styles.tooltip } }}
+                            >
+                                <IconButton
+                                    size="large"
+                                    onClick={() => {
+                                        this.localStorage.removeItem('Instances.collapsedCompactGroups');
+                                        this.setState({ collapsedCompactGroups: [] });
+                                    }}
+                                >
+                                    <FolderOpenIcon />
+                                </IconButton>
+                            </Tooltip>
+                            <Tooltip
+                                title={this.t('collapse all')}
+                                slotProps={{ popper: { sx: styles.tooltip } }}
+                            >
+                                <IconButton
+                                    size="large"
+                                    onClick={() => {
+                                        const collapsedCompactGroups: string[] = [];
+                                        (this._cacheList || []).forEach(item => {
+                                            const key = this.getCompactGroupKey(
+                                                item.host,
+                                                item.supportCompact,
+                                                item.compact,
+                                                item.compactGroup,
+                                            );
+                                            !collapsedCompactGroups.includes(key) && collapsedCompactGroups.push(key);
+                                        });
+                                        this.localStorage.setItem(
+                                            'Instances.collapsedCompactGroups',
+                                            JSON.stringify(collapsedCompactGroups),
+                                        );
+                                        this.setState({ collapsedCompactGroups });
+                                    }}
+                                >
+                                    <FolderIcon />
+                                </IconButton>
+                            </Tooltip>
+                        </>
+                    )}
+
+                    {!this.state.viewMode && this.state.viewCategory && !byCompactGroups && (
                         <>
                             <Tooltip
                                 title={this.t('expand all')}
