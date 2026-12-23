@@ -1030,7 +1030,7 @@
     "Path": "Sentiero",
     "Path to storage:": "Percorso di archiviazione:",
     "Pause output": "Sospendere l'output",
-    "Performing this update will restart the js-controller afterwards!": "L'esecuzione di questo aggiornamento riavvierà successivamente il controller js! Ciò aggiornerà la versione di Node.js all'ultima disponibile nelle origini apt configurate.",
+    "Performing this update will restart the js-controller afterwards! Node.js will be updated to the newest available version within the installed major version %s, not to a new major version.": "L'esecuzione di questo aggiornamento riavvierà successivamente il controller js! Node.js verrà aggiornato all'ultima versione disponibile nell'ambito della versione principale installata %s, non a una nuova versione principale.",
     "Permissions": "Autorizzazioni",
     "Peru": "Perù",
     "Philippines": "Filippine",
@@ -2812,5 +2812,6 @@
     "Files that the instance keeps on the host itself stay on \"%s\".": "I file che l'istanza conserva sull'host stesso rimangono su \"%s\".",
     "Cannot move the instance: %s": "Impossibile spostare l'istanza: %s",
     "Cannot save: %s": "Impossibile salvare: %s",
-    "New compact group %s": "Nuovo gruppo compatto %s"
+    "New compact group %s": "Nuovo gruppo compatto %s",
+    "An upgrade to a new major version is described here:": "L'aggiornamento a una nuova versione principale è descritto qui:"
 }

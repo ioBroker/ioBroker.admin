@@ -107,6 +107,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Instances: "default group" in the dialog of the compact group no longer moves the instance into the process of js-controller
 - (@GermanBluefox) Instances: dark host icons are shown on white, so they stay visible in the dark theme
 - (@GermanBluefox) Objects: the buttons to expand show the open folder again and the buttons to collapse the closed one
+- (@searchformyusername) The dialog of the Node.js update says that Node.js stays in the installed major version and links to the description of a major upgrade (#2553)
 
 ### 8.4.3 (2026-12-21)
 - (@GermanBluefox) The prompt for external MCP clients no longer mentions admin-local tools in the knowledge part (#3812)
