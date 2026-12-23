@@ -32,16 +32,7 @@ import {
     UploadFile as UploadFileIcon,
 } from '@mui/icons-material';
 
-import {
-    I18n,
-    Icon,
-    Utils,
-    type IobTheme,
-    type AdminConnection,
-    type ThemeType,
-    IconTrash,
-    IconCopy,
-} from '@iobroker/gui-components';
+import { I18n, Icon, Utils, type IobTheme, type AdminConnection, IconTrash, IconCopy } from '@iobroker/gui-components';
 
 import {
     extractAdapterName,
@@ -51,8 +42,16 @@ import {
 } from '@/components/Adapters/Utils';
 import type { AdapterRatingInfo, InstalledInfo } from '@/components/Adapters/AdapterInstallDialog';
 import type { CommandFile } from '@/types';
-import type { HostsWorker } from '@/Workers/HostsWorker';
-import HostSelectors from '@/components/HostSelectors';
+import {
+    inspectAdapterArchive,
+    inspectFileInstallHosts,
+    preferredFileInstallHost,
+    fileInstallOperation,
+    inspectFileInstallHost,
+    sameFileInstallStatus,
+    type AdapterArchiveInfo,
+    type FileInstallHost,
+} from './fileInstallPreview';
 
 import npmIcon from '../../assets/npm.svg';
 import { adminHref } from '@/helpers/utils';
@@ -198,10 +197,6 @@ interface GitHubInstallDialogProps {
     socket: AdminConnection;
     /** Current host, e.g. `system.host.raspberrypi` */
     currentHost: string;
-    /** Worker to observe hosts (used by the host selector) */
-    hostsWorker: InstanceType<typeof HostsWorker>;
-    expertMode: boolean;
-    themeType: ThemeType;
     /** True while an install command is running (disables the install button) */
     commandRunning: boolean;
     /** Method to install adapter */
@@ -246,6 +241,12 @@ interface GitHubInstallDialogState {
     customHistory: string[];
     /** The selected .tgz file for upload */
     selectedFile: File | null;
+    /** Verified archive metadata and per-host installation status */
+    filePreview: AdapterArchiveInfo | null;
+    fileHosts: FileInstallHost[];
+    filePreviewState: 'idle' | 'reading' | 'ready' | 'archiveError' | 'hostsError';
+    fileFeaturesReady: boolean;
+    fileHostChanged: boolean;
     /** Whether to restart adapter instances after file installation */
     restartAfterInstall: boolean;
     /** Whether a file upload is in progress */
@@ -320,6 +321,12 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
 
     private npmCheckAbort: AbortController | null = null;
 
+    private filePreviewAbort: AbortController | null = null;
+
+    private fileHostManuallySelected = false;
+
+    private unmounted = false;
+
     constructor(props: GitHubInstallDialogProps) {
         super(props);
 
@@ -347,6 +354,11 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
             currentTab: ((window as any)._localstorage || window.localStorage).getItem('App.gitTab') || 'npm',
             customHistory,
             selectedFile: null,
+            filePreview: null,
+            fileHosts: [],
+            filePreviewState: 'idle',
+            fileFeaturesReady: false,
+            fileHostChanged: false,
             restartAfterInstall:
                 ((window as any)._localstorage || window.localStorage).getItem('App.restartAfterInstall') !== 'false',
             uploading: false,
@@ -363,11 +375,16 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
         // If not supported, the file is uploaded to the admin host and installed there (old behavior).
         try {
             const cmdExecFilesSupported = await this.props.socket.checkFeatureSupported('CONTROLLER_CMD_EXEC_FILES');
-            this.setState({ cmdExecFilesSupported: !!cmdExecFilesSupported });
+            if (!this.unmounted) {
+                this.setState({ cmdExecFilesSupported: !!cmdExecFilesSupported }, () => this.chooseFileTarget());
+            }
         } catch (e) {
             console.error(`Cannot read feature: ${e}`);
         }
-        this.setState({ upgradeFromFileSupported: await this.checkUpgradeFromFile() });
+        const upgradeFromFileSupported = await this.checkUpgradeFromFile();
+        if (!this.unmounted) {
+            this.setState({ upgradeFromFileSupported, fileFeaturesReady: true });
+        }
     }
 
     /**
@@ -393,6 +410,9 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
     }
 
     componentWillUnmount(): void {
+        this.unmounted = true;
+        this.filePreviewAbort?.abort();
+        this.filePreviewAbort = null;
         if (this.npmCheckTimer) {
             clearTimeout(this.npmCheckTimer);
             this.npmCheckTimer = null;
@@ -496,16 +516,14 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
         return check?.name === adapter.name && (check.status === 'found' || check.status === 'error');
     }
 
-    async uploadFileToServer(): Promise<string | null> {
-        if (!this.state.selectedFile) {
+    async uploadFileToServer(file = this.state.selectedFile): Promise<string | null> {
+        if (!file) {
             return null;
         }
 
-        this.setState({ uploading: true });
-
         try {
             const formData = new FormData();
-            formData.append('file', this.state.selectedFile);
+            formData.append('file', file);
 
             const response = await fetch('./upload-adapter', {
                 method: 'POST',
@@ -528,19 +546,17 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
         } catch (e: any) {
             window.alert(`${I18n.t('Upload failed')}: ${e.message}`);
             return null;
-        } finally {
-            this.setState({ uploading: false });
         }
     }
 
-    /** Restarts all enabled instances of the given adapter (after a file installation) */
-    async restartInstances(adapterName: string): Promise<void> {
+    /** Restarts enabled instances of the installed adapter on the installation target only. */
+    async restartInstances(adapterName: string, host: string): Promise<void> {
         if (!this.state.restartAfterInstall || !adapterName) {
             return;
         }
         const instances = await this.props.socket.getAdapterInstances(adapterName);
         for (const instance of instances) {
-            if (instance?.common?.enabled) {
+            if (instance?.common?.enabled && instance.common.host === host.replace(/^system\.host\./, '')) {
                 await this.props.socket.extendObject(instance._id, {});
             }
         }
@@ -561,77 +577,169 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
         }
     }
 
-    /**
-     * True if the selected file is admin and goes to the host of this admin: admin would update itself.
-     * Without the host selection (old controller), a file is always installed on the host of admin.
-     */
-    isOwnAdminFile(): boolean {
-        if (!this.state.selectedFile || extractAdapterName(this.state.selectedFile.name) !== 'admin') {
+    /** The actual target is the Admin host on controllers without cross-host file transfer. */
+    getFileTarget(): string {
+        const host = this.state.cmdExecFilesSupported ? this.state.selectedHost : this.props.adminHost || '';
+        return host && !host.startsWith('system.host.') ? `system.host.${host}` : host;
+    }
+
+    /** Choose an existing target only once its actual package has been established. */
+    chooseFileTarget(): void {
+        if (this.state.cmdExecFilesSupported && this.state.filePreviewState === 'ready') {
+            const selectedHost = preferredFileInstallHost(
+                this.state.fileHosts,
+                this.state.selectedHost,
+                this.fileHostManuallySelected,
+            );
+            if (selectedHost !== this.state.selectedHost) {
+                this.setState({ selectedHost });
+            }
+        }
+    }
+
+    selectFile(file: File | null): void {
+        this.filePreviewAbort?.abort();
+        this.filePreviewAbort = null;
+        this.setState({
+            selectedFile: file,
+            url: '',
+            dragOver: false,
+            filePreview: null,
+            fileHosts: [],
+            filePreviewState: file ? 'reading' : 'idle',
+            fileHostChanged: false,
+        });
+        ((window as any)._localstorage || window.localStorage).setItem('App.userUrl', '');
+        if (!file) {
+            return;
+        }
+        const controller = new AbortController();
+        this.filePreviewAbort = controller;
+        const active = (): boolean =>
+            !this.unmounted && this.filePreviewAbort === controller && !controller.signal.aborted;
+        void (async () => {
+            let info: AdapterArchiveInfo;
+            try {
+                info = await inspectAdapterArchive(file, controller.signal);
+            } catch {
+                if (active()) {
+                    this.setState({ filePreviewState: 'archiveError' });
+                }
+                return;
+            }
+            if (!active()) {
+                return;
+            }
+            this.setState({ filePreview: info });
+            try {
+                const fileHosts = await inspectFileInstallHosts(this.props.socket, info.name, controller.signal);
+                if (active()) {
+                    this.setState({ fileHosts, filePreviewState: 'ready' }, () => this.chooseFileTarget());
+                }
+            } catch {
+                if (active()) {
+                    this.setState({ filePreviewState: 'hostsError' });
+                }
+            }
+        })();
+    }
+
+    isFileInstallPossible(): boolean {
+        if (
+            !this.state.selectedFile ||
+            !this.state.filePreview ||
+            !this.state.fileFeaturesReady ||
+            this.state.filePreviewState !== 'ready'
+        ) {
             return false;
         }
+        const target = this.state.fileHosts.find(host => host.id === this.getFileTarget());
+        // Never treat an unreachable or unverified host as a new installation.
+        return !!target?.alive && (target.status === 'installed' || target.status === 'absent');
+    }
+
+    /** True if the verified archive is admin and goes to the host of this admin. */
+    isOwnAdminFile(): boolean {
+        if (this.state.filePreview?.name !== 'admin') {
+            return false;
+        }
+        const adminHost = this.props.adminHost;
         return (
-            !this.state.cmdExecFilesSupported ||
-            !this.props.adminHost ||
-            this.state.selectedHost === this.props.adminHost
+            !adminHost ||
+            this.getFileTarget().replace(/^system\.host\./, '') === adminHost.replace(/^system\.host\./, '')
         );
     }
 
     /**
-     * Installs the selected .tgz file.
-     * - If the controller supports `CONTROLLER_CMD_EXEC_FILES`, the file is sent (base64) directly to the
-     *   selected target host via cmdExec, so it can be installed on a host other than where admin runs.
-     * - Otherwise the old behavior is used: the file is uploaded to the admin host and installed there.
+     * Installs the selected .tgz file. The target and archive identity shown in the preview are captured
+     * before any upload, since an asynchronous read must not be able to change the installation target.
      */
-    async installFile(): Promise<void> {
-        if (!this.state.selectedFile) {
-            return;
+    async installFile(): Promise<boolean> {
+        const file = this.state.selectedFile;
+        const info = this.state.filePreview;
+        const host = this.getFileTarget();
+        const previous = this.state.fileHosts.find(item => item.id === host);
+        if (!file || !info || !previous || !this.isFileInstallPossible()) {
+            return false;
         }
-        // Extract adapter name from filename like "ioBroker.admin-7.8.6.tgz" or "ioBroker.spotify-premium-1.6.0.tgz"
-        const adapterName = extractAdapterName(this.state.selectedFile.name) || '';
+        const { name: adapterName, version } = info;
+        const ownAdmin = this.isOwnAdminFile();
+        const crossHost = this.state.cmdExecFilesSupported;
 
-        // admin updates itself as from the repository: its host stops it, shows the progress and starts it again
-        if (this.isOwnAdminFile() && this.state.upgradeFromFileSupported && this.props.upgradeAdminFromFile) {
-            const filePath = await this.uploadFileToServer();
-            if (filePath) {
-                const version =
-                    this.state.selectedFile.name.match(/-(\d+\.\d+\.\d+[^/\\]*?)\.tgz$/i)?.[1] ||
-                    this.state.selectedFile.name;
-                this.props.upgradeAdminFromFile(filePath, version);
+        this.setState({ uploading: true });
+        try {
+            const current = await inspectFileInstallHost(this.props.socket, previous, adapterName);
+            if (this.unmounted) {
+                return false;
             }
-            return;
-        }
-
-        if (this.state.cmdExecFilesSupported) {
-            // New way: send the file along with the command to the (possibly remote) target host
-            try {
-                const base64 = await fileToBase64(this.state.selectedFile);
-                // The command refers to the file by name, so it must not contain spaces, "/" or "\"
-                const fileName = this.state.selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-                const installed = await this.props.installFromUrl(fileName, this.state.debug, true, {
-                    host: this.state.selectedHost,
+            if (!sameFileInstallStatus(previous, current)) {
+                // Do not change the target after a click. A different status or version needs another review.
+                this.fileHostManuallySelected = true;
+                this.setState({
+                    fileHosts: this.state.fileHosts.map(item => (item.id === host ? current : item)),
+                    fileHostChanged: true,
+                });
+                return false;
+            }
+            // Admin updates itself as from the repository: its host stops it, shows the progress and starts it again.
+            if (ownAdmin) {
+                if (this.state.upgradeFromFileSupported && this.props.upgradeAdminFromFile) {
+                    const filePath = await this.uploadFileToServer(file);
+                    if (filePath) {
+                        this.props.upgradeAdminFromFile(filePath, version);
+                        return true;
+                    }
+                }
+                return false;
+            }
+            let installed: boolean;
+            if (crossHost) {
+                // Send the file directly to the chosen host with cmdExec. The name is only used as a path, not identity.
+                const base64 = await fileToBase64(file);
+                const fileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+                installed = await this.props.installFromUrl(fileName, this.state.debug, true, {
+                    host,
                     files: [{ name: fileName, file: base64 }],
                 });
-                await this.restartInstances(adapterName);
-                if (installed) {
-                    await this.createInstanceIfDesired(adapterName, this.state.selectedHost);
+            } else {
+                // Old controllers store the upload on the Admin host; the file cannot be installed on another host.
+                const filePath = await this.uploadFileToServer(file);
+                if (!filePath) {
+                    return false;
                 }
-            } catch (e: any) {
-                console.error(`Installation from file failed: ${e.message}`);
+                installed = await this.props.installFromUrl(filePath, this.state.debug, true, { host });
             }
-            return;
-        }
-
-        // Old way: upload the file to the admin host, then install from that path (same host only)
-        const filePath = await this.uploadFileToServer();
-        if (filePath) {
-            try {
-                const installed = await this.props.installFromUrl(filePath, this.state.debug, true);
-                await this.restartInstances(adapterName);
-                if (installed) {
-                    await this.createInstanceIfDesired(adapterName);
-                }
-            } catch (e: any) {
-                console.error(`Installation from file failed: ${e.message}`);
+            if (installed) {
+                await this.restartInstances(adapterName, host);
+                await this.createInstanceIfDesired(adapterName, host);
+            }
+            return true;
+        } catch (e: any) {
+            console.error(`Installation from file failed: ${e.message}`);
+            return true;
+        } finally {
+            if (!this.unmounted) {
+                this.setState({ uploading: false });
             }
         }
     }
@@ -1235,6 +1343,180 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
         ) : null;
     }
 
+    renderFilePreview(): JSX.Element | null {
+        if (!this.state.selectedFile) {
+            return null;
+        }
+        const { t } = this.props;
+        const { filePreview, filePreviewState, fileHosts, fileFeaturesReady } = this.state;
+        if (filePreviewState === 'archiveError') {
+            return (
+                <Alert
+                    severity="error"
+                    sx={{ mt: 2 }}
+                >
+                    {t('Cannot read the adapter package. Select a valid npm .tgz file.')}
+                </Alert>
+            );
+        }
+        const busy = filePreviewState === 'reading' || !fileFeaturesReady;
+        const target = this.getFileTarget();
+        return (
+            <Box
+                sx={{ mt: 2, mb: 2, p: 1.5, border: 1, borderColor: 'divider', borderRadius: 2 }}
+                aria-live="polite"
+            >
+                {filePreview ? (
+                    <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
+                        {`ioBroker.${filePreview.name} · ${filePreview.version}`}
+                    </Typography>
+                ) : null}
+                {busy ? (
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 1 }}>
+                        <CircularProgress size={18} />
+                        <Typography variant="body2">
+                            {t('Checking the package and installed versions on hosts...')}
+                        </Typography>
+                    </Box>
+                ) : (
+                    <>
+                        <Typography
+                            variant="body2"
+                            sx={{ mt: 0.5 }}
+                        >
+                            {t('Install on host')}:
+                        </Typography>
+                        {!this.state.cmdExecFilesSupported ? (
+                            <Alert
+                                severity="info"
+                                sx={{ mt: 1 }}
+                            >
+                                {t('This controller can only install files on the Admin host.')}
+                            </Alert>
+                        ) : null}
+                        {filePreviewState === 'hostsError' || !fileHosts.length ? (
+                            <Alert
+                                severity="warning"
+                                sx={{ mt: 1 }}
+                            >
+                                {t('Could not determine installed versions on hosts.')}
+                            </Alert>
+                        ) : (
+                            <Box sx={{ display: 'grid', gap: 0.75, mt: 1 }}>
+                                {fileHosts.map(host => {
+                                    const selected = host.id === target;
+                                    const operation = fileInstallOperation(host, filePreview?.version || '');
+                                    const selectable =
+                                        (host.status === 'absent' || host.status === 'installed') &&
+                                        host.alive &&
+                                        (this.state.cmdExecFilesSupported || selected);
+                                    const label =
+                                        host.status === 'installed'
+                                            ? `${t('Installed')}: ${host.version}`
+                                            : host.status === 'absent'
+                                              ? t('Adapter not installed')
+                                              : host.status === 'offline'
+                                                ? t('Offline')
+                                                : t('Installed version unknown');
+                                    return (
+                                        <Button
+                                            key={host.id}
+                                            variant={selected ? 'contained' : 'outlined'}
+                                            color={selected ? 'primary' : 'inherit'}
+                                            disabled={!selectable || this.state.uploading}
+                                            aria-pressed={selected}
+                                            onClick={() => {
+                                                this.fileHostManuallySelected = true;
+                                                this.setState({ selectedHost: host.id, fileHostChanged: false });
+                                            }}
+                                            sx={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'space-between',
+                                                gap: 1,
+                                                flexWrap: 'wrap',
+                                                textAlign: 'left',
+                                                textTransform: 'none',
+                                                minHeight: 44,
+                                                overflowWrap: 'anywhere',
+                                                borderColor: 'divider',
+                                            }}
+                                        >
+                                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                                                {selected ? <CheckIcon fontSize="small" /> : null}
+                                                <Box>
+                                                    <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
+                                                        {host.name}
+                                                        {host.name !== host.id.replace(/^system\.host\./, '')
+                                                            ? ` (${host.id.replace(/^system\.host\./, '')})`
+                                                            : ''}
+                                                    </Typography>
+                                                    <Typography
+                                                        variant="caption"
+                                                        component="div"
+                                                    >
+                                                        {label}
+                                                    </Typography>
+                                                </Box>
+                                            </Box>
+                                            {operation !== 'unknown' ? (
+                                                <Chip
+                                                    size="small"
+                                                    variant="outlined"
+                                                    color={
+                                                        operation === 'downgrade' && !selected ? 'warning' : 'default'
+                                                    }
+                                                    label={t(
+                                                        operation === 'update'
+                                                            ? 'Update'
+                                                            : operation === 'downgrade'
+                                                              ? 'Downgrade'
+                                                              : operation === 'reinstall'
+                                                                ? 'Reinstall'
+                                                                : 'New installation',
+                                                    )}
+                                                    sx={
+                                                        selected
+                                                            ? { color: 'inherit', borderColor: 'currentColor' }
+                                                            : undefined
+                                                    }
+                                                />
+                                            ) : null}
+                                        </Button>
+                                    );
+                                })}
+                            </Box>
+                        )}
+                        <Button
+                            size="small"
+                            disabled={this.state.uploading}
+                            onClick={() => this.selectFile(this.state.selectedFile)}
+                            sx={{ mt: 1 }}
+                        >
+                            {t('Refresh')}
+                        </Button>
+                        {this.state.fileHostChanged ? (
+                            <Alert
+                                severity="warning"
+                                sx={{ mt: 1 }}
+                            >
+                                {t('The host installation status changed. Review it before installing.')}
+                            </Alert>
+                        ) : null}
+                        {!this.isFileInstallPossible() && fileHosts.length ? (
+                            <Alert
+                                severity="warning"
+                                sx={{ mt: 1 }}
+                            >
+                                {t('Select a reachable host with a verified installation status.')}
+                            </Alert>
+                        ) : null}
+                    </>
+                )}
+            </Box>
+        );
+    }
+
     renderFile(): JSX.Element | null {
         return this.state.currentTab === 'File' ? (
             <Paper
@@ -1258,8 +1540,7 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                     const file =
                         Array.from(e.dataTransfer.files).find(f => f.name.toLowerCase().endsWith('.tgz')) || null;
                     if (file && !this.state.uploading) {
-                        this.setState({ selectedFile: file, url: '', dragOver: false });
-                        ((window as any)._localstorage || window.localStorage).setItem('App.userUrl', '');
+                        this.selectFile(file);
                     } else {
                         this.setState({ dragOver: false });
                     }
@@ -1280,8 +1561,7 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                             hidden
                             onChange={e => {
                                 const file = e.target.files?.[0] || null;
-                                this.setState({ selectedFile: file, url: '' });
-                                ((window as any)._localstorage || window.localStorage).setItem('App.userUrl', '');
+                                this.selectFile(file);
                                 e.target.value = '';
                             }}
                         />
@@ -1296,7 +1576,8 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                             </Typography>
                             <IconButton
                                 size="small"
-                                onClick={() => this.setState({ selectedFile: null })}
+                                disabled={this.state.uploading}
+                                onClick={() => this.selectFile(null)}
                             >
                                 <CloseIcon />
                             </IconButton>
@@ -1307,6 +1588,7 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                     )}
                     {this.state.uploading && <CircularProgress size={24} />}
                 </div>
+                {this.renderFilePreview()}
                 {this.isOwnAdminFile() ? (
                     <Alert
                         severity={this.state.upgradeFromFileSupported ? 'info' : 'warning'}
@@ -1340,24 +1622,6 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                     />
                 )}
                 {this.isOwnAdminFile() && this.state.upgradeFromFileSupported ? null : this.renderCreateInstance()}
-                {/* Host selection is only possible when the controller can receive the file directly (cross-host install) */}
-                {this.state.cmdExecFilesSupported && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
-                        <Typography variant="body2">{this.props.t('Install on host')}:</Typography>
-                        <HostSelectors
-                            socket={this.props.socket}
-                            currentHost={this.state.selectedHost}
-                            hostsWorker={this.props.hostsWorker}
-                            expertMode={this.props.expertMode}
-                            themeType={this.props.themeType}
-                            tooltip={this.props.t('Install on host')}
-                            // Only alive hosts are selectable; the selected host becomes the installation target
-                            setCurrentHost={(_name: string, aliveHost: string) =>
-                                this.setState({ selectedHost: aliveHost })
-                            }
-                        />
-                    </div>
-                )}
                 <div
                     style={{
                         fontSize: 24,
@@ -1428,12 +1692,19 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                 url: '',
                 foreignSourceConfirmed: false,
                 selectedFile: null,
+                filePreview: null,
+                fileHosts: [],
+                filePreviewState: 'idle',
                 uploading: false,
             });
 
         return (
             <Dialog
-                onClose={() => this.props.onClose()}
+                onClose={() => {
+                    if (!this.state.uploading) {
+                        this.props.onClose();
+                    }
+                }}
                 open={!0}
                 sx={{ '& .MuiDialog-paper': styles.paper }}
             >
@@ -1449,6 +1720,9 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                             <Tabs
                                 value={this.state.currentTab}
                                 onChange={(_e, newTab) => {
+                                    if (this.state.uploading) {
+                                        return;
+                                    }
                                     ((window as any)._localstorage || window.localStorage).setItem(
                                         'App.gitTab',
                                         newTab,
@@ -1544,7 +1818,7 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                             (this.state.currentTab === 'npm' && !this.isNpmInstallPossible()) ||
                             (this.state.currentTab === 'URL' && !this.state.url) ||
                             (!!this.getForeignSourceInfo() && !this.state.foreignSourceConfirmed) ||
-                            (this.state.currentTab === 'File' && !this.state.selectedFile) ||
+                            (this.state.currentTab === 'File' && !this.isFileInstallPossible()) ||
                             // admin cannot install its own file with a command: it would stop itself in the middle
                             (this.state.currentTab === 'File' &&
                                 this.isOwnAdminFile() &&
@@ -1552,7 +1826,13 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                         }
                         autoFocus
                         onClick={async () => {
-                            await this.handleInstall();
+                            if (this.state.currentTab === 'File') {
+                                if (!(await this.installFile())) {
+                                    return;
+                                }
+                            } else {
+                                await this.handleInstall();
+                            }
                             this.props.onClose();
                             closeInit();
                         }}
@@ -1563,6 +1843,7 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                     </Button>
                     <Button
                         id="github-install-dialog-close"
+                        disabled={this.state.uploading}
                         variant="contained"
                         onClick={() => {
                             this.props.onClose();

@@ -2799,5 +2799,16 @@
     "Files that the instance keeps on the host itself stay on \"%s\".": "Bestanden die de instantie op de host zelf bewaart, blijven op \"%s\".",
     "Cannot move the instance: %s": "Kan de instantie niet verplaatsen: %s",
     "Cannot save: %s": "Kan niet opslaan: %s",
-    "New compact group %s": "Nieuwe compacte groep %s"
+    "New compact group %s": "Nieuwe compacte groep %s",
+    "Cannot read the adapter package. Select a valid npm .tgz file.": "Het adapterpakket kan niet worden gelezen. Selecteer een geldig npm .tgz-bestand.",
+    "Checking the package and installed versions on hosts...": "Pakket en geïnstalleerde versies op hosts controleren...",
+    "This controller can only install files on the Admin host.": "Deze controller kan bestanden alleen op de Admin-host installeren.",
+    "Could not determine installed versions on hosts.": "Geïnstalleerde versies op hosts konden niet worden bepaald.",
+    "Adapter not installed": "Adapter niet geïnstalleerd",
+    "Installed version unknown": "Geïnstalleerde versie onbekend",
+    "Downgrade": "Downgrade",
+    "Reinstall": "Opnieuw installeren",
+    "New installation": "Nieuwe installatie",
+    "Select a reachable host with a verified installation status.": "Selecteer een bereikbare host met een geverifieerde installatiestatus.",
+    "The host installation status changed. Review it before installing.": "De installatiestatus op de host is gewijzigd. Controleer deze vóór de installatie."
 }

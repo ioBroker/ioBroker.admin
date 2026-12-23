@@ -2799,5 +2799,16 @@
     "Files that the instance keeps on the host itself stay on \"%s\".": "Файлы, которые экземпляр хранит на самом хосте, останутся на «%s».",
     "Cannot move the instance: %s": "Не удалось переместить экземпляр: %s",
     "Cannot save: %s": "Не удалось сохранить: %s",
-    "New compact group %s": "Новая компактная группа %s"
+    "New compact group %s": "Новая компактная группа %s",
+    "Cannot read the adapter package. Select a valid npm .tgz file.": "Не удалось прочитать пакет адаптера. Выберите допустимый файл npm .tgz.",
+    "Checking the package and installed versions on hosts...": "Проверяются пакет и установленные версии на хостах...",
+    "This controller can only install files on the Admin host.": "Этот контроллер может устанавливать файлы только на хосте Admin.",
+    "Could not determine installed versions on hosts.": "Не удалось определить установленные версии на хостах.",
+    "Adapter not installed": "Адаптер не установлен",
+    "Installed version unknown": "Установленная версия неизвестна",
+    "Downgrade": "Понижение версии",
+    "Reinstall": "Переустановка",
+    "New installation": "Новая установка",
+    "Select a reachable host with a verified installation status.": "Выберите доступный хост с проверенным состоянием установки.",
+    "The host installation status changed. Review it before installing.": "Состояние установки на хосте изменилось. Проверьте его перед установкой."
 }

@@ -2799,5 +2799,16 @@
     "Files that the instance keeps on the host itself stay on \"%s\".": "Les fichiers que l'instance conserve sur l'hôte lui-même restent sur « %s ».",
     "Cannot move the instance: %s": "Impossible de déplacer l'instance : %s",
     "Cannot save: %s": "Impossible d'enregistrer : %s",
-    "New compact group %s": "Nouveau groupe compact %s"
+    "New compact group %s": "Nouveau groupe compact %s",
+    "Cannot read the adapter package. Select a valid npm .tgz file.": "Impossible de lire le paquet de l’adaptateur. Sélectionnez un fichier npm .tgz valide.",
+    "Checking the package and installed versions on hosts...": "Vérification du paquet et des versions installées sur les hôtes...",
+    "This controller can only install files on the Admin host.": "Ce contrôleur ne peut installer les fichiers que sur l’hôte Admin.",
+    "Could not determine installed versions on hosts.": "Impossible de déterminer les versions installées sur les hôtes.",
+    "Adapter not installed": "Adaptateur non installé",
+    "Installed version unknown": "Version installée inconnue",
+    "Downgrade": "Rétrograder",
+    "Reinstall": "Réinstaller",
+    "New installation": "Nouvelle installation",
+    "Select a reachable host with a verified installation status.": "Sélectionnez un hôte accessible dont l’état d’installation a été vérifié.",
+    "The host installation status changed. Review it before installing.": "L’état d’installation sur l’hôte a changé. Vérifiez-le avant l’installation."
 }
