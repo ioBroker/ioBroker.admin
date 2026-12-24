@@ -243,9 +243,17 @@ export function shellQuote(text: string): string {
     return `'${text.replace(/'/g, `'\\''`)}'`;
 }
 
-/** The kind of a backup: its name without the numbers of the date, e.g. `iobroker_#_#_#-#_#_#_backupiobroker.tar.gz` */
+/** The date in the name of a backup: `2026_12_19-03_10_05` of BackItUp, `2026-12-19_03-10` of the databases */
+const BACKUP_DATE = /\d{4}[-_]\d\d[-_]\d\d[-_]\d\d[-_]\d\d([-_]\d\d)?/;
+/** The same for awk in {@link oldBackupsCommand}: not every awk knows `\d` and `{4}` */
+const BACKUP_DATE_AWK = BACKUP_DATE.source.replace(/\\d\{4\}/g, '[0-9]'.repeat(4)).replace(/\\d/g, '[0-9]');
+
+/**
+ * The kind of a backup: its name without the date, e.g. `zigbee.0_#_backupiobroker.tar.gz`. Other numbers stay, so
+ * each instance and each host keeps its own backups
+ */
 export function backupKind(name: string): string {
-    return name.replace(/\d+/g, '#');
+    return name.replace(BACKUP_DATE, '#');
 }
 
 /** Marks all but the newest backups of each kind as proposed */
@@ -294,9 +302,15 @@ function runners(context: DiskContext): { asUser: (cmd: string) => string; asRoo
     };
 }
 
-/** Deletes the newest files of a folder but the first `keep`: when there are too many to list them one by one */
-function keepNewestCommand(directory: string, pattern: string, keep: number, asUser: (cmd: string) => string): string {
-    return `ls -1t ${shellQuote(directory)}/${pattern} 2>/dev/null | tail -n +${keep + 1} | ${asUser(`xargs -r -d '\\n' rm --`)}`;
+/**
+ * Deletes all but the newest backups of each kind (see {@link backupKind}): when there are too many to list them one
+ * by one, or on another host, where the names are not known. Only files directly in the folder count, with their
+ * absolute path. The slash after the folder is for a folder that is a link itself
+ */
+function oldBackupsCommand(directory: string, pattern: string, asUser: (cmd: string) => string): string {
+    const files = `find ${shellQuote(`${directory}/`)} -maxdepth 1 -type f -name ${shellQuote(pattern)} -printf '%T@ %p\\n'`;
+    const old = `{ sub(/^[^ ]+ /, ""); kind = $0; sub(/.*\\//, "", kind); sub(/${BACKUP_DATE_AWK}/, "#", kind) } ++count[kind] > ${KEEP_BACKUPS}`;
+    return `${files} 2>/dev/null | sort -rn | awk '${old}' | ${asUser(`xargs -r -d '\\n' rm --`)}`;
 }
 
 /** Deletes the listed files, ten in a line */
@@ -357,7 +371,7 @@ async function scanBackups(
             canDelete: true,
             commands: proposed.length
                 ? proposed.length > MAX_LISTED_COMMAND
-                    ? [keepNewestCommand(directory, pattern, KEEP_BACKUPS * 3, asUser)]
+                    ? [oldBackupsCommand(directory, pattern, asUser)]
                     : listedCommands(proposed, asUser)
                 : [],
         },
@@ -800,14 +814,14 @@ export function remoteDiskReport(context: DiskContext, disk: DiskReport['disk'])
                 paths: [backups],
                 size: null,
                 canDelete: false,
-                commands: [keepNewestCommand(backups, '*', KEEP_BACKUPS * 3, asUser)],
+                commands: [oldBackupsCommand(backups, '*', asUser)],
             },
             {
                 key: 'dbBackups',
                 paths: [dbBackups],
                 size: null,
                 canDelete: false,
-                commands: [keepNewestCommand(dbBackups, '*.gz', KEEP_BACKUPS * 2, asUser)],
+                commands: [oldBackupsCommand(dbBackups, '*.gz', asUser)],
             },
             {
                 key: 'logs',
