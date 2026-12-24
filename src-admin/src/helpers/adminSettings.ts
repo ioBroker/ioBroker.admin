@@ -23,11 +23,26 @@ export interface AdminGuiSettings {
     };
     /** The Christmas season (the year of its December) in which the decoration was hidden, 0 if it is shown */
     christmasOff?: number;
+    /**
+     * Names and colors of the compact groups, by host name and number of the group (0 is the process of
+     * js-controller). `null` stands for a group whose name and color were removed again.
+     */
+    compactGroups?: Record<string, Record<string, CompactGroupSettings | null>>;
+}
+
+/** What the user gave a compact group: both are shown in the list of instances */
+export interface CompactGroupSettings {
+    name?: string;
+    /** A CSS color, e.g. `#ff9800` */
+    color?: string;
 }
 
 export type HealthSwitch = Exclude<keyof NonNullable<AdminGuiSettings['health']>, 'figure'>;
 
-/** Who shows the system status: the cat Mio, Iobi (the power button of the ioBroker logo) or nobody */
+/**
+ * Who shows the system status: the cat Mio, Iobix (the power button of the ioBroker logo) or nobody. The value of
+ * Iobix stays `'iobi'`, his name in the forum at first: settings already saved keep their figure
+ */
 export type HealthFigure = 'mio' | 'iobi' | 'none';
 
 const ID = 'system.config';
@@ -128,6 +143,54 @@ export async function changeAdminSettings(change: AdminGuiSettings): Promise<voi
     try {
         // another browser may have changed another switch in the meantime
         const admin = merge(adminOf(await socket.getObject(ID)), change);
+        await socket.extendObject(ID, { common: { admin } });
+    } catch (e) {
+        update(before);
+        throw e;
+    }
+}
+
+/**
+ * The name and the color of a compact group
+ *
+ * @param host the name of the host, without `system.host.`
+ * @param group the number of the group, 0 for the process of js-controller
+ */
+export function compactGroupSettings(host: string, group: number | string): CompactGroupSettings | null {
+    const value = settings.compactGroups?.[host]?.[group.toString()];
+    return value && (value.name || value.color) ? value : null;
+}
+
+/**
+ * Gives a compact group a name and a color, for every browser. Only a user who may change objects can store it.
+ *
+ * @param host the name of the host, without `system.host.`
+ * @param group the number of the group, 0 for the process of js-controller
+ * @param value the name and the color; without both, the group has neither again
+ */
+export async function changeCompactGroupSettings(
+    host: string,
+    group: number,
+    value: CompactGroupSettings | null,
+): Promise<void> {
+    const name = value?.name?.trim() || '';
+    const color = value?.color || '';
+    const entry: CompactGroupSettings | null = name || color ? { name, color } : null;
+    const apply = (base: AdminGuiSettings): AdminGuiSettings => ({
+        ...base,
+        compactGroups: {
+            ...base.compactGroups,
+            [host]: { ...base.compactGroups?.[host], [group.toString()]: entry },
+        },
+    });
+    const before = settings;
+    update(apply(settings));
+    if (!socket) {
+        return;
+    }
+    try {
+        // another browser may have named another group in the meantime
+        const admin = apply(adminOf(await socket.getObject(ID)));
         await socket.extendObject(ID, { common: { admin } });
     } catch (e) {
         update(before);
