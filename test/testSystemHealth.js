@@ -2128,7 +2128,7 @@ describe('System status without Mio', () => {
         assert.equal(plain('Health'), '<Health>');
     });
 
-    it('lets Iobi speak instead of Mio, in every language', () => {
+    it('lets Iobix speak instead of Mio, in every language', () => {
         const english = JSON.parse(fs.readFileSync(path.join(i18n, 'en.json'), 'utf8'));
         const about = Object.keys(english).filter(key => /\bMio\b/.test(key));
         assert.ok(about.length > 30, 'the texts are found');
@@ -2152,10 +2152,10 @@ describe('System status without Mio', () => {
         }
     });
 
-    it('keeps the values in the texts of Iobi, also a device that is called Mio', () => {
+    it('keeps the values in the texts of Iobix, also a device that is called Mio', () => {
         const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), key);
         const iobi = figureTranslate('iobi', t);
-        assert.equal(iobi('Mio is waking %s', 'Mio $& 1'), 'Iobi is waking Mio $& 1');
+        assert.equal(iobi('Mio is waking %s', 'Mio $& 1'), 'Iobix is waking Mio $& 1');
         assert.equal(iobi('%s does not run', 'Mio'), 'Mio does not run');
         assert.equal(figureTranslate('mio', t), t);
         assert.equal(figureTranslate('none', t)('Mio fixed %s problems', '3'), '3 problems fixed');
