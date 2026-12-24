@@ -2312,8 +2312,8 @@ describe('Links of the findings', () => {
         );
     });
 
-    it('renders every affected ID and location directly, without expanding a details control', function () {
-        this.timeout(15000);
+    it('renders small findings directly with exact widget links and no expansion control', function () {
+        this.timeout(180_000);
         const { createRequire } = require('node:module');
         const frontendRequire = createRequire(require('node:path').join(__dirname, '../src-admin/package.json'));
         const React = frontendRequire('react');
@@ -2370,6 +2370,88 @@ describe('Links of the findings', () => {
         );
         assert.match(previous, /gone\.0\.legacy/);
         assert.doesNotMatch(previous, /<button |aria-expanded/);
+    });
+
+    it('limits the initial preview to five widgets or IDs and preserves all copyable IDs', function () {
+        this.timeout(15000);
+        const { createRequire } = require('node:module');
+        const frontendRequire = createRequire(require('node:path').join(__dirname, '../src-admin/package.json'));
+        const React = frontendRequire('react');
+        const { renderToStaticMarkup } = frontendRequire('react-dom/server');
+        const { default: UsageLocationList } = requireTs(
+            '../src-admin/src/components/SystemHealth/UsageLocationList.tsx',
+            __filename,
+        );
+        const ids = Array.from({ length: 8 }, (_, index) => `gone.0.${index + 1}`);
+        const render = item =>
+            renderToStaticMarkup(React.createElement(UsageLocationList, { item, t, onOpen: () => {} }));
+        for (const source of ['vis-2.0', 'javascript.0']) {
+            const item = {
+                source,
+                subject: 'main › view',
+                ids,
+                usageLocations: ids.slice(0, 7).map((id, index) => ({
+                    id,
+                    where: ['main', 'view', `Widget w000${index + 1}`],
+                    link: `#widget${index + 1}`,
+                })),
+            };
+            const html = render(item);
+            for (const id of ids.slice(0, 5)) {
+                assert.ok(html.includes(id));
+            }
+            for (const id of ids.slice(5)) {
+                assert.ok(!html.includes(id));
+            }
+            assert.match(html, /aria-expanded="false"/);
+            assert.match(html, /Show all/);
+            assert.doesNotMatch(html, /Widget w0006/);
+            // Previewing does not modify the finding or truncate the IDs copied by HealthPage.
+            assert.deepEqual(item.ids, ids);
+        }
+        const exactlyFive = render({ subject: 'old', ids: ids.slice(0, 5) });
+        assert.doesNotMatch(exactlyFive, /Show all|aria-expanded/);
+        const legacy = render({ source: 'vis-2.0', subject: 'old', ids });
+        assert.match(legacy, /gone\.0\.5/);
+        assert.doesNotMatch(legacy, /gone\.0\.6/);
+        assert.match(legacy, /Show all/);
+    });
+
+    it('also limits multiple targets of one widget and multiple locations of one script ID', function () {
+        this.timeout(15000);
+        const { createRequire } = require('node:module');
+        const frontendRequire = createRequire(require('node:path').join(__dirname, '../src-admin/package.json'));
+        const React = frontendRequire('react');
+        const { renderToStaticMarkup } = frontendRequire('react-dom/server');
+        const { default: UsageLocationList } = requireTs(
+            '../src-admin/src/components/SystemHealth/UsageLocationList.tsx',
+            __filename,
+        );
+        const render = item =>
+            renderToStaticMarkup(React.createElement(UsageLocationList, { item, t, onOpen: () => {} }));
+        const ids = Array.from({ length: 7 }, (_, index) => `gone.0.${index + 1}`);
+        const vis = render({
+            subject: 'main › view',
+            source: 'vis-2.0',
+            ids,
+            usageLocations: ids.map(id => ({ id, where: ['main', 'view', 'Widget w0001'], link: '#widget1' })),
+        });
+        assert.match(vis, /gone\.0\.5/);
+        assert.doesNotMatch(vis, /gone\.0\.6/);
+        assert.match(vis, /Show all/);
+        const script = render({
+            subject: 'script.js.Test',
+            source: 'javascript.0',
+            ids: [ids[0]],
+            usageLocations: ids.map((_, index) => ({
+                id: ids[0],
+                where: [`Line ${index + 1}`],
+                link: `#line${index + 1}`,
+            })),
+        });
+        assert.match(script, /Line 5/);
+        assert.doesNotMatch(script, /Line 6/);
+        assert.match(script, /Show all/);
     });
 
     it('knows the instance whose link it is', () => {

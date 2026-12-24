@@ -594,17 +594,14 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         );
     }
 
-    /** Missing object references are always visible in both standalone and grouped findings. */
+    /** Preview missing object references in both standalone and grouped findings. */
     function renderUsageDetails(item: Item): React.JSX.Element {
         return (
-            <>
-                <UsageLocationList
-                    item={item}
-                    t={t}
-                    onOpen={link => openItem(item, link)}
-                />
-                {!item.source?.startsWith('vis-2.') && (item.ids?.length || 0) > 1 ? renderCopyIds(item.ids!) : null}
-            </>
+            <UsageLocationList
+                item={item}
+                t={t}
+                onOpen={link => openItem(item, link)}
+            />
         );
     }
 
@@ -630,6 +627,9 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         sx={{ overflowWrap: 'anywhere' }}
                     >
                         {item.message}
+                        {item.check === 'missingUsage' && item.ids && item.ids.length > 1
+                            ? renderCopyIds(item.ids)
+                            : null}
                     </Typography>
                     {renderSubject(item)}
                     {renderUntilBack(item)}
@@ -1075,6 +1075,9 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                             >
                                 {item.message}
                             </Typography>
+                            {item.check === 'missingUsage' && item.ids && item.ids.length > 1
+                                ? renderCopyIds(item.ids)
+                                : null}
                             {isIgnored ? null : renderGain(item.check)}
                         </Stack>
                         {renderSubject(item)}

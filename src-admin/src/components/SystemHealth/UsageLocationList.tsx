@@ -1,6 +1,6 @@
 import React from 'react';
-import { Box, IconButton, Typography } from '@mui/material';
-import { OpenInNew } from '@mui/icons-material';
+import { Box, Button, IconButton, Typography } from '@mui/material';
+import { ExpandLess, ExpandMore, OpenInNew } from '@mui/icons-material';
 import { usageLocationLabel, usageLocationsById, type Item, type Translate } from './messages';
 
 interface Props {
@@ -9,8 +9,58 @@ interface Props {
     onOpen: (link: string) => void;
 }
 
+const PREVIEW_SIZE = 5;
+
+function preview<T>(entries: T[], expanded: boolean): T[] {
+    return expanded ? entries : entries.slice(0, PREVIEW_SIZE);
+}
+
+/** Render only the preview entries until the user expands the finding. */
+function UsagePreview({
+    expanded,
+    truncated,
+    t,
+    onToggle,
+    children,
+}: {
+    expanded: boolean;
+    truncated: boolean;
+    t: Translate;
+    onToggle: () => void;
+    children: React.ReactNode;
+}): React.JSX.Element {
+    return (
+        <>
+            <Box
+                component="ul"
+                sx={{ listStyle: 'none', m: 0, mt: 0.5, pl: 1, overflowWrap: 'anywhere' }}
+            >
+                {children}
+            </Box>
+            {truncated ? (
+                <Button
+                    size="small"
+                    color="inherit"
+                    sx={{ textTransform: 'none' }}
+                    aria-expanded={expanded}
+                    endIcon={expanded ? <ExpandLess /> : <ExpandMore />}
+                    onClick={onToggle}
+                >
+                    {expanded ? t('Show less') : t('Show all')}
+                </Button>
+            ) : null}
+        </>
+    );
+}
+
 /** VIS-2 displays the referring widget first, like an alias and its missing target. */
-function VisUsageLocationList({ item, t, onOpen }: Props): React.JSX.Element {
+function VisUsageLocationList({
+    item,
+    t,
+    onOpen,
+    expanded,
+    onToggle,
+}: Props & { expanded: boolean; onToggle: () => void }): React.JSX.Element {
     const widgets = new Map<string, { label: string; fullPath: string; link?: string; ids: string[] }>();
     const withoutLocations: string[] = [];
     for (const { id, locations } of usageLocationsById(item)) {
@@ -28,12 +78,21 @@ function VisUsageLocationList({ item, t, onOpen }: Props): React.JSX.Element {
         }
     }
 
+    const visibleWidgets = preview([...widgets.entries()], expanded);
+    const visibleWithoutLocations = expanded
+        ? withoutLocations
+        : withoutLocations.slice(0, PREVIEW_SIZE - visibleWidgets.length);
+    const truncated =
+        widgets.size + withoutLocations.length > PREVIEW_SIZE ||
+        [...widgets.values()].some(widget => widget.ids.length > PREVIEW_SIZE);
     return (
-        <Box
-            component="ul"
-            sx={{ listStyle: 'none', m: 0, mt: 0.5, pl: 1, overflowWrap: 'anywhere' }}
+        <UsagePreview
+            expanded={expanded}
+            truncated={truncated}
+            t={t}
+            onToggle={onToggle}
         >
-            {[...widgets.entries()].map(([key, widget]) => (
+            {visibleWidgets.map(([key, widget]) => (
                 <Box
                     component="li"
                     key={key}
@@ -64,7 +123,7 @@ function VisUsageLocationList({ item, t, onOpen }: Props): React.JSX.Element {
                         component="ul"
                         sx={{ listStyle: 'none', m: 0, p: 0 }}
                     >
-                        {widget.ids.map(id => (
+                        {preview(widget.ids, expanded).map(id => (
                             <Typography
                                 key={id}
                                 component="li"
@@ -78,7 +137,7 @@ function VisUsageLocationList({ item, t, onOpen }: Props): React.JSX.Element {
                     </Box>
                 </Box>
             ))}
-            {withoutLocations.map(id => (
+            {visibleWithoutLocations.map(id => (
                 <Typography
                     key={id}
                     component="li"
@@ -89,28 +148,36 @@ function VisUsageLocationList({ item, t, onOpen }: Props): React.JSX.Element {
                     {id}
                 </Typography>
             ))}
-        </Box>
+        </UsagePreview>
     );
 }
 
-/** All missing objects and their exact adapter-reported locations; there is no hidden detail state. */
+/** Show a bounded preview of exact usage locations for each finding. */
 export default function UsageLocationList({ item, t, onOpen }: Props): React.JSX.Element {
+    const [expanded, setExpanded] = React.useState(false);
+    const onToggle = (): void => setExpanded(value => !value);
     if (item.source?.startsWith('vis-2.')) {
         return (
             <VisUsageLocationList
                 item={item}
                 t={t}
                 onOpen={onOpen}
+                expanded={expanded}
+                onToggle={onToggle}
             />
         );
     }
 
+    const entries = usageLocationsById(item);
+    const truncated = entries.length > PREVIEW_SIZE || entries.some(entry => entry.locations.length > PREVIEW_SIZE);
     return (
-        <Box
-            component="ul"
-            sx={{ listStyle: 'none', m: 0, mt: 0.5, pl: 1, overflowWrap: 'anywhere' }}
+        <UsagePreview
+            expanded={expanded}
+            truncated={truncated}
+            t={t}
+            onToggle={onToggle}
         >
-            {usageLocationsById(item).map(({ id, locations }) => (
+            {preview(entries, expanded).map(({ id, locations }) => (
                 <Box
                     component="li"
                     key={id}
@@ -128,7 +195,7 @@ export default function UsageLocationList({ item, t, onOpen }: Props): React.JSX
                             component="ul"
                             sx={{ listStyle: 'none', m: 0, pl: 1 }}
                         >
-                            {locations.map(location => {
+                            {preview(locations, expanded).map(location => {
                                 const { label, fullPath } = usageLocationLabel(item, location);
                                 return (
                                     <Box
@@ -163,6 +230,6 @@ export default function UsageLocationList({ item, t, onOpen }: Props): React.JSX
                     ) : null}
                 </Box>
             ))}
-        </Box>
+        </UsagePreview>
     );
 }
