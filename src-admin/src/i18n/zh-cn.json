@@ -2541,7 +2541,7 @@
     "Off, open for %s": "关闭，已等待 %s",
     "Open for %s": "已等待 %s",
     "%s has not confirmed its commands to %s devices for %s: it does not set ack, or does not reach the devices": "%s 发给 %s 台设备的命令已 %s 未确认：它不设置 ack，或无法连接设备",
-    "%s has not confirmed a command for %s, but reports otherwise: this part may not exist in its current mode": "%s 已 %s 未确认一条命令，但其他方面有响应：当前模式下可能没有这一部分",
+    "%s has not confirmed a command for %s, but has reported other values since: the adapter does not set ack for this state, or the state is not available in the current mode of the device": "%s 已 %s 未确认一条命令，但此后报告了其他值：适配器没有为该状态设置 ack，或该状态在设备的当前模式下不可用",
     "%s has not confirmed a command for %s and has reported nothing since, though it counts as reachable": "%s 已 %s 未确认一条命令，此后也没有任何报告，尽管它被视为可访问",
     "sent by %s": "由 %s 发送",
     "It heard you, but does not nod. Fine for a cat, odd for a switch.": "它听到了，却不点头。猫这样很正常，开关这样就奇怪了。",
