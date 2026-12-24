@@ -2541,7 +2541,7 @@
     "Off, open for %s": "Apagar: espera %s",
     "Open for %s": "Espera %s",
     "%s has not confirmed its commands to %s devices for %s: it does not set ack, or does not reach the devices": "%s no ha confirmado sus comandos a %s dispositivos desde hace %s: no establece ack o no alcanza los dispositivos",
-    "%s has not confirmed a command for %s, but reports otherwise: this part may not exist in its current mode": "%s no ha confirmado un comando desde hace %s, pero por lo demás responde: puede que esta parte no exista en su modo actual",
+    "%s has not confirmed a command for %s, but has reported other values since: the adapter does not set ack for this state, or the state is not available in the current mode of the device": "%s no ha confirmado un comando desde hace %s, pero ha informado otros valores desde entonces: el adaptador no establece ack para este estado o el estado no está disponible en el modo actual del dispositivo",
     "%s has not confirmed a command for %s and has reported nothing since, though it counts as reachable": "%s no ha confirmado un comando desde hace %s y no ha informado nada desde entonces, aunque figura como accesible",
     "sent by %s": "enviado por %s",
     "It heard you, but does not nod. Fine for a cat, odd for a switch.": "Te ha oído, pero no asiente. Normal para un gato, raro para un interruptor.",
