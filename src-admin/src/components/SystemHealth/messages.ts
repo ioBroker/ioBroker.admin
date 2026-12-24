@@ -289,7 +289,7 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
         case 'legacyInstanceState':
             return t(
                 '%s: old value written by js-controller before 7.2.3 directly on the instance namespace instead of info.connection. It is not used and will not be written again. Deleting removes only this value, not the instance or its objects.',
-                (finding.ids || [finding.subject]).join(', '),
+                finding.subject,
             );
         case 'stateWithChildren':
             return value === '1'

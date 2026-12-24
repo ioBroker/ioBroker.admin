@@ -221,7 +221,7 @@ describe('Deep check of the system health', () => {
         __filename,
     );
     const { applyFix } = requireTs('../src-admin/src/components/SystemHealth/fixes.ts', __filename);
-    const { applyExceptions } = requireTs('../src/lib/health/report.ts', __filename);
+    const { activeFindings, applyExceptions, readSettings } = requireTs('../src/lib/health/report.ts', __filename);
     const host = 'system.host.local';
     const now = Date.UTC(2026, 11, 14);
     const instance = (id, common = {}, native = {}) => ({
@@ -716,9 +716,10 @@ describe('Deep check of the system health', () => {
         };
         const findings = audit.checkStatesWithoutObject(objects, Object.keys(states), states, now);
         assert.deepEqual(
-            findings.map(f => [f.check, f.lens, f.severity, f.subject, f.value, f.ids, f.fix]),
+            findings.map(f => [f.id, f.check, f.lens, f.severity, f.subject, f.value, f.ids, f.fix]),
             [
                 [
+                    'stateNoObject/hue.0',
                     'stateNoObject',
                     'tidy',
                     'info',
@@ -728,16 +729,27 @@ describe('Deep check of the system health', () => {
                     { type: 'deleteStates', instance: 'hue.0', ids: ['hue.0.foo'], before: now - 30 * 86_400_000 },
                 ],
                 [
+                    'legacyInstanceState/hue.0',
                     'legacyInstanceState',
                     'tidy',
                     'info',
-                    'hue.0, javascript.0',
+                    'hue.0',
+                    'system.host.boat',
+                    ['hue.0'],
+                    { type: 'deleteStates', instance: 'hue.0', ids: ['hue.0'], before: ts + 1, legacy: true },
+                ],
+                [
+                    'legacyInstanceState/javascript.0',
+                    'legacyInstanceState',
+                    'tidy',
+                    'info',
+                    'javascript.0',
                     'system.host.raspi',
-                    ['hue.0', 'javascript.0'],
+                    ['javascript.0'],
                     {
                         type: 'deleteStates',
-                        instance: 'hue.0, javascript.0',
-                        ids: ['hue.0', 'javascript.0'],
+                        instance: 'javascript.0',
+                        ids: ['javascript.0'],
                         before: ts + 1001,
                         legacy: true,
                     },
@@ -745,7 +757,14 @@ describe('Deep check of the system health', () => {
             ],
         );
         const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
-        assert.match(findingMessage(findings[1], {}, t), /^hue\.0, javascript\.0: old value written by js-controller/);
+        assert.match(findingMessage(findings[1], {}, t), /^hue\.0: old value written by js-controller/);
+        assert.match(findingMessage(findings[2], {}, t), /^javascript\.0: old value written by js-controller/);
+
+        // an exception or "don't report again" for one instance does not hide the other
+        const old = findings.slice(1);
+        assert.deepEqual(applyExceptions(old, ['hue.*']), [findings[2]]);
+        const settings = readSettings({ ignored: ['legacyInstanceState/hue.0'] });
+        assert.deepEqual(activeFindings(old, settings, false), [findings[2]]);
 
         // another value, not confirmed, or from a script: its cause is unknown, so it is not deleted
         for (const other of [

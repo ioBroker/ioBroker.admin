@@ -28,8 +28,8 @@ export type Fix =
     /**
      * Delete states that have no object, of the deleted instance `instance`, e.g. `hue.1`. With `before`, `instance` is
      * an existing instance or another namespace, and only the states that nobody wrote since then are deleted. With
-     * `legacy`, they are the old values of js-controller on the instances themselves (`hue.0`), see
-     * {@link isLegacyInstanceState}: only those that still look like that are deleted
+     * `legacy`, it is the old value of js-controller on the instance itself (`hue.0`), see
+     * {@link isLegacyInstanceState}: it is deleted only if it still looks like that
      */
     | { type: 'deleteStates'; instance: string; ids: string[]; before?: number; legacy?: boolean }
     /** Uninstall an adapter from a host (`iobroker del <adapter>` there), e.g. `{ host: 'raspi', adapter: 'hue' }` */
@@ -941,8 +941,8 @@ export function isLegacyInstanceState(
  * The value is `count|deleted|from`; for an existing instance also why some are not deleted: `count||from|reasons`,
  * the reasons with commas: `recent`, `root` (the instance itself), `system`, `used`.
  *
- * The old values of js-controller on the instances themselves ({@link isLegacyInstanceState}) are one note of their
- * own, `legacyInstanceState`, with the newest `from` as value: they are deleted when nobody wrote them since the check.
+ * An old value of js-controller on an instance itself ({@link isLegacyInstanceState}) is a note of its own per
+ * instance, `legacyInstanceState`, with its `from` as value: it is deleted when nobody wrote it since the check.
  *
  * @param objects all objects
  * @param stateIds the states without an object, see {@link stateWithoutObjectIds}
@@ -964,7 +964,7 @@ export function checkStatesWithoutObject(
     const before = now - STATE_NO_OBJECT_OLD;
     let isUsed: ((id: string) => boolean) | undefined;
     const groups = new Map<string, { instance: string | null; ids: string[]; ts: number; from: string }>();
-    const legacy = { ids: [] as string[], ts: -1, from: '' };
+    const legacy: { id: string; ts: number; from?: string }[] = [];
     for (const id of stateWithoutObjectIds(objects, stateIds)) {
         const state = states[id];
         // deleted meanwhile, or written just before its object
@@ -972,11 +972,7 @@ export function checkStatesWithoutObject(
             continue;
         }
         if (isLegacyInstanceState(objects, id, state)) {
-            legacy.ids.push(id);
-            if (state.ts > legacy.ts) {
-                legacy.ts = state.ts;
-                legacy.from = state.from || '';
-            }
+            legacy.push({ id, ts: state.ts, from: state.from });
             continue;
         }
         const { namespace, instance } = stateNamespace(id);
@@ -1038,18 +1034,18 @@ export function checkStatesWithoutObject(
         }
         return finding;
     });
-    if (legacy.ids.length) {
-        const ids = legacy.ids.sort();
+    // one per instance: an exception or "don't report again" for one of them does not hide the others
+    for (const { id, ts, from } of legacy.sort((a, b) => a.id.localeCompare(b.id))) {
         findings.push({
-            id: 'legacyInstanceState',
+            id: `legacyInstanceState/${id}`,
             check: 'legacyInstanceState',
             lens: 'tidy',
             severity: 'info',
-            subject: ids.join(', '),
-            value: legacy.from,
-            ids,
+            subject: id,
+            value: from,
+            ids: [id],
             // a value written since the check is no old one any more
-            fix: { type: 'deleteStates', instance: ids.join(', '), ids, before: legacy.ts + 1, legacy: true },
+            fix: { type: 'deleteStates', instance: id, ids: [id], before: ts + 1, legacy: true },
         });
     }
     return findings;
