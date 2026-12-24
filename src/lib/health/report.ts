@@ -473,6 +473,7 @@ export const CHECK_TITLES: Record<string, string> = {
     adapterNoInstance: 'Adapters without an instance',
     missingParents: 'Missing folders and channels above objects',
     stateNoObject: 'States without an object',
+    legacyInstanceState: 'Old values of js-controller on instances',
 };
 
 /** One error for the notification */

@@ -221,7 +221,7 @@ describe('Deep check of the system health', () => {
         __filename,
     );
     const { applyFix } = requireTs('../src-admin/src/components/SystemHealth/fixes.ts', __filename);
-    const { applyExceptions } = requireTs('../src/lib/health/report.ts', __filename);
+    const { activeFindings, applyExceptions, readSettings } = requireTs('../src/lib/health/report.ts', __filename);
     const host = 'system.host.local';
     const now = Date.UTC(2026, 11, 14);
     const instance = (id, common = {}, native = {}) => ({
@@ -703,6 +703,119 @@ describe('Deep check of the system health', () => {
         await assert.rejects(applyFix(socket, fix, t), /Instance admin\.0 exists again/);
         await applyFix(socket, { ...fix, before }, t);
         assert.deepEqual(Object.keys(store), ['admin.0.written', 'admin.0.hasObject']);
+    });
+
+    it('reports old values of js-controller on an instance by themselves, and deletes only them', async () => {
+        const ts = Date.UTC(2024, 0, 1);
+        const legacy = { val: false, ack: true, ts, from: 'system.host.boat' };
+        const states = {
+            'hue.0': legacy,
+            'javascript.0': { ...legacy, ts: ts + 1000, from: 'system.host.raspi' },
+            // below the instance: no old value of js-controller
+            'hue.0.foo': legacy,
+        };
+        const findings = audit.checkStatesWithoutObject(objects, Object.keys(states), states, now);
+        assert.deepEqual(
+            findings.map(f => [f.id, f.check, f.lens, f.severity, f.subject, f.value, f.ids, f.fix]),
+            [
+                [
+                    'stateNoObject/hue.0',
+                    'stateNoObject',
+                    'tidy',
+                    'info',
+                    'hue.0',
+                    '1||system.host.boat|',
+                    ['hue.0.foo'],
+                    { type: 'deleteStates', instance: 'hue.0', ids: ['hue.0.foo'], before: now - 30 * 86_400_000 },
+                ],
+                [
+                    'legacyInstanceState/hue.0',
+                    'legacyInstanceState',
+                    'tidy',
+                    'info',
+                    'hue.0',
+                    'system.host.boat',
+                    ['hue.0'],
+                    { type: 'deleteStates', instance: 'hue.0', ids: ['hue.0'], before: ts + 1, legacy: true },
+                ],
+                [
+                    'legacyInstanceState/javascript.0',
+                    'legacyInstanceState',
+                    'tidy',
+                    'info',
+                    'javascript.0',
+                    'system.host.raspi',
+                    ['javascript.0'],
+                    {
+                        type: 'deleteStates',
+                        instance: 'javascript.0',
+                        ids: ['javascript.0'],
+                        before: ts + 1001,
+                        legacy: true,
+                    },
+                ],
+            ],
+        );
+        const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
+        assert.match(findingMessage(findings[1], {}, t), /^hue\.0: old value written by js-controller/);
+        assert.match(findingMessage(findings[2], {}, t), /^javascript\.0: old value written by js-controller/);
+
+        // an exception or "don't report again" for one instance does not hide the other
+        const old = findings.slice(1);
+        assert.deepEqual(applyExceptions(old, ['hue.*']), [findings[2]]);
+        const settings = readSettings({ ignored: ['legacyInstanceState/hue.0'] });
+        assert.deepEqual(activeFindings(old, settings, false), [findings[2]]);
+
+        // another value, not confirmed, or from a script: its cause is unknown, so it is not deleted
+        for (const other of [
+            { ...legacy, val: true },
+            { ...legacy, ack: false },
+            { ...legacy, from: 'system.adapter.javascript.0' },
+        ]) {
+            const [finding, ...rest] = audit.checkStatesWithoutObject(objects, ['hue.0'], { 'hue.0': other }, now);
+            assert.deepEqual(rest, []);
+            assert.equal(finding.check, 'stateNoObject');
+            assert.deepEqual(finding.ids, ['hue.0']);
+            assert.equal(finding.fix, undefined);
+            assert.match(finding.value, /\|root$/);
+        }
+        // of a deleted instance, all of it is deleted as before
+        delete objects['system.adapter.hue.0'];
+        delete objects['hue.0.lamp.on'];
+        const [deleted] = audit.checkStatesWithoutObject(objects, ['hue.0'], { 'hue.0': legacy }, now);
+        assert.deepEqual(deleted.fix, { type: 'deleteStates', instance: 'hue.0', ids: ['hue.0'] });
+
+        // before deleting, Mio looks again
+        const store = {
+            'hue.0': { ...legacy },
+            'javascript.0': { ...legacy, ts: ts + 1000 },
+            'zigbee.0': { ...legacy, val: true },
+            'web.0': { ...legacy, ts: now },
+            'hue.0.foo': { ...legacy },
+        };
+        const socket = {
+            getObject: async id => (id.startsWith('system.adapter.') ? { _id: id } : null),
+            getState: async id => store[id] || null,
+            getRawSocket: () => ({
+                emit: (command, id, cb) => {
+                    assert.equal(command, 'delState');
+                    delete store[id];
+                    cb(null);
+                },
+            }),
+        };
+        await applyFix(
+            socket,
+            {
+                type: 'deleteStates',
+                instance: 'hue.0, javascript.0',
+                ids: [...Object.keys(store), 'system.adapter.hue.0'],
+                before: ts + 1001,
+                legacy: true,
+            },
+            t,
+        );
+        assert.deepEqual(Object.keys(store), ['zigbee.0', 'web.0', 'hue.0.foo']);
     });
 
     it('copies IDs as an array for a script', () => {
