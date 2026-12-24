@@ -23,7 +23,6 @@ import {
 } from '@mui/material';
 import { ExpandLess, ExpandMore, LockOutlined, Terminal } from '@mui/icons-material';
 import { IconCopy, Utils, type AdminConnection } from '@iobroker/gui-components';
-import Cat from './Cat';
 import {
     CATEGORY_TITLES,
     categoryText,
@@ -39,6 +38,7 @@ import {
     type Selection,
 } from './disk';
 import type { Translate } from './messages';
+import Figure from './Figure';
 import { HelpFigure } from './plain';
 
 interface Props {
@@ -450,7 +450,7 @@ export default function DiskDialog({ socket, host, t, lang, plain, onClose }: Pr
                         <HelpFigure size={48} />
                     ) : (
                         <Box sx={{ width: 64, flexShrink: 0 }}>
-                            <Cat pose={loading || deleting ? 'walking' : result?.freed ? 'happy' : 'sitting'} />
+                            <Figure pose={loading || deleting ? 'walking' : result?.freed ? 'happy' : 'sitting'} />
                         </Box>
                     )}
                     <Box sx={{ flex: 1, minWidth: 0 }}>

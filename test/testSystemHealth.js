@@ -216,10 +216,12 @@ describe('System health', () => {
 
 describe('Deep check of the system health', () => {
     const audit = requireTs('../src/lib/health/audit.ts', __filename);
-    const { modeFix, findingMessage, commandWaits } = requireTs(
+    const { modeFix, findingMessage, commandWaits, idsAsArray } = requireTs(
         '../src-admin/src/components/SystemHealth/messages.ts',
         __filename,
     );
+    const { applyFix } = requireTs('../src-admin/src/components/SystemHealth/fixes.ts', __filename);
+    const { applyExceptions } = requireTs('../src/lib/health/report.ts', __filename);
     const host = 'system.host.local';
     const now = Date.UTC(2026, 11, 14);
     const instance = (id, common = {}, native = {}) => ({
@@ -489,7 +491,7 @@ describe('Deep check of the system health', () => {
         );
     });
 
-    it('reports data points with objects below them, but not in the adapters of MQTT topics', () => {
+    it('reports data points with objects below them, but not in the adapters of MQTT topics and not in alias', () => {
         objects['hue.0.lamp'] = { _id: 'hue.0.lamp', type: 'device', common: {} };
         objects['hue.0.lamp.on.color'] = state('hue.0.lamp.on.color');
         // below a missing channel: the data point above it is found all the same
@@ -500,6 +502,8 @@ describe('Deep check of the system health', () => {
         objects['system.adapter.mqtt.0'] = instance('mqtt.0');
         objects['mqtt.0.home'] = state('mqtt.0.home');
         objects['mqtt.0.home.light'] = state('mqtt.0.home.light');
+        objects['alias.0.room'] = state('alias.0.room', { alias: { id: 'hue.0.lamp.on' } });
+        objects['alias.0.room.light'] = state('alias.0.room.light', { alias: { id: 'hue.0.lamp.on' } });
         const findings = audit.checkStructure(objects).filter(f => f.check === 'stateWithChildren');
         assert.deepEqual(
             findings.map(f => [f.subject, f.value, f.ids]),
@@ -511,33 +515,35 @@ describe('Deep check of the system health', () => {
         assert.ok(findings.every(f => f.severity === 'info' && !f.fix));
     });
 
-    it('reports the missing folders and channels above the objects of an instance, but not of a deleted one', () => {
+    it('reports the missing folders and channels above the objects of instances and 0_userdata.0, not of alias', () => {
         // the fixture has `hue.0.lamp.on` without `hue.0.lamp`
         objects['hue.0.info'] = { _id: 'hue.0.info', type: 'channel', common: {} };
         objects['hue.0.info.connection'] = state('hue.0.info.connection');
         objects['hue.0.rooms.kitchen.scene.on'] = state('hue.0.rooms.kitchen.scene.on');
         objects['zigbee.1.lamp.on'] = state('zigbee.1.lamp.on');
         objects['0_userdata.0.x.y'] = state('0_userdata.0.x.y');
-        const [finding] = audit.checkStructure(objects);
-        assert.equal(finding.check, 'missingParents');
-        assert.equal(finding.subject, 'hue.0');
-        assert.deepEqual(finding.ids, [
-            'hue.0.lamp',
-            'hue.0.rooms',
-            'hue.0.rooms.kitchen',
-            'hue.0.rooms.kitchen.scene',
-        ]);
-        assert.equal(finding.value, '4');
-        assert.equal(audit.checkStructure(objects).length, 1, 'zigbee.1 is deleted, 0_userdata.0 is the users own');
+        objects['0_userdata.0.top'] = state('0_userdata.0.top');
+        objects['alias.0.room.light'] = state('alias.0.room.light', { alias: { id: 'hue.0.lamp.on' } });
+        const findings = audit.checkStructure(objects);
+        assert.ok(findings.every(f => f.check === 'missingParents' && f.severity === 'info' && !f.fix));
+        assert.deepEqual(
+            findings.map(f => [f.subject, f.value, f.ids]),
+            [
+                ['hue.0', '4', ['hue.0.lamp', 'hue.0.rooms', 'hue.0.rooms.kitchen', 'hue.0.rooms.kitchen.scene']],
+                ['0_userdata.0', '1', ['0_userdata.0.x']],
+            ],
+            'zigbee.1 is deleted, 0_userdata.0 itself needs no object, alias is not checked',
+        );
 
         objects['hue.0.lamp'] = { _id: 'hue.0.lamp', type: 'device', common: {} };
         objects['hue.0.rooms'] = { _id: 'hue.0.rooms', type: 'folder', common: {} };
         objects['hue.0.rooms.kitchen'] = { _id: 'hue.0.rooms.kitchen', type: 'folder', common: {} };
         objects['hue.0.rooms.kitchen.scene'] = { _id: 'hue.0.rooms.kitchen.scene', type: 'channel', common: {} };
+        objects['0_userdata.0.x'] = { _id: '0_userdata.0.x', type: 'folder', common: {} };
         assert.deepEqual(audit.checkStructure(objects), []);
     });
 
-    it('reports states without an object by namespace, and deletes only those of deleted instances', () => {
+    it('reports states without an object by namespace, and deletes all of deleted instances, else the old ones', () => {
         const old = { val: 1, ts: Date.UTC(2020, 0, 1), from: 'system.adapter.hue.1' };
         const states = {
             'hue.1.lamp.on': old,
@@ -571,22 +577,140 @@ describe('Deep check of the system health', () => {
                         ids: ['hue.1.lamp.on', 'system.adapter.hue.1.alive'],
                     },
                 ],
-                ['hue.0', '1||web.0', ['hue.0.gone'], undefined],
-                ['system.host.boat', '1||hue.1', ['system.host.boat.old'], undefined],
+                [
+                    'hue.0',
+                    '1||web.0|',
+                    ['hue.0.gone'],
+                    { type: 'deleteStates', instance: 'hue.0', ids: ['hue.0.gone'], before: now - 30 * 86_400_000 },
+                ],
+                // what js-controller keeps below `system.` stays, however old it is
+                ['system.host.boat', '1||hue.1|system', ['system.host.boat.old'], undefined],
             ],
         );
         assert.ok(findings.every(f => f.check === 'stateNoObject' && f.lens === 'tidy' && f.severity === 'info'));
         const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
         assert.equal(findingMessage(findings[0], {}, t), '2 states of the deleted instance hue.1 have no object');
+        // nobody wrote it for years: then no script or view does it still
+        assert.equal(findingMessage(findings[1], {}, t), 'One state in hue.0 has no object');
         assert.equal(
-            findingMessage(findings[1], {}, t),
-            'One state in hue.0 has no object (last written by web.0: probably a script or view still uses it)',
+            findingMessage(findings[2], {}, t),
+            'One state in system.host.boat has no object. Not offered for deletion: belongs to the system',
         );
         // a plugin of the instance itself, e.g. `system.adapter.esphome.0.plugins.docker`, is no script or view
         assert.equal(
-            findingMessage({ ...findings[1], subject: 'esphome.0', value: '1||esphome.0.plugins.docker' }, {}, t),
-            'One state in esphome.0 has no object',
+            findingMessage(
+                { ...findings[2], subject: 'esphome.0', value: '1||esphome.0.plugins.docker|recent' },
+                {},
+                t,
+            ),
+            'One state in esphome.0 has no object. Not offered for deletion: written in the last 30 days (would come back)',
         );
+    });
+
+    it('deletes no state without an object that was written lately or that a script, a view or a setting names', () => {
+        const day = 86_400_000;
+        const old = { val: 1, ts: now - 400 * day, from: 'system.adapter.javascript.0' };
+        const states = {
+            // as `setState('0_userdata.0.x')` of a wrong script made it in the namespace of admin
+            'admin.0.0_userdata.0.Counter.Costs.Day': old,
+            'admin.0.just.over': { ...old, ts: now - 30 * day - 1 },
+            'admin.0.just.under': { ...old, ts: now - 30 * day },
+            'admin.0.noTime': { val: 1, from: 'system.adapter.admin.0' },
+            'admin.0.inScript': old,
+            'admin.0.inView': old,
+            'admin.0.inSettings': old,
+            'system.adapter.admin.0.old': old,
+            '0_userdata.0.gone': old,
+        };
+        objects['system.adapter.admin.0'] = instance('admin.0', {}, { source: 'admin.0.inSettings' });
+        objects['script.js.a'] = {
+            _id: 'script.js.a',
+            type: 'script',
+            common: { source: "getState('admin.0.inScript').val" },
+        };
+        const usages = {
+            sources: {
+                'vis-2.0': {
+                    usages: [
+                        { id: 'admin.0.inView', where: ['main'] },
+                        // waits for values that are written: nobody writes these
+                        { id: '*', pattern: true, where: ['all'] },
+                    ],
+                },
+            },
+        };
+        const [admin, user, ...rest] = audit.checkStatesWithoutObject(
+            objects,
+            Object.keys(states),
+            states,
+            now,
+            usages,
+        );
+        assert.deepEqual(rest, []);
+        assert.equal(admin.ids.length, 8);
+        assert.equal(admin.value, '8||javascript.0|recent,system,used');
+        const before = now - 30 * day;
+        assert.deepEqual(admin.fix, {
+            type: 'deleteStates',
+            instance: 'admin.0',
+            ids: ['admin.0.0_userdata.0.Counter.Costs.Day', 'admin.0.just.over'],
+            before,
+        });
+        assert.deepEqual(user.fix, {
+            type: 'deleteStates',
+            instance: '0_userdata.0',
+            ids: ['0_userdata.0.gone'],
+            before,
+        });
+        const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
+        assert.equal(
+            findingMessage(admin, {}, t),
+            '8 states in admin.0 have no object (last written by javascript.0: probably a script or view still uses it). ' +
+                '6 of them not offered for deletion: written in the last 30 days (would come back), ' +
+                'belongs to the system, named in a script or a setting',
+        );
+        // without the usages, what the scripts and the settings name still counts
+        const [blind] = audit.checkStatesWithoutObject(objects, Object.keys(states), states, now, null);
+        assert.deepEqual(blind.fix.ids, [...admin.fix.ids.slice(0, 1), 'admin.0.inView', 'admin.0.just.over']);
+        // an exception is not deleted
+        const [excepted] = applyExceptions([admin], ['admin.0.0_userdata.0.*']);
+        assert.deepEqual(excepted.fix, { ...admin.fix, ids: ['admin.0.just.over'] });
+        const [less] = applyExceptions([admin], ['admin.0.in*']);
+        assert.match(findingMessage(less, {}, t), /^5 states .* 3 of them not offered/);
+    });
+
+    it('deletes old states without an object only when nothing changed since the check', async () => {
+        const before = now - 30 * 86_400_000;
+        const store = {
+            'admin.0.old': { val: 1, ts: before - 1 },
+            'admin.0.written': { val: 1, ts: now },
+            'admin.0.hasObject': { val: 1, ts: before - 1 },
+        };
+        const socket = {
+            getObject: async id => (['system.adapter.admin.0', 'admin.0.hasObject'].includes(id) ? { _id: id } : null),
+            getState: async id => store[id] || null,
+            getRawSocket: () => ({
+                emit: (command, id, cb) => {
+                    assert.equal(command, 'delState');
+                    delete store[id];
+                    cb(null);
+                },
+            }),
+        };
+        const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
+        const fix = { type: 'deleteStates', instance: 'admin.0', ids: [...Object.keys(store), 'admin.0.gone'] };
+        // without the time it is a repair for a deleted instance, and this one exists
+        await assert.rejects(applyFix(socket, fix, t), /Instance admin\.0 exists again/);
+        await applyFix(socket, { ...fix, before }, t);
+        assert.deepEqual(Object.keys(store), ['admin.0.written', 'admin.0.hasObject']);
+    });
+
+    it('copies IDs as an array for a script', () => {
+        assert.equal(idsAsArray(['a.0.b', 'a.0.c']), "['a.0.b', 'a.0.c']");
+        const strange = ["it's", 'a "b"', 'back\\slash', 'x'.repeat(100)];
+        const text = idsAsArray(strange);
+        assert.equal(text.split('\n').length, 6);
+        assert.deepEqual(new Function(`return ${text}`)(), strange);
     });
 
     it('reports objects of adapters that are not installed, without a repair', () => {
@@ -1359,6 +1483,16 @@ describe('Deep check of the system health', () => {
             write: false,
         });
         objects['hm-rpc.1.KEY0001.1.PRESS_SHORT'] = state('hm-rpc.1.KEY0001.1.PRESS_SHORT', { role: 'button' });
+        // HM-PBI-4-FM also exposes a technical status with the generic role value (#3858)
+        objects['hm-rpc.1.KEY0001.0.AES_KEY'] = state('hm-rpc.1.KEY0001.0.AES_KEY', {
+            role: 'value',
+            type: 'number',
+            read: true,
+            write: false,
+            min: 0,
+            max: 127,
+        });
+        states['hm-rpc.1.KEY0001.0.AES_KEY'] = { val: 0, ack: true, ts: old };
         states['hm-rpc.1.KEY0001.0.UNREACH'] = { val: false, ack: true, ts: old };
         states['hm-rpc.1.KEY0001.0.LOWBAT'] = { val: false, ack: true, ts: old };
         states['hm-rpc.1.KEY0001.0.RSSI_DEVICE'] = { val: -60, ack: true, ts: old };
@@ -1403,6 +1537,37 @@ describe('Deep check of the system health', () => {
             audit.checkDevices(objects, states, now).map(f => [f.check, f.subject]),
             [['silent', 'hm-rpc.1.WIN0001']],
         );
+    });
+
+    it('requires a measurement role to qualify a device, but keeps generic values as reports', () => {
+        const old = now - 3 * 24 * 3_600_000;
+        const device = 'zigbee.0.generic';
+        const value = `${device}.reading`;
+        const radio = `${device}.link_quality`;
+        objects['system.adapter.zigbee.0'] = instance('zigbee.0');
+        objects[device] = { _id: device, type: 'device', common: { name: 'Generic value' } };
+        objects[value] = state(value, { role: 'value', write: false });
+        objects[radio] = state(radio, { role: 'value', write: false });
+        const states = {
+            'system.adapter.zigbee.0.alive': { val: true, ack: true, ts: now },
+            'zigbee.0.info.connection': { val: true, ack: true, ts: now },
+            [value]: { val: 21, ack: true, ts: old },
+            [radio]: { val: 80, ack: true, ts: old },
+        };
+        assert.deepEqual(audit.checkDevices(objects, states, now), []);
+        assert.ok(!audit.deviceStateIds(objects).includes(value));
+
+        // A specific measurement role qualifies the same device, even with a generically labelled radio.
+        objects[value].common.role = 'value.temperature';
+        assert.deepEqual(
+            audit.checkDevices(objects, states, now).map(f => [f.check, f.subject]),
+            [['silent', device]],
+        );
+        assert.ok(audit.deviceStateIds(objects).includes(radio));
+
+        // A fresh generic radio value still counts as a report from a genuine sensor.
+        states[radio].ts = now;
+        assert.deepEqual(audit.checkDevices(objects, states, now), []);
     });
 
     it('finds commands that the device has not confirmed', () => {
@@ -1907,12 +2072,14 @@ describe('What Mio reads aloud', () => {
 describe('System status without Mio', () => {
     const fs = require('node:fs');
     const path = require('node:path');
-    const { PLAIN, plainTranslate } = requireTs('../src-admin/src/components/SystemHealth/plainTexts.ts', __filename);
+    const { PLAIN, IOBI, plainTranslate, figureTranslate } = requireTs(
+        '../src-admin/src/components/SystemHealth/plainTexts.ts',
+        __filename,
+    );
     const dir = path.join(__dirname, '..', 'src-admin', 'src', 'components', 'SystemHealth');
     const i18n = path.join(__dirname, '..', 'src-admin', 'src', 'i18n');
     // what may name Mio without him: the switches for him, and what is shown only with him
     const WITH_MIO = [
-        'Show the cat Mio: without him, a help symbol and plain words',
         'Show the cat Mio on the overview when all is well',
         'Mio walks across the screen now and then',
         'Nothing to chase. Mio plays with his ball of yarn.',
@@ -1959,6 +2126,39 @@ describe('System status without Mio', () => {
         const plain = plainTranslate(t);
         assert.equal(plain('Mio fixed %s problems', '3'), '<3 problems fixed>');
         assert.equal(plain('Health'), '<Health>');
+    });
+
+    it('lets Iobix speak instead of Mio, in every language', () => {
+        const english = JSON.parse(fs.readFileSync(path.join(i18n, 'en.json'), 'utf8'));
+        const about = Object.keys(english).filter(key => /\bMio\b/.test(key));
+        assert.ok(about.length > 30, 'the texts are found');
+        for (const [text, own] of Object.entries(IOBI)) {
+            assert.ok(english[text] && english[own], own);
+            assert.equal(own.split('%s').length, text.split('%s').length, own);
+        }
+        for (const file of fs.readdirSync(i18n).filter(file => file.endsWith('.json'))) {
+            const words = JSON.parse(fs.readFileSync(path.join(i18n, file), 'utf8'));
+            const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), words[key] || key);
+            const iobi = figureTranslate('iobi', t);
+            for (const key of [...about, ...Object.keys(IOBI)]) {
+                const said = iobi(key);
+                assert.doesNotMatch(said, /Mio|Мио|Міо/, `${file}: ${said}`);
+                assert.equal(said.split('%s').length, key.split('%s').length, `${file}: ${said}`);
+            }
+            for (const own of Object.values(IOBI)) {
+                assert.ok(words[own], `${file}: ${own}`);
+                assert.ok(file === 'en.json' || words[own] !== own, `${file} is not translated: ${own}`);
+            }
+        }
+    });
+
+    it('keeps the values in the texts of Iobix, also a device that is called Mio', () => {
+        const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), key);
+        const iobi = figureTranslate('iobi', t);
+        assert.equal(iobi('Mio is waking %s', 'Mio $& 1'), 'Iobix is waking Mio $& 1');
+        assert.equal(iobi('%s does not run', 'Mio'), 'Mio does not run');
+        assert.equal(figureTranslate('mio', t), t);
+        assert.equal(figureTranslate('none', t)('Mio fixed %s problems', '3'), '3 problems fixed');
     });
 });
 

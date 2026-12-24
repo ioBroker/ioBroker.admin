@@ -19,6 +19,8 @@
     "Client secret": "Klucz tajny klienta",
     "Config": "Strona konfiguracji",
     "Disable Assistant": "Wyłącz asystenta w interfejsie graficznym",
+    "Disable Health": "Wyłącz „Zdrowie” z Mio",
+    "disableHealth_help": "Brak pozycji menu „Zdrowie”, brak kontroli systemu, brak wyskakujących okienek i powiadomień",
     "Disable authentication": "Wyłącz uwierzytelnianie",
     "Disable basic authentication": "Wyłącz podstawowe uwierzytelnianie",
     "Discard": "Odrzucać",

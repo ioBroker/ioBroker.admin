@@ -659,10 +659,10 @@ describe('Health page with Mio (isolated browser)', function () {
     });
 
     it('does without Mio: a help symbol that does not move and plain words', async () => {
-        const mioSwitch = 'xpath/.//label[contains(., "Kater Mio zeigen")]//input';
+        const choice = name => page.$(`[aria-labelledby="mio-figure-label"] button[value="${name}"]`);
         await click('Was Mio prüft');
         await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
-        await (await page.$(mioSwitch)).click();
+        await (await choice('none')).click();
         await page.waitForFunction(() => window.objects['system.config']?.common.admin?.health?.mio === false);
         // without him, he neither sits on the overview nor walks across the screen
         await page.waitForSelector('xpath/.//label[contains(., "Kater Mio bei")]//input[@disabled]');
@@ -685,12 +685,64 @@ describe('Health page with Mio (isolated browser)', function () {
         // back on: Mio is there again
         await click('Was geprüft wird');
         await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
-        await (await page.$(mioSwitch)).click();
+        await (await choice('mio')).click();
         await page.waitForFunction(() => window.objects['system.config']?.common.admin?.health?.mio === true);
         const [done] = await page.$$('xpath/.//div[@role="dialog"]//button[contains(., "Schließen")]');
         await done.click();
         await page.waitForSelector('.mio-figure');
         assert.match(await text(), /Was Mio prüft/);
+    });
+
+    it('shows Iobix instead of Mio for those who choose him', async () => {
+        const settings = () => page.evaluate(() => window.objects['system.config']?.common.admin?.health);
+        const choice = name => page.$(`[aria-labelledby="mio-figure-label"] button[value="${name}"]`);
+        const close = async () => {
+            const [button] = await page.$$('xpath/.//div[@role="dialog"]//button[contains(., "Schließen")]');
+            await button.click();
+            await page.waitForSelector('[aria-labelledby="mio-checks-title"]', { hidden: true });
+        };
+        await click('Was Mio prüft');
+        await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
+        assert.equal(await (await choice('mio')).evaluate(button => button.getAttribute('aria-pressed')), 'true');
+        await (await choice('iobi')).click();
+        await page.waitForFunction(() => document.getElementById('mio-checks-title').textContent === 'Was Iobix prüft');
+        const { figure, mio } = await settings();
+        assert.deepEqual({ figure, mio }, { figure: 'iobi', mio: true });
+        // he has the switches of Mio
+        await page.waitForSelector('xpath/.//label[contains(., "Iobix auf der Übersicht")]//input[not(@disabled)]');
+        await close();
+
+        assert.ok(await page.$('.mio-figure.iobi'), 'Iobix');
+        assert.equal(await page.$('.mio-figure:not(.iobi)'), null, 'no cat');
+        const words = await text();
+        assert.doesNotMatch(words, /Mio/);
+        assert.match(words, /Was Iobix prüft/);
+        assert.doesNotMatch(words, /Katze|Kater|miaut|schnurrt|Fell/);
+
+        // the AI speaks as him, for a question as in the voice mode
+        await page.evaluate(() => {
+            window.backend.mioSent.length = 0;
+            window.backend.mio = async () => ({ answer: 'Hier spricht Iobix.', fixes: [] });
+        });
+        await page.click('button[aria-label="Iobix schreiben"]');
+        await page.type('input[aria-label="Frag Iobix..."]', 'Wer bist du?');
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => document.body.textContent.includes('Hier spricht Iobix.'));
+        const [question] = await page.evaluate(() => window.backend.mioSent);
+        assert.equal(question.figure, 'iobi');
+        assert.equal(question.plain, false);
+        await page.click('button[aria-label="Gespräch beenden"]');
+
+        // nobody, and then Mio again
+        await click('Was Iobix prüft');
+        await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
+        await (await choice('none')).click();
+        await page.waitForFunction(() => window.objects['system.config'].common.admin.health.mio === false);
+        await (await choice('mio')).click();
+        await page.waitForFunction(() => window.objects['system.config'].common.admin.health.figure === 'mio');
+        await close();
+        await page.waitForSelector('.mio-figure:not(.iobi)');
+        assert.equal(await page.$('.mio-figure.iobi'), null);
     });
 
     it('wakes up an instance that is not running', async () => {
@@ -726,6 +778,80 @@ describe('Health page with Mio (isolated browser)', function () {
         await page.waitForFunction(
             () => !/javascript\.0 ist aktiviert, läuft aber nicht/.test(document.body.textContent),
         );
+    });
+
+    it('deletes the old states without an object, keeps the new ones and copies their IDs', async () => {
+        await page.evaluate(() => {
+            const day = 86_400_000;
+            const orphans = { 'admin.0.fresh': { val: 1, ts: Date.now() - day, from: 'system.adapter.web.0' } };
+            for (let i = 10; i < 35; i++) {
+                orphans[`admin.0.0_userdata.0.old.${i}`] = {
+                    val: i,
+                    ts: Date.now() - 400 * day,
+                    from: 'system.adapter.javascript.0',
+                };
+            }
+            Object.assign(window.states, orphans);
+            // the fake adapter knows no patterns: js-controller reads the IDs of all states with them
+            const adapter = window.backend.adapter;
+            window.readStates = adapter.getForeignStatesAsync;
+            adapter.getForeignStatesAsync = async ids =>
+                typeof ids === 'string'
+                    ? Object.fromEntries(
+                          Object.keys(orphans)
+                              .filter(id => id.startsWith(ids[0]) && window.states[id])
+                              .map(id => [id, window.states[id]]),
+                      )
+                    : window.readStates.call(adapter, ids);
+            document.execCommand = () => {
+                window.copied = document.getSelection().toString();
+                return true;
+            };
+        });
+        await click('Erneut prüfen');
+        await page.waitForFunction(() => /26 Zustände in admin\.0 haben kein Objekt/.test(document.body.textContent));
+        assert.match(
+            await text(),
+            /\(zuletzt geschrieben von web\.0: [^)]+\)\. 1 davon nicht zum Löschen angeboten: in den letzten 30 Tagen geschrieben/,
+        );
+        const card =
+            'xpath/.//div[contains(@class, "MuiPaper-outlined")][.//p[contains(., "26 Zustände in admin.0 haben kein Objekt")]]';
+        const [copy] = await page.$$(`${card}//button[@aria-label="IDs als Array für ein Skript kopieren"]`);
+        await copy.evaluate(button => button.click());
+        await page.waitForFunction(() => /Kopiert/.test(document.body.textContent));
+        const copied = new Function(`return ${await page.evaluate(() => window.copied)}`)();
+        assert.equal(copied.length, 26);
+        assert.ok(copied.includes('admin.0.fresh'));
+
+        const [fix] = await page.$$(`${card}//button[contains(., "Mio behebt das")]`);
+        await fix.evaluate(button => button.click());
+        await page.waitForSelector('[aria-labelledby="mio-fix-title"]');
+        await click('Alle anzeigen (25)');
+        const listed = await page.$$eval('[aria-labelledby="mio-fix-title"] li', items =>
+            items.map(li => li.textContent),
+        );
+        assert.equal(listed.length, 25);
+        assert.ok(!listed.includes('admin.0.fresh'));
+        assert.match(
+            await text(),
+            /25 Zustände ohne Objekt von admin\.0 löschen, die seit 30 Tagen niemand geschrieben hat/,
+        );
+        // written again meanwhile: this one stays, too
+        await page.evaluate(() => {
+            window.states['admin.0.0_userdata.0.old.12'].ts = Date.now() - 2 * 3_600_000;
+        });
+        await click('Erlauben');
+        await page.waitForFunction(() => /2 Zustände in admin\.0 haben kein Objekt/.test(document.body.textContent));
+        const left = await page.evaluate(() => Object.keys(window.states).filter(id => id.startsWith('admin.0.')));
+        assert.deepEqual(left.filter(id => !id.startsWith('admin.0.health')).sort(), [
+            'admin.0.0_userdata.0.old.12',
+            'admin.0.fresh',
+        ]);
+        await page.evaluate(() => {
+            window.backend.adapter.getForeignStatesAsync = window.readStates;
+            delete window.states['admin.0.0_userdata.0.old.12'];
+            delete window.states['admin.0.fresh'];
+        });
     });
 
     it('frees up disk space: deletes what the user chose and offers the commands for root', async () => {

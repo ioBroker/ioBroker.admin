@@ -90,6 +90,30 @@ const REPORT = `${HEALTH_CHANNEL}.report`;
 const CHECK = `${HEALTH_CHANNEL}.check`;
 const RUNNING = `${HEALTH_CHANNEL}.running`;
 
+/** The states with what the monitor found */
+const RESULTS = [
+    REPORT,
+    RUNNING,
+    ...['problems', 'errors', 'warnings', 'score', 'lastCheck'].map(name => `${HEALTH_CHANNEL}.${name}`),
+];
+
+/**
+ * Admin does not watch the system health any more (`native.disableHealth`): what was found before is not true for
+ * long, so the states are emptied. The settings of the health in the channel stay for the day it is switched on again.
+ *
+ * @param adapter the admin adapter
+ */
+export async function clearHealth(adapter: ioBroker.Adapter): Promise<void> {
+    await Promise.all(
+        RESULTS.map(async id => {
+            const state = await adapter.getStateAsync(id);
+            if (state && state.val !== null) {
+                await adapter.setStateAsync(id, null, true);
+            }
+        }),
+    );
+}
+
 /** The live issues that can wait for a notification: the notifications of the hosts are notifications already */
 const NOT_NOTIFIED = ['notification'];
 
@@ -159,7 +183,7 @@ export class HealthMonitor {
     private stopped = false;
     private written = '';
     private report: HealthReport | null = null;
-    /** Only the first enabled admin instance sends notifications */
+    /** Only the first enabled admin instance that watches the health sends notifications */
     private notifies = false;
     /** The errors of the hosts and instances that were notified and are still there */
     private readonly notifiedIssues = new Set<string>();
@@ -439,7 +463,10 @@ export class HealthMonitor {
             }
         }
         const admins = Object.entries(instanceObjects)
-            .filter(([id, obj]) => /^system\.adapter\.admin\.\d+$/.test(id) && obj.common?.enabled)
+            .filter(
+                ([id, obj]) =>
+                    /^system\.adapter\.admin\.\d+$/.test(id) && obj.common?.enabled && !obj.native?.disableHealth,
+            )
             .map(([id]) => Number(id.split('.').pop()))
             .sort((a, b) => a - b);
         this.notifies = `admin.${admins[0]}` === this.adapter.namespace;

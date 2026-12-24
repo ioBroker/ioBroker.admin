@@ -70,7 +70,7 @@ import {
 import { collectStateUsages, isAdministrator, type CollectedStateUsages } from './lib/stateUsages';
 import { pushToUI } from './lib/uiPush';
 import { collectAdapterHealth } from './lib/health/adapters';
-import { HEALTH_CHANNEL, HealthMonitor, type HealthDetails } from './lib/health/monitor';
+import { clearHealth, HEALTH_CHANNEL, HealthMonitor, type HealthDetails } from './lib/health/monitor';
 import { DEFAULT_VOICE, type SettingsChange, type VoiceSettings } from './lib/health/report';
 import { VoiceServer } from './lib/health/voiceServer';
 import {
@@ -85,16 +85,18 @@ import {
     type DiskReport,
 } from './lib/health/disk';
 import {
+    answerOf,
     askAssistant,
     askPiAgent,
     cleanQuestion,
     cleanSummaryRequest,
     MAX_AUDIO,
     mioInstructions,
-    parseAnswer,
+    questionCheck,
     SUMMARY_QUESTION,
     SummaryCache,
     summarizeWithInstance,
+    summaryCheck,
     summaryInstructions,
     summaryKey,
     transcribeWithAi,
@@ -127,6 +129,9 @@ const FEATURE_CHECK_TIMEOUT_MS = 5_000;
 /** How long another host may take to check Docker. Its js-controller gives up after 20 seconds itself. */
 const DOCKER_CHECK_HOST_TIMEOUT_MS = 30_000;
 const ERROR_PERMISSION = 'permissionError';
+
+/** The answer to the health page and to Mio if the health is switched off, e.g. to a page that is still open */
+const HEALTH_DISABLED = 'The system health is switched off in the settings of this admin instance';
 
 /** Instance-message type for pushed answers of a long request. Shared verbatim with the frontend. */
 const UI_PUSH_MESSAGE_TYPE = 'pushedAnswer';
@@ -321,6 +326,9 @@ class Admin extends Adapter {
     /** Where the log files of this host are. Found at the first search in the Log tab */
     private logLocation: LogLocation | null = null;
 
+    /** Resolved when `getData()` has read all objects into memory (`objects`). Never rejects */
+    private objectsLoaded: Promise<void> | null = null;
+
     /**
      * GUI sessions, by the secret this adapter handed out when the page subscribed for pushed answers.
      *
@@ -331,7 +339,7 @@ class Admin extends Adapter {
      */
     private readonly uiPushSessions = new Map<string, UiPushSession>();
 
-    /** Mio, who watches the health of the system */
+    /** Mio, who watches the health of the system. Not there if he is switched off (`native.disableHealth`) */
     private health: HealthMonitor | null = null;
     /** The HTTPS page for the microphone of Mio, while somebody talks with him */
     private voiceServer: VoiceServer | null = null;
@@ -734,7 +742,7 @@ class Admin extends Adapter {
         const respond = this.buildPushResponder<HealthDetails | { error: string }>(obj);
         const monitor = this.health;
         if (!monitor) {
-            respond({ error: 'The system health is not watched yet' });
+            respond({ error: this.config.disableHealth ? HEALTH_DISABLED : 'The system health is not watched yet' });
             return;
         }
         const message = (obj.message && typeof obj.message === 'object' ? obj.message : {}) as {
@@ -875,6 +883,10 @@ class Admin extends Adapter {
         const respond = this.buildPushResponder<Record<string, unknown>>(obj);
         const fail = (error: unknown): void =>
             respond({ error: error instanceof Error ? error.message : String(error) });
+        if (this.config.disableHealth) {
+            fail(HEALTH_DISABLED);
+            return;
+        }
         const user = this.getUiSession(obj)?.user as `system.user.${string}` | undefined;
         if (!user) {
             fail('Mio talks only with the user of an admin page');
@@ -989,7 +1001,7 @@ class Admin extends Adapter {
             messages: [
                 {
                     role: 'system',
-                    content: `${system.content || ''}\n\n${mioInstructions(question.context, question.plain)}`,
+                    content: `${system.content || ''}\n\n${mioInstructions(question.context, question.plain, question.figure)}`,
                 },
                 ...question.history,
                 { role: 'user', content: question.text },
@@ -1001,7 +1013,10 @@ class Admin extends Adapter {
             timeoutMs: resolveRequestTimeout(undefined),
             mode: 'read',
         });
-        return { ...parseAnswer(result.content), clientActions: result.clientActions };
+        return {
+            ...answerOf(this, 'the AI', result.content, questionCheck(question)),
+            clientActions: result.clientActions,
+        };
     }
 
     /**
@@ -1031,7 +1046,7 @@ class Admin extends Adapter {
                 maxTokens: resolveMaxTokens(settings.maxTokens),
                 timeoutMs: resolveRequestTimeout(undefined),
             });
-            return parseAnswer(result.content || '').answer;
+            return answerOf(this, 'the AI', result.content, summaryCheck(request)).answer;
         });
     }
 
@@ -2707,6 +2722,8 @@ class Admin extends Adapter {
         const jsControllerVersion = this.getJsControllerVersion();
 
         const today = Date.now();
+        // Number of objects, counted only if a message needs it
+        let noObjects: number | null = null;
         for (const message of messages) {
             if (!message) {
                 continue;
@@ -2782,19 +2799,22 @@ class Admin extends Adapter {
                 }
             }
 
-            if (showIt && message['number-of-objects']) {
-                const res = await this.getObjectListAsync({ include_docs: true });
-                const noObjects = res.rows.length;
-
-                showIt = eval(`${noObjects} ${message['number-of-objects']}`);
-            }
-
             if (showIt && message['objects-db-type']) {
                 const objectsDbType = await this.getObjectsDbType();
 
                 if (!message['objects-db-type'].includes(objectsDbType)) {
                     showIt = false;
                 }
+            }
+
+            if (showIt && message['number-of-objects']) {
+                if (noObjects === null) {
+                    // count the objects in memory, and not load them all from the database again
+                    await this.objectsLoaded;
+                    noObjects = Object.keys(objects).length;
+                }
+
+                showIt = eval(`${noObjects} ${message['number-of-objects']}`);
             }
 
             if (showIt) {
@@ -3593,8 +3613,11 @@ class Admin extends Adapter {
 
         checkCommonObjects(this).catch((e: Error) => this.log.warn(`Cannot check common objects: ${e?.message}`));
 
-        this.getData(
-            adapter => (webServer = new Web(adapter.config, adapter, this.initSocket.bind(this), { systemLanguage })),
+        this.objectsLoaded = new Promise<void>(resolve =>
+            this.getData(adapter => {
+                resolve();
+                webServer = new Web(adapter.config, adapter, this.initSocket.bind(this), { systemLanguage });
+            }),
         );
 
         if (
@@ -3642,7 +3665,11 @@ class Admin extends Adapter {
         void validateUserData0(this).catch(e => this.log.error(`Cannot validate 0_userdata: ${e}`));
         void updateDevicesObject(this).catch(e => this.log.error(`Cannot update devices objects: ${e}`));
         void this.checkWellKnownPasswords().catch(e => this.log.error(`Cannot check well known passwords: ${e}`));
-        void this.startHealth().catch(e => this.log.error(`Cannot watch the system health: ${e}`));
+        if (this.config.disableHealth) {
+            void clearHealth(this).catch(e => this.log.warn(`Cannot clear the system health: ${e}`));
+        } else {
+            void this.startHealth().catch(e => this.log.error(`Cannot watch the system health: ${e}`));
+        }
         this.subscribeForeignObjects(`system.adapter.${this.namespace}.plugins.sentry.enabled`);
     }
 

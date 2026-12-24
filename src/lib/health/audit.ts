@@ -25,8 +25,11 @@ export type Fix =
     | { type: 'customs'; instance: string; ids: string[] }
     /** Delete objects (with their states), each with its children */
     | { type: 'delete'; ids: string[] }
-    /** Delete states that have no object, of the deleted instance `instance`, e.g. `hue.1` */
-    | { type: 'deleteStates'; instance: string; ids: string[] }
+    /**
+     * Delete states that have no object, of the deleted instance `instance`, e.g. `hue.1`. With `before`, `instance` is
+     * an existing instance or another namespace, and only the states that nobody wrote since then are deleted
+     */
+    | { type: 'deleteStates'; instance: string; ids: string[]; before?: number }
     /** Uninstall an adapter from a host (`iobroker del <adapter>` there), e.g. `{ host: 'raspi', adapter: 'hue' }` */
     | { type: 'uninstall'; host: string; adapter: string };
 
@@ -786,13 +789,14 @@ export function checkInstalledAdapters(objects: Objects, installed: InstalledAda
 
 /**
  * The structure of the objects (#3821): a data point with objects below it, which js-controller does not expect, and
- * the folders, channels or devices that are missing above the objects of an instance. Both are faults of the adapter
- * that made the objects, so they are only notes.
+ * the folders, channels or devices that are missing above the objects of an instance or of `0_userdata.0`. Both are
+ * faults of the adapter or user that made the objects, so they are only notes. The alias tree is not checked: its
+ * objects only point to others, and folders above them are often left out.
  */
 export function checkStructure(objects: Objects): Finding[] {
-    /** The data points with objects below them, by namespace (instance, `0_userdata.0`, `alias.0`, ...) */
+    /** The data points with objects below them, by namespace (instance, `0_userdata.0`, ...) */
     const withChildren = new Map<string, Set<string>>();
-    /** The missing objects above the objects of an instance, by instance */
+    /** The missing objects above the objects of an instance or of `0_userdata.0`, by namespace */
     const missing = new Map<string, Set<string>>();
     const add = (map: Map<string, Set<string>>, key: string, id: string): void => {
         let ids = map.get(key);
@@ -804,7 +808,8 @@ export function checkStructure(objects: Objects): Finding[] {
     };
 
     for (const [id, obj] of Object.entries(objects)) {
-        if (!obj || id.startsWith('_design/')) {
+        // the alias tree is special: its objects only point to others
+        if (!obj || id.startsWith('_design/') || id.startsWith('alias.')) {
             continue;
         }
         const instance = instanceOfId(id);
@@ -812,6 +817,8 @@ export function checkStructure(objects: Objects): Finding[] {
         if (instance && !objects[`system.adapter.${instance}`]) {
             continue;
         }
+        // the users own objects are checked like those of an instance; system, enum and script belong to js-controller
+        const owner = instance || (id.startsWith('0_userdata.0.') ? '0_userdata.0' : null);
         // up to the next object that exists: what is above it is checked with that one
         for (let end = id.lastIndexOf('.'); end > 0; end = id.lastIndexOf('.', end - 1)) {
             const parentId = id.slice(0, end);
@@ -825,9 +832,9 @@ export function checkStructure(objects: Objects): Finding[] {
                 }
                 break;
             }
-            // the namespace `hue.0` itself needs no object
-            if (instance && parentId.length > instance.length) {
-                add(missing, instance, parentId);
+            // the namespaces `hue.0` and `0_userdata.0` themselves need no object
+            if (owner && parentId.length > owner.length) {
+                add(missing, owner, parentId);
             }
         }
     }
@@ -846,17 +853,17 @@ export function checkStructure(objects: Objects): Finding[] {
             link: objectLink(ids[0]),
         });
     }
-    for (const [instance, parents] of missing) {
+    for (const [namespace, parents] of missing) {
         const ids = [...parents].sort();
         findings.push({
-            id: `missingParents/${instance}`,
+            id: `missingParents/${namespace}`,
             check: 'missingParents',
             lens: 'tidy',
             severity: 'info',
-            subject: instance,
+            subject: namespace,
             value: String(ids.length),
             ids,
-            link: objectLink(instance),
+            link: objectLink(namespace),
         });
     }
     return findings;
@@ -867,6 +874,9 @@ const UPLOAD_STATE = /^system\.adapter\.[^.]+\.upload$/;
 
 /** A state without an object is reported only when it was not written for this long: an adapter may write it first */
 export const STATE_NO_OBJECT_AFTER = 60 * 60_000;
+
+/** A state without an object of an existing instance is deleted only when nobody wrote it for this long */
+export const STATE_NO_OBJECT_OLD = 30 * 86_400_000;
 
 /** The states without an object, whose `ts` and `from` are read for {@link checkStatesWithoutObject} */
 export function stateWithoutObjectIds(objects: Objects, stateIds: string[]): string[] {
@@ -893,21 +903,30 @@ function stateNamespace(id: string): { namespace: string; instance: string | nul
 /**
  * States without an object (#3824): the object browser does not show them, so nobody notices them. One note per
  * namespace, with the instance that wrote the newest of them. Left out are the states written in the last hour (an
- * adapter may write a state before it creates the object) and `system.adapter.<adapter>.upload`. Only the states of
- * a deleted instance are deleted: those of an existing one would come back while a script or view still writes them.
+ * adapter may write a state before it creates the object) and `system.adapter.<adapter>.upload`. All states of a
+ * deleted instance are deleted. Of the others only those that nobody wrote for {@link STATE_NO_OBJECT_OLD}: a newer one
+ * would come back while a script or view still writes it. Those of the system (`system.*`) and those that a script or
+ * the settings of an instance name are never deleted then.
+ *
+ * The value is `count|deleted|from`; for an existing instance also why some are not deleted: `count||from|reasons`,
+ * the reasons with commas: `recent`, `system`, `used`.
  *
  * @param objects all objects
  * @param stateIds the states without an object, see {@link stateWithoutObjectIds}
  * @param states these states, for `ts` and `from`
  * @param now the clock
+ * @param usages what the instances tell that they use, if it was read
  */
 export function checkStatesWithoutObject(
     objects: Objects,
     stateIds: string[],
     states: Record<string, (Pick<ioBroker.State, 'ts'> & { from?: string }) | null | undefined>,
     now: number,
+    usages: UsageSources | null = null,
 ): Finding[] {
     const used = usedNamespaces(objects);
+    const before = now - STATE_NO_OBJECT_OLD;
+    let isUsed: ((id: string) => boolean) | undefined;
     const groups = new Map<string, { instance: string | null; ids: string[]; ts: number; from: string }>();
     for (const id of stateWithoutObjectIds(objects, stateIds)) {
         const state = states[id];
@@ -931,16 +950,43 @@ export function checkStatesWithoutObject(
         const instance = group.instance;
         const deleted = !!instance && !objects[`system.adapter.${instance}`] && !used.has(instance);
         const ids = group.ids.sort();
-        return {
+        const finding: Finding = {
             id: `stateNoObject/${namespace}`,
             check: 'stateNoObject',
             lens: 'tidy',
             severity: 'info',
             subject: namespace,
-            value: `${ids.length}|${deleted ? 'deleted' : ''}|${group.from}`,
+            value: `${ids.length}|deleted|${group.from}`,
             ids,
-            fix: deleted && instance ? { type: 'deleteStates', instance, ids } : undefined,
         };
+        if (deleted) {
+            finding.fix = { type: 'deleteStates', instance, ids };
+            return finding;
+        }
+        const kept = new Set<'recent' | 'system' | 'used'>();
+        const old = ids.filter(id => {
+            const ts = states[id]?.ts;
+            // without a time it cannot be told how old it is
+            if (!ts || ts >= before) {
+                kept.add('recent');
+                return false;
+            }
+            if (id.startsWith('system.')) {
+                kept.add('system');
+                return false;
+            }
+            isUsed ||= usageTest(objects, exactUsages(usages));
+            if (isUsed(id)) {
+                kept.add('used');
+                return false;
+            }
+            return true;
+        });
+        finding.value = `${ids.length}||${group.from}|${[...kept].sort().join(',')}`;
+        if (old.length) {
+            finding.fix = { type: 'deleteStates', instance: namespace, ids: old, before };
+        }
+        return finding;
     });
 }
 
@@ -1175,7 +1221,8 @@ function reportStates(objects: Objects): Map<string, string> {
         }
         const role = obj.common?.role;
         const radio = isRadio(id, obj.common);
-        if (isSensorRole(role) && !radio && role !== PRESENCE_ROLE) {
+        // A generic value can be technical status, e.g. AES_KEY on a Homematic push-button (#3858).
+        if (isSensorRole(role) && role !== 'value' && !radio && role !== PRESENCE_ROLE) {
             sensors.add(device);
         }
         if (radio) {
@@ -1802,6 +1849,39 @@ function usagePattern(pattern: string): RegExp {
     }
 }
 
+/** So many characters after the start of an ID in a text are looked at, see {@link mentionTest} */
+const MENTION_LENGTH = 250;
+
+/**
+ * Whether an ID stands in a text, for many IDs: all scripts together may have several MB. The places where
+ * `<adapter>.<n>.` stands are collected once, and the IDs are searched only there.
+ */
+function mentionTest(text: string): (id: string) => boolean {
+    const places = new Map<string, string>();
+    const known = new Map<string, boolean>();
+    const placesOf = (start: string): string => {
+        let result = places.get(start);
+        if (result === undefined) {
+            const found = new Set<string>();
+            for (let pos = text.indexOf(start); pos !== -1; pos = text.indexOf(start, pos + 1)) {
+                found.add(text.slice(pos, pos + MENTION_LENGTH).split('\n', 1)[0]);
+            }
+            result = [...found].join('\n');
+            places.set(start, result);
+        }
+        return result;
+    };
+    return id => {
+        let result = known.get(id);
+        if (result === undefined) {
+            const start = /^[^.]+\.[^.]+\./.exec(id)?.[0];
+            result = (start && id.length <= MENTION_LENGTH && !id.includes('\n') ? placesOf(start) : text).includes(id);
+            known.set(id, result);
+        }
+        return result;
+    };
+}
+
 /**
  * Whether something may use a state: what the instances and the objects tell (`getStateUsages`), an ID of it or of
  * its parent in the settings of an instance, in a script or in a chart (to find also IDs that a script puts
@@ -1827,7 +1907,7 @@ function usageTest(objects: Objects, usages: UsageSources): (id: string) => bool
             texts.push(obj.common.source);
         }
     }
-    const haystack = texts.join('\n');
+    const isMentioned = mentionTest(texts.join('\n'));
     return id => {
         const parts = id.split('.');
         const parent = parts.slice(0, -1).join('.');
@@ -1837,13 +1917,25 @@ function usageTest(objects: Objects, usages: UsageSources): (id: string) => bool
             // the state or one of its folders
             parts.some((_, i) => i > 1 && exact.has(parts.slice(0, i + 1).join('.'))) ||
             patterns.some(pattern => pattern.test(id)) ||
-            haystack.includes(id) ||
-            (parts.length > 3 && haystack.includes(parent)) ||
+            // a text with the ID has its parent, too
+            isMentioned(parts.length > 3 ? parent : id) ||
             !!common?.smartName ||
             Object.values(common?.custom || {}).some(Boolean) ||
             // an adapter keeps its data here, e.g. keys that survive a new installation
             (!!creator && !USER_TOOLS.includes(creator.replace(/\.\d+$/, '')) && !!objects[`system.adapter.${creator}`])
         );
+    };
+}
+
+/** The usages without the patterns: a pattern finds only states with an object, or waits for one that is written */
+function exactUsages(usages: UsageSources | null): UsageSources {
+    return {
+        sources: Object.fromEntries(
+            Object.entries(usages?.sources || {}).map(([source, data]) => [
+                source,
+                { ...data, usages: data.usages.filter(usage => !usage.pattern) },
+            ]),
+        ),
     };
 }
 
@@ -2404,7 +2496,7 @@ export async function runAudit(
         ...checkBackup(objects, states, checkedAt),
         ...checkDatabases(objects, baseSettings),
         ...checkInstalledAdapters(objects, installed),
-        ...checkStatesWithoutObject(objects, orphanStateIds, states, checkedAt),
+        ...checkStatesWithoutObject(objects, orphanStateIds, states, checkedAt, usages),
         ...checkDefaultPassword(objects, isDefaultPassword),
         ...(userStates ? checkUserStates(objects, states, off.includes('unusedState') ? null : usages, checkedAt) : []),
         ...(adapters?.findings || []),

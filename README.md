@@ -97,11 +97,27 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (@Gaspode69) Health: generic value states such as AES_KEY no longer make push-buttons silent sensors (#3858)
+- (@GermanBluefox) Health: states without an object that nobody wrote for 30 days can be deleted, and all IDs of a finding copied
+- (@GermanBluefox) Health: Iobix, the power button of the ioBroker logo, can be chosen instead of Mio
+- (@GermanBluefox) Health: repeated or garbled text after an answer of the AI is cut off
+- (@Brainbug01) Health: "Free up disk space" keeps the newest backups of each adapter instance and each host (#3848)
+- (@GermanBluefox) Instances: the list can be grouped by the process the instances run in: own process, js-controller or compact group
+- (@GermanBluefox) Instances: compact groups can get a name and a color; instances can be moved to another group or host by drag and drop
+- (@GermanBluefox) Instances: a daemon with a web extension is no longer shown as running when its host does not run
+- (@GermanBluefox) Instances: "default group" in the dialog of the compact group no longer moves the instance into the process of js-controller
+- (@GermanBluefox) Instances: dark host icons are shown on white, so they stay visible in the dark theme
+- (@GermanBluefox) Objects: the buttons to expand show the open folder again and the buttons to collapse the closed one
+
+### 8.4.3 (2026-12-21)
 - (@GermanBluefox) The prompt for external MCP clients no longer mentions admin-local tools in the knowledge part (#3812)
 - (@GermanBluefox) Health: buttons and remote controls are no silent sensors (#3834)
 - (@GermanBluefox) Health: a presence (`sensor.presence`) is no silent sensor (#3833)
 - (@GermanBluefox) Health: unreachable devices and silent sensors can be hidden until they are reachable again (#3844)
-- (@Brainbug01) Health: "Free up disk space" keeps the newest backups of each adapter instance and each host (#3848)
+- (@GermanBluefox) Health with Mio can be switched off completely in the settings of admin
+- (@GermanBluefox) States can be selected by room and function
+- (@GermanBluefox) News condition `number-of-objects` counts the objects in memory instead of loading them all from the database (#3850)
+- (@GermanBluefox) System health: missing parents are also checked in 0_userdata.0, alias objects are no longer checked for data points with children (#3821)
 
 ### 8.4.2 (2026-12-19)
 - (@GermanBluefox) Health: icon and widget sets are no longer adapters without an instance (#3837)
@@ -172,10 +188,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Categories: name, description, icon and color of the members can be edited
 - (@GermanBluefox) Adapters: admin updates itself from a `.tgz` file with the progress page of its host (js-controller with `CONTROLLER_UPGRADE_FROM_FILE`)
 - (@GermanBluefox) Health: the cat Mio watches the host while Admin is open and pops up with stopped or disconnected instances; the new page "Health" scores the system, lists the findings by area (devices, batteries, aliases, backups, leftovers, ...) and repairs what the user allows. See [docs/systemHealth.md](docs/systemHealth.md)
-
-### 8.3.29 (2026-12-12)
-- (@GermanBluefox) Instances: no port from the configuration for adapters that report their ports themselves, e.g. sonoff with an external broker (sonoff#650)
-- (@GermanBluefox) Hosts: the information of a host that comes online is read again instead of staying "offline" (#3795)
 
 ## License
 

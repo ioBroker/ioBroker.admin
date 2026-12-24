@@ -26,6 +26,7 @@ import {
     CheckCircleOutlined,
     CleaningServicesOutlined,
     Close,
+    ContentCopy,
     Mic,
     Send,
     SettingsVoice,
@@ -40,13 +41,15 @@ import {
     VisibilityOffOutlined,
     VisibilityOutlined,
 } from '@mui/icons-material';
-import type { AdminConnection } from '@iobroker/gui-components';
+import { Utils, type AdminConnection } from '@iobroker/gui-components';
+import { useHealthFigure } from '../../helpers/adminSettings';
 import { resolveLink } from '../../helpers/resolveLink';
 import { useHealthDetails } from './api';
-import Cat, { type Pose } from './Cat';
+import type { Pose } from './Cat';
 import CheckIcon, { Battery, LensIcon, Yarn } from './CheckIcon';
 import ChecksDialog from './ChecksDialog';
 import DiskDialog from './DiskDialog';
+import Figure from './Figure';
 import FixDialog from './FixDialog';
 import {
     checkQuip,
@@ -54,6 +57,7 @@ import {
     commandWaits,
     findingItem,
     fixText,
+    idsAsArray,
     isCheckOff,
     openLink,
     issueItem,
@@ -63,8 +67,8 @@ import {
     type Item,
     type Translate,
 } from './messages';
-import { HelpFigure, plainTranslate, useMioShown } from './plain';
-import { PlainContext } from './plainContext';
+import { figureTranslate, HelpFigure } from './plain';
+import { FigureContext } from './plainContext';
 import ScoreRing from './ScoreRing';
 import { DEFAULT_VOICE, LENSES, type Lens, type Severity } from './types';
 import { speechLang, useMio, useMioSummary, type MioPhase } from './useMio';
@@ -253,8 +257,10 @@ const TALK_POSES: Partial<Record<MioPhase, Pose>> = {
  */
 function HealthPageContent({ socket, lang, canFix, showNotifications, t: translate }: Props): React.JSX.Element {
     // without Mio: a help symbol in his place, plain words and no jokes
-    const mio = useMioShown();
-    const t = useMemo(() => (mio ? translate : plainTranslate(translate)), [mio, translate]);
+    const [figure] = useHealthFigure();
+    // Mio, or Iobix in his place
+    const mio = figure !== 'none';
+    const t = useMemo(() => figureTranslate(figure, translate), [figure, translate]);
     const { details, error, checking: running, check: refresh, change } = useHealthDetails(socket, lang);
     // for the whole system: what is ignored or not checked here does not pop up or count either
     const ignored = details?.settings.ignored || [];
@@ -347,10 +353,11 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         fixable: fixableOf,
         onRepair: list => setFixing(list),
         plain: !mio,
+        figure: figure === 'iobi' ? figure : undefined,
     });
 
     // talking with Mio: the voice mode above admin, or on his HTTPS page when admin runs over plain HTTP
-    const voiceTextsOfUser = useMemo(() => voiceTexts(t, !mio), [t, mio]);
+    const voiceTextsOfUser = useMemo(() => voiceTexts(t, figure), [t, figure]);
     const listenMode = (details?.settings.voice || DEFAULT_VOICE).stt === 'browser' ? 'browser' : 'record';
     const mioBackend = useMioBackend({
         socket,
@@ -366,6 +373,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
             }
         },
         plain: !mio,
+        figure: figure === 'iobi' ? figure : undefined,
     });
     const relay = useVoiceRelay({ socket, backend: mioBackend, lang, mode: listenMode, texts: voiceTextsOfUser });
     const [calling, setCalling] = useState(false);
@@ -393,7 +401,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         (details?.settings.voice?.summary ?? DEFAULT_VOICE.summary) && !loading && !running && active.length
             ? mioContext()
             : null,
-        !mio,
+        figure,
     );
     const bubble = useRef<HTMLDivElement>(null);
 
@@ -568,6 +576,24 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         ) : null;
     }
 
+    /** Copies all IDs of a finding, also those that are not listed */
+    function renderCopyIds(ids: string[]): React.JSX.Element {
+        const label = t('Copy the IDs as an array for a script');
+        return (
+            <IconButton
+                size="small"
+                title={label}
+                aria-label={label}
+                onClick={() => {
+                    Utils.copyToClipboard(idsAsArray(ids));
+                    setNote({ text: t('Copied'), error: false });
+                }}
+            >
+                <ContentCopy sx={{ fontSize: 14 }} />
+            </IconButton>
+        );
+    }
+
     /** A finding in the list of its group: one line with small buttons */
     function renderMember(item: Item): React.JSX.Element {
         const isIgnored = ignored.includes(item.id);
@@ -601,6 +627,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         >
                             {item.ids.slice(0, 3).join(', ')}
                             {item.ids.length > 3 ? ` ${t('and %s more', String(item.ids.length - 3))}` : ''}
+                            {item.ids.length > 1 ? renderCopyIds(item.ids) : null}
                         </Typography>
                     ) : null}
                 </Box>
@@ -1050,6 +1077,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                 >
                                     {item.ids.length === 1 ? item.ids[0] : t('%s IDs', String(item.ids.length))}
                                 </Button>
+                                {item.ids.length > 1 ? renderCopyIds(item.ids) : null}
                                 <Collapse in={expanded && item.ids.length > 1}>
                                     <Box
                                         component="ul"
@@ -1418,12 +1446,12 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                         sx={{ width: 150, borderRadius: '50%', position: 'relative' }}
                                         onClick={pat}
                                     >
-                                        <Cat
+                                        <Figure
                                             key={pats}
                                             pose={pose}
                                         />
                                         {pats ? (
-                                            // not the key of the cat: with the same key, React kept the happy Mio next to the new one
+                                            // not the key of the figure: with the same key, React kept the happy Mio next to the new one
                                             <span key={`hearts-${pats}`}>
                                                 {[0, 1, 2].map(n => (
                                                     <svg
@@ -1852,7 +1880,11 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                 gap: 2,
                             }}
                         >
-                            {mio ? (
+                            {figure === 'iobi' ? (
+                                <Box sx={{ width: 104, flexShrink: 0 }}>
+                                    <Figure pose="sleeping" />
+                                </Box>
+                            ) : mio ? (
                                 <Yarn size={72} />
                             ) : (
                                 <CheckCircleOutlined
@@ -1981,7 +2013,8 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
             <Snackbar
                 open={!!note && !result}
                 autoHideDuration={note?.error ? null : 5000}
-                onClose={() => setNote(null)}
+                // the click that brings the next note would close it at once
+                onClose={(_event, reason) => reason !== 'clickaway' && setNote(null)}
             >
                 <Alert
                     severity={note?.error ? 'error' : 'info'}
@@ -1995,12 +2028,12 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
     );
 }
 
-/** The health page, whose pictures leave out the paws of Mio when the user switched him off */
+/** The health page, whose pictures have the paws of Mio only while he is there */
 export default function HealthPage(props: Props): React.JSX.Element {
-    const mio = useMioShown();
+    const [figure] = useHealthFigure();
     return (
-        <PlainContext.Provider value={!mio}>
+        <FigureContext.Provider value={figure}>
             <HealthPageContent {...props} />
-        </PlainContext.Provider>
+        </FigureContext.Provider>
     );
 }

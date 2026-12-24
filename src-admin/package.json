@@ -26,8 +26,8 @@
     "dependencies": {
         "@iobroker/ai-gui": "^0.0.5",
         "@iobroker/dm-gui-components": "^10.2.0",
-        "@iobroker/gui-components": "^10.4.18",
-        "@iobroker/json-config": "^10.1.27",
+        "@iobroker/gui-components": "^10.8.1",
+        "@iobroker/json-config": "^10.1.28",
         "ace-builds": "^1.45.2",
         "remark-gfm": "^4.0.1"
     },
@@ -37,7 +37,7 @@
         "@emotion/styled": "^11.14.1",
         "@iobroker/dm-utils": "^3.3.0",
         "@iobroker/socket-client": "^5.7.0",
-        "@iobroker/type-detector": "^6.2.0",
+        "@iobroker/type-detector": "^6.3.1",
         "@module-federation/runtime": "^2.9.7",
         "@module-federation/vite": "^1.26.0",
         "@originjs/vite-plugin-commonjs": "^1.0.3",
@@ -106,5 +106,5 @@
             }
         ]
     ],
-    "version": "8.4.2"
+    "version": "8.4.3"
 }

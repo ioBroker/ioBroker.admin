@@ -22,8 +22,11 @@ export type Fix =
     | { type: 'customs'; instance: string; ids: string[] }
     /** Delete objects (with their states), each with its children */
     | { type: 'delete'; ids: string[] }
-    /** Delete states that have no object, of the deleted instance `instance`, e.g. `hue.1` */
-    | { type: 'deleteStates'; instance: string; ids: string[] }
+    /**
+     * Delete states that have no object, of the deleted instance `instance`, e.g. `hue.1`. With `before`, `instance` is
+     * an existing instance or another namespace, and only the states that nobody wrote since then are deleted
+     */
+    | { type: 'deleteStates'; instance: string; ids: string[]; before?: number }
     /** Uninstall an adapter from a host (`iobroker del <adapter>` there), e.g. `{ host: 'raspi', adapter: 'hue' }` */
     | { type: 'uninstall'; host: string; adapter: string };
 

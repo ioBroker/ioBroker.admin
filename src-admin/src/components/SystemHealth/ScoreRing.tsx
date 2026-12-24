@@ -1,6 +1,6 @@
 import React, { useContext } from 'react';
 import { Box, useTheme } from '@mui/material';
-import { PlainContext } from './plainContext';
+import { FigureContext } from './plainContext';
 import './icons.css';
 
 const RADIUS = 60;
@@ -15,10 +15,10 @@ interface Props {
     children: React.ReactNode;
 }
 
-/** The score as a ring that fills clockwise, with Mio's paw walking at its end, or a dot without Mio */
+/** The score as a ring that fills clockwise. At its end walks the paw of Mio, the power symbol of Iobix, or a dot */
 export default function ScoreRing({ value, loading, color, children }: Props): React.JSX.Element {
     const theme = useTheme();
-    const plain = useContext(PlainContext);
+    const figure = useContext(FigureContext);
     const stroke = theme.palette[color].main;
     const shown = loading ? 25 : Math.max(0, Math.min(100, value));
     return (
@@ -62,15 +62,27 @@ export default function ScoreRing({ value, loading, color, children }: Props): R
                         <circle
                             cx="70"
                             cy="10"
-                            r={plain ? 8 : 12}
+                            r={figure === 'none' ? 8 : 12}
                             fill={theme.palette.background.paper}
                             stroke={stroke}
                             strokeWidth="3"
                         />
+                        {figure === 'iobi' ? (
+                            <path
+                                // upright, wherever it stands on the ring
+                                className="mio-ring-paw"
+                                style={{ transform: `rotate(${shown * -3.6}deg)`, transformOrigin: '70px 10px' }}
+                                d="M73.4 5.4A5.6 5.6 0 1 1 66.6 5.4M70 3V9"
+                                fill="none"
+                                stroke={stroke}
+                                strokeWidth="2.4"
+                                strokeLinecap="round"
+                            />
+                        ) : null}
                         <g
                             transform="translate(60.9 .6) scale(.37)"
                             fill={stroke}
-                            display={plain ? 'none' : undefined}
+                            display={figure === 'mio' ? undefined : 'none'}
                         >
                             <path d="M24 25c6 0 11 6 11 11 0 4-3 6-6 6-2 0-3-1-5-1s-3 1-5 1c-3 0-6-2-6-6 0-5 5-11 11-11z" />
                             {[

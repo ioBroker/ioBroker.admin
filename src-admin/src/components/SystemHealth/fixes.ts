@@ -136,20 +136,29 @@ function delState(socket: AdminConnection, id: string): Promise<void> {
 
 /**
  * Delete states that have no object. The report may be some minutes old, so Mio looks again first: an instance that
- * was created again keeps all of them, and a state that has an object again keeps it.
+ * was created again keeps all of them, and a state that has an object again keeps it. With `before`, a state that was
+ * written since then stays too.
  */
 async function deleteStates(
     socket: AdminConnection,
-    fix: { instance: string; ids: string[] },
+    fix: { instance: string; ids: string[]; before?: number },
     t: Translate,
 ): Promise<void> {
-    if (await socket.getObject(`system.adapter.${fix.instance}`)) {
+    const { before } = fix;
+    if (!before && (await socket.getObject(`system.adapter.${fix.instance}`))) {
         throw new Error(t('Instance %s exists again', fix.instance));
     }
     await inSlices(fix.ids, async id => {
-        if (!(await socket.getObject(id))) {
-            await delState(socket, id);
+        if (await socket.getObject(id)) {
+            return;
         }
+        if (before) {
+            const state = await socket.getState(id);
+            if (!state?.ts || state.ts >= before) {
+                return;
+            }
+        }
+        await delState(socket, id);
     });
 }
 

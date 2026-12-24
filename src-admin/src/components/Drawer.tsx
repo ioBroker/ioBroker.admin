@@ -75,16 +75,16 @@ import {
 import { retryDelay } from '@/helpers/retryDelay';
 import { isPermissionError, lockedText, missingTabPermissions } from '@/helpers/permissions';
 import { adminHref } from '@/helpers/utils';
-import Cat from './SystemHealth/Cat';
+import Figure from './SystemHealth/Figure';
 import { useMioShown } from './SystemHealth/plain';
 import { ChristmasHat } from './Christmas';
 
-/** Mio as the icon of the health page, or a help symbol for those who switched him off */
+/** Mio or Iobix as the icon of the health page, or a help symbol for those who want neither */
 function MioIcon(): JSX.Element {
     const shown = useMioShown();
     return shown ? (
         <span style={{ display: 'inline-block', width: 24, lineHeight: 0 }}>
-            <Cat pose="icon" />
+            <Figure pose="icon" />
         </span>
     ) : (
         <HealthIcon />
@@ -371,6 +371,8 @@ interface DrawerProps {
     menuButtons?: JSX.Element;
     /** The problems that Mio found on the current host: the number on the entry "Health" */
     healthCount?: { count: number; error: boolean };
+    /** The system health is switched off in the settings of admin: no entry "Health" */
+    healthDisabled?: boolean;
     /** Logged-in user. Shown at the lower edge of the menu, it used to sit in the app bar */
     user?: {
         id: string;
@@ -1135,10 +1137,21 @@ class Drawer extends Component<DrawerProps, DrawerState> {
 
     closeFilter = (): void => this.setState({ filterOpened: false, filter: '' });
 
-    /** Entries the navigation really shows. Invisible ones and those the GUI config hides do not count */
-    countVisibleTabs(): number {
+    /**
+     * Entries that are not there at all, not even while the menu is edited: hidden by the GUI config, or "Health" if it
+     * is switched off. They stay in `state.tabs`, so that they keep their saved position
+     */
+    isTabHidden(tab: AdminTab): boolean {
+        if (tab.name === 'tab-health' && this.props.healthDisabled) {
+            return true;
+        }
         const menuConfig = this.props.adminGuiConfig.admin?.menu as Record<string, any> | undefined;
-        return this.state.tabs.filter(tab => tab.visible && menuConfig?.[tab.name] !== false).length;
+        return menuConfig?.[tab.name] === false;
+    }
+
+    /** Entries the navigation really shows. Invisible ones and those that are hidden do not count */
+    countVisibleTabs(): number {
+        return this.state.tabs.filter(tab => tab.visible && !this.isTabHidden(tab)).length;
     }
 
     /**
@@ -1161,7 +1174,7 @@ class Drawer extends Component<DrawerProps, DrawerState> {
                         // Enter opens the only entry that is left - the usual way of using a quick filter
                         const filter = this.state.filter.trim().toLowerCase();
                         const found = this.state.tabs.find(
-                            tab => tab.visible && filter && Drawer.matchesFilter(tab, filter),
+                            tab => tab.visible && filter && !this.isTabHidden(tab) && Drawer.matchesFilter(tab, filter),
                         );
                         if (found) {
                             this.closeFilter();
@@ -1368,8 +1381,7 @@ class Drawer extends Component<DrawerProps, DrawerState> {
                 return null;
             }
 
-            const menuConfig = this.props.adminGuiConfig.admin?.menu as Record<string, any> | undefined;
-            if (menuConfig && menuConfig[tab.name] === false) {
+            if (this.isTabHidden(tab)) {
                 return null;
             }
 
