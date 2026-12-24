@@ -105,6 +105,11 @@ describe('Health page with Mio (isolated browser)', function () {
         // every finding has its picture, and Mio tells how many points a repair brings
         assert.match(report, /Für vis\.0 ist „once“ eingestellt\..*\+8/);
         assert.ok((await page.$$('svg.mio-icon')).length >= 10);
+        // the object with settings of a deleted instance opens in the object browser, a missing one cannot (#3842)
+        assert.ok(await page.$('a[href="#tab-objects/select/hue.0.lamp.on"]'));
+        assert.match(report, /hue\.0\.lamp\.old/);
+        assert.equal(await page.$('a[href="#tab-objects/select/hue.0.lamp.old"]'), null);
+        assert.equal(await page.$('button a'), null);
 
         await click('Mio kann');
         await page.waitForSelector('[aria-labelledby="mio-fix-title"]');

@@ -10,6 +10,7 @@ import {
     Collapse,
     IconButton,
     LinearProgress,
+    Link,
     Paper,
     Snackbar,
     Stack,
@@ -57,8 +58,10 @@ import {
     commandWaits,
     findingItem,
     fixText,
+    hasExistingObjects,
     idsAsArray,
     isCheckOff,
+    objectRoute,
     openLink,
     issueItem,
     LENS_TITLES,
@@ -594,6 +597,11 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         );
     }
 
+    /** An ID of a finding: a link to the object browser, or only text if the object does not exist */
+    function renderId(item: Item, id: string): React.ReactNode {
+        return hasExistingObjects(item.check) ? <Link href={objectRoute(id)}>{id}</Link> : id;
+    }
+
     /** A finding in the list of its group: one line with small buttons */
     function renderMember(item: Item): React.JSX.Element {
         const isIgnored = ignored.includes(item.id);
@@ -625,7 +633,12 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                             color="text.secondary"
                             sx={{ fontFamily: 'monospace', overflowWrap: 'anywhere' }}
                         >
-                            {item.ids.slice(0, 3).join(', ')}
+                            {item.ids.slice(0, 3).map((id, i) => (
+                                <React.Fragment key={id}>
+                                    {i ? ', ' : ''}
+                                    {renderId(item, id)}
+                                </React.Fragment>
+                            ))}
                             {item.ids.length > 3 ? ` ${t('and %s more', String(item.ids.length - 3))}` : ''}
                             {item.ids.length > 1 ? renderCopyIds(item.ids) : null}
                         </Typography>
@@ -1064,7 +1077,16 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         {renderSubject(item)}
                         {renderUntilBack(item)}
                         {renderQuip(item)}
-                        {item.ids?.length ? (
+                        {item.ids?.length === 1 ? (
+                            <Typography
+                                variant="caption"
+                                color="text.secondary"
+                                component="div"
+                                sx={{ fontFamily: 'monospace', overflowWrap: 'anywhere' }}
+                            >
+                                {renderId(item, item.ids[0])}
+                            </Typography>
+                        ) : item.ids?.length ? (
                             <>
                                 <Button
                                     size="small"
@@ -1075,10 +1097,10 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                         setOpen(expanded ? open.filter(id => id !== item.id) : [...open, item.id])
                                     }
                                 >
-                                    {item.ids.length === 1 ? item.ids[0] : t('%s IDs', String(item.ids.length))}
+                                    {t('%s IDs', String(item.ids.length))}
                                 </Button>
-                                {item.ids.length > 1 ? renderCopyIds(item.ids) : null}
-                                <Collapse in={expanded && item.ids.length > 1}>
+                                {renderCopyIds(item.ids)}
+                                <Collapse in={expanded}>
                                     <Box
                                         component="ul"
                                         sx={{
@@ -1091,7 +1113,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                         }}
                                     >
                                         {item.ids.slice(0, SHOWN_IDS).map(id => (
-                                            <li key={id}>{id}</li>
+                                            <li key={id}>{renderId(item, id)}</li>
                                         ))}
                                         {item.ids.length > SHOWN_IDS ? (
                                             <li>{t('and %s more', String(item.ids.length - SHOWN_IDS))}</li>
