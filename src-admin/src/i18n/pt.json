@@ -2541,7 +2541,7 @@
     "Off, open for %s": "Desligar, pendente há %s",
     "Open for %s": "Pendente há %s",
     "%s has not confirmed its commands to %s devices for %s: it does not set ack, or does not reach the devices": "%s não confirma os seus comandos para %s dispositivos há %s: não define ack ou não alcança os dispositivos",
-    "%s has not confirmed a command for %s, but reports otherwise: this part may not exist in its current mode": "%s não confirma um comando há %s, mas responde de resto: esta parte talvez não exista no modo atual",
+    "%s has not confirmed a command for %s, but has reported other values since: the adapter does not set ack for this state, or the state is not available in the current mode of the device": "%s não confirma um comando há %s, mas comunicou outros valores desde então: o adaptador não define ack para este estado ou o estado não está disponível no modo atual do dispositivo",
     "%s has not confirmed a command for %s and has reported nothing since, though it counts as reachable": "%s não confirma um comando há %s e não comunicou nada desde então, embora conte como acessível",
     "sent by %s": "enviado por %s",
     "It heard you, but does not nod. Fine for a cat, odd for a switch.": "Ouviu-te, mas não acena. Normal para um gato, estranho para um interruptor.",
