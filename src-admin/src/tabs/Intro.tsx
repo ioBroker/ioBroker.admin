@@ -1635,6 +1635,7 @@ class Intro extends React.Component<IntroProps, IntroState> {
             return <Box sx={styles.hostOffline}>{this.props.t('Offline')}</Box>;
         }
 
+        const nodeVersions: string[] = [];
         let nodeUpdate: string | JSX.Element = '';
         let npmUpdate: string | JSX.Element = '';
         if (hostData) {
@@ -1644,7 +1645,7 @@ class Intro extends React.Component<IntroProps, IntroState> {
                     hostData['Node.js'] &&
                     semver.gt(hostData._nodeNewest, hostData['Node.js'].replace(/^v/, ''))
                 ) {
-                    nodeUpdate = hostData._nodeNewest;
+                    nodeVersions.push(hostData._nodeNewest);
                 }
             } catch {
                 // ignore
@@ -1658,22 +1659,26 @@ class Intro extends React.Component<IntroProps, IntroState> {
                     semver.gt(hostData._nodeNewestNext, hostData['Node.js'].replace(/^v/, '')) &&
                     semver.gt(hostData._nodeNewestNext, hostData._nodeNewest)
                 ) {
-                    nodeUpdate += (nodeUpdate ? ' / ' : '') + hostData._nodeNewestNext;
+                    nodeVersions.push(hostData._nodeNewestNext);
                 }
             } catch {
                 // ignore
             }
 
-            if (nodeUpdate) {
-                const updateSupported = this.state.nodeUpdateSupported && hostData.Platform === 'linux';
+            if (nodeVersions.length) {
+                // a new major version needs "iobroker nodejs-update" (#3152)
+                const updateSupported =
+                    this.state.nodeUpdateSupported &&
+                    hostData.Platform === 'linux' &&
+                    nodeVersions.some(version => semver.major(version) === semver.major(hostData['Node.js']));
 
                 nodeUpdate = (
                     <Tooltip
                         title={this.props.t('Some updates available')}
                         slotProps={{ popper: { sx: styles.tooltip } }}
                     >
-                        <span style={{ ...styles.nodeUpdate, display: 'inline-flex' }}>
-                            ({nodeUpdate})
+                        <span style={{ ...styles.nodeUpdate, display: 'inline-flex', alignItems: 'center' }}>
+                            ({nodeVersions.join(' / ')})
                             {updateSupported ? (
                                 <RefreshIcon
                                     style={styles.updateIcon}
