@@ -1,5 +1,5 @@
 /**
- * Iobi: the power button of the ioBroker logo with a face, gloves and sneakers. Who does not want the cat may choose
+ * Iobix: the power button of the ioBroker logo with a face, gloves and sneakers. Who does not want the cat may choose
  * him in "What Mio checks"; he has the same poses and stands on the same ground as Mio (see `Cat.tsx`). The idea comes
  * from the ioBroker forum.
  */
@@ -370,7 +370,7 @@ function Arms({ pose }: { pose: Pose }): React.JSX.Element {
     );
 }
 
-export default function Iobi({ pose }: { pose: Pose }): React.JSX.Element {
+export default function Iobix({ pose }: { pose: Pose }): React.JSX.Element {
     const id = useId();
     const walking = pose === 'walking';
     const asleep = pose === 'sleeping';

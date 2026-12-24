@@ -99,7 +99,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 ### **WORK IN PROGRESS**
 - (@Gaspode69) Health: generic value states such as AES_KEY no longer make push-buttons silent sensors (#3858)
 - (@GermanBluefox) Health: states without an object that nobody wrote for 30 days can be deleted, and all IDs of a finding copied
-- (@GermanBluefox) Health: Iobi, the power button of the ioBroker logo, can be chosen instead of Mio
+- (@GermanBluefox) Health: Iobix, the power button of the ioBroker logo, can be chosen instead of Mio
 - (@GermanBluefox) Health: repeated or garbled text after an answer of the AI is cut off
 - (@GermanBluefox) Instances: the list can be grouped by the process the instances run in: own process, js-controller or compact group
 - (@GermanBluefox) Instances: compact groups can get a name and a color; instances can be moved to another group or host by drag and drop

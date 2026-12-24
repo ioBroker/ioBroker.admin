@@ -258,7 +258,7 @@ const TALK_POSES: Partial<Record<MioPhase, Pose>> = {
 function HealthPageContent({ socket, lang, canFix, showNotifications, t: translate }: Props): React.JSX.Element {
     // without Mio: a help symbol in his place, plain words and no jokes
     const [figure] = useHealthFigure();
-    // Mio, or Iobi in his place
+    // Mio, or Iobix in his place
     const mio = figure !== 'none';
     const t = useMemo(() => figureTranslate(figure, translate), [figure, translate]);
     const { details, error, checking: running, check: refresh, change } = useHealthDetails(socket, lang);
