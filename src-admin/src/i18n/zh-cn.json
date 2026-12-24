@@ -2810,5 +2810,11 @@
     "Reinstall": "重新安装",
     "New installation": "全新安装",
     "Select a reachable host with a verified installation status.": "请选择可访问且已确认安装状态的主机。",
-    "The host installation status changed. Review it before installing.": "主机的安装状态已更改。请在安装前检查。"
+    "The host installation status changed. Review it before installing.": "主机的安装状态已更改。请在安装前检查。",
+    "The adapter package could not be inspected. Its name and version are unknown; verify the file yourself. Instances will not be restarted or created automatically.": "无法检查适配器包。其名称和版本未知；请自行检查文件。不会自动重启或创建实例。",
+    "File transfer not supported on this host": "此主机不支持文件传输",
+    "The package or installed version could not be verified. An Admin package must use the Admin self-update process.": "无法验证软件包或已安装版本。Admin 软件包必须使用 Admin 自身更新流程。",
+    "I have checked the file and target host and want to install anyway.": "我已检查文件和目标主机，仍希望安装。",
+    "I have checked the file and target host, confirm it is not an Admin package and want to install anyway.": "我已检查文件和目标主机，确认这不是 Admin 软件包，并仍然希望安装。",
+    "Select a reachable host that supports file installation.": "请选择支持文件安装且可访问的主机。"
 }

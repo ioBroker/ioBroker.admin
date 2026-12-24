@@ -267,11 +267,14 @@ export interface FileInstallHost {
     version?: string;
     /** Only true if the host explicitly reported it runs, even if its version query failed. */
     alive: boolean;
+    /** The target controller itself confirmed it supports receiving command files. */
+    fileTransferSupported: boolean;
 }
 
 interface HostReader {
     getCompactHosts(update?: boolean): Promise<{ _id: string; common: { name: string } }[]>;
     getState(id: string): Promise<{ val: unknown } | null | undefined>;
+    checkFeatureSupportedByHost(host: string, feature: string, update?: boolean): Promise<boolean>;
     getCompactInstalled(
         host: string,
         update?: boolean,
@@ -279,7 +282,7 @@ interface HostReader {
     ): Promise<Record<string, { version: string }>>;
 }
 
-async function timeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+export async function filePreviewTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
         return await Promise.race([
@@ -295,23 +298,48 @@ async function timeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 
 /** Read actual per-host installed packages, not instance objects or shared metadata. */
 export async function inspectFileInstallHost(
-    socket: Pick<HostReader, 'getState' | 'getCompactInstalled'>,
+    socket: Pick<HostReader, 'getState' | 'getCompactInstalled' | 'checkFeatureSupportedByHost'>,
     host: Pick<FileInstallHost, 'id' | 'name'>,
-    adapterName: string,
+    adapterName: string | null,
     signal?: AbortSignal,
     timeoutMs = 8000,
 ): Promise<FileInstallHost> {
-    const result: FileInstallHost = { id: host.id, name: host.name, status: 'unknown', alive: false };
+    const result: FileInstallHost = {
+        id: host.id,
+        name: host.name,
+        status: 'unknown',
+        alive: false,
+        fileTransferSupported: false,
+    };
     try {
         signal?.throwIfAborted();
-        const alive = await timeout(socket.getState(`${host.id}.alive`), timeoutMs);
+        const alive = await filePreviewTimeout(socket.getState(`${host.id}.alive`), timeoutMs);
         signal?.throwIfAborted();
         if (alive?.val !== true) {
             result.status = alive?.val === false ? 'offline' : 'unknown';
             return result;
         }
         result.alive = true;
-        const installed = await timeout(socket.getCompactInstalled(host.id, true, timeoutMs), timeoutMs);
+        // The feature must be checked on the actual target, not on Admin's own controller. Mixed controller versions are possible.
+        const [fileTransferSupported, installed] = await Promise.all([
+            filePreviewTimeout(
+                Promise.resolve().then(() =>
+                    socket.checkFeatureSupportedByHost(host.id, 'CONTROLLER_CMD_EXEC_FILES', true),
+                ),
+                timeoutMs,
+            ).catch(() => false),
+            adapterName
+                ? filePreviewTimeout(
+                      Promise.resolve().then(() => socket.getCompactInstalled(host.id, true, timeoutMs)),
+                      timeoutMs,
+                  ).catch(() => null)
+                : Promise.resolve(null),
+        ]);
+        signal?.throwIfAborted();
+        result.fileTransferSupported = fileTransferSupported === true;
+        if (!adapterName) {
+            return result;
+        }
         if (!installed || typeof installed !== 'object' || Array.isArray(installed) || 'error' in installed) {
             return result;
         }
@@ -336,7 +364,7 @@ export function sameFileInstallStatus(previous: FileInstallHost, current: FileIn
     return (
         previous.id === current.id &&
         current.alive &&
-        (current.status === 'installed' || current.status === 'absent') &&
+        previous.fileTransferSupported === current.fileTransferSupported &&
         previous.status === current.status &&
         previous.version === current.version
     );
@@ -344,12 +372,12 @@ export function sameFileInstallStatus(previous: FileInstallHost, current: FileIn
 
 export async function inspectFileInstallHosts(
     socket: HostReader,
-    adapterName: string,
+    adapterName: string | null,
     signal?: AbortSignal,
     timeoutMs = 8000,
 ): Promise<FileInstallHost[]> {
     signal?.throwIfAborted();
-    const hosts = await timeout(socket.getCompactHosts(true), timeoutMs);
+    const hosts = await filePreviewTimeout(socket.getCompactHosts(true), timeoutMs);
     signal?.throwIfAborted();
     return Promise.all(
         hosts.map(host =>
@@ -367,17 +395,73 @@ export async function inspectFileInstallHosts(
     );
 }
 
+/** Normalize the current/own host supplied by Admin to the IDs of the host objects. */
+export function normalizeFileHost(host: string | undefined): string {
+    return host && !host.startsWith('system.host.') ? `system.host.${host}` : host || '';
+}
+
+/** An old controller may receive the existing server-side upload only on Admin's own host. */
+export function canInstallFileOnHost(host: FileInstallHost, adminHost: string | undefined): boolean {
+    return host.alive && (host.fileTransferSupported || host.id === normalizeFileHost(adminHost));
+}
+
 /** Do not retarget a user choice, even when another host has the adapter. */
 export function preferredFileInstallHost(
     hosts: FileInstallHost[],
     currentHost: string,
     manuallySelected: boolean,
+    adminHost?: string,
 ): string {
+    currentHost = normalizeFileHost(currentHost);
     if (manuallySelected) {
         return currentHost;
     }
-    const installed = hosts.filter(host => host.status === 'installed' && host.alive);
-    return installed.length === 1 ? installed[0].id : currentHost;
+    const eligible = hosts.filter(host => canInstallFileOnHost(host, adminHost));
+    const installed = eligible.filter(host => host.status === 'installed');
+    if (installed.length === 1) {
+        return installed[0].id;
+    }
+    if (eligible.some(host => host.id === currentHost)) {
+        return currentHost;
+    }
+    return (
+        eligible.find(host => host.id === normalizeFileHost(adminHost))?.id ||
+        (eligible.length === 1 ? eligible[0].id : '')
+    );
+}
+
+/** Only an unverified, conventional Admin filename is used to recognize its self-update path, never to restart/create instances. */
+export function adminArchiveFilenameHint(filename: string): { version?: string } | null {
+    const match = /^iobroker\.admin(?:-([vV]?\d.*))?\.tgz$/i.exec(filename);
+    return match ? { version: match[1] && semver.valid(match[1]) ? match[1] : undefined } : null;
+}
+
+/** Never allow a filename to be read as a CLI option, shell metacharacter, or path. */
+export function fileInstallTransferName(filename: string, info: AdapterArchiveInfo | null): string {
+    const source = info ? `iobroker.${info.name}-${info.version}` : filename.replace(/\.tgz$/i, '');
+    const sanitized = source.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 220);
+    return `${/^[a-zA-Z0-9]/.test(sanitized) ? sanitized : `adapter-${sanitized}`}.tgz`;
+}
+
+export function fileRequiresConfirmation(info: AdapterArchiveInfo | null, host: FileInstallHost | undefined): boolean {
+    return !info || host?.status === 'unknown';
+}
+
+/** Unknown archives on the Admin host require an explicit non-Admin attestation. */
+export function fileFallbackConfirmationLabel(
+    info: AdapterArchiveInfo | null,
+    filename: string,
+    targetHost: string,
+    adminHost: string | undefined,
+): string {
+    if (
+        !info &&
+        (!adminHost || normalizeFileHost(targetHost) === normalizeFileHost(adminHost)) &&
+        !adminArchiveFilenameHint(filename)
+    ) {
+        return 'I have checked the file and target host, confirm it is not an Admin package and want to install anyway.';
+    }
+    return 'I have checked the file and target host and want to install anyway.';
 }
 
 export function fileInstallOperation(

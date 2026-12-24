@@ -2810,5 +2810,11 @@
     "Reinstall": "Reinstall",
     "New installation": "New installation",
     "Select a reachable host with a verified installation status.": "Select a reachable host with a verified installation status.",
-    "The host installation status changed. Review it before installing.": "The host installation status changed. Review it before installing."
+    "The host installation status changed. Review it before installing.": "The host installation status changed. Review it before installing.",
+    "The adapter package could not be inspected. Its name and version are unknown; verify the file yourself. Instances will not be restarted or created automatically.": "The adapter package could not be inspected. Its name and version are unknown; verify the file yourself. Instances will not be restarted or created automatically.",
+    "File transfer not supported on this host": "File transfer not supported on this host",
+    "The package or installed version could not be verified. An Admin package must use the Admin self-update process.": "The package or installed version could not be verified. An Admin package must use the Admin self-update process.",
+    "I have checked the file and target host and want to install anyway.": "I have checked the file and target host and want to install anyway.",
+    "I have checked the file and target host, confirm it is not an Admin package and want to install anyway.": "I have checked the file and target host, confirm it is not an Admin package and want to install anyway.",
+    "Select a reachable host that supports file installation.": "Select a reachable host that supports file installation."
 }

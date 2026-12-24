@@ -2810,5 +2810,11 @@
     "Reinstall": "Réinstaller",
     "New installation": "Nouvelle installation",
     "Select a reachable host with a verified installation status.": "Sélectionnez un hôte accessible dont l’état d’installation a été vérifié.",
-    "The host installation status changed. Review it before installing.": "L’état d’installation sur l’hôte a changé. Vérifiez-le avant l’installation."
+    "The host installation status changed. Review it before installing.": "L’état d’installation sur l’hôte a changé. Vérifiez-le avant l’installation.",
+    "The adapter package could not be inspected. Its name and version are unknown; verify the file yourself. Instances will not be restarted or created automatically.": "Le paquet de l’adaptateur n’a pas pu être vérifié. Son nom et sa version sont inconnus ; vérifiez le fichier vous-même. Les instances ne seront ni redémarrées ni créées automatiquement.",
+    "File transfer not supported on this host": "Transfert de fichiers non pris en charge sur cet hôte",
+    "The package or installed version could not be verified. An Admin package must use the Admin self-update process.": "Impossible de vérifier le paquet ou la version installée. Un paquet Admin doit utiliser le processus de mise à jour automatique d’Admin.",
+    "I have checked the file and target host and want to install anyway.": "J’ai vérifié le fichier et l’hôte cible et souhaite quand même installer.",
+    "I have checked the file and target host, confirm it is not an Admin package and want to install anyway.": "J’ai vérifié le fichier et l’hôte cible, je confirme qu’il ne s’agit pas d’un paquet Admin et je souhaite quand même l’installer.",
+    "Select a reachable host that supports file installation.": "Sélectionnez un hôte accessible prenant en charge l’installation de fichiers."
 }

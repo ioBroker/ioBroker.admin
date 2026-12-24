@@ -2810,5 +2810,11 @@
     "Reinstall": "Opnieuw installeren",
     "New installation": "Nieuwe installatie",
     "Select a reachable host with a verified installation status.": "Selecteer een bereikbare host met een geverifieerde installatiestatus.",
-    "The host installation status changed. Review it before installing.": "De installatiestatus op de host is gewijzigd. Controleer deze vóór de installatie."
+    "The host installation status changed. Review it before installing.": "De installatiestatus op de host is gewijzigd. Controleer deze vóór de installatie.",
+    "The adapter package could not be inspected. Its name and version are unknown; verify the file yourself. Instances will not be restarted or created automatically.": "Het adapterpakket kon niet worden gecontroleerd. De naam en versie zijn onbekend; controleer het bestand zelf. Instanties worden niet automatisch opnieuw gestart of aangemaakt.",
+    "File transfer not supported on this host": "Bestandsoverdracht wordt niet ondersteund op deze host",
+    "The package or installed version could not be verified. An Admin package must use the Admin self-update process.": "Het pakket of de geïnstalleerde versie kon niet worden gecontroleerd. Een Admin-pakket moet via het zelfupdateproces van Admin worden geïnstalleerd.",
+    "I have checked the file and target host and want to install anyway.": "Ik heb het bestand en de doelhost gecontroleerd en wil toch installeren.",
+    "I have checked the file and target host, confirm it is not an Admin package and want to install anyway.": "Ik heb het bestand en de doelhost gecontroleerd, bevestig dat het geen Admin-pakket is en wil het toch installeren.",
+    "Select a reachable host that supports file installation.": "Selecteer een bereikbare host die bestandsinstallatie ondersteunt."
 }

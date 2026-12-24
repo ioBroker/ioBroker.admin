@@ -2810,5 +2810,11 @@
     "Reinstall": "Reinstalar",
     "New installation": "Nueva instalación",
     "Select a reachable host with a verified installation status.": "Selecciona un host accesible con estado de instalación verificado.",
-    "The host installation status changed. Review it before installing.": "El estado de instalación del host ha cambiado. Revísalo antes de instalar."
+    "The host installation status changed. Review it before installing.": "El estado de instalación del host ha cambiado. Revísalo antes de instalar.",
+    "The adapter package could not be inspected. Its name and version are unknown; verify the file yourself. Instances will not be restarted or created automatically.": "No se pudo verificar el paquete del adaptador. Se desconocen su nombre y versión; comprueba el archivo. Las instancias no se reiniciarán ni crearán automáticamente.",
+    "File transfer not supported on this host": "La transferencia de archivos no es compatible con este host",
+    "The package or installed version could not be verified. An Admin package must use the Admin self-update process.": "No se pudo verificar el paquete o la versión instalada. Un paquete de Admin debe usar el proceso de actualización del propio Admin.",
+    "I have checked the file and target host and want to install anyway.": "He comprobado el archivo y el host de destino y quiero instalar de todos modos.",
+    "I have checked the file and target host, confirm it is not an Admin package and want to install anyway.": "He comprobado el archivo y el host de destino, confirmo que no es un paquete de Admin y quiero instalarlo de todos modos.",
+    "Select a reachable host that supports file installation.": "Selecciona un host accesible que admita la instalación de archivos."
 }
