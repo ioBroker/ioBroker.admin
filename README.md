@@ -103,6 +103,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: repeated or garbled text after an answer of the AI is cut off
 - (@Brainbug01) Health: "Free up disk space" keeps the newest backups of each adapter instance and each host (#3848)
 - (@GermanBluefox) Health: clearer text for commands that a device has not confirmed (#3868)
+- (@GermanBluefox) Health: the English texts say "state" instead of "data point" (#3867)
 - (@GermanBluefox) Health: old values of js-controller before 7.2.3 on instances (e.g. `hue.0`) are explained and can be deleted (#3860)
 - (@GermanBluefox) Instances: the list can be grouped by the process the instances run in: own process, js-controller or compact group
 - (@GermanBluefox) Instances: compact groups can get a name and a color; instances can be moved to another group or host by drag and drop
