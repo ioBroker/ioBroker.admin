@@ -2541,7 +2541,7 @@
     "Off, open for %s": "Uit, %s open",
     "Open for %s": "%s open",
     "%s has not confirmed its commands to %s devices for %s: it does not set ack, or does not reach the devices": "%s heeft zijn opdrachten aan %s apparaten al %s niet bevestigd: het zet geen ack, of bereikt de apparaten niet",
-    "%s has not confirmed a command for %s, but reports otherwise: this part may not exist in its current mode": "%s heeft een opdracht al %s niet bevestigd, maar meldt zich verder wel: dit deel bestaat misschien niet in de huidige modus",
+    "%s has not confirmed a command for %s, but has reported other values since: the adapter does not set ack for this state, or the state is not available in the current mode of the device": "%s heeft een opdracht al %s niet bevestigd, maar heeft sindsdien wel andere waarden gemeld: de adapter zet geen ack voor deze toestand, of de toestand is niet beschikbaar in de huidige modus van het apparaat",
     "%s has not confirmed a command for %s and has reported nothing since, though it counts as reachable": "%s heeft een opdracht al %s niet bevestigd en sindsdien niets gemeld, hoewel het als bereikbaar geldt",
     "sent by %s": "verzonden door %s",
     "It heard you, but does not nod. Fine for a cat, odd for a switch.": "Het heeft je gehoord, maar knikt niet. Normaal voor een kat, vreemd voor een schakelaar.",

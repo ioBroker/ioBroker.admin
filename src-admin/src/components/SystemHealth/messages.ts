@@ -163,7 +163,7 @@ function unconfirmedMessage(finding: Finding, name: string, t: Translate): strin
     const text =
         kind === 'part'
             ? t(
-                  '%s has not confirmed a command for %s, but reports otherwise: this part may not exist in its current mode',
+                  '%s has not confirmed a command for %s, but has reported other values since: the adapter does not set ack for this state, or the state is not available in the current mode of the device',
                   name,
                   since,
               )

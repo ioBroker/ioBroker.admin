@@ -1776,7 +1776,7 @@ describe('Deep check of the system health', () => {
             findings.map(f => findingMessage(f, names, t)),
             [
                 'Herd cannot be reached: a command has been waiting for it for 6 hours',
-                'Gästezimmer has not confirmed a command for 18 days, but reports otherwise: this part may not exist in its current mode (sent by admin.0)',
+                'Gästezimmer has not confirmed a command for 18 days, but has reported other values since: the adapter does not set ack for this state, or the state is not available in the current mode of the device (sent by admin.0)',
                 'Steckdose has not confirmed a command for 16 days and has reported nothing since, though it counts as reachable (sent by javascript.0)',
             ],
         );

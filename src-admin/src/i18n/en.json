@@ -2541,7 +2541,7 @@
     "Off, open for %s": "Off, open for %s",
     "Open for %s": "Open for %s",
     "%s has not confirmed its commands to %s devices for %s: it does not set ack, or does not reach the devices": "%s has not confirmed its commands to %s devices for %s: it does not set ack, or does not reach the devices",
-    "%s has not confirmed a command for %s, but reports otherwise: this part may not exist in its current mode": "%s has not confirmed a command for %s, but reports otherwise: this part may not exist in its current mode",
+    "%s has not confirmed a command for %s, but has reported other values since: the adapter does not set ack for this state, or the state is not available in the current mode of the device": "%s has not confirmed a command for %s, but has reported other values since: the adapter does not set ack for this state, or the state is not available in the current mode of the device",
     "%s has not confirmed a command for %s and has reported nothing since, though it counts as reachable": "%s has not confirmed a command for %s and has reported nothing since, though it counts as reachable",
     "sent by %s": "sent by %s",
     "It heard you, but does not nod. Fine for a cat, odd for a switch.": "It heard you, but does not nod. Fine for a cat, odd for a switch.",

@@ -2541,7 +2541,7 @@
     "Off, open for %s": "Выкл., ждёт %s",
     "Open for %s": "Ждёт %s",
     "%s has not confirmed its commands to %s devices for %s: it does not set ack, or does not reach the devices": "%s не подтверждает свои команды %s устройствам уже %s: он не устанавливает ack или не достигает устройств",
-    "%s has not confirmed a command for %s, but reports otherwise: this part may not exist in its current mode": "%s не подтверждает команду уже %s, хотя в остальном отвечает: возможно, этой части нет в текущем режиме",
+    "%s has not confirmed a command for %s, but has reported other values since: the adapter does not set ack for this state, or the state is not available in the current mode of the device": "%s не подтверждает команду уже %s, но с тех пор сообщает другие значения: адаптер не устанавливает ack для этого состояния, или состояние недоступно в текущем режиме устройства",
     "%s has not confirmed a command for %s and has reported nothing since, though it counts as reachable": "%s не подтверждает команду уже %s и с тех пор ничего не сообщало, хотя считается доступным",
     "sent by %s": "отправлено %s",
     "It heard you, but does not nod. Fine for a cat, odd for a switch.": "Оно тебя услышало, но не кивает. Для кошки нормально, для выключателя странно.",
