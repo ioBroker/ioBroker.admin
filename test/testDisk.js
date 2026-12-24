@@ -1,5 +1,17 @@
 const assert = require('node:assert/strict');
-const { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } = require('node:fs');
+const { execFileSync, spawnSync } = require('node:child_process');
+const {
+    chmodSync,
+    existsSync,
+    lutimesSync,
+    mkdirSync,
+    mkdtempSync,
+    readdirSync,
+    rmSync,
+    symlinkSync,
+    utimesSync,
+    writeFileSync,
+} = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { require: requireTs } = require('tsx/cjs/api');
@@ -159,6 +171,68 @@ describe('Free up disk space', () => {
         assert.ok(report.look.some(line => line.startsWith('df -h ')));
     });
 
+    it('keeps the newest backups of each instance and each host', async () => {
+        const names = ['zigbee.0', 'zigbee.1', 'zigbee.2', 'zigbee.3', 'zigbee.4']
+            .map(instance => `${instance}_2026_12_18-02_00_00_backupiobroker.tar.gz`)
+            .concat(
+                ['pi1', 'pi2', 'pi3', 'pi4'].map(suffix => `redis_2026_12_18-02_00_00_${suffix}_backupiobroker.tar.gz`),
+            );
+        names.forEach(name => file(join(context.rootDir, 'backups', name), 10, DAY));
+        const report = await scanDisk(context);
+        const { items } = report.categories.find(category => category.key === 'backups');
+        assert.deepEqual(
+            items
+                .filter(item => item.keep && names.includes(item.name))
+                .map(item => item.name)
+                .sort(),
+            names.sort(),
+        );
+    });
+
+    it('the command for too many backups keeps the same files as admin', async function () {
+        if (!String(spawnSync('xargs', ['--version']).stdout).includes('GNU')) {
+            // others do not know `xargs -d` and `find -printf`
+            this.skip();
+        }
+        const directory = join(context.rootDir, 'backups');
+        for (let i = 1; i <= 110; i++) {
+            const date = new Date(NOW - i * HOUR).toISOString().slice(0, 19).replace(/[-:]/g, '_').replace('T', '-');
+            file(join(directory, `iobroker_${date}_backupiobroker.tar.gz`), 10, i * HOUR);
+        }
+        file(join(directory, 'zigbee.0_2026_11_01-02_00_00_backupiobroker.tar.gz'), 10, 48 * DAY);
+        file(join(directory, 'zigbee.1_2026_11_01-02_00_00_backupiobroker.tar.gz'), 10, 48 * DAY);
+        // an executable file, e.g. on a share, is a backup too
+        chmodSync(join(directory, 'zigbee.1_2026_11_01-02_00_00_backupiobroker.tar.gz'), 0o755);
+        // newer links and folders are no backups, and what is in a folder is not touched, wherever the shell is
+        const others = [];
+        for (let i = 1; i <= 4; i++) {
+            others.push(`iobroker_2099_01_0${i}-02_00_00_backupiobroker.tar.gz`, `influxDB_2099_01_0${i}-02_00_00`);
+            symlinkSync(join(context.dataDir, 'linked'), join(directory, others.at(-2)));
+            lutimesSync(join(directory, others.at(-2)), new Date(NOW), new Date(NOW));
+            file(join(directory, others.at(-1), `inner${i}`), 10);
+        }
+        const cwd = join(root, 'cwd');
+        for (let i = 1; i <= 4; i++) {
+            file(join(cwd, `inner${i}`), 10);
+        }
+        // without sudo
+        const report = await scanDisk({ ...context, docker: true });
+        const backups = report.categories.find(category => category.key === 'backups');
+        assert.equal(backups.commands.length, 1);
+        execFileSync('sh', ['-c', backups.commands[0]], { cwd });
+        assert.equal(readdirSync(cwd).length, 4);
+        assert.deepEqual(
+            readdirSync(directory)
+                .filter(name => !others.includes(name))
+                .sort(),
+            backups.items
+                .filter(item => item.keep)
+                .map(item => item.name)
+                .sort(),
+        );
+        assert.equal(readdirSync(directory).length, 7 + others.length);
+    });
+
     it('deletes only what it found itself, also a kept backup when the user chose it', async () => {
         const report = await scanDisk(context);
         const backups = report.categories.find(category => category.key === 'backups');
@@ -220,7 +294,7 @@ describe('Free up disk space', () => {
         const backups = report.categories.find(category => category.key === 'backups');
         assert.equal(
             backups.commands[0],
-            "ls -1t '/srv/iob/backups'/* 2>/dev/null | tail -n +10 | sudo -H -u iob xargs -r -d '\\n' rm --",
+            `find '/srv/iob/backups/' -maxdepth 1 -type f -name '*' -printf '%T@ %p\\n' 2>/dev/null | sort -rn | awk '{ sub(/^[^ ]+ /, ""); kind = $0; sub(/.*\\//, "", kind); sub(/[0-9][0-9][0-9][0-9][-_][0-9][0-9][-_][0-9][0-9][-_][0-9][0-9][-_][0-9][0-9]([-_][0-9][0-9])?/, "#", kind) } ++count[kind] > 3' | sudo -H -u iob xargs -r -d '\\n' rm --`,
         );
         // the temporary folders of ioBroker may not be there
         const tmp = report.categories.find(category => category.key === 'tmp');
@@ -252,6 +326,17 @@ describe('Free up disk space', () => {
             backupKind('iobroker_2026_12_01-02_00_00_backupiobroker.tar.gz'),
             backupKind('javascripts_2026_12_01-02_00_00_backupiobroker.tar.gz'),
         );
+        // only the date goes: the number of the instance, the suffix of the host and the version of a CCU stay
+        assert.equal(
+            backupKind('zigbee.1_2026_12_01-02_00_00_backupiobroker.tar.gz'),
+            'zigbee.1_#_backupiobroker.tar.gz',
+        );
+        assert.equal(
+            backupKind('iobroker_2026_12_01-02_00_00_pi2_backupiobroker.tar.gz'),
+            'iobroker_#_pi2_backupiobroker.tar.gz',
+        );
+        assert.equal(backupKind('2026-12-19_01-00_objects.jsonl.gz'), '#_objects.jsonl.gz');
+        assert.equal(backupKind('2026_12_01-02_00_00_backupiobroker.tar.gz'), '#_backupiobroker.tar.gz');
         assert.equal(shellQuote("/opt/it's here"), "'/opt/it'\\''s here'");
     });
 });
