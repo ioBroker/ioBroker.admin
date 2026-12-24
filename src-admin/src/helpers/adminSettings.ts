@@ -39,7 +39,10 @@ export interface CompactGroupSettings {
 
 export type HealthSwitch = Exclude<keyof NonNullable<AdminGuiSettings['health']>, 'figure'>;
 
-/** Who shows the system status: the cat Mio, Iobi (the power button of the ioBroker logo) or nobody */
+/**
+ * Who shows the system status: the cat Mio, Iobix (the power button of the ioBroker logo) or nobody. The value of
+ * Iobix stays `'iobi'`, his name in the forum at first: settings already saved keep their figure
+ */
 export type HealthFigure = 'mio' | 'iobi' | 'none';
 
 const ID = 'system.config';

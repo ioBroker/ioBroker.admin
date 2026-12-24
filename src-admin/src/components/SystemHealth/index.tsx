@@ -65,7 +65,7 @@ export default function SystemHealth({
     t: translate,
 }: Props): React.JSX.Element {
     const [figure] = useHealthFigure();
-    // Mio, or Iobi in his place
+    // Mio, or Iobix in his place
     const mio = figure !== 'none';
     const t = useMemo(() => figureTranslate(figure, translate), [figure, translate]);
     const mutedKey = muteKey(user);

@@ -28,7 +28,7 @@ export interface MioQuestion {
     lang: ioBroker.Languages;
     /** The user switched Mio off: the AI does not speak as the cat */
     plain?: boolean;
-    /** The user chose Iobi in the place of Mio */
+    /** The user chose Iobix in the place of Mio */
     figure?: 'iobi';
 }
 
@@ -81,24 +81,24 @@ export function cleanQuestion(message: unknown): MioQuestion | null {
     };
 }
 
-/** Who answers: Mio, or for those who do not want him, Iobi or a plain assistant */
+/** Who answers: Mio, or for those who do not want him, Iobix or a plain assistant */
 function who(plain?: boolean, figure?: 'iobi'): string {
     if (plain) {
         return 'You are the assistant on the system status page of ioBroker admin.';
     }
     return figure === 'iobi'
-        ? 'You are Iobi, the power button of the ioBroker logo with a face, gloves and sneakers, on the system status page of ioBroker admin.'
+        ? 'You are Iobix, the power button of the ioBroker logo with a face, gloves and sneakers, on the system status page of ioBroker admin.'
         : 'You are Mio, the tomcat on the system status page of ioBroker admin.';
 }
 
-const nameOf = (figure?: 'iobi'): string => (figure === 'iobi' ? 'Iobi' : 'Mio');
+const nameOf = (figure?: 'iobi'): string => (figure === 'iobi' ? 'Iobix' : 'Mio');
 
 /**
  * Who Mio is and what he may do, for every brain
  *
  * @param context what the page shows
  * @param plain the user switched Mio off: a plain assistant, not playful
- * @param figure the user chose Iobi in the place of Mio
+ * @param figure the user chose Iobix in the place of Mio
  */
 export function mioInstructions(context: string, plain?: boolean, figure?: 'iobi'): string {
     return [
@@ -129,7 +129,7 @@ export interface MioSummaryRequest {
     lang: ioBroker.Languages;
     /** The user switched Mio off: the AI does not speak as the cat */
     plain?: boolean;
-    /** The user chose Iobi in the place of Mio */
+    /** The user chose Iobix in the place of Mio */
     figure?: 'iobi';
 }
 
