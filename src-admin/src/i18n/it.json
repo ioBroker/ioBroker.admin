@@ -2812,5 +2812,22 @@
     "Files that the instance keeps on the host itself stay on \"%s\".": "I file che l'istanza conserva sull'host stesso rimangono su \"%s\".",
     "Cannot move the instance: %s": "Impossibile spostare l'istanza: %s",
     "Cannot save: %s": "Impossibile salvare: %s",
-    "New compact group %s": "Nuovo gruppo compatto %s"
+    "New compact group %s": "Nuovo gruppo compatto %s",
+    "Cannot read the adapter package. Select a valid npm .tgz file.": "Impossibile leggere il pacchetto dell’adattatore. Selezionare un file npm .tgz valido.",
+    "Checking the package and installed versions on hosts...": "Verifica del pacchetto e delle versioni installate sugli host...",
+    "This controller can only install files on the Admin host.": "Questo controller può installare file solo sull’host Admin.",
+    "Could not determine installed versions on hosts.": "Impossibile determinare le versioni installate sugli host.",
+    "Adapter not installed": "Adattatore non installato",
+    "Installed version unknown": "Versione installata sconosciuta",
+    "Downgrade": "Downgrade",
+    "Reinstall": "Reinstallare",
+    "New installation": "Nuova installazione",
+    "Select a reachable host with a verified installation status.": "Selezionare un host raggiungibile con stato di installazione verificato.",
+    "The host installation status changed. Review it before installing.": "Lo stato dell’installazione sull’host è cambiato. Verificarlo prima di installare.",
+    "The adapter package could not be inspected. Its name and version are unknown; verify the file yourself. Instances will not be restarted or created automatically.": "Non è stato possibile verificare il pacchetto dell’adattatore. Il nome e la versione sono sconosciuti; verificare il file. Le istanze non verranno riavviate o create automaticamente.",
+    "File transfer not supported on this host": "Trasferimento file non supportato su questo host",
+    "The package or installed version could not be verified. An Admin package must use the Admin self-update process.": "Non è stato possibile verificare il pacchetto o la versione installata. Un pacchetto Admin deve usare il processo di autoaggiornamento di Admin.",
+    "I have checked the file and target host and want to install anyway.": "Ho verificato il file e l’host di destinazione e desidero installare comunque.",
+    "I have checked the file and target host, confirm it is not an Admin package and want to install anyway.": "Ho verificato il file e l’host di destinazione, confermo che non è un pacchetto Admin e desidero installarlo comunque.",
+    "Select a reachable host that supports file installation.": "Selezionare un host raggiungibile che supporti l’installazione di file."
 }

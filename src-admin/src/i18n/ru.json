@@ -2812,5 +2812,22 @@
     "Files that the instance keeps on the host itself stay on \"%s\".": "Файлы, которые экземпляр хранит на самом хосте, останутся на «%s».",
     "Cannot move the instance: %s": "Не удалось переместить экземпляр: %s",
     "Cannot save: %s": "Не удалось сохранить: %s",
-    "New compact group %s": "Новая компактная группа %s"
+    "New compact group %s": "Новая компактная группа %s",
+    "Cannot read the adapter package. Select a valid npm .tgz file.": "Не удалось прочитать пакет адаптера. Выберите допустимый файл npm .tgz.",
+    "Checking the package and installed versions on hosts...": "Проверяются пакет и установленные версии на хостах...",
+    "This controller can only install files on the Admin host.": "Этот контроллер может устанавливать файлы только на хосте Admin.",
+    "Could not determine installed versions on hosts.": "Не удалось определить установленные версии на хостах.",
+    "Adapter not installed": "Адаптер не установлен",
+    "Installed version unknown": "Установленная версия неизвестна",
+    "Downgrade": "Понижение версии",
+    "Reinstall": "Переустановка",
+    "New installation": "Новая установка",
+    "Select a reachable host with a verified installation status.": "Выберите доступный хост с проверенным состоянием установки.",
+    "The host installation status changed. Review it before installing.": "Состояние установки на хосте изменилось. Проверьте его перед установкой.",
+    "The adapter package could not be inspected. Its name and version are unknown; verify the file yourself. Instances will not be restarted or created automatically.": "Не удалось проверить пакет адаптера. Его имя и версия неизвестны; проверьте файл самостоятельно. Экземпляры не будут перезапущены или созданы автоматически.",
+    "File transfer not supported on this host": "Передача файлов на этом хосте не поддерживается",
+    "The package or installed version could not be verified. An Admin package must use the Admin self-update process.": "Не удалось проверить пакет или установленную версию. Пакет Admin необходимо устанавливать через процесс самообновления Admin.",
+    "I have checked the file and target host and want to install anyway.": "Я проверил файл и целевой хост и всё равно хочу выполнить установку.",
+    "I have checked the file and target host, confirm it is not an Admin package and want to install anyway.": "Я проверил файл и целевой хост, подтверждаю, что это не пакет Admin, и всё равно хочу его установить.",
+    "Select a reachable host that supports file installation.": "Выберите доступный хост, поддерживающий установку файлов."
 }
