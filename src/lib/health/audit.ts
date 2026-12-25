@@ -154,7 +154,8 @@ const OWNED_NAMESPACES: Record<string, string> = { scene: 'scenes' };
 const objectLink = (id: string): string => `#tab-objects/select/${encodeURIComponent(id)}`;
 const instanceLink = (id: string): string => `#tab-instances/instance/${id}`;
 
-function aliasTargets(obj: ioBroker.Object): string[] {
+/** The states an alias points to: its ID, or its IDs to read and to write */
+export function aliasTargets(obj: ioBroker.Object): string[] {
     const alias = (obj.common as ioBroker.StateCommon | undefined)?.alias;
     const id = alias?.id;
     if (!id) {
@@ -166,7 +167,7 @@ function aliasTargets(obj: ioBroker.Object): string[] {
     return [id.read, id.write].filter((target, i, list): target is string => !!target && list.indexOf(target) === i);
 }
 
-function instanceOfId(id: string): string | null {
+export function instanceOfId(id: string): string | null {
     const match = id.match(/^([^.]+)\.(\d+)(\.|$)/);
     return match && !NOT_INSTANCES.includes(match[1]) ? `${match[1]}.${match[2]}` : null;
 }
@@ -1174,7 +1175,7 @@ const isRadio = (id: string, common: Partial<ioBroker.StateCommon> | undefined):
     !!deviceRole(id, common) || /^value\.(rssi|signal)/.test(common?.role || '') || RADIO_NAMES.test(lastPart(id));
 
 /** The nearest device above a state, else the nearest channel, else nothing: never the channel `info` of an instance */
-function deviceAbove(objects: Objects, id: string): string {
+export function deviceAbove(objects: Objects, id: string): string {
     const parts = id.split('.');
     let channel = '';
     for (let i = parts.length - 1; i > 2; i--) {
@@ -1302,7 +1303,7 @@ function reportStates(objects: Objects): Map<string, string> {
 }
 
 /** An instance of an enabled daemon that talks to devices: the others do not confirm or report what devices do */
-function deviceInstance(objects: Objects, id: string): string | null {
+export function deviceInstance(objects: Objects, id: string): string | null {
     const instance = instanceOfId(id);
     const common = objects[`system.adapter.${instance}`]?.common as ioBroker.InstanceCommon | undefined;
     if (
@@ -1357,7 +1358,7 @@ const SIGNAL_NAMES = /^(rssi(_\w+)?|link_?quality|lqi|signal_?strength)$/i;
 const LQI_NAMES = /^(link_?quality|lqi)$/i;
 
 /** The states with the strength of the radio signal of the devices, with their device */
-function signalStates(objects: Objects): Map<string, string> {
+export function signalStates(objects: Objects): Map<string, string> {
     const signals = new Map<string, string>();
     for (const [id, obj] of Object.entries(objects)) {
         const role = (obj?.common as Partial<ioBroker.StateCommon> | undefined)?.role || '';
@@ -1669,6 +1670,13 @@ export function checkDevices(
 ): Finding[] {
     const battery = new Map<string, string>();
     const unreachable = new Set<string>();
+    // A device with an `unreach` state is judged by it alone, not by its `reachable` state: an adapter that keeps both,
+    // e.g. shelly with `unreachable` and `online`, judges there whether the device missed its time, and a device on
+    // battery that sleeps is not online but not unreachable either.
+    const flagged: string[] = [];
+    const unreachSet = new Set<string>();
+    const withUnreach = new Set<string>();
+    const notReachable = new Set<string>();
     const down = new Map<string, boolean>();
     const collections = new Map<string, boolean>();
     // a target of a collection is unreachable by itself, and not the collection
@@ -1716,15 +1724,27 @@ export function checkDevices(
                 break;
             case 'indicator.unreach':
             case 'indicator.maintenance.unreach':
-                if (state.val === true || state.val === 1 || state.val === 'true') {
-                    unreachable.add(unreachableOf(id, device));
+                if (state.val !== null && state.val !== undefined) {
+                    const key = unreachableOf(id, device);
+                    withUnreach.add(key);
+                    if (state.val === true || state.val === 1 || state.val === 'true') {
+                        unreachSet.add(key);
+                        flagged.push(key);
+                    }
                 }
                 break;
             case 'indicator.reachable':
                 if (state.val === false || state.val === 0 || state.val === 'false') {
-                    unreachable.add(unreachableOf(id, device));
+                    const key = unreachableOf(id, device);
+                    notReachable.add(key);
+                    flagged.push(key);
                 }
                 break;
+        }
+    }
+    for (const key of flagged) {
+        if (unreachSet.has(key) || (notReachable.has(key) && !withUnreach.has(key))) {
+            unreachable.add(key);
         }
     }
     const silent = [...silentDevices(objects, states, now)]
@@ -2420,7 +2440,7 @@ export interface AuditSource {
 }
 
 /** The findings about devices: they show the icon of the device */
-const DEVICE_CHECKS: CheckId[] = ['lowBattery', 'unreachable', 'silent', 'unconfirmed', 'weakSignal'];
+export const DEVICE_CHECKS: CheckId[] = ['lowBattery', 'unreachable', 'silent', 'unconfirmed', 'weakSignal'];
 
 /** A bigger icon (a data URL) is not sent to the browser */
 const MAX_ICON_LENGTH = 32_768;
