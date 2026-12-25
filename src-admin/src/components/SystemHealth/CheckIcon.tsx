@@ -1449,6 +1449,14 @@ const CHECK_PICTURES: Record<string, () => React.JSX.Element> = {
             />
         </>
     ),
+    // an old value of js-controller on the instance: the same ghost, without new footprints
+    legacyInstanceState: () => (
+        <Ghost
+            x={14}
+            y={6}
+            scale={1.4}
+        />
+    ),
 };
 
 /** A paw for what has no picture, e.g. a check of a newer admin */

@@ -24,9 +24,11 @@ export type Fix =
     | { type: 'delete'; ids: string[] }
     /**
      * Delete states that have no object, of the deleted instance `instance`, e.g. `hue.1`. With `before`, `instance` is
-     * an existing instance or another namespace, and only the states that nobody wrote since then are deleted
+     * an existing instance or another namespace, and only the states that nobody wrote since then are deleted. With
+     * `legacy`, it is the old value of js-controller on the instance itself (`hue.0`): it is deleted only if it still
+     * looks like that
      */
-    | { type: 'deleteStates'; instance: string; ids: string[]; before?: number }
+    | { type: 'deleteStates'; instance: string; ids: string[]; before?: number; legacy?: boolean }
     /** Uninstall an adapter from a host (`iobroker del <adapter>` there), e.g. `{ host: 'raspi', adapter: 'hue' }` */
     | { type: 'uninstall'; host: string; adapter: string };
 
