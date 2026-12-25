@@ -74,6 +74,7 @@ import { DEFAULT_VOICE, LENSES, type Lens, type Severity } from './types';
 import { speechLang, useMio, useMioSummary, type MioPhase } from './useMio';
 import { canListenHere } from './voice';
 import VoiceDialog from './VoiceDialog';
+import UsageLocationList from './UsageLocationList';
 import { useMioBackend } from './voiceMode/adminBackend';
 import { useVoiceRelay } from './voiceMode/relay';
 import { voiceTexts } from './voiceMode/texts';
@@ -488,8 +489,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
     }
 
     /** Opens the link of a finding, with its placeholders (`%web_port%`, ...) resolved as on the intro page */
-    function openItem(item: Item): void {
-        const link = item.link;
+    function openItem(item: Item, link = item.link): void {
         if (!link) {
             return;
         }
@@ -594,6 +594,17 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         );
     }
 
+    /** Preview missing object references in both standalone and grouped findings. */
+    function renderUsageDetails(item: Item): React.JSX.Element {
+        return (
+            <UsageLocationList
+                item={item}
+                t={t}
+                onOpen={link => openItem(item, link)}
+            />
+        );
+    }
+
     /** A finding in the list of its group: one line with small buttons */
     function renderMember(item: Item): React.JSX.Element {
         const isIgnored = ignored.includes(item.id);
@@ -616,10 +627,15 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         sx={{ overflowWrap: 'anywhere' }}
                     >
                         {item.message}
+                        {item.check === 'missingUsage' && item.ids && item.ids.length > 1
+                            ? renderCopyIds(item.ids)
+                            : null}
                     </Typography>
                     {renderSubject(item)}
                     {renderUntilBack(item)}
-                    {item.ids?.length ? (
+                    {item.check === 'missingUsage' && item.ids?.length ? (
+                        renderUsageDetails(item)
+                    ) : item.ids?.length ? (
                         <Typography
                             variant="caption"
                             color="text.secondary"
@@ -1059,12 +1075,17 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                             >
                                 {item.message}
                             </Typography>
+                            {item.check === 'missingUsage' && item.ids && item.ids.length > 1
+                                ? renderCopyIds(item.ids)
+                                : null}
                             {isIgnored ? null : renderGain(item.check)}
                         </Stack>
                         {renderSubject(item)}
                         {renderUntilBack(item)}
                         {renderQuip(item)}
-                        {item.ids?.length ? (
+                        {item.check === 'missingUsage' && item.ids?.length ? (
+                            renderUsageDetails(item)
+                        ) : item.ids?.length ? (
                             <>
                                 <Button
                                     size="small"

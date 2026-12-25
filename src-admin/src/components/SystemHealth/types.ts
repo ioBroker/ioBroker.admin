@@ -32,6 +32,13 @@ export type Fix =
     /** Uninstall an adapter from a host (`iobroker del <adapter>` there), e.g. `{ host: 'raspi', adapter: 'hue' }` */
     | { type: 'uninstall'; host: string; adapter: string };
 
+/** An exact reported use of an affected ID, including its adapter-provided navigation target. */
+export interface UsageLocation {
+    id: string;
+    where: string[];
+    link?: string;
+}
+
 /** One finding of the deep check */
 export interface Finding {
     /** Stable, for "don't report again" */
@@ -45,6 +52,8 @@ export interface Finding {
     value?: string;
     /** The affected IDs, e.g. the missing ones */
     ids?: string[];
+    /** Exact locations of missing references, grouped by the affected ID in the UI */
+    usageLocations?: UsageLocation[];
     /** Route inside admin (`#...`), or a URL for the findings of adapters */
     link?: string;
     fix?: Fix;
