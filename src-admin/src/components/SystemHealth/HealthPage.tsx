@@ -14,6 +14,8 @@ import {
     Snackbar,
     Stack,
     TextField,
+    ToggleButton,
+    ToggleButtonGroup,
     Tooltip,
     Typography,
 } from '@mui/material';
@@ -33,11 +35,13 @@ import {
     SnoozeOutlined,
     ExpandLess,
     ExpandMore,
+    HomeOutlined,
     NotificationsOutlined,
     OpenInNew,
     QuestionAnswerOutlined,
     Refresh,
     Tune,
+    ViewListOutlined,
     VisibilityOffOutlined,
     VisibilityOutlined,
 } from '@mui/icons-material';
@@ -51,6 +55,7 @@ import ChecksDialog from './ChecksDialog';
 import DiskDialog from './DiskDialog';
 import Figure from './Figure';
 import FixDialog from './FixDialog';
+import HouseView from './HouseView';
 import {
     checkQuip,
     checkTitle,
@@ -258,7 +263,7 @@ const TALK_POSES: Partial<Record<MioPhase, Pose>> = {
 function HealthPageContent({ socket, lang, canFix, showNotifications, t: translate }: Props): React.JSX.Element {
     // without Mio: a help symbol in his place, plain words and no jokes
     const [figure] = useHealthFigure();
-    // Mio, or Iobi in his place
+    // Mio, or Iobix in his place
     const mio = figure !== 'none';
     const t = useMemo(() => figureTranslate(figure, translate), [figure, translate]);
     const { details, error, checking: running, check: refresh, change } = useHealthDetails(socket, lang);
@@ -279,6 +284,14 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
     // the instances that Mio woke up: the button waits until the instance runs or the issue is gone
     const [woken, setWoken] = useState<string[]>([]);
     const [pats, setPats] = useState(0);
+    // the list of the findings, or the house with the devices in their rooms: kept in this browser
+    const [view, setView] = useState<'list' | 'house'>(() =>
+        window.localStorage.getItem('SystemHealth.view') === 'house' ? 'house' : 'list',
+    );
+    const changeView = (value: 'list' | 'house'): void => {
+        setView(value);
+        window.localStorage.setItem('SystemHealth.view', value);
+    };
     const [voiceOpen, setVoiceOpen] = useState(false);
     const [question, setQuestion] = useState('');
     const audit = details?.audit || null;
@@ -1710,6 +1723,30 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                 {t('Free up disk space')}
                             </Button>
                         ) : null}
+                        <ToggleButtonGroup
+                            size="small"
+                            exclusive
+                            value={view}
+                            onChange={(_e, value: 'list' | 'house' | null) => value && changeView(value)}
+                            aria-label={t('View')}
+                        >
+                            <ToggleButton
+                                value="list"
+                                aria-label={t('List')}
+                                sx={{ gap: 0.5, px: 1.25 }}
+                            >
+                                <ViewListOutlined fontSize="small" />
+                                {t('List')}
+                            </ToggleButton>
+                            <ToggleButton
+                                value="house"
+                                aria-label={t('House')}
+                                sx={{ gap: 0.5, px: 1.25 }}
+                            >
+                                <HomeOutlined fontSize="small" />
+                                {t('House')}
+                            </ToggleButton>
+                        </ToggleButtonGroup>
                         {audit ? (
                             <Typography
                                 variant="caption"
@@ -1756,176 +1793,189 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                     ) : null}
                 </Paper>
 
-                <Box
-                    sx={{
-                        display: 'grid',
-                        gap: 1.5,
-                        gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' },
-                    }}
-                >
-                    {LENSES.map(name => {
-                        const value = lenses?.[name] ?? 100;
-                        const count = active.filter(item => item.lens === name).length;
-                        const selected = lens === name;
-                        return (
-                            <Paper
-                                key={name}
-                                variant="outlined"
-                                className="mio-live"
-                                sx={{
-                                    borderRadius: 3,
-                                    borderColor: selected ? 'primary.main' : undefined,
-                                    borderWidth: selected ? 2 : 1,
-                                }}
-                            >
-                                <ButtonBase
-                                    aria-pressed={selected}
-                                    onClick={() => setLens(selected ? null : name)}
-                                    sx={{
-                                        width: '100%',
-                                        p: 1.25,
-                                        display: 'flex',
-                                        gap: 1.25,
-                                        alignItems: 'center',
-                                        textAlign: 'left',
-                                        borderRadius: 3,
-                                    }}
-                                >
-                                    <Box
-                                        sx={{
-                                            width: 46,
-                                            height: 46,
-                                            borderRadius: '50%',
-                                            bgcolor: LENS_BACKGROUND,
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            flexShrink: 0,
-                                        }}
-                                    >
-                                        <LensIcon
-                                            lens={name}
-                                            size={34}
-                                        />
-                                    </Box>
-                                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                                        <Stack
-                                            direction="row"
-                                            sx={{ justifyContent: 'space-between', alignItems: 'baseline' }}
-                                        >
-                                            <Typography
-                                                variant="body2"
-                                                noWrap
-                                            >
-                                                {t(LENS_TITLES[name])}
-                                            </Typography>
-                                            <Typography sx={{ fontWeight: 700 }}>
-                                                {loading ? '…' : `${value}%`}
-                                            </Typography>
-                                        </Stack>
-                                        <LinearProgress
-                                            variant={loading ? 'indeterminate' : 'determinate'}
-                                            value={value}
-                                            color={scoreColor(value)}
-                                            sx={{ my: 0.75, height: 6, borderRadius: 3 }}
-                                        />
-                                        <Typography
-                                            variant="caption"
-                                            color="text.secondary"
-                                        >
-                                            {count ? `${t('Findings')}: ${count}` : t('All good')}
-                                        </Typography>
-                                    </Box>
-                                </ButtonBase>
-                            </Paper>
-                        );
-                    })}
-                </Box>
-
-                <Stack spacing={1.5}>
-                    <Stack
-                        direction="row"
-                        spacing={1}
-                        sx={{ alignItems: 'center' }}
-                    >
-                        <Typography variant="h6">{t('Findings')}</Typography>
-                        {lens ? (
-                            <Chip
-                                size="small"
-                                label={t(LENS_TITLES[lens])}
-                                onDelete={() => setLens(null)}
-                            />
-                        ) : null}
-                        {checksOff.length ? (
-                            <Button
-                                size="small"
-                                color="inherit"
-                                sx={{ textTransform: 'none' }}
-                                onClick={() => setChecksOpen(true)}
-                            >
-                                {t('Not checked: %s', String(checksOff.length))}
-                            </Button>
-                        ) : null}
-                    </Stack>
-                    {!loading && !shown.length ? (
-                        <Paper
-                            variant="outlined"
-                            className="mio-run"
+                {view === 'house' ? (
+                    <HouseView
+                        socket={socket}
+                        lang={lang}
+                        t={t}
+                        items={active}
+                        figure={mio}
+                        checkedAt={audit?.checkedAt}
+                    />
+                ) : (
+                    <>
+                        <Box
                             sx={{
-                                p: 2,
-                                borderRadius: 3,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: 2,
+                                display: 'grid',
+                                gap: 1.5,
+                                gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' },
                             }}
                         >
-                            {figure === 'iobi' ? (
-                                <Box sx={{ width: 104, flexShrink: 0 }}>
-                                    <Figure pose="sleeping" />
-                                </Box>
-                            ) : mio ? (
-                                <Yarn size={72} />
-                            ) : (
-                                <CheckCircleOutlined
-                                    color="success"
-                                    sx={{ fontSize: 56 }}
-                                />
-                            )}
-                            <Box>
-                                <Typography
-                                    color="success.main"
-                                    sx={{ fontWeight: 600 }}
-                                >
-                                    {t('No errors and no warnings')}
-                                </Typography>
-                                <Typography
-                                    variant="body2"
-                                    color="text.secondary"
-                                    sx={{ fontStyle: 'italic' }}
-                                >
-                                    {mio ? t('Nothing to chase. Mio plays with his ball of yarn.') : ''}
-                                </Typography>
-                            </Box>
-                        </Paper>
-                    ) : null}
-                    {renderList(shown)}
-                    {hidden.length ? (
-                        <>
-                            <Button
-                                color="inherit"
-                                sx={{ alignSelf: 'flex-start' }}
-                                endIcon={showIgnored ? <ExpandLess /> : <ExpandMore />}
-                                onClick={() => setShowIgnored(!showIgnored)}
+                            {LENSES.map(name => {
+                                const value = lenses?.[name] ?? 100;
+                                const count = active.filter(item => item.lens === name).length;
+                                const selected = lens === name;
+                                return (
+                                    <Paper
+                                        key={name}
+                                        variant="outlined"
+                                        className="mio-live"
+                                        sx={{
+                                            borderRadius: 3,
+                                            borderColor: selected ? 'primary.main' : undefined,
+                                            borderWidth: selected ? 2 : 1,
+                                        }}
+                                    >
+                                        <ButtonBase
+                                            aria-pressed={selected}
+                                            onClick={() => setLens(selected ? null : name)}
+                                            sx={{
+                                                width: '100%',
+                                                p: 1.25,
+                                                display: 'flex',
+                                                gap: 1.25,
+                                                alignItems: 'center',
+                                                textAlign: 'left',
+                                                borderRadius: 3,
+                                            }}
+                                        >
+                                            <Box
+                                                sx={{
+                                                    width: 46,
+                                                    height: 46,
+                                                    borderRadius: '50%',
+                                                    bgcolor: LENS_BACKGROUND,
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    flexShrink: 0,
+                                                }}
+                                            >
+                                                <LensIcon
+                                                    lens={name}
+                                                    size={34}
+                                                />
+                                            </Box>
+                                            <Box sx={{ flex: 1, minWidth: 0 }}>
+                                                <Stack
+                                                    direction="row"
+                                                    sx={{ justifyContent: 'space-between', alignItems: 'baseline' }}
+                                                >
+                                                    <Typography
+                                                        variant="body2"
+                                                        noWrap
+                                                    >
+                                                        {t(LENS_TITLES[name])}
+                                                    </Typography>
+                                                    <Typography sx={{ fontWeight: 700 }}>
+                                                        {loading ? '…' : `${value}%`}
+                                                    </Typography>
+                                                </Stack>
+                                                <LinearProgress
+                                                    variant={loading ? 'indeterminate' : 'determinate'}
+                                                    value={value}
+                                                    color={scoreColor(value)}
+                                                    sx={{ my: 0.75, height: 6, borderRadius: 3 }}
+                                                />
+                                                <Typography
+                                                    variant="caption"
+                                                    color="text.secondary"
+                                                >
+                                                    {count ? `${t('Findings')}: ${count}` : t('All good')}
+                                                </Typography>
+                                            </Box>
+                                        </ButtonBase>
+                                    </Paper>
+                                );
+                            })}
+                        </Box>
+
+                        <Stack spacing={1.5}>
+                            <Stack
+                                direction="row"
+                                spacing={1}
+                                sx={{ alignItems: 'center' }}
                             >
-                                {t('Not reported: %s', String(hidden.length))}
-                            </Button>
-                            <Collapse in={showIgnored}>
-                                <Stack spacing={1.5}>{renderList(hidden)}</Stack>
-                            </Collapse>
-                        </>
-                    ) : null}
-                </Stack>
+                                <Typography variant="h6">{t('Findings')}</Typography>
+                                {lens ? (
+                                    <Chip
+                                        size="small"
+                                        label={t(LENS_TITLES[lens])}
+                                        onDelete={() => setLens(null)}
+                                    />
+                                ) : null}
+                                {checksOff.length ? (
+                                    <Button
+                                        size="small"
+                                        color="inherit"
+                                        sx={{ textTransform: 'none' }}
+                                        onClick={() => setChecksOpen(true)}
+                                    >
+                                        {t('Not checked: %s', String(checksOff.length))}
+                                    </Button>
+                                ) : null}
+                            </Stack>
+                            {!loading && !shown.length ? (
+                                <Paper
+                                    variant="outlined"
+                                    className="mio-run"
+                                    sx={{
+                                        p: 2,
+                                        borderRadius: 3,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        gap: 2,
+                                    }}
+                                >
+                                    {figure === 'iobi' ? (
+                                        <Box sx={{ width: 104, flexShrink: 0 }}>
+                                            <Figure pose="sleeping" />
+                                        </Box>
+                                    ) : mio ? (
+                                        <Yarn size={72} />
+                                    ) : (
+                                        <CheckCircleOutlined
+                                            color="success"
+                                            sx={{ fontSize: 56 }}
+                                        />
+                                    )}
+                                    <Box>
+                                        <Typography
+                                            color="success.main"
+                                            sx={{ fontWeight: 600 }}
+                                        >
+                                            {t('No errors and no warnings')}
+                                        </Typography>
+                                        <Typography
+                                            variant="body2"
+                                            color="text.secondary"
+                                            sx={{ fontStyle: 'italic' }}
+                                        >
+                                            {mio ? t('Nothing to chase. Mio plays with his ball of yarn.') : ''}
+                                        </Typography>
+                                    </Box>
+                                </Paper>
+                            ) : null}
+                            {renderList(shown)}
+                            {hidden.length ? (
+                                <>
+                                    <Button
+                                        color="inherit"
+                                        sx={{ alignSelf: 'flex-start' }}
+                                        endIcon={showIgnored ? <ExpandLess /> : <ExpandMore />}
+                                        onClick={() => setShowIgnored(!showIgnored)}
+                                    >
+                                        {t('Not reported: %s', String(hidden.length))}
+                                    </Button>
+                                    <Collapse in={showIgnored}>
+                                        <Stack spacing={1.5}>{renderList(hidden)}</Stack>
+                                    </Collapse>
+                                </>
+                            ) : null}
+                        </Stack>
+                    </>
+                )}
             </Stack>
             {calling
                 ? createPortal(

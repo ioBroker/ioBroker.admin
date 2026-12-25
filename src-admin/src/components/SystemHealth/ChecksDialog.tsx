@@ -33,7 +33,7 @@ import { AUDIT_EVERY, LENSES, type AdapterHealthSource, type HealthSettings, typ
 /** Who may show the system status. The names are the same in every language and for each choice */
 const FIGURES: { value: HealthFigure; name?: string; text: string; picture: React.JSX.Element }[] = [
     { value: 'mio', name: 'Mio', text: 'the tomcat', picture: <Cat pose="sitting" /> },
-    { value: 'iobi', name: 'Iobi', text: 'the power button', picture: <Iobi pose="sitting" /> },
+    { value: 'iobi', name: 'Iobix', text: 'the power button', picture: <Iobi pose="sitting" /> },
     { value: 'none', text: 'a symbol and plain words', picture: <HelpFigure size={48} /> },
 ];
 

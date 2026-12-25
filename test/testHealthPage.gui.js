@@ -693,7 +693,7 @@ describe('Health page with Mio (isolated browser)', function () {
         assert.match(await text(), /Was Mio prüft/);
     });
 
-    it('shows Iobi instead of Mio for those who choose him', async () => {
+    it('shows Iobix instead of Mio for those who choose him', async () => {
         const settings = () => page.evaluate(() => window.objects['system.config']?.common.admin?.health);
         const choice = name => page.$(`[aria-labelledby="mio-figure-label"] button[value="${name}"]`);
         const close = async () => {
@@ -705,36 +705,36 @@ describe('Health page with Mio (isolated browser)', function () {
         await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
         assert.equal(await (await choice('mio')).evaluate(button => button.getAttribute('aria-pressed')), 'true');
         await (await choice('iobi')).click();
-        await page.waitForFunction(() => document.getElementById('mio-checks-title').textContent === 'Was Iobi prüft');
+        await page.waitForFunction(() => document.getElementById('mio-checks-title').textContent === 'Was Iobix prüft');
         const { figure, mio } = await settings();
         assert.deepEqual({ figure, mio }, { figure: 'iobi', mio: true });
         // he has the switches of Mio
-        await page.waitForSelector('xpath/.//label[contains(., "Iobi auf der Übersicht")]//input[not(@disabled)]');
+        await page.waitForSelector('xpath/.//label[contains(., "Iobix auf der Übersicht")]//input[not(@disabled)]');
         await close();
 
-        assert.ok(await page.$('.mio-figure.iobi'), 'Iobi');
+        assert.ok(await page.$('.mio-figure.iobi'), 'Iobix');
         assert.equal(await page.$('.mio-figure:not(.iobi)'), null, 'no cat');
         const words = await text();
         assert.doesNotMatch(words, /Mio/);
-        assert.match(words, /Was Iobi prüft/);
+        assert.match(words, /Was Iobix prüft/);
         assert.doesNotMatch(words, /Katze|Kater|miaut|schnurrt|Fell/);
 
         // the AI speaks as him, for a question as in the voice mode
         await page.evaluate(() => {
             window.backend.mioSent.length = 0;
-            window.backend.mio = async () => ({ answer: 'Hier spricht Iobi.', fixes: [] });
+            window.backend.mio = async () => ({ answer: 'Hier spricht Iobix.', fixes: [] });
         });
-        await page.click('button[aria-label="Iobi schreiben"]');
-        await page.type('input[aria-label="Frag Iobi..."]', 'Wer bist du?');
+        await page.click('button[aria-label="Iobix schreiben"]');
+        await page.type('input[aria-label="Frag Iobix..."]', 'Wer bist du?');
         await page.keyboard.press('Enter');
-        await page.waitForFunction(() => document.body.textContent.includes('Hier spricht Iobi.'));
+        await page.waitForFunction(() => document.body.textContent.includes('Hier spricht Iobix.'));
         const [question] = await page.evaluate(() => window.backend.mioSent);
         assert.equal(question.figure, 'iobi');
         assert.equal(question.plain, false);
         await page.click('button[aria-label="Gespräch beenden"]');
 
         // nobody, and then Mio again
-        await click('Was Iobi prüft');
+        await click('Was Iobix prüft');
         await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
         await (await choice('none')).click();
         await page.waitForFunction(() => window.objects['system.config'].common.admin.health.mio === false);

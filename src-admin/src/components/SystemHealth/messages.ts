@@ -163,7 +163,7 @@ function unconfirmedMessage(finding: Finding, name: string, t: Translate): strin
     const text =
         kind === 'part'
             ? t(
-                  '%s has not confirmed a command for %s, but reports otherwise: this part may not exist in its current mode',
+                  '%s has not confirmed a command for %s, but has reported other values since: the adapter does not set ack for this state, or the state is not available in the current mode of the device',
                   name,
                   since,
               )
@@ -210,7 +210,7 @@ function secretMessage(finding: Finding, t: Translate): string {
 
 /**
  * States without an object: the value is `count|deleted|from`, `deleted` when their instance is deleted. For another
- * one, it tells also why Mio does not offer to delete some of them: `count||from|recent,system,used`
+ * one, it tells also why Mio does not offer to delete some of them: `count||from|recent,root,system,used`
  */
 function stateNoObjectMessage(finding: Finding, t: Translate): string {
     const [count, deleted, from, reasons = ''] = (finding.value || '').split('|');
@@ -237,6 +237,7 @@ function stateNoObjectMessage(finding: Finding, t: Translate): string {
     }
     const why = [
         reasons.includes('recent') ? t('written in the last 30 days (would come back)') : '',
+        reasons.includes('root') ? t('the value of the instance itself, of unknown origin') : '',
         reasons.includes('system') ? t('belongs to the system') : '',
         reasons.includes('used') ? t('named in a script or a setting') : '',
     ]
@@ -285,6 +286,11 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
                 : t('%s folders, channels or devices above the objects of %s are missing', value, finding.subject);
         case 'stateNoObject':
             return stateNoObjectMessage(finding, t);
+        case 'legacyInstanceState':
+            return t(
+                '%s: old value written by js-controller before 7.2.3 directly on the instance namespace instead of info.connection. It is not used and will not be written again. Deleting removes only this value, not the instance or its objects.',
+                finding.subject,
+            );
         case 'stateWithChildren':
             return value === '1'
                 ? t('One data point in %s has objects below it: a data point must not have children', finding.subject)
@@ -502,6 +508,9 @@ export function fixText(item: Item, t: Translate): string {
                 : t('Delete %s objects of %s with their values', String(count), item.subject);
         }
         case 'deleteStates':
+            if (fix.legacy) {
+                return t('Delete the old value of js-controller on %s', fix.ids.join(', '));
+            }
             if (fix.before) {
                 return fix.ids.length === 1
                     ? t('Delete one state without an object of %s that nobody wrote for 30 days', fix.instance)
@@ -704,6 +713,7 @@ export const CHECKS: { check: string; lens: Lens; title: string }[] = [
     { check: 'adapterNoInstance', lens: 'tidy', title: 'Adapters without an instance' },
     { check: 'missingParents', lens: 'tidy', title: 'Missing folders and channels above objects' },
     { check: 'stateNoObject', lens: 'tidy', title: 'States without an object' },
+    { check: 'legacyInstanceState', lens: 'tidy', title: 'Old values of js-controller on instances' },
     { check: 'unusedState', lens: 'tidy', title: 'Own data points that nothing uses' },
     { check: 'bigValue', lens: 'tidy', title: 'Data points with very big values' },
 ];

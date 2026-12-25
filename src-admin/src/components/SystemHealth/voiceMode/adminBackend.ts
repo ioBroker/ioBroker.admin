@@ -22,7 +22,7 @@ interface Options {
     onRepaired: (fixed: number, errors: string[]) => void;
     /** Without Mio: the AI does not speak as the cat */
     plain?: boolean;
-    /** The AI speaks as Iobi, not as Mio */
+    /** The AI speaks as Iobix, not as Mio */
     figure?: 'iobi';
 }
 

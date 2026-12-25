@@ -221,7 +221,7 @@ describe('Deep check of the system health', () => {
         __filename,
     );
     const { applyFix } = requireTs('../src-admin/src/components/SystemHealth/fixes.ts', __filename);
-    const { applyExceptions } = requireTs('../src/lib/health/report.ts', __filename);
+    const { activeFindings, applyExceptions, readSettings } = requireTs('../src/lib/health/report.ts', __filename);
     const host = 'system.host.local';
     const now = Date.UTC(2026, 11, 14);
     const instance = (id, common = {}, native = {}) => ({
@@ -705,6 +705,119 @@ describe('Deep check of the system health', () => {
         assert.deepEqual(Object.keys(store), ['admin.0.written', 'admin.0.hasObject']);
     });
 
+    it('reports old values of js-controller on an instance by themselves, and deletes only them', async () => {
+        const ts = Date.UTC(2024, 0, 1);
+        const legacy = { val: false, ack: true, ts, from: 'system.host.boat' };
+        const states = {
+            'hue.0': legacy,
+            'javascript.0': { ...legacy, ts: ts + 1000, from: 'system.host.raspi' },
+            // below the instance: no old value of js-controller
+            'hue.0.foo': legacy,
+        };
+        const findings = audit.checkStatesWithoutObject(objects, Object.keys(states), states, now);
+        assert.deepEqual(
+            findings.map(f => [f.id, f.check, f.lens, f.severity, f.subject, f.value, f.ids, f.fix]),
+            [
+                [
+                    'stateNoObject/hue.0',
+                    'stateNoObject',
+                    'tidy',
+                    'info',
+                    'hue.0',
+                    '1||system.host.boat|',
+                    ['hue.0.foo'],
+                    { type: 'deleteStates', instance: 'hue.0', ids: ['hue.0.foo'], before: now - 30 * 86_400_000 },
+                ],
+                [
+                    'legacyInstanceState/hue.0',
+                    'legacyInstanceState',
+                    'tidy',
+                    'info',
+                    'hue.0',
+                    'system.host.boat',
+                    ['hue.0'],
+                    { type: 'deleteStates', instance: 'hue.0', ids: ['hue.0'], before: ts + 1, legacy: true },
+                ],
+                [
+                    'legacyInstanceState/javascript.0',
+                    'legacyInstanceState',
+                    'tidy',
+                    'info',
+                    'javascript.0',
+                    'system.host.raspi',
+                    ['javascript.0'],
+                    {
+                        type: 'deleteStates',
+                        instance: 'javascript.0',
+                        ids: ['javascript.0'],
+                        before: ts + 1001,
+                        legacy: true,
+                    },
+                ],
+            ],
+        );
+        const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
+        assert.match(findingMessage(findings[1], {}, t), /^hue\.0: old value written by js-controller/);
+        assert.match(findingMessage(findings[2], {}, t), /^javascript\.0: old value written by js-controller/);
+
+        // an exception or "don't report again" for one instance does not hide the other
+        const old = findings.slice(1);
+        assert.deepEqual(applyExceptions(old, ['hue.*']), [findings[2]]);
+        const settings = readSettings({ ignored: ['legacyInstanceState/hue.0'] });
+        assert.deepEqual(activeFindings(old, settings, false), [findings[2]]);
+
+        // another value, not confirmed, or from a script: its cause is unknown, so it is not deleted
+        for (const other of [
+            { ...legacy, val: true },
+            { ...legacy, ack: false },
+            { ...legacy, from: 'system.adapter.javascript.0' },
+        ]) {
+            const [finding, ...rest] = audit.checkStatesWithoutObject(objects, ['hue.0'], { 'hue.0': other }, now);
+            assert.deepEqual(rest, []);
+            assert.equal(finding.check, 'stateNoObject');
+            assert.deepEqual(finding.ids, ['hue.0']);
+            assert.equal(finding.fix, undefined);
+            assert.match(finding.value, /\|root$/);
+        }
+        // of a deleted instance, all of it is deleted as before
+        delete objects['system.adapter.hue.0'];
+        delete objects['hue.0.lamp.on'];
+        const [deleted] = audit.checkStatesWithoutObject(objects, ['hue.0'], { 'hue.0': legacy }, now);
+        assert.deepEqual(deleted.fix, { type: 'deleteStates', instance: 'hue.0', ids: ['hue.0'] });
+
+        // before deleting, Mio looks again
+        const store = {
+            'hue.0': { ...legacy },
+            'javascript.0': { ...legacy, ts: ts + 1000 },
+            'zigbee.0': { ...legacy, val: true },
+            'web.0': { ...legacy, ts: now },
+            'hue.0.foo': { ...legacy },
+        };
+        const socket = {
+            getObject: async id => (id.startsWith('system.adapter.') ? { _id: id } : null),
+            getState: async id => store[id] || null,
+            getRawSocket: () => ({
+                emit: (command, id, cb) => {
+                    assert.equal(command, 'delState');
+                    delete store[id];
+                    cb(null);
+                },
+            }),
+        };
+        await applyFix(
+            socket,
+            {
+                type: 'deleteStates',
+                instance: 'hue.0, javascript.0',
+                ids: [...Object.keys(store), 'system.adapter.hue.0'],
+                before: ts + 1001,
+                legacy: true,
+            },
+            t,
+        );
+        assert.deepEqual(Object.keys(store), ['zigbee.0', 'web.0', 'hue.0.foo']);
+    });
+
     it('copies IDs as an array for a script', () => {
         assert.equal(idsAsArray(['a.0.b', 'a.0.c']), "['a.0.b', 'a.0.c']");
         const strange = ["it's", 'a "b"', 'back\\slash', 'x'.repeat(100)];
@@ -734,7 +847,11 @@ describe('Deep check of the system health', () => {
         objects[remote] = { _id: remote, type: 'host', common: {}, native: {} };
         objects['system.adapter.web.0'] = instance('web.0', { host: 'remote', webExtendable: true });
         // a web server of `remote` loads the web extension of frigate, but not the one of a Python adapter
-        objects['system.adapter.frigate.0'] = instance('frigate.0', { webExtension: 'lib/web.js' }, { webInstance: '*' });
+        objects['system.adapter.frigate.0'] = instance(
+            'frigate.0',
+            { webExtension: 'lib/web.js' },
+            { webInstance: '*' },
+        );
         objects['system.adapter.pyext.0'] = instance(
             'pyext.0',
             { webExtension: 'web.py', platform: 'Python' },
@@ -742,7 +859,10 @@ describe('Deep check of the system health', () => {
         );
         // the first host that sees it takes it
         objects['system.adapter.newone.0'] = instance('newone.0', { host: '' });
-        objects['system.adapter.backitup'] = { ...adapter('backitup'), common: { name: 'backitup', nondeletable: true } };
+        objects['system.adapter.backitup'] = {
+            ...adapter('backitup'),
+            common: { name: 'backitup', nondeletable: true },
+        };
         // only files, without an instance on purpose: pictures that the views link, and the widgets of vis (#3837)
         for (const name of ['icons-icons8', 'vis-bars']) {
             objects[`system.adapter.${name}`] = { ...adapter(name), common: { name, onlyWWW: true, mode: 'none' } };
@@ -1279,6 +1399,51 @@ describe('Deep check of the system health', () => {
         );
     });
 
+    it('judges a device with an unreach state by it, not by its reachable state', () => {
+        const parent = (id, type) => (objects[id] = { _id: id, type, common: { name: id } });
+        objects['system.adapter.shelly.0'] = instance('shelly.0');
+        for (const name of ['ht', 'plug', 'old']) {
+            parent(`shelly.0.${name}`, 'device');
+            objects[`shelly.0.${name}.online`] = state(`shelly.0.${name}.online`, {
+                role: 'indicator.reachable',
+                type: 'boolean',
+            });
+        }
+        // an older version of the adapter has no unreach state
+        for (const name of ['ht', 'plug']) {
+            objects[`shelly.0.${name}.unreachable`] = state(`shelly.0.${name}.unreachable`, {
+                role: 'indicator.maintenance.unreach',
+                type: 'boolean',
+            });
+        }
+        const states = {
+            'system.adapter.shelly.0.alive': { val: true },
+            'shelly.0.info.connection': { val: true },
+            // a sensor on battery sleeps: not online, but in its time
+            'shelly.0.ht.online': { val: false },
+            'shelly.0.ht.unreachable': { val: false },
+            'shelly.0.plug.online': { val: false },
+            'shelly.0.plug.unreachable': { val: true },
+            'shelly.0.old.online': { val: false },
+        };
+        assert.deepEqual(
+            audit
+                .checkDevices(objects, states, now)
+                .filter(f => f.check === 'unreachable')
+                .map(f => f.subject),
+            ['shelly.0.plug', 'shelly.0.old'],
+        );
+        // without a value the unreach state tells nothing
+        states['shelly.0.ht.unreachable'] = { val: null };
+        assert.deepEqual(
+            audit
+                .checkDevices(objects, states, now)
+                .filter(f => f.check === 'unreachable')
+                .map(f => f.subject),
+            ['shelly.0.ht', 'shelly.0.plug', 'shelly.0.old'],
+        );
+    });
+
     it('does not count a client in info.clients that is a device of the instance too', () => {
         const reachable = id => (objects[id] = state(id, { role: 'indicator.reachable', type: 'boolean' }));
         objects['system.adapter.sonoff.0'] = instance('sonoff.0');
@@ -1663,7 +1828,7 @@ describe('Deep check of the system health', () => {
             findings.map(f => findingMessage(f, names, t)),
             [
                 'Herd cannot be reached: a command has been waiting for it for 6 hours',
-                'Gästezimmer has not confirmed a command for 18 days, but reports otherwise: this part may not exist in its current mode (sent by admin.0)',
+                'Gästezimmer has not confirmed a command for 18 days, but has reported other values since: the adapter does not set ack for this state, or the state is not available in the current mode of the device (sent by admin.0)',
                 'Steckdose has not confirmed a command for 16 days and has reported nothing since, though it counts as reachable (sent by javascript.0)',
             ],
         );
@@ -2128,7 +2293,7 @@ describe('System status without Mio', () => {
         assert.equal(plain('Health'), '<Health>');
     });
 
-    it('lets Iobi speak instead of Mio, in every language', () => {
+    it('lets Iobix speak instead of Mio, in every language', () => {
         const english = JSON.parse(fs.readFileSync(path.join(i18n, 'en.json'), 'utf8'));
         const about = Object.keys(english).filter(key => /\bMio\b/.test(key));
         assert.ok(about.length > 30, 'the texts are found');
@@ -2152,10 +2317,10 @@ describe('System status without Mio', () => {
         }
     });
 
-    it('keeps the values in the texts of Iobi, also a device that is called Mio', () => {
+    it('keeps the values in the texts of Iobix, also a device that is called Mio', () => {
         const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), key);
         const iobi = figureTranslate('iobi', t);
-        assert.equal(iobi('Mio is waking %s', 'Mio $& 1'), 'Iobi is waking Mio $& 1');
+        assert.equal(iobi('Mio is waking %s', 'Mio $& 1'), 'Iobix is waking Mio $& 1');
         assert.equal(iobi('%s does not run', 'Mio'), 'Mio does not run');
         assert.equal(figureTranslate('mio', t), t);
         assert.equal(figureTranslate('none', t)('Mio fixed %s problems', '3'), '3 problems fixed');
