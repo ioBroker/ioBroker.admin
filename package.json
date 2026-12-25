@@ -6,7 +6,7 @@
     "bluefox <dogafox@gmail.com>",
     "apollon77",
     "soef <soef@gmx.net>",
-    "hobbyquaker <hq@ccu.io>",
+    "hobbyquaker",
     "ldittmar <iobroker@lmdsoft.de>"
   ],
   "engines": {
@@ -30,7 +30,6 @@
     "@iobroker/socket-classes": "^2.13.2",
     "@iobroker/webserver": "^3.5.0",
     "@iobroker/ws-server": "^4.6.0",
-    "@tsconfig/node22": "^22.0.7",
     "ajv": "^8.20.0",
     "archiver": "^8.0.0",
     "axios": "^1.22.0",
@@ -57,6 +56,7 @@
     "@iobroker/types": "^8.0.0",
     "@iobroker/web-components": "^0.8.0",
     "@iobroker/ws": "^3.2.0",
+    "@tsconfig/node22": "^22.0.7",
     "@types/archiver": "^8.0.0",
     "@types/body-parser": "^2.2.0",
     "@types/compression": "^1.8.1",
