@@ -1030,7 +1030,7 @@
     "Path": "Path",
     "Path to storage:": "Path to storage",
     "Pause output": "Pause output",
-    "Performing this update will restart the js-controller afterwards!": "Performing this update will restart the js-controller afterwards! This will update your Node.js version to the latest available in your configured apt sources.",
+    "Performing this update will restart the js-controller afterwards! Node.js will be updated to the newest available version within the installed major version %s, not to a new major version.": "Performing this update will restart the js-controller afterwards! Node.js will be updated to the newest available version within the installed major version %s, not to a new major version.",
     "Permissions": "Permissions",
     "Peru": "Peru",
     "Philippines": "Philippines",
@@ -2852,5 +2852,6 @@
     "Files that the instance keeps on the host itself stay on \"%s\".": "Files that the instance keeps on the host itself stay on \"%s\".",
     "Cannot move the instance: %s": "Cannot move the instance: %s",
     "Cannot save: %s": "Cannot save: %s",
-    "New compact group %s": "New compact group %s"
+    "New compact group %s": "New compact group %s",
+    "An upgrade to a new major version is described here:": "An upgrade to a new major version is described here:"
 }
