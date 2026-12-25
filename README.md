@@ -119,6 +119,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@monlex13) Base settings: "With password" (multi-host) and "No stdout outputs" (log) stay off after saving; they were shown and saved as on again
 - (@GermanBluefox) The new state roles `sensor.presence`, `level.mode.custom`, `value.mode.custom`, `value.power.active` and those of cameras can be selected when editing an object or an alias
 - (@GermanBluefox) Assignment to rooms and functions: presence sensors are suggested for a function named presence ("Anwesenheit") or security
+- (@searchformyusername) The dialog of the Node.js update says that Node.js stays in the installed major version and links to the description of a major upgrade (#2553)
 
 ### 8.4.3 (2026-12-21)
 - (@GermanBluefox) The prompt for external MCP clients no longer mentions admin-local tools in the knowledge part (#3812)

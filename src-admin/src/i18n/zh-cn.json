@@ -1030,7 +1030,7 @@
     "Path": "小路",
     "Path to storage:": "存储路径",
     "Pause output": "暂停输出",
-    "Performing this update will restart the js-controller afterwards!": "执行此更新后将重新启动 js-controller！这会将您的 Node.js 版本更新为配置的 apt 源中可用的最新版本。",
+    "Performing this update will restart the js-controller afterwards! Node.js will be updated to the newest available version within the installed major version %s, not to a new major version.": "执行此更新后将重新启动 js-controller！Node.js 将更新到已安装的主要版本 %s 中的最新可用版本，而不会升级到新的主要版本。",
     "Permissions": "权限",
     "Peru": "秘鲁",
     "Philippines": "菲律宾",
@@ -2852,5 +2852,6 @@
     "Files that the instance keeps on the host itself stay on \"%s\".": "实例保存在主机本身上的文件仍保留在“%s”上。",
     "Cannot move the instance: %s": "无法移动实例：%s",
     "Cannot save: %s": "无法保存：%s",
-    "New compact group %s": "新的紧凑组 %s"
+    "New compact group %s": "新的紧凑组 %s",
+    "An upgrade to a new major version is described here:": "升级到新的主要版本的说明请见："
 }

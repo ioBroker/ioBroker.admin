@@ -1030,7 +1030,7 @@
     "Path": "Путь",
     "Path to storage:": "Путь к папке для сохранения:",
     "Pause output": "Задержать вывод сообщений",
-    "Performing this update will restart the js-controller afterwards!": "Выполнение этого обновления впоследствии перезапустит js-контроллер! Это обновит вашу версию Node.js до последней доступной в ваших настроенных источниках apt.",
+    "Performing this update will restart the js-controller afterwards! Node.js will be updated to the newest available version within the installed major version %s, not to a new major version.": "Выполнение этого обновления впоследствии перезапустит js-контроллер! Node.js будет обновлён до последней доступной версии в пределах установленной мажорной версии %s, а не до новой мажорной версии.",
     "Permissions": "Разрешения",
     "Peru": "Перу",
     "Philippines": "Филиппины",
@@ -2852,5 +2852,6 @@
     "Files that the instance keeps on the host itself stay on \"%s\".": "Файлы, которые экземпляр хранит на самом хосте, останутся на «%s».",
     "Cannot move the instance: %s": "Не удалось переместить экземпляр: %s",
     "Cannot save: %s": "Не удалось сохранить: %s",
-    "New compact group %s": "Новая компактная группа %s"
+    "New compact group %s": "Новая компактная группа %s",
+    "An upgrade to a new major version is described here:": "Обновление до новой мажорной версии описано здесь:"
 }

@@ -410,8 +410,8 @@ interface IntroProps {
 interface NodeUpdateDialogInfo {
     /** The host id of the host to upgrade node.js on */
     hostId: string;
-    /** The node.js version to upgrade to */
-    version: string;
+    /** The node.js version installed on the host */
+    installedVersion: string;
 }
 
 type ItemCamera = {
@@ -1684,7 +1684,7 @@ class Intro extends React.Component<IntroProps, IntroState> {
                                     style={styles.updateIcon}
                                     onClick={() =>
                                         this.setState({
-                                            nodeUpdateDialog: { hostId: id, version: hostData._nodeNewestNext },
+                                            nodeUpdateDialog: { hostId: id, installedVersion: hostData['Node.js'] },
                                         })
                                     }
                                 />

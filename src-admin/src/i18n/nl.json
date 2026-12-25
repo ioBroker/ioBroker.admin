@@ -1030,7 +1030,7 @@
     "Path": "Pad",
     "Path to storage:": "Pad naar opslag:",
     "Pause output": "Pauzeer de uitvoer",
-    "Performing this update will restart the js-controller afterwards!": "Als u deze update uitvoert, wordt de js-controller daarna opnieuw opgestart! Hierdoor wordt uw Node.js-versie bijgewerkt naar de nieuwste versie die beschikbaar is in uw geconfigureerde apt-bronnen.",
+    "Performing this update will restart the js-controller afterwards! Node.js will be updated to the newest available version within the installed major version %s, not to a new major version.": "Als u deze update uitvoert, wordt de js-controller daarna opnieuw opgestart! Node.js wordt bijgewerkt naar de nieuwste beschikbare versie binnen de geïnstalleerde hoofdversie %s, niet naar een nieuwe hoofdversie.",
     "Permissions": "Rechten",
     "Peru": "Peru",
     "Philippines": "Filippijnen",
@@ -2852,5 +2852,6 @@
     "Files that the instance keeps on the host itself stay on \"%s\".": "Bestanden die de instantie op de host zelf bewaart, blijven op \"%s\".",
     "Cannot move the instance: %s": "Kan de instantie niet verplaatsen: %s",
     "Cannot save: %s": "Kan niet opslaan: %s",
-    "New compact group %s": "Nieuwe compacte groep %s"
+    "New compact group %s": "Nieuwe compacte groep %s",
+    "An upgrade to a new major version is described here:": "Een upgrade naar een nieuwe hoofdversie wordt hier beschreven:"
 }
