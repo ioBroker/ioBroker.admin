@@ -112,6 +112,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Instances: dark host icons are shown on white, so they stay visible in the dark theme
 - (@GermanBluefox) Objects: the buttons to expand show the open folder again and the buttons to collapse the closed one
 - (@GermanBluefox) `@tsconfig/node22` is only a development dependency and outdated e-mail addresses of the authors were removed (#3881)
+- (@monlex13) Base settings: "With password" (multi-host) and "No stdout outputs" (log) stay off after saving; they were shown and saved as on again
 
 ### 8.4.3 (2026-12-21)
 - (@GermanBluefox) The prompt for external MCP clients no longer mentions admin-local tools in the knowledge part (#3812)
