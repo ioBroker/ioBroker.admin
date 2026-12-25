@@ -2343,6 +2343,8 @@
     "The adapter does not answer": "The adapter does not answer",
     "The mesh could not be read: %s": "The mesh could not be read: %s",
     "The devices are in no room yet. Assign them to rooms in the categories, then they are shown there.": "The devices are in no room yet. Assign them to rooms in the categories, then they are shown there.",
+    "Room guessed from the alias %s": "Room guessed from the alias %s",
+    "%s devices are in no room themselves: their rooms are guessed from the aliases that point to them. Assign the devices themselves to rooms in the categories to be sure.": "%s devices are in no room themselves: their rooms are guessed from the aliases that point to them. Assign the devices themselves to rooms in the categories to be sure.",
     "The check failed: %s": "The check failed: %s",
     "Mio could not ask the scripts and views: %s": "Mio could not ask the scripts and views: %s",
     "You may not change objects: Mio only reports.": "You may not change objects: Mio only reports.",

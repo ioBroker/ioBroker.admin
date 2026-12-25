@@ -2343,6 +2343,8 @@
     "The adapter does not answer": "适配器无响应",
     "The mesh could not be read: %s": "无法读取 Mesh 网络：%s",
     "The devices are in no room yet. Assign them to rooms in the categories, then they are shown there.": "这些设备尚未分配到任何房间。请在类别中将它们分配到房间，之后就会显示在那里。",
+    "Room guessed from the alias %s": "房间根据别名 %s 推测",
+    "%s devices are in no room themselves: their rooms are guessed from the aliases that point to them. Assign the devices themselves to rooms in the categories to be sure.": "%s 个设备本身不在任何房间中：其房间是根据指向它们的别名推测的。请在类别中将设备本身分配到房间，以便确定。",
     "The check failed: %s": "检查失败：%s",
     "Mio could not ask the scripts and views: %s": "Mio 无法询问脚本和视图：%s",
     "You may not change objects: Mio only reports.": "你无权修改对象：Mio 只负责报告。",

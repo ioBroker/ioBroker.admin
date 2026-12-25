@@ -2343,6 +2343,8 @@
     "The adapter does not answer": "De adapter antwoordt niet",
     "The mesh could not be read: %s": "Het mesh kon niet worden gelezen: %s",
     "The devices are in no room yet. Assign them to rooms in the categories, then they are shown there.": "De apparaten zitten nog in geen enkele ruimte. Wijs ze toe aan ruimtes in de categorieën, dan worden ze daar getoond.",
+    "Room guessed from the alias %s": "Ruimte afgeleid uit de alias %s",
+    "%s devices are in no room themselves: their rooms are guessed from the aliases that point to them. Assign the devices themselves to rooms in the categories to be sure.": "%s apparaten zitten zelf in geen ruimte: hun ruimte is afgeleid uit de aliassen die naar ze verwijzen. Wijs de apparaten zelf toe aan ruimtes in de categorieën om zeker te zijn.",
     "The check failed: %s": "De controle is mislukt: %s",
     "Mio could not ask the scripts and views: %s": "Mio kon de scripts en views niet raadplegen: %s",
     "You may not change objects: Mio only reports.": "Je mag geen objecten wijzigen: Mio meldt alleen.",

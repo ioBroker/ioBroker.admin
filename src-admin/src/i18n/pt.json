@@ -2343,6 +2343,8 @@
     "The adapter does not answer": "O adaptador não responde",
     "The mesh could not be read: %s": "Não foi possível ler a rede mesh: %s",
     "The devices are in no room yet. Assign them to rooms in the categories, then they are shown there.": "Os dispositivos ainda não estão em nenhuma divisão. Atribua-os a divisões nas categorias e serão mostrados lá.",
+    "Room guessed from the alias %s": "Divisão deduzida do alias %s",
+    "%s devices are in no room themselves: their rooms are guessed from the aliases that point to them. Assign the devices themselves to rooms in the categories to be sure.": "%s dispositivos não estão em nenhuma divisão: a sua divisão é deduzida dos aliases que apontam para eles. Atribua os próprios dispositivos a divisões nas categorias para ter a certeza.",
     "The check failed: %s": "A verificação falhou: %s",
     "Mio could not ask the scripts and views: %s": "O Mio não conseguiu consultar os scripts e as vistas: %s",
     "You may not change objects: Mio only reports.": "Não tem permissão para alterar objetos: o Mio apenas informa.",

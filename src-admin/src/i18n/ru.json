@@ -2343,6 +2343,8 @@
     "The adapter does not answer": "Адаптер не отвечает",
     "The mesh could not be read: %s": "Не удалось прочитать mesh-сеть: %s",
     "The devices are in no room yet. Assign them to rooms in the categories, then they are shown there.": "Устройства ещё не находятся ни в одной комнате. Назначьте их комнатам в категориях, тогда они будут показаны там.",
+    "Room guessed from the alias %s": "Комната определена по алиасу %s",
+    "%s devices are in no room themselves: their rooms are guessed from the aliases that point to them. Assign the devices themselves to rooms in the categories to be sure.": "%s устройств сами не находятся ни в одной комнате: их комната определена по алиасам, которые на них указывают. Чтобы быть уверенным, назначьте сами устройства комнатам в категориях.",
     "The check failed: %s": "Проверка не удалась: %s",
     "Mio could not ask the scripts and views: %s": "Мио не удалось опросить скрипты и представления: %s",
     "You may not change objects: Mio only reports.": "Вы не можете изменять объекты: Мио только сообщает.",

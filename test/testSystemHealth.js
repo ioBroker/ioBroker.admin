@@ -847,7 +847,11 @@ describe('Deep check of the system health', () => {
         objects[remote] = { _id: remote, type: 'host', common: {}, native: {} };
         objects['system.adapter.web.0'] = instance('web.0', { host: 'remote', webExtendable: true });
         // a web server of `remote` loads the web extension of frigate, but not the one of a Python adapter
-        objects['system.adapter.frigate.0'] = instance('frigate.0', { webExtension: 'lib/web.js' }, { webInstance: '*' });
+        objects['system.adapter.frigate.0'] = instance(
+            'frigate.0',
+            { webExtension: 'lib/web.js' },
+            { webInstance: '*' },
+        );
         objects['system.adapter.pyext.0'] = instance(
             'pyext.0',
             { webExtension: 'web.py', platform: 'Python' },
@@ -855,7 +859,10 @@ describe('Deep check of the system health', () => {
         );
         // the first host that sees it takes it
         objects['system.adapter.newone.0'] = instance('newone.0', { host: '' });
-        objects['system.adapter.backitup'] = { ...adapter('backitup'), common: { name: 'backitup', nondeletable: true } };
+        objects['system.adapter.backitup'] = {
+            ...adapter('backitup'),
+            common: { name: 'backitup', nondeletable: true },
+        };
         // only files, without an instance on purpose: pictures that the views link, and the widgets of vis (#3837)
         for (const name of ['icons-icons8', 'vis-bars']) {
             objects[`system.adapter.${name}`] = { ...adapter(name), common: { name, onlyWWW: true, mode: 'none' } };
@@ -1389,6 +1396,51 @@ describe('Deep check of the system health', () => {
                 ['ping.0.monitoring_host.target_one', '#tab-objects/select/ping.0.monitoring_host.target_one'],
                 ['hue.0.door', '#tab-objects/select/hue.0.door'],
             ],
+        );
+    });
+
+    it('judges a device with an unreach state by it, not by its reachable state', () => {
+        const parent = (id, type) => (objects[id] = { _id: id, type, common: { name: id } });
+        objects['system.adapter.shelly.0'] = instance('shelly.0');
+        for (const name of ['ht', 'plug', 'old']) {
+            parent(`shelly.0.${name}`, 'device');
+            objects[`shelly.0.${name}.online`] = state(`shelly.0.${name}.online`, {
+                role: 'indicator.reachable',
+                type: 'boolean',
+            });
+        }
+        // an older version of the adapter has no unreach state
+        for (const name of ['ht', 'plug']) {
+            objects[`shelly.0.${name}.unreachable`] = state(`shelly.0.${name}.unreachable`, {
+                role: 'indicator.maintenance.unreach',
+                type: 'boolean',
+            });
+        }
+        const states = {
+            'system.adapter.shelly.0.alive': { val: true },
+            'shelly.0.info.connection': { val: true },
+            // a sensor on battery sleeps: not online, but in its time
+            'shelly.0.ht.online': { val: false },
+            'shelly.0.ht.unreachable': { val: false },
+            'shelly.0.plug.online': { val: false },
+            'shelly.0.plug.unreachable': { val: true },
+            'shelly.0.old.online': { val: false },
+        };
+        assert.deepEqual(
+            audit
+                .checkDevices(objects, states, now)
+                .filter(f => f.check === 'unreachable')
+                .map(f => f.subject),
+            ['shelly.0.plug', 'shelly.0.old'],
+        );
+        // without a value the unreach state tells nothing
+        states['shelly.0.ht.unreachable'] = { val: null };
+        assert.deepEqual(
+            audit
+                .checkDevices(objects, states, now)
+                .filter(f => f.check === 'unreachable')
+                .map(f => f.subject),
+            ['shelly.0.ht', 'shelly.0.plug', 'shelly.0.old'],
         );
     });
 

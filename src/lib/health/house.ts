@@ -5,6 +5,7 @@
  * check, so it can be tested without a database.
  */
 import {
+    aliasTargets,
     DEVICE_CHECKS,
     deviceAbove,
     deviceInstance,
@@ -78,6 +79,11 @@ export interface HouseDevice {
     signalCommon?: { role?: string; unit?: string; max?: number };
     /** The room, or nothing if it is in none */
     room?: string;
+    /**
+     * The alias in a room that points to a state of the device, if the device itself is in no room: its room is only
+     * guessed from it
+     */
+    roomFrom?: string;
 }
 
 export interface House {
@@ -125,8 +131,14 @@ const PROTOCOLS: Record<string, Protocol> = {
     matter: 'matter',
 };
 
+/** Devices that talk otherwise than the other devices of their adapter, e.g. Shelly BLU through a Shelly gateway */
+const DEVICE_PROTOCOLS: [RegExp, Protocol][] = [[/^shelly\.\d+\.ble\./, 'bluetooth']];
+
 /** Adapters for devices on Bluetooth Low Energy are often named so, e.g. `victron-ble` or `ble-gateway` */
 const BLE_ADAPTER = /(^|-)ble(-|$)/;
+
+/** Roles of states that tell whether a device is reachable */
+const REACH_ROLES = ['indicator.reachable', 'indicator.unreach', 'indicator.maintenance.unreach'];
 
 /** Last parts of IDs of states that tell whether a device is reachable */
 const REACH_NAMES = /^(reachable|available|online|unreach(able)?)$/i;
@@ -297,19 +309,26 @@ function readRooms(objects: Objects): {
     return { floors: floors.map(({ rank: _rank, ...floor }) => floor), rooms, byMember };
 }
 
+/** The room of an object or of an object above it, the deepest one, with the member that is in it */
+function roomAbove(id: string, byMember: Map<string, Room>): { room: Room; member: string } | undefined {
+    let found: { room: Room; member: string } | undefined;
+    const parts = id.split('.');
+    for (let i = parts.length; i >= 2; i--) {
+        const member = parts.slice(0, i).join('.');
+        const room = byMember.get(member);
+        if (room && (!found || room.depth > found.room.depth)) {
+            found = { room, member };
+        }
+    }
+    return found;
+}
+
 /**
  * The room of a device: the room that has the device, an object above it or a state below it as a member. If a room
  * has the device and a floor has a state below it, the room wins.
  */
 function roomOf(device: string, byMember: Map<string, Room>, members: string[]): Room | undefined {
-    let found: Room | undefined;
-    const parts = device.split('.');
-    for (let i = parts.length; i >= 2; i--) {
-        const room = byMember.get(parts.slice(0, i).join('.'));
-        if (room && (!found || room.depth > found.depth)) {
-            found = room;
-        }
-    }
+    let found = roomAbove(device, byMember)?.room;
     const prefix = `${device}.`;
     for (const member of members) {
         if (member.startsWith(prefix)) {
@@ -320,6 +339,52 @@ function roomOf(device: string, byMember: Map<string, Room>, members: string[]):
         }
     }
     return found;
+}
+
+/**
+ * The rooms of devices from the aliases in rooms that point to their states, e.g. `alias.0.Kitchen.Light` in the
+ * kitchen for `shelly.0.plug1.Relay0.Switch`. A device with aliases in several rooms gets the room with the most of
+ * them, then the deeper room.
+ */
+function roomsByAlias(
+    objects: Objects,
+    devices: Set<string>,
+    byMember: Map<string, Room>,
+): Map<string, { room: Room; alias: string }> {
+    // for each device and room the members in the room (aliases or objects above them) that point to the device
+    const votes = new Map<string, Map<string, { room: Room; aliases: Set<string> }>>();
+    for (const [id, obj] of Object.entries(objects)) {
+        if (!id.startsWith('alias.') || obj?.type !== 'state') {
+            continue;
+        }
+        let found: { room: Room; member: string } | undefined | null = null;
+        for (const target of aliasTargets(obj)) {
+            const device = deviceAbove(objects, target);
+            if (!device || !devices.has(device)) {
+                continue;
+            }
+            if (found === null) {
+                found = roomAbove(id, byMember);
+            }
+            if (!found) {
+                break;
+            }
+            const byRoom = votes.get(device) || new Map<string, { room: Room; aliases: Set<string> }>();
+            const vote = byRoom.get(found.room.id) || { room: found.room, aliases: new Set<string>() };
+            vote.aliases.add(found.member);
+            byRoom.set(found.room.id, vote);
+            votes.set(device, byRoom);
+        }
+    }
+    const result = new Map<string, { room: Room; alias: string }>();
+    for (const [device, byRoom] of votes) {
+        const best = [...byRoom.values()].sort(
+            (a, b) =>
+                b.aliases.size - a.aliases.size || b.room.depth - a.room.depth || a.room.id.localeCompare(b.room.id),
+        )[0];
+        result.set(device, { room: best.room, alias: [...best.aliases].sort()[0] });
+    }
+    return result;
 }
 
 /** The kinds of findings that are about one device */
@@ -356,7 +421,7 @@ export function buildHouse(objects: Objects, findings: Pick<Finding, 'check' | '
             continue;
         }
         const role = (obj.common as Partial<ioBroker.StateCommon> | undefined)?.role || '';
-        if (role !== 'indicator.reachable' && !REACH_NAMES.test(id.slice(id.lastIndexOf('.') + 1))) {
+        if (!REACH_ROLES.includes(role) && !REACH_NAMES.test(id.slice(id.lastIndexOf('.') + 1))) {
             continue;
         }
         const instance = deviceInstance(objects, id);
@@ -381,6 +446,7 @@ export function buildHouse(objects: Objects, findings: Pick<Finding, 'check' | '
         }
     }
 
+    const guessedRooms = roomsByAlias(objects, devices, byMember);
     const hubs = new Map<string, HouseHub>();
     const result: HouseDevice[] = [];
     const usedRooms = new Set<string>();
@@ -391,7 +457,8 @@ export function buildHouse(objects: Objects, findings: Pick<Finding, 'check' | '
         }
         const adapter = instance.split('.')[0];
         const signalIds = signals.get(device) || [];
-        const protocol = protocolOf(adapter, !!signalIds.length);
+        const protocol =
+            DEVICE_PROTOCOLS.find(([pattern]) => pattern.test(device))?.[1] || protocolOf(adapter, !!signalIds.length);
         const hubId = SHARED_HUBS.includes(protocol) ? protocol : instance;
         if (!hubs.has(hubId)) {
             const hubRoom = SHARED_HUBS.includes(protocol)
@@ -415,7 +482,11 @@ export function buildHouse(objects: Objects, findings: Pick<Finding, 'check' | '
                 usedRooms.add(hubRoom);
             }
         }
-        const room = roomOf(device, byMember, members);
+        // a room of the device itself wins over one guessed from its aliases
+        const direct = roomOf(device, byMember, members);
+        const guessed = direct ? undefined : guessedRooms.get(device);
+        const room = direct || guessed?.room;
+        const roomFrom = guessed?.alias;
         if (room) {
             usedRooms.add(room.id);
         }
@@ -444,6 +515,7 @@ export function buildHouse(objects: Objects, findings: Pick<Finding, 'check' | '
                   }
                 : {}),
             ...(room ? { room: room.id } : {}),
+            ...(roomFrom ? { roomFrom } : {}),
         });
     }
 

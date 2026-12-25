@@ -106,6 +106,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: the English texts say "state" instead of "data point" (#3867)
 - (@GermanBluefox) Health: old values of js-controller before 7.2.3 on instances (e.g. `hue.0`) are explained and can be deleted (#3860)
 - (@GermanBluefox) Health: house view with the radio devices and their problems by room, and the Zigbee mesh
+- (@GermanBluefox) Health: a device with an `unreach` state is judged by it, not by `online`, so sleeping Shelly sensors on battery are no longer unreachable
 - (@GermanBluefox) Instances: the list can be grouped by the process the instances run in: own process, js-controller or compact group
 - (@GermanBluefox) Instances: compact groups can get a name and a color; instances can be moved to another group or host by drag and drop
 - (@GermanBluefox) Instances: a daemon with a web extension is no longer shown as running when its host does not run

@@ -55,6 +55,9 @@ describe('House of the system health', () => {
         state('victron-ble.0.dc8bdeacd637.rssi', { role: 'value', unit: 'dBm' }),
         device('wattcycle.0.batteries.Watt1', 'Battery'),
         state('wattcycle.0.batteries.Watt1.reachable', { role: 'indicator.reachable', type: 'boolean' }),
+        // Shelly BLU through a Shelly gateway: Bluetooth, with the instance as its hub
+        device('shelly.0.ble.94:b2:16:2b:2d:83', 'Buttons'),
+        state('shelly.0.ble.94:b2:16:2b:2d:83.rssi', { role: 'value', unit: 'dBm' }),
         // a device of an adapter without a known radio and without a signal and a problem is not shown
         device('sonos.0.Kitchen', 'Speaker'),
         state('sonos.0.Kitchen.available', { role: 'indicator.reachable', type: 'boolean' }),
@@ -85,6 +88,7 @@ describe('House of the system health', () => {
         assert.deepEqual(rooms, {
             'hue.0.Ceiling': 'enum.rooms.ground_floor',
             'hue.0.Desk': undefined,
+            'shelly.0.ble.94:b2:16:2b:2d:83': undefined,
             'victron-ble.0.dc8bdeacd637': undefined,
             'wattcycle.0.batteries.Watt1': undefined,
             'shelly.0.shellyplus1#a1': 'enum.rooms.ground_floor.kitchen',
@@ -121,12 +125,62 @@ describe('House of the system health', () => {
         assert.equal(byId['wattcycle.0.batteries.Watt1'].protocol, 'bluetooth');
         assert.equal(byId['wattcycle.0.batteries.Watt1'].hub, 'wattcycle.0');
         assert.equal(byId['sonos.0.Kitchen'], undefined);
+        assert.equal(byId['shelly.0.ble.94:b2:16:2b:2d:83'].protocol, 'bluetooth');
+        assert.equal(byId['shelly.0.ble.94:b2:16:2b:2d:83'].hub, 'shelly.0');
         const hubs = Object.fromEntries(house.hubs.map(h => [h.id, h]));
         assert.equal(hubs['zigbee.0'].room, 'enum.rooms.ground_floor.kitchen');
         assert.equal(hubs['zigbee.0'].icon, 'adapter/zigbee/icon.png');
         assert.equal(hubs['zigbee.0'].version, '3.1.0');
         assert.equal(hubs.wlan.adapter, '');
         assert.equal(hubs.wlan.icon, undefined);
+    });
+
+    it('guesses the room of a device in no room from the aliases in rooms that point to it', () => {
+        const alias = (id, target) =>
+            state(id, { role: 'switch', type: 'boolean', write: true, alias: { id: target } });
+        const channel = id => ({ _id: id, type: 'channel', common: { name: id.split('.').pop() }, native: {} });
+        const house = buildHouse(
+            objectsOf([
+                instance('shelly.0'),
+                device('shelly.0.plug', 'Plug'),
+                state('shelly.0.plug.rssi', { role: 'value.rssi' }),
+                state('shelly.0.plug.Relay0.Switch', { role: 'switch', type: 'boolean', write: true }),
+                // one controller drives lights in two rooms: the room with more aliases wins
+                device('shelly.0.rgbw', 'RGBW'),
+                state('shelly.0.rgbw.rssi', { role: 'value.rssi' }),
+                state('shelly.0.rgbw.Light0.Switch', { role: 'switch', type: 'boolean', write: true }),
+                state('shelly.0.rgbw.Light1.Switch', { role: 'switch', type: 'boolean', write: true }),
+                state('shelly.0.rgbw.Light2.Switch', { role: 'switch', type: 'boolean', write: true }),
+                // a device in a room keeps it, whatever its aliases say
+                device('shelly.0.pump', 'Pump'),
+                state('shelly.0.pump.rssi', { role: 'value.rssi' }),
+                state('shelly.0.pump.Relay0.Switch', { role: 'switch', type: 'boolean', write: true }),
+                channel('alias.0.Kitchen.Light'),
+                alias('alias.0.Kitchen.Light.SET', 'shelly.0.plug.Relay0.Switch'),
+                channel('alias.0.Salon.Left'),
+                state('alias.0.Salon.Left.SET', {
+                    role: 'switch',
+                    type: 'boolean',
+                    alias: { id: { read: 'shelly.0.rgbw.Light0.Switch', write: 'shelly.0.rgbw.Light0.Switch' } },
+                }),
+                channel('alias.0.Salon.Right'),
+                alias('alias.0.Salon.Right.SET', 'shelly.0.rgbw.Light1.Switch'),
+                channel('alias.0.Cockpit.Lamp'),
+                alias('alias.0.Cockpit.Lamp.SET', 'shelly.0.rgbw.Light2.Switch'),
+                alias('alias.0.Cockpit.Pump', 'shelly.0.pump.Relay0.Switch'),
+                room('enum.rooms.kitchen', 'Kitchen', ['alias.0.Kitchen.Light']),
+                room('enum.rooms.salon', 'Salon', ['alias.0.Salon.Left', 'alias.0.Salon.Right']),
+                room('enum.rooms.cockpit', 'Cockpit', ['alias.0.Cockpit.Lamp', 'alias.0.Cockpit.Pump']),
+                room('enum.rooms.engine', 'Engine room', ['shelly.0.pump']),
+            ]),
+        );
+        const byId = Object.fromEntries(house.devices.map(d => [d.id, d]));
+        assert.equal(byId['shelly.0.plug'].room, 'enum.rooms.kitchen');
+        assert.equal(byId['shelly.0.plug'].roomFrom, 'alias.0.Kitchen.Light');
+        assert.equal(byId['shelly.0.rgbw'].room, 'enum.rooms.salon');
+        assert.equal(byId['shelly.0.rgbw'].roomFrom, 'alias.0.Salon.Left');
+        assert.equal(byId['shelly.0.pump'].room, 'enum.rooms.engine');
+        assert.equal(byId['shelly.0.pump'].roomFrom, undefined);
     });
 
     it('knows the floors by their usual names, and the rooms on no floor come last', () => {

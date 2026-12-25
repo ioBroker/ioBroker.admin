@@ -2343,6 +2343,8 @@
     "The adapter does not answer": "L'adaptateur ne répond pas",
     "The mesh could not be read: %s": "Impossible de lire le maillage : %s",
     "The devices are in no room yet. Assign them to rooms in the categories, then they are shown there.": "Les appareils ne sont encore dans aucune pièce. Attribuez-les à des pièces dans les catégories, ils y seront alors affichés.",
+    "Room guessed from the alias %s": "Pièce déduite de l'alias %s",
+    "%s devices are in no room themselves: their rooms are guessed from the aliases that point to them. Assign the devices themselves to rooms in the categories to be sure.": "%s appareils ne sont dans aucune pièce : leur pièce est déduite des alias qui pointent vers eux. Attribuez les appareils eux-mêmes à des pièces dans les catégories pour en être sûr.",
     "The check failed: %s": "La vérification a échoué : %s",
     "Mio could not ask the scripts and views: %s": "Mio n’a pas pu interroger les scripts et les vues : %s",
     "You may not change objects: Mio only reports.": "Vous ne pouvez pas modifier les objets : Mio se contente de signaler.",

@@ -687,6 +687,15 @@ export default function HouseView({ socket, lang, t, items, figure, checkedAt }:
                     {device.instance}
                     {isRouter ? ` · ${t('Router of the mesh')}` : ''}
                 </Typography>
+                {device.roomFrom ? (
+                    <Typography
+                        variant="caption"
+                        component="div"
+                        sx={{ fontStyle: 'italic' }}
+                    >
+                        {t('Room guessed from the alias %s', device.roomFrom)}
+                    </Typography>
+                ) : null}
                 {link ? (
                     <Typography
                         variant="caption"
@@ -983,6 +992,7 @@ export default function HouseView({ socket, lang, t, items, figure, checkedAt }:
     };
 
     const showFloors = house.floors.some(floor => floor.id);
+    const guessedCount = house.devices.filter(device => device.roomFrom).length;
     const floorRows: { id: string; label: string; count: number; rooms: (React.JSX.Element | null)[] }[] =
         house.floors.map(floor => {
             const rooms = house.rooms.filter(room => room.floor === floor.id);
@@ -1259,6 +1269,17 @@ export default function HouseView({ socket, lang, t, items, figure, checkedAt }:
                 >
                     {t(
                         'The devices are in no room yet. Assign them to rooms in the categories, then they are shown there.',
+                    )}
+                </Alert>
+            ) : null}
+            {guessedCount ? (
+                <Alert
+                    severity="info"
+                    sx={{ mt: 2 }}
+                >
+                    {t(
+                        '%s devices are in no room themselves: their rooms are guessed from the aliases that point to them. Assign the devices themselves to rooms in the categories to be sure.',
+                        String(guessedCount),
                     )}
                 </Alert>
             ) : null}

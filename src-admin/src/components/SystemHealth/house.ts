@@ -57,6 +57,8 @@ export interface HouseDevice {
     /** What tells the scale of the signal */
     signalCommon?: { role?: string; unit?: string; max?: number };
     room?: string;
+    /** The alias in a room that the room is guessed from, if the device itself is in no room */
+    roomFrom?: string;
 }
 
 export interface House {
