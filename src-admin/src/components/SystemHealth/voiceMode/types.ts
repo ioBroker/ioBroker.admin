@@ -48,6 +48,8 @@ export type VoiceListenMode = 'browser' | 'record';
 export interface VoiceTexts {
     /** Without Mio: a help symbol that does not move in his place (see `plain.tsx`) */
     plain?: boolean;
+    /** Iobix in the place of Mio */
+    figure?: 'iobi';
     title: string;
     tapToTalk: string;
     listening: string;

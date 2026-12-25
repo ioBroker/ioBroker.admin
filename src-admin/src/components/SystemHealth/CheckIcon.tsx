@@ -4,7 +4,7 @@
  * their card (`.mio-live`), so a long list does not keep the processor busy.
  */
 import React, { useContext } from 'react';
-import { PlainContext } from './plainContext';
+import { FigureContext } from './plainContext';
 import type { Lens } from './types';
 import './icons.css';
 
@@ -1435,6 +1435,28 @@ const CHECK_PICTURES: Record<string, () => React.JSX.Element> = {
             />
         </>
     ),
+    // values without a name: a ghost that still leaves footprints
+    stateNoObject: () => (
+        <>
+            <path
+                d="M6 40.5h4M15 36.5h4M24 40.5h4"
+                strokeWidth="3"
+            />
+            <Ghost
+                x={26}
+                y={6}
+                scale={1.4}
+            />
+        </>
+    ),
+    // an old value of js-controller on the instance: the same ghost, without new footprints
+    legacyInstanceState: () => (
+        <Ghost
+            x={14}
+            y={6}
+            scale={1.4}
+        />
+    ),
 };
 
 /** A paw for what has no picture, e.g. a check of a newer admin */
@@ -1702,7 +1724,7 @@ function Picture({ children, size }: { children: React.ReactNode; size: number |
 
 /** The picture of a kind of finding, e.g. a battery for `lowBattery` */
 export default function CheckIcon({ check, size = 40 }: { check: string; size?: number | string }): React.JSX.Element {
-    const plain = useContext(PlainContext);
+    const plain = useContext(FigureContext) !== 'mio';
     const Draw = CHECK_PICTURES[check] || (plain ? Info : Paw);
     return (
         <Picture size={size}>
@@ -1713,7 +1735,7 @@ export default function CheckIcon({ check, size = 40 }: { check: string; size?: 
 
 /** The picture of an area, e.g. a heart for "Operation" */
 export function LensIcon({ lens, size = 36 }: { lens: Lens; size?: number | string }): React.JSX.Element {
-    const plain = useContext(PlainContext);
+    const plain = useContext(FigureContext) !== 'mio';
     const Draw = plain && lens === 'security' ? PlainShield : LENS_PICTURES[lens];
     return (
         <Picture size={size}>

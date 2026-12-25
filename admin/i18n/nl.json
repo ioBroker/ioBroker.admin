@@ -19,6 +19,8 @@
     "Client secret": "Client secret",
     "Config": "Configuratiepagina",
     "Disable Assistant": "Schakel de assistent uit in de GUI.",
+    "Disable Health": "„Gezondheid” met Mio uitschakelen",
+    "disableHealth_help": "Geen menu-item „Gezondheid”, geen controles van het systeem, geen pop-ups en geen meldingen",
     "Disable authentication": "Schakel verificatie uit",
     "Disable basic authentication": "Basisverificatie uitschakelen",
     "Discard": "Weggooien",

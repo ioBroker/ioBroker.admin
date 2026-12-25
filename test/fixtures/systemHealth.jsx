@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { createTheme, ThemeProvider, CssBaseline } from '@mui/material';
 import SystemHealth from '../../src-admin/src/components/SystemHealth';
+import { connectAdminSettings } from '../../src-admin/src/helpers/adminSettings';
 import Stroll from '../../src-admin/src/components/SystemHealth/Stroll';
 import de from '../../src-admin/src/i18n/de.json';
 import { createBackend } from './healthBackend';
@@ -35,6 +36,15 @@ const states = {
 const backend = createBackend({ objects, states });
 window.backend = backend;
 const ready = backend.monitor.start();
+// the switches of Mio in `system.config`, as admin reads them when it starts
+window.settingsRead = connectAdminSettings(backend.socket);
+/** Another browser switches Mio for the whole system */
+window.setSwitch = (name, on) => {
+    const admin = objects['system.config']?.common?.admin || {};
+    return backend.socket.extendObject('system.config', {
+        common: { admin: { ...admin, health: { ...admin.health, [name]: on } } },
+    });
+};
 /** The admin adapter looks again, as it does every few seconds */
 const update = async () => {
     await ready;

@@ -14,7 +14,7 @@ import {
     Typography,
 } from '@mui/material';
 import type { AdminConnection } from '@iobroker/gui-components';
-import Cat from './Cat';
+import Figure from './Figure';
 import { HelpFigure } from './plain';
 import { applyFix } from './fixes';
 import { fixText, type Item, type Translate } from './messages';
@@ -28,7 +28,8 @@ export function affectedIds(item: Item): string[] {
     if (!fix || fix.type === 'extend' || fix.type === 'uninstall') {
         return [];
     }
-    if (item.ids?.length) {
+    // of the states without an object, some may stay
+    if (item.ids?.length && fix.type !== 'deleteStates') {
         return item.ids;
     }
     return fix.type === 'enumMembers' || fix.type === 'sceneMembers' ? fix.remove : fix.ids;
@@ -47,10 +48,18 @@ interface Props {
 
 /** Asks the user whether Mio may do the repairs, and does them */
 export default function FixDialog({ socket, items, t, plain, onClose }: Props): React.JSX.Element {
-    const [selected, setSelected] = useState<string[]>(() => items.map(item => item.id));
+    // the states without an object of an existing instance may be its data: among other repairs, the user chooses them
+    const [selected, setSelected] = useState<string[]>(() => {
+        const mixed = items.some(item => item.check !== items[0].check);
+        return items
+            .filter(item => !mixed || item.fix?.type !== 'deleteStates' || !item.fix.before)
+            .map(item => item.id);
+    });
     const [progress, setProgress] = useState(-1);
     const [expanded, setExpanded] = useState<string[]>([]);
-    const deletes = items.some(item => selected.includes(item.id) && item.fix?.type === 'delete');
+    const deletes = items.some(
+        item => selected.includes(item.id) && (item.fix?.type === 'delete' || item.fix?.type === 'deleteStates'),
+    );
     const uninstalls = items.some(item => selected.includes(item.id) && item.fix?.type === 'uninstall');
     const chosen = items.filter(item => selected.includes(item.id));
 
@@ -88,7 +97,7 @@ export default function FixDialog({ socket, items, t, plain, onClose }: Props): 
                         <HelpFigure size={48} />
                     ) : (
                         <Box sx={{ width: 64, flexShrink: 0 }}>
-                            <Cat pose={running ? 'walking' : 'sitting'} />
+                            <Figure pose={running ? 'walking' : 'sitting'} />
                         </Box>
                     )}
                     <Box>

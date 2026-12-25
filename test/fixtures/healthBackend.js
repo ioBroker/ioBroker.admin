@@ -18,6 +18,9 @@ const copy = obj => JSON.parse(JSON.stringify(obj));
 export function createBackend({ objects, states, usages }) {
     const listeners = new Map();
     const emit = (id, state) => listeners.get(id)?.forEach(cb => cb(id, state));
+    /** Who follows the changes of an object, e.g. the switches of admin in `system.config` */
+    const objectListeners = new Map();
+    const emitObject = id => objectListeners.get(id)?.forEach(cb => cb(id, objects[id] ? copy(objects[id]) : null));
     const adapter = fakeAdapter(objects, states, 'admin.0', emit);
     const monitor = new HealthMonitor(adapter, {
         language: () => 'de',
@@ -102,6 +105,21 @@ export function createBackend({ objects, states, usages }) {
         async getObject(id) {
             return objects[id] ? copy(objects[id]) : null;
         },
+        async getState(id) {
+            return states[id] ? copy(states[id]) : null;
+        },
+        /** Only for `delState`, which the connection of admin has no method for */
+        getRawSocket: () => ({
+            emit(command, id, callback) {
+                if (command !== 'delState') {
+                    callback(`Unknown command ${command}`);
+                    return;
+                }
+                delete states[id];
+                changed();
+                callback(null);
+            },
+        }),
         async getObjectViewSystem(type, start, end) {
             return Object.fromEntries(
                 Object.values(objects)
@@ -132,11 +150,26 @@ export function createBackend({ objects, states, usages }) {
                 }
             }
             objects[id] = obj;
+            emitObject(id);
             changed();
         },
         async extendObject(id, patch) {
-            objects[id] = { ...objects[id], common: { ...objects[id].common, ...patch.common } };
+            objects[id] = { _id: id, ...objects[id], common: { ...objects[id]?.common, ...patch.common } };
+            emitObject(id);
             changed();
+        },
+        async subscribeObject(id, cb) {
+            if (!objectListeners.has(id)) {
+                objectListeners.set(id, new Set());
+            }
+            objectListeners.get(id).add(cb);
+        },
+        async unsubscribeObject(id, cb) {
+            objectListeners.get(id)?.delete(cb);
+        },
+        /** The rights of the user, as the socket knows them after the login */
+        hasPermission() {
+            return backend.canChange;
         },
         async delObjects(id) {
             Object.keys(objects)

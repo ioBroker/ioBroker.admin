@@ -22,6 +22,13 @@ export type Fix =
     | { type: 'customs'; instance: string; ids: string[] }
     /** Delete objects (with their states), each with its children */
     | { type: 'delete'; ids: string[] }
+    /**
+     * Delete states that have no object, of the deleted instance `instance`, e.g. `hue.1`. With `before`, `instance` is
+     * an existing instance or another namespace, and only the states that nobody wrote since then are deleted. With
+     * `legacy`, it is the old value of js-controller on the instance itself (`hue.0`): it is deleted only if it still
+     * looks like that
+     */
+    | { type: 'deleteStates'; instance: string; ids: string[]; before?: number; legacy?: boolean }
     /** Uninstall an adapter from a host (`iobroker del <adapter>` there), e.g. `{ host: 'raspi', adapter: 'hue' }` */
     | { type: 'uninstall'; host: string; adapter: string };
 
@@ -128,6 +135,8 @@ export interface HealthSettings {
     checksOff: string[];
     /** The IDs of the issues and findings that are not to be reported again */
     ignored: string[];
+    /** The findings about devices that are not reported until the device is reachable again. Missing before admin 8.4.3 */
+    untilBack?: string[];
     /**
      * Objects that are not reported: an ID with everything below it, or a pattern with `*` and `?`; an instance hides
      * also what is reported about it or by it. Missing before admin 8.4.0
@@ -171,6 +180,8 @@ export interface SettingsChange {
     checksOff?: string[];
     ignore?: string[];
     report?: string[];
+    /** Not reported until the device is reachable again: added to `ignored` too */
+    untilBack?: string[];
     /** All exceptions, as they are to be */
     exceptions?: string[];
     voice?: Partial<VoiceSettings>;

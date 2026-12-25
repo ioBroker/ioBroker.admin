@@ -15,6 +15,8 @@ import {
     Stack,
     Switch,
     TextField,
+    ToggleButton,
+    ToggleButtonGroup,
     Typography,
     createFilterOptions,
 } from '@mui/material';
@@ -22,8 +24,18 @@ import type { AdminConnection } from '@iobroker/gui-components';
 import { adminHref } from '../../helpers/utils';
 import CheckIcon, { LensIcon } from './CheckIcon';
 import { CHECKS, LENS_TITLES, type Translate } from './messages';
-import { catKey, mioKey, popupKey, strollKey, useStoredFlag, watchKey } from './storage';
+import { useHealthFigure, useHealthSwitch, type HealthFigure } from '../../helpers/adminSettings';
+import Cat from './Cat';
+import Iobi from './Iobi';
+import { HelpFigure } from './plain';
 import { AUDIT_EVERY, LENSES, type AdapterHealthSource, type HealthSettings, type SettingsChange } from './types';
+
+/** Who may show the system status. The names are the same in every language and for each choice */
+const FIGURES: { value: HealthFigure; name?: string; text: string; picture: React.JSX.Element }[] = [
+    { value: 'mio', name: 'Mio', text: 'the tomcat', picture: <Cat pose="sitting" /> },
+    { value: 'iobi', name: 'Iobix', text: 'the power button', picture: <Iobi pose="sitting" /> },
+    { value: 'none', text: 'a symbol and plain words', picture: <HelpFigure size={48} /> },
+];
 
 /** The choices for the deep check in the background, by minutes */
 const EVERY_TITLES: Record<number, string> = {
@@ -39,7 +51,6 @@ const EVERY_TITLES: Record<number, string> = {
 interface Props {
     socket: AdminConnection;
     lang: ioBroker.Languages;
-    user: string;
     /** The settings for the whole system, from the admin adapter */
     settings: HealthSettings;
     /** May the user change them: only administrators */
@@ -279,13 +290,12 @@ function Exceptions({
 }
 
 /**
- * What Mio checks: in this browser, whether he pops up, sits and walks; for the whole system, how often the admin
+ * What Mio checks, for the whole system: whether he pops up, sits and walks (in `system.config`), how often the admin
  * adapter checks in the background, whether it sends notifications, and a switch per kind of finding, by area.
  */
 export default function ChecksDialog({
     socket,
     lang,
-    user,
     settings,
     canChange,
     onChange,
@@ -294,11 +304,12 @@ export default function ChecksDialog({
     adapterChecks,
     t,
 }: Props): React.JSX.Element {
-    const [watch, setWatch] = useStoredFlag(watchKey(user));
-    const [popup, setPopup] = useStoredFlag(popupKey(user));
-    const [mio, setMio] = useStoredFlag(mioKey(user));
-    const [cat, setCat] = useStoredFlag(catKey(user));
-    const [stroll, setStroll] = useStoredFlag(strollKey(user));
+    const [watch, setWatch] = useHealthSwitch('watch');
+    const [popup, setPopup] = useHealthSwitch('popup');
+    const [figure, setFigure] = useHealthFigure();
+    const mio = figure !== 'none';
+    const [cat, setCat] = useHealthSwitch('cat');
+    const [stroll, setStroll] = useHealthSwitch('stroll');
     const off = settings.checksOff;
 
     /**
@@ -436,10 +447,19 @@ export default function ChecksDialog({
                     variant="subtitle2"
                     color="text.secondary"
                 >
-                    {t('In this browser')}
+                    {t('For the whole system')}
                 </Typography>
+                {!canChange ? (
+                    <Alert
+                        severity="info"
+                        sx={{ my: 1 }}
+                    >
+                        {t('Only administrators may change this.')}
+                    </Alert>
+                ) : null}
                 <Box>
                     <FormControlLabel
+                        disabled={!canChange}
                         control={
                             <Switch
                                 size="small"
@@ -452,7 +472,7 @@ export default function ChecksDialog({
                 </Box>
                 <Box>
                     <FormControlLabel
-                        disabled={!watch}
+                        disabled={!canChange || !watch}
                         control={
                             <Switch
                                 size="small"
@@ -463,21 +483,55 @@ export default function ChecksDialog({
                         label={t('Pop up with problems')}
                     />
                 </Box>
-                <Box>
-                    <FormControlLabel
-                        control={
-                            <Switch
-                                size="small"
-                                checked={mio}
-                                onChange={(_event, checked) => setMio(checked)}
-                            />
-                        }
-                        label={t('Show the cat Mio: without him, a help symbol and plain words')}
-                    />
+                <Box sx={{ my: 1 }}>
+                    <Typography
+                        id="mio-figure-label"
+                        variant="body2"
+                    >
+                        {t('Who shows the system status')}
+                    </Typography>
+                    <ToggleButtonGroup
+                        exclusive
+                        size="small"
+                        disabled={!canChange}
+                        value={figure}
+                        aria-labelledby="mio-figure-label"
+                        onChange={(_event, value: HealthFigure | null) => value && setFigure(value)}
+                        sx={{ mt: 0.5, flexWrap: 'wrap' }}
+                    >
+                        {FIGURES.map(({ value, name, text, picture }) => (
+                            <ToggleButton
+                                key={value}
+                                value={value}
+                                sx={{ width: 132, flexDirection: 'column', textTransform: 'none', lineHeight: 1.3 }}
+                            >
+                                <Box
+                                    sx={{
+                                        width: 76,
+                                        height: 64,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        opacity: canChange ? 1 : 0.5,
+                                    }}
+                                >
+                                    {picture}
+                                </Box>
+                                <Box sx={{ fontWeight: 600 }}>{name || t('Nobody')}</Box>
+                                <Typography
+                                    variant="caption"
+                                    color="text.secondary"
+                                    sx={{ lineHeight: 1.2 }}
+                                >
+                                    {t(text)}
+                                </Typography>
+                            </ToggleButton>
+                        ))}
+                    </ToggleButtonGroup>
                 </Box>
                 <Box>
                     <FormControlLabel
-                        disabled={!watch || !mio}
+                        disabled={!canChange || !watch || !mio}
                         control={
                             <Switch
                                 size="small"
@@ -490,7 +544,7 @@ export default function ChecksDialog({
                 </Box>
                 <Box>
                     <FormControlLabel
-                        disabled={!watch || !mio}
+                        disabled={!canChange || !watch || !mio}
                         control={
                             <Switch
                                 size="small"
@@ -501,21 +555,6 @@ export default function ChecksDialog({
                         label={t('Mio walks across the screen now and then')}
                     />
                 </Box>
-                <Typography
-                    variant="subtitle2"
-                    color="text.secondary"
-                    sx={{ mt: 2 }}
-                >
-                    {t('For the whole system')}
-                </Typography>
-                {!canChange ? (
-                    <Alert
-                        severity="info"
-                        sx={{ my: 1 }}
-                    >
-                        {t('Only administrators may change this.')}
-                    </Alert>
-                ) : null}
                 <TextField
                     select
                     variant="standard"

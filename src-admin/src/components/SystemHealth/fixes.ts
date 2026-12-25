@@ -24,6 +24,7 @@ export function fixSize(fix: Fix): number {
     switch (fix.type) {
         case 'customs':
         case 'delete':
+        case 'deleteStates':
             return fix.ids.length;
         default:
             return 1;
@@ -117,6 +118,61 @@ async function uninstall(socket: AdminConnection, fix: { host: string; adapter: 
     }
 }
 
+/**
+ * Delete one state with the rights of the user. `socket.getRawSocket()` on purpose: `AdminConnection` has no wrapper
+ * for the command `delState` of the backend.
+ */
+function delState(socket: AdminConnection, id: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+        socket.getRawSocket().emit('delState', id, (error?: Error | string | null) => {
+            if (error) {
+                reject(error instanceof Error ? error : new Error(String(error)));
+            } else {
+                resolve();
+            }
+        });
+    });
+}
+
+/**
+ * Delete states that have no object. The report may be some minutes old, so Mio looks again first: an instance that
+ * was created again keeps all of them, and a state that has an object again keeps it. With `before`, a state that was
+ * written since then stays too. With `legacy`, only the old value of js-controller on an instance itself is deleted,
+ * and only while it still looks like one: `false`, confirmed, from a host (#3860).
+ */
+async function deleteStates(
+    socket: AdminConnection,
+    fix: { instance: string; ids: string[]; before?: number; legacy?: boolean },
+    t: Translate,
+): Promise<void> {
+    const { before, legacy } = fix;
+    if (!before && (await socket.getObject(`system.adapter.${fix.instance}`))) {
+        throw new Error(t('Instance %s exists again', fix.instance));
+    }
+    await inSlices(fix.ids, async id => {
+        // never anything below the instance or in `system.adapter.*`
+        if (legacy && (!before || !/^[^.]+\.\d+$/.test(id) || id.startsWith('system.'))) {
+            return;
+        }
+        if (await socket.getObject(id)) {
+            return;
+        }
+        if (before) {
+            const state = await socket.getState(id);
+            if (!state?.ts || state.ts >= before) {
+                return;
+            }
+            if (
+                legacy &&
+                (state.val !== false || state.ack !== true || !String(state.from || '').startsWith('system.host.'))
+            ) {
+                return;
+            }
+        }
+        await delState(socket, id);
+    });
+}
+
 /** Apply one repair */
 export async function applyFix(socket: AdminConnection, fix: Fix, t: Translate): Promise<void> {
     switch (fix.type) {
@@ -162,6 +218,10 @@ export async function applyFix(socket: AdminConnection, fix: Fix, t: Translate):
 
         case 'delete':
             await inSlices(fix.ids, id => socket.delObjects(id, false));
+            return;
+
+        case 'deleteStates':
+            await deleteStates(socket, fix, t);
             return;
 
         case 'uninstall':

@@ -4,9 +4,10 @@ import { IconButton, Tooltip } from '@mui/material';
 
 import type { Translate } from '@iobroker/gui-components';
 
+import { adminSettingsWritable } from '../../helpers/adminSettings';
 import { setChristmasHidden, useChristmas } from './useChristmas';
 
-export { christmasNow, useChristmas } from './useChristmas';
+export { christmasNow, moveLocalChristmasSwitch, useChristmas } from './useChristmas';
 
 /** The hat on the ioBroker logo in the menu, placed on the stem of the "i" */
 export function ChristmasHat(): React.JSX.Element | null {
@@ -112,10 +113,13 @@ function TreeIcon({ on }: { on: boolean }): React.JSX.Element {
     );
 }
 
-/** Hides the decoration in this browser until next December, or shows it again. Only in the Christmas time */
+/**
+ * Hides the decoration for this ioBroker until next December, or shows it again. Only in the Christmas time, and
+ * only for those who may change `system.config`
+ */
 export function ChristmasToggle({ t }: { t: Translate }): React.JSX.Element | null {
     const { time, active } = useChristmas();
-    if (!time) {
+    if (!time || !adminSettingsWritable()) {
         return null;
     }
     const title = active ? t('Hide the Christmas decoration') : t('Show the Christmas decoration');

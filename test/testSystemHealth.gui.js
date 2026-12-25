@@ -53,16 +53,8 @@ describe('System health in Admin (isolated browser)', function () {
     /** Waits for the number on the menu entry "Health" */
     const count = (value, error) =>
         page.waitForFunction((c, e) => window.count === c && window.error === e, {}, value, error);
-    /** Changes a value as the health page does */
-    const store = (key, value) =>
-        page.evaluate(
-            (k, v) => {
-                localStorage.setItem(k, v);
-                window.dispatchEvent(new CustomEvent('SystemHealth.list', { detail: k }));
-            },
-            key,
-            value,
-        );
+    /** Switches Mio for the whole system, as another browser does in `system.config` */
+    const setSwitch = (name, on) => page.evaluate((n, o) => window.setSwitch(n, o), name, on);
 
     /** A change of the settings of the system health in the admin adapter */
     const change = what => page.evaluate(w => window.backend.monitor.change(w), what);
@@ -170,20 +162,20 @@ describe('System health in Admin (isolated browser)', function () {
         await count(0, false);
         await page.evaluate(() => window.notify(null));
 
-        // the idle cat can be hidden on the health page
-        await store('SystemHealth.tester.cat', 'false');
+        // the idle cat can be hidden on the health page, also from another browser
+        await setSwitch('cat', false);
         await page.waitForSelector('.mio-figure', { hidden: true });
-        await store('SystemHealth.tester.cat', 'true');
+        await setSwitch('cat', true);
         await page.waitForSelector('.mio-sitting');
 
-        // switched off in this browser: Mio stops listening and counts nothing
+        // switched off for the whole system: Mio stops listening and counts nothing
         await page.evaluate(() => window.running(false));
         await count(1, true);
-        await store('SystemHealth.tester', 'false');
+        await setSwitch('watch', false);
         await page.waitForFunction(() => !window.listening());
         await count(0, false);
         assert.ok(await page.evaluate(() => !document.querySelector('.mio-figure')));
-        await store('SystemHealth.tester', 'true');
+        await setSwitch('watch', true);
         await page.waitForFunction(() => window.listening());
         await count(1, true);
         await page.evaluate(() => window.unmount());
@@ -213,8 +205,18 @@ describe('System health in Admin (isolated browser)', function () {
         await page.evaluate(() => window.unmount());
     });
 
-    it('takes what Admin 8.3.30 kept in the browser to the admin adapter', async () => {
-        await page.evaluate(() => {
+    it('takes what Admin 8.3.30 kept in the browser to the admin adapter, and the switches to system.config', async () => {
+        await page.evaluate(async () => {
+            // nobody set the switches for the whole system yet
+            await window.backend.socket.setObject('system.config', {
+                _id: 'system.config',
+                type: 'config',
+                common: {},
+                native: {},
+            });
+            // until admin 8.4.1, the switches were kept in the browser: only what is off counts
+            localStorage.setItem('SystemHealth.tester.stroll', 'false');
+            localStorage.setItem('SystemHealth.tester.popup', 'true');
             localStorage.setItem('SystemHealth.tester.system.host.home.ignored', '["noBackup"]');
             localStorage.setItem('SystemHealth.tester.checksOff', '["silent"]');
             localStorage.setItem('SystemHealth.tester.auditEvery', '60');
@@ -236,7 +238,11 @@ describe('System health in Admin (isolated browser)', function () {
                     .filter(key => key.startsWith('SystemHealth.'))
                     .sort(),
             ),
-            ['SystemHealth.tester', 'SystemHealth.tester.cat', 'SystemHealth.tester.muted'],
+            ['SystemHealth.tester.muted'],
+        );
+        assert.deepEqual(
+            await page.evaluate(async () => (await window.backend.socket.getObject('system.config')).common.admin),
+            { health: { stroll: false } },
         );
         // muted stays muted
         await page.evaluate(() => window.running(false));
@@ -247,6 +253,7 @@ describe('System health in Admin (isolated browser)', function () {
             window.unmount();
         });
         await change({ report: ['noBackup'], checksOff: [] });
+        await setSwitch('stroll', true);
     });
 
     it('offers "Don\'t report again" only to administrators', async () => {

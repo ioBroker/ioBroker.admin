@@ -12,13 +12,21 @@ describe('Christmas decoration (isolated browser)', function () {
     let url;
     const errors = [];
 
-    /** Opens the fixture with the clock of the page at the given local date */
-    async function openAt(year, month, day, stored) {
+    /**
+     * Opens the fixture with the clock of the page at the given local date
+     *
+     * @param {number} year the year
+     * @param {number} month the month, 1 - 12
+     * @param {number} day the day
+     * @param {number} [stored] the season in which the decoration is hidden, in `system.config`
+     * @param {string} [local] the same, as admin 8.4.1 kept it in the browser
+     */
+    async function openAt(year, month, day, stored, local) {
         page = await browser.newPage();
         page.setDefaultTimeout(6000);
         page.on('pageerror', error => errors.push(error.message));
         await page.evaluateOnNewDocument(
-            (date, value) => {
+            (date, value, old) => {
                 const RealDate = Date;
                 const fixed = new RealDate(...date).getTime();
                 class FakeDate extends RealDate {
@@ -30,14 +38,16 @@ describe('Christmas decoration (isolated browser)', function () {
                     }
                 }
                 window.Date = FakeDate;
-                if (value !== undefined) {
-                    window.localStorage.setItem('App.christmasOff', value);
+                window.storedAdmin = value === undefined ? undefined : { christmasOff: value };
+                if (old !== undefined) {
+                    window.localStorage.setItem('App.christmasOff', old);
                 } else {
                     window.localStorage.removeItem('App.christmasOff');
                 }
             },
             [year, month - 1, day, 12],
             stored,
+            local,
         );
         await page.goto(url);
         await page.waitForSelector('[data-pose="sitting"] svg');
@@ -101,7 +111,7 @@ describe('Christmas decoration (isolated browser)', function () {
         assert.deepEqual(errors, []);
     });
 
-    it('decorates admin at Christmas, and the switch hides it in this browser until next December', async () => {
+    it('decorates admin at Christmas, and the switch hides it for this ioBroker until next December', async () => {
         await openAt(2026, 12, 24);
         // Mio wears the hat in every pose, the scarf only while sitting
         assert.deepEqual(await shown(), {
@@ -117,15 +127,30 @@ describe('Christmas decoration (isolated browser)', function () {
             mio: 0,
             toggle: 'Show the Christmas decoration',
         });
-        assert.equal(await page.evaluate(() => window.localStorage.getItem('App.christmasOff')), '2026');
+        // in `system.config`, for every browser
+        assert.equal(await page.evaluate(() => window.systemConfig.common.admin.christmasOff), 2026);
 
         await page.click('button[aria-label="Show the Christmas decoration"]');
         await page.waitForSelector('[data-testid="christmas-hat"]');
+        assert.equal(await page.evaluate(() => window.systemConfig.common.admin.christmasOff), 0);
+    });
+
+    it('takes the switch that admin 8.4.1 kept in the browser to system.config', async () => {
+        await openAt(2026, 12, 24, undefined, '2026');
+        assert.equal((await shown()).toggle, 'Show the Christmas decoration');
+        assert.equal(await page.evaluate(() => window.systemConfig.common.admin.christmasOff), 2026);
+        assert.equal(await page.evaluate(() => window.localStorage.getItem('App.christmasOff')), null);
+        await page.close();
+
+        // hidden in the browser last season: only forgotten
+        await openAt(2026, 12, 24, undefined, '2025');
+        assert.equal((await shown()).hat, true);
+        assert.equal(await page.evaluate(() => window.systemConfig.common.admin), undefined);
         assert.equal(await page.evaluate(() => window.localStorage.getItem('App.christmasOff')), null);
     });
 
     it('stays hidden in January of the same season, and comes back next December', async () => {
-        await openAt(2027, 1, 3, '2026');
+        await openAt(2027, 1, 3, 2026);
         assert.deepEqual(await shown(), {
             hat: false,
             mio: 0,
@@ -133,7 +158,7 @@ describe('Christmas decoration (isolated browser)', function () {
         });
         await page.close();
 
-        await openAt(2027, 12, 1, '2026');
+        await openAt(2027, 12, 1, 2026);
         assert.equal((await shown()).hat, true);
     });
 

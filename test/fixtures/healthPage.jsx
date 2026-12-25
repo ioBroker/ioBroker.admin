@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { createTheme, ThemeProvider, CssBaseline } from '@mui/material';
 import HealthPage from '../../src-admin/src/components/SystemHealth/HealthPage';
+import { connectAdminSettings } from '../../src-admin/src/helpers/adminSettings';
 import de from '../../src-admin/src/i18n/de.json';
 import { createBackend } from './healthBackend';
 
@@ -98,13 +99,14 @@ window.backend = backend;
 window.states = states;
 window.objects = objects;
 void backend.monitor.start();
+// the switches of Mio in `system.config`, as admin reads them when it starts
+void connectAdminSettings(backend.socket);
 createRoot(document.getElementById('root')).render(
     <ThemeProvider theme={createTheme()}>
         <CssBaseline />
         <div style={{ height: '100vh' }}>
             <HealthPage
                 socket={backend.socket}
-                user="tester"
                 lang="de"
                 canFix
                 t={(key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), de[key] || key)}

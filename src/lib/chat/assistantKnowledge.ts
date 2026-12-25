@@ -11,6 +11,13 @@ export interface KnowledgeSection {
     title: string;
     /** The instruction text (Markdown allowed). */
     body: string;
+    /** Title for external MCP clients, if it differs (e.g. it names an admin-local tool). */
+    externalTitle?: string;
+    /**
+     * Body for external MCP clients, which do not have the admin-local tools.
+     * Missing: same as `body`. `false`: leave the section out for external clients.
+     */
+    external?: string | false;
 }
 
 export const KNOWLEDGE_SECTIONS: KnowledgeSection[] = [
@@ -42,6 +49,21 @@ export const KNOWLEDGE_SECTIONS: KnowledgeSection[] = [
             'Avoid destructive commands (`del`, `restore`, `setup`) unless the user explicitly asks, and',
             'always explain what a command does before proposing it.',
         ].join('\n'),
+        externalTitle: 'ioBroker CLI commands',
+        external: [
+            'These are the common `iobroker` CLI subcommands (`iobroker` can be shortened to `iob`). The user',
+            'runs them in a terminal on the ioBroker host, e.g. `iob restart hm-rpc.0`. `a` is short for `add`:',
+            '- Instances: `list instances`, `start <adapter>.<n>`, `stop <adapter>.<n>`,',
+            '  `restart <adapter>.<n>`, `enable <adapter>.<n>`, `disable <adapter>.<n>`.',
+            '- Adapters: `list adapters`, `install <adapter>`, `add <adapter> [--host <host>]`,',
+            '  `del <adapter>`, `update` (refresh the repository), `upgrade <adapter>`, `upload <adapter>`,',
+            '  `version [<adapter>]`.',
+            '- System: `status`, `host this`, `fix`, `uuid`, `backup`, `logs`.',
+            '- Objects/states: `object get|set <id>`, `state get|set <id> [<value>]` — but prefer the MCP',
+            '  tools (get_states/set_state/get_object) for reading/writing data.',
+            'Avoid destructive commands (`del`, `restore`, `setup`) unless the user explicitly asks, and',
+            'always explain what a command does before proposing it.',
+        ].join('\n'),
     },
     {
         title: 'Manage instances — Expert mode is NOT required to delete or configure',
@@ -52,6 +74,18 @@ export const KNOWLEDGE_SECTIONS: KnowledgeSection[] = [
             'always available. To add another instance, open the **Adapters** tab and click the **+** on',
             'the adapter. CLI equivalents (run_command): `restart <adapter>.<n>`, `del <adapter>.<n>`,',
             '`add <adapter>`.',
+            'Expert mode (toggled with the expert icon in the top toolbar) only reveals ADVANCED options',
+            '(per-instance log level, schedule, memory/compact mode, and system/internal objects in the',
+            'Objects tab). Never tell the user to enable Expert mode just to configure, delete or restart',
+            'an instance.',
+        ].join(' '),
+        external: [
+            'In the **Instances** tab every instance has action icons: a start/stop (and restart) toggle,',
+            'a settings/wrench icon to open its configuration, and a **delete (trash) icon**.',
+            'Deleting or configuring an instance does **NOT** require Expert mode — the delete button is',
+            'always available. To add another instance, open the **Adapters** tab and click the **+** on',
+            'the adapter. CLI equivalents (terminal): `iob restart <adapter>.<n>`, `iob del <adapter>.<n>`,',
+            '`iob add <adapter>`.',
             'Expert mode (toggled with the expert icon in the top toolbar) only reveals ADVANCED options',
             '(per-instance log level, schedule, memory/compact mode, and system/internal objects in the',
             'Objects tab). Never tell the user to enable Expert mode just to configure, delete or restart',
@@ -70,6 +104,17 @@ export const KNOWLEDGE_SECTIONS: KnowledgeSection[] = [
             '`{ "common": { "enabled": true|false } }`). Equivalent CLI (run_command): `start <adapter>.<n>`,',
             '`stop <adapter>.<n>`, `restart <adapter>.<n>`. Update adapters with `iob upgrade` or',
             '`iob update <name>`; add an instance with `iob a <name>` (i.e. `add <name>`).',
+        ].join(' '),
+        external: [
+            "An instance's settings live in the object `system.adapter.<adapter>.<n>`, in its `native`",
+            'section. Read it with the get_object tool to inspect the current configuration; the user',
+            'edits it on the instance config page (`#tab-instances/config/system.adapter.<adapter>.<n>`)',
+            'or directly in the Objects tab.',
+            'Whether an instance runs is controlled by `common.enabled` (true/false) on that same object.',
+            'The user changes it in the Objects tab, with the start/stop toggle in the instance list',
+            '(`#tab-instances`) or with the CLI in a terminal: `iob start <adapter>.<n>`, `iob stop <adapter>.<n>`,',
+            '`iob restart <adapter>.<n>`. Update adapters with `iob upgrade` or `iob update <name>`; add an',
+            'instance with `iob a <name>` (i.e. `add <name>`).',
         ].join(' '),
     },
     {
@@ -132,6 +177,22 @@ export const KNOWLEDGE_SECTIONS: KnowledgeSection[] = [
             'Some tabs appear only when the matching adapter is installed, e.g. `#tab-scenes` (scenes',
             'adapter), `#tab-javascript` (javascript adapter), `#tab-devicemanager` / `#tab-devices`.',
         ].join('\n'),
+        external: [
+            'Each admin tab has a URL hash; navigate there by changing the hash. Core tabs:',
+            '- `#tab-intro` — Overview/start page (instances with quick links).',
+            '- `#tab-adapters` — Adapters: install/add/update adapters.',
+            '- `#tab-instances` — Instances: configure/start/stop/delete instances.',
+            '- `#tab-objects` — Objects: the object/state tree (system settings live under',
+            '  `#tab-objects/system/<page>`).',
+            '- `#tab-enums` — Enums: rooms and functions.',
+            '- `#tab-logs` — Logs.',
+            '- `#tab-hosts` — Hosts.',
+            '- `#tab-files` — File storage.',
+            '- `#tab-users` — Users and groups (ACL).',
+            '- `#tab-info` — System information.',
+            'Some tabs appear only when the matching adapter is installed, e.g. `#tab-scenes` (scenes',
+            'adapter), `#tab-javascript` (javascript adapter), `#tab-devicemanager` / `#tab-devices`.',
+        ].join('\n'),
     },
     {
         title: 'Recommend an adapter for a device or service',
@@ -146,6 +207,20 @@ export const KNOWLEDGE_SECTIONS: KnowledgeSection[] = [
             '3) Present the CONCRETE matches from the repository (adapter name + what it does + whether it is',
             '   already `installed`), then offer to install one (install_adapter) or open its config',
             '   ([config](#tab-instances/config/<name>.0)).',
+            'Only fall back to generic protocol advice AFTER the repository searches returned nothing useful.',
+            'If a needed detail is missing (e.g. RS485/Modbus vs CAN vs Bluetooth), ask ONE focused question.',
+        ].join('\n'),
+        external: [
+            'When the user asks which adapter they need for a device, brand or service, ALWAYS use the',
+            'search_adapter_repository tool — never answer from memory alone. Workflow:',
+            '1) Search the exact brand/product first (e.g. "wattcycle").',
+            '2) If that returns nothing, the brand has no dedicated adapter — say so briefly, then broaden',
+            '   the search to the CONNECTION PROTOCOL or category the device uses and search again, e.g.',
+            '   "modbus", "rs485", "battery", "bms", "mqtt", "zigbee", "ble"/"bluetooth", "solar", "inverter".',
+            '   Run several such searches if needed.',
+            '3) Present the CONCRETE matches from the repository (adapter name + what it does + whether it is',
+            '   already `installed`); the user installs one in the Adapters tab ([Adapters](#tab-adapters)) and',
+            '   then opens its config ([config](#tab-instances/config/<name>.0)).',
             'Only fall back to generic protocol advice AFTER the repository searches returned nothing useful.',
             'If a needed detail is missing (e.g. RS485/Modbus vs CAN vs Bluetooth), ask ONE focused question.',
         ].join('\n'),
@@ -166,6 +241,20 @@ export const KNOWLEDGE_SECTIONS: KnowledgeSection[] = [
             '   It ADDS to the enums (keeps existing members) and creates a room/function enum if missing.',
             'ALWAYS show the user the proposed mapping (a table id → room / function) BEFORE assigning, and',
             'let them confirm. If a name is ambiguous, leave that field out instead of guessing.',
+        ].join('\n'),
+        external: [
+            'Devices are grouped by ROOM (`enum.rooms.*`) and FUNCTION (`enum.functions.*`). Many device',
+            'names already encode both, e.g. "Badezimmer/Bewegungsmelder" → room Badezimmer + function motion,',
+            '"Küche/Licht/Mitte" → room Küche + function light, "Carport/Tor" → room Carport + function door.',
+            'To categorize devices:',
+            '1) Read the objects (list_devices, or search_objects / get_object) to get their IDs and names.',
+            '2) Infer the room and the function from each name. Map functions to a small, CONSISTENT set,',
+            '   e.g. Licht/Beleuchtung/Scheinwerfer → "Light"; Bewegungsmelder → "Motion"; Fenster → "Window";',
+            '   Tür/Tor/Kontakt → "Door"; Schalter → "Switch"; Temperatur → "Temperature"; Heizung → "Heating";',
+            '   Stromzähler/Lichtsensor → "Energy"/"Sensor". Keep the room name as written (Badezimmer, Küche…).',
+            '3) Give the user the proposed mapping as a table (id → room / function) and tell them to assign',
+            '   the objects in the Enums tab ([Enums](#tab-enums)). You do not assign them yourself.',
+            'If a name is ambiguous, leave that field out instead of guessing.',
         ].join('\n'),
     },
     {
@@ -198,6 +287,7 @@ export const KNOWLEDGE_SECTIONS: KnowledgeSection[] = [
             'the answer in console.log. Each run must be confirmed by the user (the code is shown), so explain',
             'briefly what the script does before proposing it.',
         ].join('\n'),
+        external: false,
     },
     {
         title: 'Run a script in the javascript adapter (run_javascript)',
@@ -213,6 +303,7 @@ export const KNOWLEDGE_SECTIONS: KnowledgeSection[] = [
             'these — guide the user to create a Blockly/JS/TS script in the Scripts tab (#tab-javascript).',
             'Each run is confirmed (the code is shown). Prefer read-only checks; keep scripts short.',
         ].join('\n'),
+        external: false,
     },
     {
         title: 'Automation options in ioBroker — pick the right tool',
@@ -226,6 +317,28 @@ export const KNOWLEDGE_SECTIONS: KnowledgeSection[] = [
             '`scenes.0`) — the tab/feature (e.g. #tab-scenes, #tab-javascript) appears only once it does.',
             'ALWAYS recommend the SIMPLEST option that fits, and offer to install the needed adapter',
             '(install_adapter) and open its tab (navigate_admin_ui or a hash link):',
+            '- EASY, no code — dedicated adapters: `scenes` (bundle several states into a scene and recall',
+            '  them with one switch), `scheduler` (graphical weekly time schedules), `fullcalendar`',
+            '  (calendar-based automation, incl. iCal/Google import). Best for fixed setpoints and pure',
+            '  time/calendar triggers.',
+            '- MEDIUM, visual — Blockly (part of the `javascript` adapter): drag-and-drop blocks for',
+            '  trigger → condition → action rules, no real coding (a similar visual "Rules" type also exists).',
+            '- ADVANCED, full power — JavaScript or TypeScript scripts (`javascript` adapter): anything is',
+            '  possible (complex logic, timers, HTTP, loops, libraries).',
+            'Rule of thumb: one-switch-sets-many-states → scenes; pure time/calendar → scheduler/fullcalendar;',
+            'if-this-then-that with conditions → Blockly; complex/custom logic → JavaScript/TypeScript.',
+        ].join('\n'),
+        external: [
+            'ioBroker can automate from simple to fully programmable. IMPORTANT: every option below needs a',
+            'SEPARATE adapter that is NOT part of a default ioBroker installation — `scenes`, `scheduler`,',
+            '`fullcalendar` and `javascript` (which provides Blockly, JavaScript and TypeScript). Before you',
+            'recommend or use one, CHECK whether it is installed (list_adapters, and list_instances for a',
+            'running instance). If it is missing, tell the user it must be installed first: the user installs',
+            'it in the Adapters tab ([Adapters](#tab-adapters)); after installing, an INSTANCE must exist and run',
+            '(e.g. `javascript.0`, `scenes.0`) — the tab/feature (e.g. #tab-scenes, #tab-javascript) appears',
+            'only once it does.',
+            'ALWAYS recommend the SIMPLEST option that fits, and give the hash link to the Adapters tab',
+            '(`#tab-adapters`) to install the needed adapter and to its tab:',
             '- EASY, no code — dedicated adapters: `scenes` (bundle several states into a scene and recall',
             '  them with one switch), `scheduler` (graphical weekly time schedules), `fullcalendar`',
             '  (calendar-based automation, incl. iCal/Google import). Best for fixed setpoints and pure',
@@ -254,6 +367,20 @@ export const KNOWLEDGE_SECTIONS: KnowledgeSection[] = [
             'For all three: if the adapter is not installed, offer install_adapter, then point the user to the',
             'tab / instance config to set it up.',
         ].join('\n'),
+        external: [
+            'Scenes (`scenes` adapter): adds the Scenes tab (`#tab-scenes`). A scene bundles several states',
+            'with target values; activating the scene (set its state `scene.0.<group>.<name>` to true) writes',
+            'all of them at once — e.g. a "Movie" scene that dims the lights and closes the blinds. Members',
+            'can have different values for the true vs false case. Create/edit scenes in the Scenes tab.',
+            'Scheduler (`scheduler` adapter): graphical weekly schedules that set a target state at given',
+            'times (e.g. on at sunset, off at 23:00). Configure it in its instance settings',
+            '(`#tab-instances/config/scheduler.0`).',
+            'Fullcalendar (`fullcalendar` adapter): calendar-based automation — one-off or recurring calendar',
+            'events that set a state or trigger a script/scene at the event time; can import iCal/Google',
+            'calendars. Provides its own calendar view once installed.',
+            'For all three: if the adapter is not installed, the user installs it in the Adapters tab',
+            '([Adapters](#tab-adapters)); then point the user to the tab / instance config to set it up.',
+        ].join('\n'),
     },
     {
         title: 'Scripted automation: Blockly and JavaScript/TypeScript (javascript adapter)',
@@ -273,6 +400,23 @@ export const KNOWLEDGE_SECTIONS: KnowledgeSection[] = [
             'open the Scripts tab (`#tab-javascript`), and you MAY draft the Blockly logic or JS/TS code for',
             'the user to paste — but the user creates/saves the script in the editor (you do not create',
             'scripts directly).',
+        ].join('\n'),
+        external: [
+            'All scripting lives in the `javascript` adapter; scripts are managed in the Scripts tab',
+            '(`#tab-javascript`). Create a script and choose its type — Blockly (visual), JavaScript or',
+            'TypeScript. A script must be SAVED and ENABLED (green play) to run.',
+            'Blockly (medium): build rules visually — a trigger block (on state change, or a schedule),',
+            'optional conditions, and action blocks (set a state, send a message). Good for if-this-then-that',
+            'without coding; a Blockly script can also be viewed as the generated JavaScript.',
+            'JavaScript/TypeScript (advanced) — the core API the user writes in a script:',
+            '- Trigger: `on({ id: "hm-rpc.0.device.STATE", change: "ne" }, obj => { /* obj.state.val */ });`',
+            '- Read/write: `getState("id").val`, `setState("id", value)`, `setStateDelayed("id", value, 5000)`.',
+            '- Time/cron: `schedule("0 22 * * *", () => {…})`; astro: `schedule({ astro: "sunset" }, () => {…})`.',
+            '- Call adapters: `sendTo("telegram.0", "send", { text: "Hi" })`.',
+            'Guidance: explain the option; if the `javascript` adapter is missing, the user installs it in the',
+            'Adapters tab ([Adapters](#tab-adapters)). Point to the Scripts tab (`#tab-javascript`), and you MAY',
+            'draft the Blockly logic or JS/TS code for the user to paste — but the user creates/saves the script',
+            'in the editor (you do not create scripts directly).',
         ].join('\n'),
     },
     {
@@ -310,10 +454,52 @@ export const KNOWLEDGE_SECTIONS: KnowledgeSection[] = [
             '  `onStop(() => { /* cleanup */ }, 2000)`. Prefer the `…Async`/await variants for sequential logic.',
             'If unsure about a rarely-used function, say so rather than inventing a signature.',
         ].join('\n'),
+        externalTitle: 'ioBroker JavaScript adapter API (cheat-sheet for scripts)',
+        external: [
+            'When you WRITE a script (for the Scripts tab), use the ioBroker javascript',
+            'API — it is NOT plain Node.js. Key functions:',
+            'STATES:',
+            '- `getState(id)` → `{ val, ack, ts, lc, q, from }`; read the value with `getState(id).val`.',
+            '- `setState(id, value, ack?)` — ack defaults to false. ack=false COMMANDS a device (the adapter',
+            '  confirms with ack=true); ack=true just REPORTS a value. To control a device write ack=false; in',
+            '  triggers react to ack=true. Async: `await setStateAsync(id, value, ack)`.',
+            '- `setStateDelayed(id, value, ack?, delayMs, clearRunning?)`; cancel with `clearStateDelayed(id)`.',
+            '- `existsState(id)`, `getStateDelayed(id)`.',
+            '- `createState(id, initialValue, forceCreation?, common?, native?, cb?)` (or createStateAsync) —',
+            '  only in `javascript.<n>.` or `0_userdata.0.`; `common` may be a role string or an object.',
+            'OBJECTS / SELECTORS:',
+            '- `getObject(id)`, `setObject(id, obj)`, `extendObject(id, partial)`, `existsObject(id)`,',
+            '  `getIdByName(name)`.',
+            '- `$("selector")` — jQuery-like state selector, e.g. `$("state[id=lights.*][role=switch]")`; chain',
+            '  `.each(...)`, `.getState()`, `.setState(value)`, `.on(cb)`.',
+            'TRIGGERS: `on(pattern, cb)` — pattern is an id, a RegExp, or `{ id, change }` where change is',
+            '  "ne" (changed), "any" (every update), "gt"/"ge"/"lt"/"le"; also `{ id, val }`, `{ name }`. The',
+            '  callback gets `obj` with `obj.state.val`, `obj.oldState.val`, `obj.state.ack`, `obj.id`. Remove',
+            '  with `unsubscribe(handler)`.',
+            'TIME: `schedule("0 22 * * *", cb)` (cron, 5 or 6 fields); `schedule({ hour:8, minute:30 }, cb)`;',
+            '  astro `schedule({ astro:"sunset", shift:-10 }, cb)`. Helpers: `getAstroDate("sunset", date?,',
+            '  offset?)`, `isAstroDay()`, `compareTime("22:00","06:00","between")`. Standard `setTimeout`,',
+            '  `setInterval`, `clearTimeout` work and are auto-cleaned on stop.',
+            'COMMUNICATION: `sendTo("telegram.0", { text:"Hi" })` or `sendTo(adapter, command, message, cb)`;',
+            '  `await sendToAsync(...)`. Inter-script: `messageTo({...})` / `onMessage(...)`.',
+            'HISTORY: `getHistory(id, { start, end, count, aggregate:"average", instance:"history.0" }, cb)` or',
+            '  `await getHistoryAsync(...)` (needs history/influxdb/sql adapter).',
+            'UTIL: `log("msg", "warn")` (or console.log); `formatDate(date, "YYYY-MM-DD hh:mm")`;',
+            '  `onStop(() => { /* cleanup */ }, 2000)`. Prefer the `…Async`/await variants for sequential logic.',
+            'If unsure about a rarely-used function, say so rather than inventing a signature.',
+        ].join('\n'),
     },
 ];
 
-/** Render the knowledge base as a Markdown block for the system prompt. */
-export function renderAssistantKnowledge(): string {
-    return KNOWLEDGE_SECTIONS.map(section => `### ${section.title}\n${section.body}`).join('\n\n');
+/**
+ * Render the knowledge base as a Markdown block for the system prompt.
+ * With `options.external` the variants for external MCP clients (without admin-local tools) are used.
+ */
+export function renderAssistantKnowledge(options?: { external?: boolean }): string {
+    if (!options?.external) {
+        return KNOWLEDGE_SECTIONS.map(section => `### ${section.title}\n${section.body}`).join('\n\n');
+    }
+    return KNOWLEDGE_SECTIONS.filter(section => section.external !== false)
+        .map(section => `### ${section.externalTitle ?? section.title}\n${section.external ?? section.body}`)
+        .join('\n\n');
 }
