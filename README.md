@@ -111,6 +111,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Instances: "default group" in the dialog of the compact group no longer moves the instance into the process of js-controller
 - (@GermanBluefox) Instances: dark host icons are shown on white, so they stay visible in the dark theme
 - (@GermanBluefox) Objects: the buttons to expand show the open folder again and the buttons to collapse the closed one
+- (@GermanBluefox) `@tsconfig/node22` is only a development dependency and outdated e-mail addresses of the authors were removed (#3881)
 
 ### 8.4.3 (2026-12-21)
 - (@GermanBluefox) The prompt for external MCP clients no longer mentions admin-local tools in the knowledge part (#3812)
