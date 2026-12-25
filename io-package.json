@@ -170,8 +170,8 @@
     "compact": true,
     "readme": "https://github.com/ioBroker/ioBroker.admin/blob/master/README.md",
     "authors": [
-      "bluefox <bluefox@ccu.io>",
-      "hobbyquaker <hq@ccu.io>"
+      "bluefox <dogafox@gmail.com>",
+      "hobbyquaker"
     ],
     "dependencies": [
       {

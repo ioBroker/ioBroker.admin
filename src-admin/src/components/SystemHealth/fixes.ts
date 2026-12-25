@@ -137,24 +137,35 @@ function delState(socket: AdminConnection, id: string): Promise<void> {
 /**
  * Delete states that have no object. The report may be some minutes old, so Mio looks again first: an instance that
  * was created again keeps all of them, and a state that has an object again keeps it. With `before`, a state that was
- * written since then stays too.
+ * written since then stays too. With `legacy`, only the old value of js-controller on an instance itself is deleted,
+ * and only while it still looks like one: `false`, confirmed, from a host (#3860).
  */
 async function deleteStates(
     socket: AdminConnection,
-    fix: { instance: string; ids: string[]; before?: number },
+    fix: { instance: string; ids: string[]; before?: number; legacy?: boolean },
     t: Translate,
 ): Promise<void> {
-    const { before } = fix;
+    const { before, legacy } = fix;
     if (!before && (await socket.getObject(`system.adapter.${fix.instance}`))) {
         throw new Error(t('Instance %s exists again', fix.instance));
     }
     await inSlices(fix.ids, async id => {
+        // never anything below the instance or in `system.adapter.*`
+        if (legacy && (!before || !/^[^.]+\.\d+$/.test(id) || id.startsWith('system.'))) {
+            return;
+        }
         if (await socket.getObject(id)) {
             return;
         }
         if (before) {
             const state = await socket.getState(id);
             if (!state?.ts || state.ts >= before) {
+                return;
+            }
+            if (
+                legacy &&
+                (state.val !== false || state.ack !== true || !String(state.from || '').startsWith('system.host.'))
+            ) {
                 return;
             }
         }
