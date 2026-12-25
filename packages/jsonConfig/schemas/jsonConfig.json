@@ -2044,6 +2044,15 @@
           "description": "Fill other config fields when an object ID is selected. Format: 'pathInObject=>attr,pathInObject=>attr(X)'. Example: 'common.name=>name,common.color=>color(X)'. Append '(X)' to overwrite non-empty fields.",
           "type": "string"
         },
+        "showValue": {
+          "description": "Show the live value of the selected state with its unit under the field. The value lights up green if it rises and red if it falls",
+          "type": "boolean"
+        },
+        "digits": {
+          "description": "Number of decimal places of the value. Used only with `showValue`",
+          "type": "number",
+          "minimum": 0
+        },
         "placeholder": {
           "description": "Placeholder (for text control)",
           "oneOf": [
@@ -7565,6 +7574,15 @@
                 "fillOnSelect": {
                   "description": "Fill other config fields when an object ID is selected. Format: 'pathInObject=>attr,pathInObject=>attr(X)'. Example: 'common.name=>name,common.color=>color(X)'. Append '(X)' to overwrite non-empty fields.",
                   "type": "string"
+                },
+                "showValue": {
+                  "description": "Show the live value of the selected state with its unit under the field. The value lights up green if it rises and red if it falls",
+                  "type": "boolean"
+                },
+                "digits": {
+                  "description": "Number of decimal places of the value. Used only with `showValue`",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "doNotSave": true,
                 "button": true,

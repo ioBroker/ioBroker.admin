@@ -96,7 +96,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 8.4.4 (2026-12-25)
 - (@searchformyusername) Quick access: the Node.js update symbol of a host is only shown for an update within the installed major version (#3152)
 - (@M1kad0) An adapter listed in `ifInstalledDependencies` is no longer demanded if it is not installed (#3877)
 - (@Gaspode69) Health: generic value states such as AES_KEY no longer make push-buttons silent sensors (#3858)
@@ -190,14 +190,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: passwords and private keys in plain text in data points
 - (@GermanBluefox) Health: exceptions by ID or pattern that are never reported
 - (@GermanBluefox) Health: the voice mode reads only the beginning of a long answer and has a stop button
-
-### 8.3.30 (2026-12-15)
-- (@GermanBluefox) Objects: usages also from adapters without a running instance, e.g. flow (`common.stateUsagesCollector`)
-- (@GermanBluefox) Device manager: media players as one player, cameras with a big view, PTZ and events (dm-gui-components 10.2.0)
-- (@GermanBluefox) Categories: names and descriptions in all languages at once (switch "All languages")
-- (@GermanBluefox) Categories: name, description, icon and color of the members can be edited
-- (@GermanBluefox) Adapters: admin updates itself from a `.tgz` file with the progress page of its host (js-controller with `CONTROLLER_UPGRADE_FROM_FILE`)
-- (@GermanBluefox) Health: the cat Mio watches the host while Admin is open and pops up with stopped or disconnected instances; the new page "Health" scores the system, lists the findings by area (devices, batteries, aliases, backups, leftovers, ...) and repairs what the user allows. See [docs/systemHealth.md](docs/systemHealth.md)
 
 ## License
 
