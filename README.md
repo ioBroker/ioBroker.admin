@@ -117,6 +117,8 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Objects: the buttons to expand show the open folder again and the buttons to collapse the closed one
 - (@GermanBluefox) `@tsconfig/node22` is only a development dependency and outdated e-mail addresses of the authors were removed (#3881)
 - (@monlex13) Base settings: "With password" (multi-host) and "No stdout outputs" (log) stay off after saving; they were shown and saved as on again
+- (@GermanBluefox) The new state roles `sensor.presence`, `level.mode.custom`, `value.mode.custom`, `value.power.active` and those of cameras can be selected when editing an object or an alias
+- (@GermanBluefox) Assignment to rooms and functions: presence sensors are suggested for a function named presence ("Anwesenheit") or security
 
 ### 8.4.3 (2026-12-21)
 - (@GermanBluefox) The prompt for external MCP clients no longer mentions admin-local tools in the knowledge part (#3812)
@@ -134,8 +136,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: a device of an instance is no longer counted again from `info.clients` (#3832)
 - (@GermanBluefox) Health: states without an object; Mio deletes those of deleted instances (#3824)
 - (@GermanBluefox) Updated gui-components to 10.4.18: the usage button in the object browser is as big as the other icons
-- (@GermanBluefox) The new state role `sensor.presence` can be selected when editing an object or an alias
-- (@GermanBluefox) Assignment to rooms and functions: presence sensors are suggested for a function named presence ("Anwesenheit") or security
 
 ### 8.4.1 (2026-12-19)
 - (@GermanBluefox) Health: "Free up disk space" for old backups, logs, temporary files and caches
