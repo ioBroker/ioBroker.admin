@@ -66,6 +66,7 @@
     "Data points with objects below them": "Punkty danych z obiektami pod nimi",
     "Missing folders and channels above objects": "Brakujące foldery i kanały nad obiektami",
     "States without an object": "Stany bez obiektu",
+    "Old values of js-controller on instances": "Stare wartości js-controllera na instancjach",
     "Objects of adapters that are not installed": "Obiekty adapterów, które nie są zainstalowane",
     "Adapters without an instance": "Adaptery bez instancji"
 }

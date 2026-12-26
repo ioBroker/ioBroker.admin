@@ -66,6 +66,7 @@
     "Data points with objects below them": "下面还有对象的数据点",
     "Missing folders and channels above objects": "对象上方缺少的文件夹和通道",
     "States without an object": "没有对象的状态",
+    "Old values of js-controller on instances": "实例上的 js-controller 旧值",
     "Objects of adapters that are not installed": "未安装适配器的对象",
     "Adapters without an instance": "没有实例的适配器"
 }

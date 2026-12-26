@@ -8,6 +8,7 @@
  */
 import type { AdapterHealth } from './adapters';
 import { runAudit, WEAK_AFTER, type Audit, type BaseSettings, type Objects, type UsageSources } from './audit';
+import { buildHouse, type House } from './house';
 import {
     checkHealth,
     inspectInstances,
@@ -27,6 +28,9 @@ import {
     issuesWithoutExceptions,
     notificationText,
     readSettings,
+    recoveryJudge,
+    releaseRecovered,
+    untilBackInstance,
     type HealthReport,
     type HealthSettings,
     type Live,
@@ -86,6 +90,30 @@ export const HEALTH_CHANNEL = 'health';
 const REPORT = `${HEALTH_CHANNEL}.report`;
 const CHECK = `${HEALTH_CHANNEL}.check`;
 const RUNNING = `${HEALTH_CHANNEL}.running`;
+
+/** The states with what the monitor found */
+const RESULTS = [
+    REPORT,
+    RUNNING,
+    ...['problems', 'errors', 'warnings', 'score', 'lastCheck'].map(name => `${HEALTH_CHANNEL}.${name}`),
+];
+
+/**
+ * Admin does not watch the system health any more (`native.disableHealth`): what was found before is not true for
+ * long, so the states are emptied. The settings of the health in the channel stay for the day it is switched on again.
+ *
+ * @param adapter the admin adapter
+ */
+export async function clearHealth(adapter: ioBroker.Adapter): Promise<void> {
+    await Promise.all(
+        RESULTS.map(async id => {
+            const state = await adapter.getStateAsync(id);
+            if (state && state.val !== null) {
+                await adapter.setStateAsync(id, null, true);
+            }
+        }),
+    );
+}
 
 /** The live issues that can wait for a notification: the notifications of the hosts are notifications already */
 const NOT_NOTIFIED = ['notification'];
@@ -156,7 +184,7 @@ export class HealthMonitor {
     private stopped = false;
     private written = '';
     private report: HealthReport | null = null;
-    /** Only the first enabled admin instance sends notifications */
+    /** Only the first enabled admin instance that watches the health sends notifications */
     private notifies = false;
     /** The errors of the hosts and instances that were notified and are still there */
     private readonly notifiedIssues = new Set<string>();
@@ -240,22 +268,37 @@ export class HealthMonitor {
         };
     }
 
+    /** All objects */
+    private async readAllObjects(): Promise<Objects> {
+        const list = await this.adapter.getObjectListAsync({ include_docs: true });
+        const objects: Objects = {};
+        for (const row of list?.rows || []) {
+            if (row.doc) {
+                objects[row.doc._id] = row.doc;
+            }
+        }
+        return objects;
+    }
+
+    /**
+     * The house for the page: the rooms with the devices that have a radio, and those with a finding of the last deep
+     * check that is not hidden
+     */
+    async house(): Promise<House> {
+        const objects = await this.readAllObjects();
+        const findings = applyExceptions(this.audit?.findings || [], this.settings.exceptions).filter(
+            finding => !this.settings.ignored.includes(finding.id),
+        );
+        return buildHouse(objects, findings);
+    }
+
     /** Run the deep check now, or wait for the one that runs */
     check(): Promise<Audit> {
         if (!this.auditing) {
             void this.adapter.setStateAsync(RUNNING, true, true).catch(() => {});
             this.auditing = runAudit(
                 {
-                    getObjects: async () => {
-                        const list = await this.adapter.getObjectListAsync({ include_docs: true });
-                        const objects: Objects = {};
-                        for (const row of list?.rows || []) {
-                            if (row.doc) {
-                                objects[row.doc._id] = row.doc;
-                            }
-                        }
-                        return objects;
-                    },
+                    getObjects: () => this.readAllObjects(),
                     getStates: ids => readStates(this.adapter, ids),
                     getStateIds: () => readStateIds(this.adapter),
                     getUsages: this.options.getUsages,
@@ -273,10 +316,15 @@ export class HealthMonitor {
                 this.audit?.weakSignals,
             )
                 .then(
-                    audit => {
+                    async audit => {
                         this.audit = audit;
                         this.lastCheck = audit.checkedAt;
                         this.failedAt = 0;
+                        try {
+                            await this.releaseRecovered(audit);
+                        } catch (error) {
+                            this.adapter.log.debug(`Cannot report the devices that are back again: ${String(error)}`);
+                        }
                         return audit;
                     },
                     (error: unknown) => {
@@ -298,7 +346,8 @@ export class HealthMonitor {
 
     /**
      * A request of the GUI: `get` (the default) answers at once, `check` when the deep check is done and the hosts
-     * and instances were read again, e.g. after a repair; `settings` changes the settings, if `canChange`.
+     * and instances were read again, e.g. after a repair; `settings` changes the settings, if `canChange`; `house`
+     * gives the rooms with their devices.
      *
      * @param request the message
      * @param request.cmd what to do
@@ -308,11 +357,13 @@ export class HealthMonitor {
     async handle(
         request: { cmd?: string; change?: SettingsChange },
         canChange: boolean,
-    ): Promise<HealthDetails | { error: string }> {
+    ): Promise<HealthDetails | { house: House } | { error: string }> {
         try {
             switch (request.cmd || 'get') {
                 case 'get':
                     break;
+                case 'house':
+                    return { house: await this.house() };
                 case 'check':
                     await this.check();
                     this.objectsAt = 0;
@@ -345,6 +396,43 @@ export class HealthMonitor {
             native: { ...this.settings },
         });
         await this.publish();
+    }
+
+    /**
+     * After a deep check: the findings that waited until their device is reachable again and are gone are reported
+     * again. That a finding is gone tells something only if the instance of the device runs and is connected, and no
+     * host is starting: otherwise the entry stays.
+     */
+    private async releaseRecovered(audit: Audit): Promise<void> {
+        if (!this.settings.untilBack.length || this.live.startingUntil) {
+            return;
+        }
+        const instances = new Set(this.settings.untilBack.map(untilBackInstance).filter(Boolean) as string[]);
+        const running = new Set<string>();
+        await Promise.all(
+            [...instances].map(async instance => {
+                const [obj, states] = await Promise.all([
+                    this.adapter.getForeignObjectAsync(`system.adapter.${instance}`),
+                    readStates(this.adapter, [`system.adapter.${instance}.alive`, `${instance}.info.connection`]),
+                ]);
+                if (
+                    (obj?.common as ioBroker.InstanceCommon | undefined)?.enabled &&
+                    states[`system.adapter.${instance}.alive`]?.val === true &&
+                    states[`${instance}.info.connection`]?.val !== false
+                ) {
+                    running.add(instance);
+                }
+            }),
+        );
+        const released = releaseRecovered(
+            this.settings,
+            audit.findings,
+            recoveryJudge(this.settings, audit.skipped, this.live.startingUntil, running),
+        );
+        if (released) {
+            // through `change`: another page may have changed the settings in the meantime
+            await this.change({ back: this.settings.untilBack.filter(id => !released.untilBack.includes(id)) });
+        }
     }
 
     /** One look at the hosts and instances, and the deep check when it is due */
@@ -394,7 +482,10 @@ export class HealthMonitor {
             }
         }
         const admins = Object.entries(instanceObjects)
-            .filter(([id, obj]) => /^system\.adapter\.admin\.\d+$/.test(id) && obj.common?.enabled)
+            .filter(
+                ([id, obj]) =>
+                    /^system\.adapter\.admin\.\d+$/.test(id) && obj.common?.enabled && !obj.native?.disableHealth,
+            )
             .map(([id]) => Number(id.split('.').pop()))
             .sort((a, b) => a - b);
         this.notifies = `admin.${admins[0]}` === this.adapter.namespace;

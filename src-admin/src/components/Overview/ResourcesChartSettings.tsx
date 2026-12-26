@@ -258,6 +258,8 @@ export default function ResourcesChartSettings(props: ResourcesChartSettingsProp
                     // the values of the hosts (`system.host.*`) are the main use of this chart, but outside
                     // the expert mode the object browser hides `system.*` (ioBroker.admin#3768)
                     expertMode
+                    // and they are in no room
+                    defaultView="objects"
                     showExpertButton={false}
                     socket={props.socket}
                     lang={props.lang}

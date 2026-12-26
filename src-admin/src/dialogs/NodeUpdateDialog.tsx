@@ -1,4 +1,5 @@
 import React, { type JSX } from 'react';
+import semver from 'semver';
 import {
     Box,
     Button,
@@ -7,11 +8,15 @@ import {
     DialogActions,
     DialogContent,
     DialogTitle,
+    Link,
     Typography,
 } from '@mui/material';
 import { Close as CloseIcon, Refresh as RefreshIcon } from '@mui/icons-material';
 
 import { type AdminConnection, I18n } from '@iobroker/gui-components';
+
+/** Describes the upgrade to a new major version, which this dialog does not do */
+const NODE_UPDATE_DOCS_URL = 'https://www.iobroker.com/docs/install/updatenode.md';
 
 interface NodeUpdateDialogProps {
     /** Called when user closes dialog */
@@ -20,6 +25,8 @@ interface NodeUpdateDialogProps {
     socket: AdminConnection;
     /** The host id of the host to upgrade node.js on */
     hostId: string;
+    /** The node.js version installed on the host */
+    installedVersion: string;
     /** The node.js version to upgrade to */
     // version: string;
 }
@@ -58,14 +65,31 @@ export default class NodeUpdateDialog extends React.Component<NodeUpdateDialogPr
                 fullWidth
             >
                 <DialogTitle>{I18n.t('Node.js upgrade')}</DialogTitle>
-                <DialogContent style={{ height: 100, padding: '0 20px', overflow: 'hidden' }}>
+                <DialogContent style={{ minHeight: 100, padding: '0 24px' }}>
                     {!this.state.finished ? (
-                        <Typography>
-                            {I18n.t('Performing this update will restart the js-controller afterwards!')}
-                        </Typography>
+                        <>
+                            <Typography>
+                                {I18n.t(
+                                    'Performing this update will restart the js-controller afterwards! Node.js will be updated to the newest available version within the installed major version %s, not to a new major version.',
+                                    semver.major(this.props.installedVersion),
+                                )}
+                            </Typography>
+                            <Typography sx={{ mt: 1 }}>
+                                {I18n.t('An upgrade to a new major version is described here:')}{' '}
+                                <Link
+                                    href={NODE_UPDATE_DOCS_URL}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    sx={{ overflowWrap: 'anywhere' }}
+                                >
+                                    {NODE_UPDATE_DOCS_URL}
+                                </Link>
+                            </Typography>
+                        </>
                     ) : null}
                     {this.state.inProgress ? (
-                        <Box sx={{ display: 'flex', justifyContent: 'center' }}>
+                        // hidden: the corners of the turning progress would show a scrollbar
+                        <Box sx={{ display: 'flex', justifyContent: 'center', overflow: 'hidden', mt: 1 }}>
                             <CircularProgress />
                         </Box>
                     ) : null}

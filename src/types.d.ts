@@ -37,4 +37,6 @@ export interface AdminAdapterConfig extends ioBroker.AdapterConfig {
         paths: { path: string; instance: string }[];
     }[];
     disableMcp?: boolean;
+    /** No system health (Mio): it is not watched and the GUI does not show it */
+    disableHealth?: boolean;
 }

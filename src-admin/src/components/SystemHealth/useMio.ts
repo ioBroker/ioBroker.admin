@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AdminConnection } from '@iobroker/gui-components';
+import type { HealthFigure } from '../../helpers/adminSettings';
 import { sendPushRequest } from '@/helpers/pushRequest';
 import type { Item, Translate } from './messages';
 import { yesOrNo } from './voice';
@@ -29,6 +30,8 @@ interface Options {
     onRepair: (items: Item[]) => void;
     /** Without Mio: the AI does not speak as the cat */
     plain?: boolean;
+    /** The AI speaks as Iobix, not as Mio */
+    figure?: 'iobi';
 }
 
 export interface MioTalk {
@@ -92,7 +95,7 @@ export async function requestMio<T>(
     return result;
 }
 
-export function useMio({ socket, lang, t, context, fixable, onRepair, plain }: Options): MioTalk {
+export function useMio({ socket, lang, t, context, fixable, onRepair, plain, figure }: Options): MioTalk {
     const [phase, setPhase] = useState<MioPhase>('idle');
     const [open, setOpen] = useState(false);
     const [heard, setHeard] = useState('');
@@ -102,8 +105,8 @@ export function useMio({ socket, lang, t, context, fixable, onRepair, plain }: O
     const history = useRef<Turn[]>([]);
     const proposed = useRef<Item[]>([]);
     // the latest of everything the callbacks below use
-    const latest = useRef({ socket, lang, t, context, fixable, onRepair, plain });
-    latest.current = { socket, lang, t, context, fixable, onRepair, plain };
+    const latest = useRef({ socket, lang, t, context, fixable, onRepair, plain, figure });
+    latest.current = { socket, lang, t, context, fixable, onRepair, plain, figure };
     const mounted = useRef(true);
     // an answer to a conversation that was ended comes too late
     const conversation = useRef(0);
@@ -147,7 +150,7 @@ export function useMio({ socket, lang, t, context, fixable, onRepair, plain }: O
             setAnswer('');
             setPhase('thinking');
             const id = conversation.current;
-            const { socket: s, context: ctx, fixable: canRepair, lang: l, plain: p } = latest.current;
+            const { socket: s, context: ctx, fixable: canRepair, lang: l, plain: p, figure: f } = latest.current;
             requestMio<{ answer: string; fixes?: string[]; clientActions?: { type?: string; hash?: string }[] }>(
                 s,
                 {
@@ -157,6 +160,7 @@ export function useMio({ socket, lang, t, context, fixable, onRepair, plain }: O
                     context: ctx(),
                     lang: l,
                     plain: p,
+                    figure: f,
                 },
                 ASK_TIMEOUT,
             ).then(
@@ -232,16 +236,16 @@ export interface MioSummary {
  * @param socket the connection
  * @param lang the language of the user
  * @param context what the page shows, as for the questions; null while it checks, without findings or when switched off
- * @param plain without Mio: the AI does not speak as the cat
+ * @param figure who shows the system status: the AI speaks as Mio, as Iobix or, without a figure, as neither
  */
 export function useMioSummary(
     socket: AdminConnection,
     lang: ioBroker.Languages,
     context: string | null,
-    plain = false,
+    figure: HealthFigure = 'mio',
 ): MioSummary {
-    // said by Mio or in plain words, the same state is another summary
-    const key = context === null ? null : `${plain ? 'plain' : 'mio'}\n${context}`;
+    // said by Mio, by Iobix or in plain words, the same state is another summary
+    const key = context === null ? null : `${figure}\n${context}`;
     const [result, setResult] = useState<{ key: string; text: string } | null>(null);
     const [asked, setAsked] = useState('');
     // an answer for a state that is gone, e.g. after a repair, comes too late
@@ -254,7 +258,17 @@ export function useMioSummary(
         }
         const timer = setTimeout(() => {
             setAsked(key);
-            requestMio<{ summary?: string }>(socket, { cmd: 'summary', context, lang, plain }, ASK_TIMEOUT).then(
+            requestMio<{ summary?: string }>(
+                socket,
+                {
+                    cmd: 'summary',
+                    context,
+                    lang,
+                    plain: figure === 'none',
+                    figure: figure === 'iobi' ? figure : undefined,
+                },
+                ASK_TIMEOUT,
+            ).then(
                 answer => {
                     if (current.current === key) {
                         setResult({ key, text: answer.summary || '' });
@@ -269,7 +283,7 @@ export function useMioSummary(
             );
         }, SUMMARY_DELAY);
         return () => clearTimeout(timer);
-    }, [socket, lang, key, context, plain, result?.key]);
+    }, [socket, lang, key, context, figure, result?.key]);
 
     return key && result?.key === key ? { text: result.text, busy: false } : { text: '', busy: !!key && asked === key };
 }

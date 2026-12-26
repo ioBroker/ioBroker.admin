@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ButtonBase, useMediaQuery } from '@mui/material';
-import Cat, { type Pose } from './Cat';
+import type { Pose } from './Cat';
+import Figure from './Figure';
 
 interface Props {
     alert: boolean;
@@ -64,7 +65,7 @@ export default function Companion({ alert, label }: Props): React.JSX.Element {
             }}
             onClick={() => setPats(count => count + 1)}
         >
-            <Cat
+            <Figure
                 key={pats}
                 pose={pats ? 'happy' : current}
             />

@@ -10,6 +10,7 @@ import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { createHash, randomBytes } from 'node:crypto';
 import * as semver from 'semver';
+import { type AnswerCheck, cleanAnswer } from './cleanAnswer';
 
 /** One turn of the conversation with Mio */
 export interface MioTurn {
@@ -27,6 +28,8 @@ export interface MioQuestion {
     lang: ioBroker.Languages;
     /** The user switched Mio off: the AI does not speak as the cat */
     plain?: boolean;
+    /** The user chose Iobix in the place of Mio */
+    figure?: 'iobi';
 }
 
 /** What Mio answers */
@@ -74,28 +77,36 @@ export function cleanQuestion(message: unknown): MioQuestion | null {
             ? m.lang
             : 'en') as ioBroker.Languages,
         plain: m.plain === true,
+        ...(m.figure === 'iobi' ? { figure: m.figure } : {}),
     };
 }
 
-/** Who answers: Mio, or for those who switched him off, a plain assistant */
-const who = (plain?: boolean): string =>
-    plain
-        ? 'You are the assistant on the system status page of ioBroker admin.'
+/** Who answers: Mio, or for those who do not want him, Iobix or a plain assistant */
+function who(plain?: boolean, figure?: 'iobi'): string {
+    if (plain) {
+        return 'You are the assistant on the system status page of ioBroker admin.';
+    }
+    return figure === 'iobi'
+        ? 'You are Iobix, the power button of the ioBroker logo with a face, gloves and sneakers, on the system status page of ioBroker admin.'
         : 'You are Mio, the tomcat on the system status page of ioBroker admin.';
+}
+
+const nameOf = (figure?: 'iobi'): string => (figure === 'iobi' ? 'Iobix' : 'Mio');
 
 /**
  * Who Mio is and what he may do, for every brain
  *
  * @param context what the page shows
  * @param plain the user switched Mio off: a plain assistant, not playful
+ * @param figure the user chose Iobix in the place of Mio
  */
-export function mioInstructions(context: string, plain?: boolean): string {
+export function mioInstructions(context: string, plain?: boolean, figure?: 'iobi'): string {
     return [
-        `${who(plain)} The user talks to you, often by voice:`,
+        `${who(plain, figure)} The user talks to you, often by voice:`,
         'your answer is read aloud. Answer in the language of the question, in one to three short sentences',
         plain
             ? '(friendly and exact, no jokes). No Markdown, no lists, no IDs read aloud, unless the'
-            : 'as Mio (first person, friendly, a little playful, but exact). No Markdown, no lists, no IDs read aloud, unless the',
+            : `as ${nameOf(figure)} (first person, friendly, a little playful, but exact). No Markdown, no lists, no IDs read aloud, unless the`,
         'user asks for details.',
         '',
         'You see what the page shows below: the score of the system and the findings. Explain them, what they mean,',
@@ -118,6 +129,8 @@ export interface MioSummaryRequest {
     lang: ioBroker.Languages;
     /** The user switched Mio off: the AI does not speak as the cat */
     plain?: boolean;
+    /** The user chose Iobix in the place of Mio */
+    figure?: 'iobi';
 }
 
 /** What the page sends for a summary, cut to what is sent on; null without findings */
@@ -133,6 +146,7 @@ export function cleanSummaryRequest(message: unknown): MioSummaryRequest | null 
             ? m.lang
             : 'en') as ioBroker.Languages,
         plain: m.plain === true,
+        ...(m.figure === 'iobi' ? { figure: m.figure } : {}),
     };
 }
 
@@ -146,10 +160,10 @@ export const SUMMARY_QUESTION = 'Sum up the state of my system.';
  */
 export function summaryInstructions(request: MioSummaryRequest): string {
     return [
-        `${who(request.plain)} The deep check of the system is done.`,
+        `${who(request.plain, request.figure)} The deep check of the system is done.`,
         request.plain
             ? 'Sum up for the user in two to four short sentences (friendly, exact, no jokes): what matters'
-            : 'Sum up for the user in two to four short sentences, as Mio (first person, friendly, exact): what matters',
+            : `Sum up for the user in two to four short sentences, as ${nameOf(request.figure)} (first person, friendly, exact): what matters`,
         'most, how urgent it is, and what to do first. Group similar findings instead of listing them. Plain text:',
         'no Markdown, no lists, no IDs, no greeting, no question at the end.',
         `Answer in the language with the code "${request.lang}".`,
@@ -160,6 +174,28 @@ export function summaryInstructions(request: MioSummaryRequest): string {
 }
 
 /**
+ * What a summary is checked against: the question that was sent, and its language
+ *
+ * @param request what the page shows
+ */
+export function summaryCheck(request: MioSummaryRequest): AnswerCheck {
+    return {
+        sent: `${summaryInstructions(request)}\nThe user says: ${SUMMARY_QUESTION}\n${SUMMARY_QUESTION}`,
+        summaryLang: request.lang,
+    };
+}
+
+/**
+ * What the answer to a question is checked against: the rules that were sent and the question, not the view of the
+ * page (an answer may name findings as the page does)
+ *
+ * @param question what the user asks
+ */
+export function questionCheck(question: MioQuestion): AnswerCheck {
+    return { sent: `${mioInstructions('', question.plain, question.figure)}\nThe user says: ${question.text}` };
+}
+
+/**
  * The key of a summary: the same brain, language and view get the same summary
  *
  * @param brain who answers
@@ -167,7 +203,7 @@ export function summaryInstructions(request: MioSummaryRequest): string {
  */
 export function summaryKey(brain: string, request: MioSummaryRequest): string {
     return createHash('sha256')
-        .update(`${brain}\n${request.lang}\n${request.plain ? 'plain' : 'mio'}\n${request.context}`)
+        .update(`${brain}\n${request.lang}\n${request.plain ? 'plain' : request.figure || 'mio'}\n${request.context}`)
         .digest('hex');
 }
 
@@ -209,7 +245,8 @@ export class SummaryCache {
 
 /**
  * The summary by an instance of `assistant` or `pi-agent`, in a conversation of its own: not in the one of the
- * questions
+ * questions. It is a question on its own (`once`): without the earlier summaries in its history, which made the
+ * model repeat them and then write garbled text (assistant and pi-agent that do not know `once` ignore it)
  *
  * @param adapter this admin instance
  * @param instance e.g. `assistant.0`
@@ -227,6 +264,7 @@ export async function summarizeWithInstance(
               conversation: 'admin-mio-summary',
               instructions: summaryInstructions(request),
               language: request.lang,
+              once: true,
           }
         : {
               text: `${summaryInstructions(request)}\n\nThe user says: ${SUMMARY_QUESTION}`,
@@ -235,21 +273,25 @@ export async function summarizeWithInstance(
               // a free question: without it the rules of the assistant read "Seite 21_Alarm" of the findings as a
               // command and set an alarm (assistant ≥ 1.21.2; older ones ignore the field)
               purpose: 'chat',
+              once: true,
           };
     const result = await askInstance(adapter, instance, 'ask', message, BRAIN_TIMEOUT_MS);
-    return parseAnswer(typeof result.answer === 'string' ? result.answer : '').answer;
+    return answerOf(adapter, instance, result.answer, summaryCheck(request)).answer;
 }
 
 const FIX_MARKER = /\[\[fix:([^\]\s]+)\]\]/g;
 
 /**
- * The answer without the markers, and the repairs they name
+ * The answer without the markers, and the repairs they name. With a check, also without what the model added that
+ * does not belong to the answer (see `cleanAnswer`); `cut` tells how many characters that were
  *
  * @param text what the brain answered
+ * @param check what the answer is checked against
  */
-export function parseAnswer(text: string): { answer: string; fixes: string[] } {
+export function parseAnswer(text: string, check?: AnswerCheck): { answer: string; fixes: string[]; cut?: number } {
+    const { text: clean, cut } = check ? cleanAnswer(text, check) : { text, cut: 0 };
     const fixes: string[] = [];
-    const answer = text
+    const answer = clean
         .replace(FIX_MARKER, (_, id: string) => {
             if (!fixes.includes(id)) {
                 fixes.push(id);
@@ -259,7 +301,31 @@ export function parseAnswer(text: string): { answer: string; fixes: string[] } {
         .replace(/[ \t]+\n/g, '\n')
         .replace(/[ \t]{2,}/g, ' ')
         .trim();
-    return { answer, fixes };
+    return cut ? { answer, fixes, cut } : { answer, fixes };
+}
+
+/**
+ * The answer of a brain, checked: what was cut off is logged, and an answer of which nothing is left is an error
+ *
+ * @param adapter this admin instance
+ * @param brain who answered, for the log
+ * @param text what the brain answered
+ * @param check what the answer is checked against
+ */
+export function answerOf(
+    adapter: ioBroker.Adapter,
+    brain: string,
+    text: unknown,
+    check: AnswerCheck,
+): { answer: string; fixes: string[] } {
+    const { cut, ...answer } = parseAnswer(typeof text === 'string' ? text : '', check);
+    if (cut) {
+        adapter.log.info(`Mio: cut off ${cut} characters of repeated or garbled text from the answer of ${brain}`);
+        if (!answer.answer) {
+            throw new Error(`The answer of ${brain} was garbled`);
+        }
+    }
+    return answer;
 }
 
 /**
@@ -391,14 +457,14 @@ export async function askAssistant(
         instance,
         'ask',
         {
-            text: `${mioInstructions(question.context, question.plain)}\n\nThe user says: ${question.text}`,
+            text: `${mioInstructions(question.context, question.plain, question.figure)}\n\nThe user says: ${question.text}`,
             source: 'admin-mio',
             language: question.lang,
             spoken: true,
         },
         BRAIN_TIMEOUT_MS,
     );
-    return parseAnswer(typeof result.answer === 'string' ? result.answer : '');
+    return answerOf(adapter, instance, result.answer, questionCheck(question));
 }
 
 /**
@@ -421,12 +487,12 @@ export async function askPiAgent(
         {
             text: question.text,
             conversation: 'admin-mio',
-            instructions: mioInstructions(question.context, question.plain),
+            instructions: mioInstructions(question.context, question.plain, question.figure),
             language: question.lang,
         },
         BRAIN_TIMEOUT_MS,
     );
-    const answer = parseAnswer(typeof result.answer === 'string' ? result.answer : '');
+    const answer = answerOf(adapter, instance, result.answer, questionCheck(question));
     return typeof result.language === 'string' ? { ...answer, language: result.language } : answer;
 }
 

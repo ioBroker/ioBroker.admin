@@ -15,6 +15,7 @@ import 'cronstrue/locales/uk';
 import 'cronstrue/locales/zh_CN';
 
 import {
+    Box,
     Button,
     CardMedia,
     Checkbox,
@@ -91,6 +92,7 @@ import CustomModal from '../CustomModal';
 import LinksDialog, { type InstanceLink } from './LinksDialog';
 import AdminUtils from '../../helpers/AdminUtils';
 import { objectLockedText } from '../../helpers/permissions';
+import { compactGroupSettings } from '@/helpers/adminSettings';
 import type { RepositoryWorker } from '../../Workers/RepositoryWorker';
 
 /** Whether both objects have the same attributes with identical values */
@@ -447,6 +449,10 @@ export interface InstanceItem {
     modeSchedule: boolean;
     checkCompact: boolean;
     compact: boolean;
+    /** The color the user gave the compact group the instance runs in, `null` without or outside of a group */
+    compactGroupColor: string | null;
+    /** The name the user gave that compact group, `null` without */
+    compactGroupTitle: string | null;
     category: string;
     supportCompact: boolean;
     checkSentry: boolean;
@@ -708,7 +714,7 @@ export default abstract class InstanceGeneric<
             showStopAdminDialog: false,
             logLevel: props.item.logLevel,
             logOnTheFly: false,
-            compactGroup: props.item.compactGroup || 0,
+            compactGroup: InstanceGeneric.compactGroupNumber(props.item.compactGroup),
             maxCompactGroupNumber: props.context.maxCompactGroupNumber,
             tier: props.item.tier,
             host: props.instance.host,
@@ -735,7 +741,35 @@ export default abstract class InstanceGeneric<
     }
 
     static isCompactGroup(obj: ioBroker.InstanceObject): number | null {
-        return obj?.common?.compactGroup || null;
+        // 0 is the group in the process of js-controller
+        return obj?.common?.compactGroup ?? null;
+    }
+
+    /**
+     * The number of a compact group: 0 runs in the process of js-controller, 1 is the default group, which
+     * js-controller also takes if none is set.
+     *
+     * @param group the number, `controller`, `default` or a number as text
+     */
+    static compactGroupNumber(group: number | string | null | undefined): number {
+        if (group === 'controller') {
+            return 0;
+        }
+        if (group === null || group === undefined || group === '' || group === 'default') {
+            return 1;
+        }
+        const num = typeof group === 'number' ? group : parseInt(group, 10);
+        return Number.isNaN(num) ? 1 : num;
+    }
+
+    /**
+     * The name of a compact group as the select and the filter show it: `controller`, `default` or the number
+     *
+     * @param group the number of the group, empty for the default group
+     */
+    static compactGroupName(group: number | string | null | undefined): string {
+        const num = InstanceGeneric.compactGroupNumber(group);
+        return num === 0 ? 'controller' : num === 1 ? 'default' : num.toString();
     }
 
     static getSentrySettings(obj: ioBroker.InstanceObject): boolean {
@@ -857,6 +891,35 @@ export default abstract class InstanceGeneric<
         if (this.props.context.maxCompactGroupNumber < compactGroup) {
             this.props.context.setMaxCompactGroupNumber(compactGroup);
         }
+    }
+
+    /**
+     * The name and the color the user gave a compact group of the host of this instance, for the list of groups
+     *
+     * @param group the number of the group
+     */
+    renderCompactGroupLabel(group: number): JSX.Element | null {
+        const settings = compactGroupSettings(this.props.instance.host, group);
+        if (!settings) {
+            return null;
+        }
+        return (
+            <span style={{ display: 'inline-flex', alignItems: 'center', marginLeft: 8, opacity: 0.8 }}>
+                {settings.color ? (
+                    <span
+                        style={{
+                            display: 'inline-block',
+                            width: 12,
+                            height: 12,
+                            borderRadius: '50%',
+                            background: settings.color,
+                            marginRight: 6,
+                        }}
+                    />
+                ) : null}
+                {settings.name}
+            </span>
+        );
     }
 
     getMemory(): number {
@@ -1061,15 +1124,17 @@ export default abstract class InstanceGeneric<
                 theme={this.props.context.theme}
                 title={this.props.context.t('Edit compact groups for %s', this.props.instance.id)}
                 onApply={() => {
-                    this.setCompactGroup(this.props.instance, parseInt(this.state.compactGroup.toString(), 10) || 0);
+                    this.setCompactGroup(this.props.instance, this.state.compactGroup);
                     this.setState({ openDialogCompact: false, openDialog: false });
                 }}
-                disableApply={this.state.compactGroup === this.props.item.compactGroup}
+                disableApply={
+                    this.state.compactGroup === InstanceGeneric.compactGroupNumber(this.props.item.compactGroup)
+                }
                 onClose={() =>
                     this.setState({
                         openDialogCompact: false,
                         openDialog: false,
-                        compactGroup: this.props.item.compactGroup || 0,
+                        compactGroup: InstanceGeneric.compactGroupNumber(this.props.item.compactGroup),
                         maxCompactGroupNumber: this.props.context.maxCompactGroupNumber,
                     })
                 }
@@ -1085,16 +1150,11 @@ export default abstract class InstanceGeneric<
                         onClose={() => this.setState({ openSelectCompactGroup: false })}
                         onOpen={() => this.setState({ openSelectCompactGroup: true })}
                         open={this.state.openSelectCompactGroup}
-                        value={
-                            (this.state.compactGroup === 1
-                                ? 'default'
-                                : (this.state.compactGroup || '').toString() === '0'
-                                  ? 'controller'
-                                  : !this.state.compactGroup
-                                    ? 'default'
-                                    : this.state.compactGroup) || 'default'
+                        value={InstanceGeneric.compactGroupName(this.state.compactGroup)}
+                        // the values are `controller`, `default` and the numbers as text: parsed, the first two were NaN and saved as 0
+                        onChange={el =>
+                            this.setState({ compactGroup: InstanceGeneric.compactGroupNumber(el.target.value) })
                         }
-                        onChange={el => this.setState({ compactGroup: parseInt(el.target.value as string, 10) })}
                     >
                         <div
                             onClick={e => {
@@ -1117,8 +1177,14 @@ export default abstract class InstanceGeneric<
                                 {this.props.context.t('Add compact group')}
                             </Button>
                         </div>
-                        <MenuItem value="controller">{this.props.context.t('with js-controller')}</MenuItem>
-                        <MenuItem value="default">{this.props.context.t('default group')}</MenuItem>
+                        <MenuItem value="controller">
+                            {this.props.context.t('with js-controller')}
+                            {this.renderCompactGroupLabel(0)}
+                        </MenuItem>
+                        <MenuItem value="default">
+                            {this.props.context.t('default group')}
+                            {this.renderCompactGroupLabel(1)}
+                        </MenuItem>
                         {Array(this.state.maxCompactGroupNumber - 1)
                             .fill(0)
                             .map((_, idx) => (
@@ -1127,6 +1193,7 @@ export default abstract class InstanceGeneric<
                                     value={(idx + 2).toString()}
                                 >
                                     {idx + 2}
+                                    {this.renderCompactGroupLabel(idx + 2)}
                                 </MenuItem>
                             ))}
                     </Select>
@@ -1843,16 +1910,30 @@ export default abstract class InstanceGeneric<
     }
 
     renderHost(): JSX.Element {
+        // on white as in the host selector of the toolbar: many host icons are dark and vanish in the dark theme
         return (
-            <TextWithIcon
-                value={this.props.instance.host}
-                list={this.props.context.hosts}
-                removePrefix="system.host."
-                themeType={this.props.context.themeType}
-                lang={this.props.context.lang}
-                // not every host object has `common.icon`, but the names must stay aligned in the list
-                reserveIconSpace
-            />
+            <Box
+                component="span"
+                sx={{
+                    display: 'inline-flex',
+                    '& img, & svg': {
+                        padding: '1px',
+                        boxSizing: 'border-box',
+                        borderRadius: '2px',
+                        background: '#fff',
+                    },
+                }}
+            >
+                <TextWithIcon
+                    value={this.props.instance.host}
+                    list={this.props.context.hosts}
+                    removePrefix="system.host."
+                    themeType={this.props.context.themeType}
+                    lang={this.props.context.lang}
+                    // not every host object has `common.icon`, but the names must stay aligned in the list
+                    reserveIconSpace
+                />
+            </Box>
         );
     }
 
@@ -1941,7 +2022,14 @@ export default abstract class InstanceGeneric<
                         }
                     }}
                 >
-                    <ViewCompactIcon color={this.props.item.compact ? 'primary' : 'inherit'} />
+                    <ViewCompactIcon
+                        color={this.props.item.compact ? 'primary' : 'inherit'}
+                        style={
+                            this.props.item.compact && this.props.item.compactGroupColor
+                                ? { color: this.props.item.compactGroupColor }
+                                : undefined
+                        }
+                    />
                 </IconButton>
             </Tooltip>
         );
@@ -2187,20 +2275,17 @@ export default abstract class InstanceGeneric<
                 <InstanceInfo
                     icon={
                         <ViewCompactIcon
-                            style={this.styles.marginRight5}
+                            style={{
+                                ...this.styles.marginRight5,
+                                color: this.props.item.compactGroupColor || undefined,
+                            }}
                             color="inherit"
                         />
                     }
                     tooltip={this.props.context.t('compact groups')}
                 >
-                    {(this.props.item.compactGroup === 1
-                        ? 'default'
-                        : (this.props.item.compactGroup || '').toString() === '0'
-                          ? 'controller'
-                          : !this.props.item.compactGroup
-                            ? 'default'
-                            : this.props.item.compactGroup
-                    ).toString() || 'default'}
+                    {InstanceGeneric.compactGroupName(this.props.item.compactGroup)}
+                    {this.props.item.compactGroupTitle ? ` (${this.props.item.compactGroupTitle})` : ''}
                 </InstanceInfo>
                 <Tooltip
                     title={this.props.context.t('Edit')}

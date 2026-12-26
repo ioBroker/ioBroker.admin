@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Cat, { type Pose } from '../Cat';
+import Iobi from '../Iobi';
 import type { VoiceConversation, VoicePhase } from './useVoiceConversation';
 import { useMicLevel } from './useMicLevel';
 import { plainText } from '../voice';
@@ -180,7 +181,13 @@ export default function VoiceMode({ conversation: c, texts, onClose, page }: Pro
                         className="mio-vm-glow"
                         aria-hidden="true"
                     />
-                    {texts.plain ? <HelpMark /> : <Cat pose={POSES[c.phase]} />}
+                    {texts.plain ? (
+                        <HelpMark />
+                    ) : texts.figure === 'iobi' ? (
+                        <Iobi pose={POSES[c.phase]} />
+                    ) : (
+                        <Cat pose={POSES[c.phase]} />
+                    )}
                 </button>
                 <div
                     className="mio-vm-status"

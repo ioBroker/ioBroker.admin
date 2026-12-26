@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AdminConnection } from '@iobroker/gui-components';
 import { sendPushRequest } from '@/helpers/pushRequest';
+import type { House } from './house';
 import {
     DEFAULT_VOICE,
     type HealthDetails,
@@ -14,7 +15,8 @@ import {
     type SettingsChange,
 } from './types';
 
-export type HealthRequest = { cmd: 'get' } | { cmd: 'check' } | { cmd: 'settings'; change: SettingsChange };
+export type HealthRequest =
+    { cmd: 'get' } | { cmd: 'check' } | { cmd: 'settings'; change: SettingsChange } | { cmd: 'house' };
 
 /** The deep check of a large system takes a while: the instances are asked for their usages too */
 const CHECK_TIMEOUT = 5 * 60_000;
@@ -61,14 +63,32 @@ export async function requestHealth(
     };
 }
 
+/** The house: the rooms with the devices that have a radio or a problem, see `src/lib/health/house.ts` */
+export async function requestHouse(socket: AdminConnection): Promise<House> {
+    const instance = await socket.getCurrentInstance();
+    const answer = await sendPushRequest<{ house?: House; error?: string } | null>(
+        socket,
+        instance,
+        'admin:health',
+        { cmd: 'house' },
+        GET_TIMEOUT,
+    );
+    if (!answer?.house) {
+        throw new Error(answer?.error || 'No answer from admin');
+    }
+    return answer.house;
+}
+
 /** The settings after a change, as the admin adapter will store them: shown before it answers */
 export function applyChange(settings: HealthSettings, change: SettingsChange): HealthSettings {
-    const ignored = settings.ignored.filter(id => !change.report?.includes(id) && !change.ignore?.includes(id));
+    const changed = [...(change.report || []), ...(change.ignore || []), ...(change.untilBack || [])];
+    const ignored = settings.ignored.filter(id => !changed.includes(id));
     return {
         every: change.every ?? settings.every,
         notify: change.notify ?? settings.notify,
         checksOff: change.checksOff ?? settings.checksOff,
-        ignored: [...ignored, ...(change.ignore || [])],
+        ignored: [...ignored, ...(change.ignore || []), ...(change.untilBack || [])],
+        untilBack: [...(settings.untilBack || []).filter(id => !changed.includes(id)), ...(change.untilBack || [])],
         exceptions: change.exceptions ?? settings.exceptions,
         voice: change.voice ? { ...DEFAULT_VOICE, ...settings.voice, ...change.voice } : settings.voice,
     };

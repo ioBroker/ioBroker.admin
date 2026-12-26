@@ -60,12 +60,13 @@
   "The default password of the user admin": "The default password of the user admin",
   "Commands that the device has not confirmed": "Commands that the device has not confirmed",
   "Devices with a weak radio signal": "Devices with a weak radio signal",
-  "Own data points that nothing uses": "Own data points that nothing uses",
-  "Data points with very big values": "Data points with very big values",
-  "Passwords and keys in plain text in data points": "Passwords and keys in plain text in data points",
-  "Data points with objects below them": "Data points with objects below them",
+  "Own data points that nothing uses": "Own states that nothing uses",
+  "Data points with very big values": "States with very big values",
+  "Passwords and keys in plain text in data points": "Passwords and keys in plain text in states",
+  "Data points with objects below them": "States with objects below them",
   "Missing folders and channels above objects": "Missing folders and channels above objects",
   "States without an object": "States without an object",
+  "Old values of js-controller on instances": "Old values of js-controller on instances",
   "Objects of adapters that are not installed": "Objects of adapters that are not installed",
   "Adapters without an instance": "Adapters without an instance"
 }

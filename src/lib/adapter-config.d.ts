@@ -52,6 +52,8 @@ declare global {
             /** External address of admin behind a reverse proxy, e.g. `https://iobroker.example.com`. Empty: from the request. */
             ssoExternalUrl: string;
             disableMcp?: boolean;
+            /** No system health (Mio): it is not watched and the GUI does not show it */
+            disableHealth?: boolean;
         }
     }
 }

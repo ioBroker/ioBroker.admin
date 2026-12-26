@@ -217,6 +217,17 @@
                     lg: 12,
                     xl: 12,
                 },
+                disableHealth: {
+                    type: 'checkbox',
+                    newLine: true,
+                    label: 'Disable Health',
+                    help: 'disableHealth_help',
+                    xs: 12,
+                    sm: 12,
+                    md: 12,
+                    lg: 12,
+                    xl: 12,
+                },
             },
         },
         loadingTab: {

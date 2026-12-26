@@ -1022,6 +1022,8 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
                 ok={this.props.t('Add objects')}
                 multiSelect
                 types={['state', 'channel', 'device']}
+                // the objects to add are mostly in no room yet, and channels can be chosen only in the tree
+                defaultView="objects"
                 columns={['name', 'type', 'role', 'room', 'func']}
                 socket={this.props.socket}
                 lang={this.props.lang}

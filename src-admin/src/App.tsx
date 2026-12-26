@@ -496,6 +496,8 @@ interface AppState {
     healthCount: { count: number; error: boolean };
     /** MCP/AI assistant disabled in admin settings (`native.disableMcp`); `undefined` until read, so the launcher stays hidden until the value is known. */
     disableMcp?: boolean;
+    /** The system health with Mio is switched off in admin settings (`native.disableHealth`): no menu entry, no page, no Mio */
+    healthDisabled?: boolean;
     hosts: CompactHost[];
     currentHost: string;
     currentHostName: string;
@@ -1324,6 +1326,8 @@ class App extends Router<AppProps, AppState> {
                                     );
                                     // Hide the AI assistant launcher when MCP is disabled in the settings.
                                     newState.disableMcp = !!adminObj?.native?.disableMcp;
+                                    // read again after every reconnect: a change of the settings restarts admin
+                                    newState.healthDisabled = !!adminObj?.native?.disableHealth;
                                     // use instance language
                                     if (adminObj?.native?.language) {
                                         if (adminObj.native.language !== I18n.getLanguage()) {
@@ -1403,6 +1407,8 @@ class App extends Router<AppProps, AppState> {
                                 console.error('Cannot read admin instance!');
                             }
                             const adminObj = await this.socket.getObject(`system.adapter.${this.adminInstance}`);
+                            // before the menu is shown, so that the entry "Health" does not appear for a moment
+                            this.setState({ healthDisabled: !!adminObj?.native?.disableHealth });
                             // use instance language
                             if (adminObj?.native?.language) {
                                 I18n.setLanguage(adminObj.native.language);
@@ -2380,6 +2386,20 @@ class App extends Router<AppProps, AppState> {
         return this.chatBusy && App.isAdminTab(App.tabOfHash(this.lastHash)) && !App.isAdminTab(targetTab);
     }
 
+    componentDidUpdate(): void {
+        if (this.state.healthDisabled && this.state.currentTab.tab === 'tab-health') {
+            // a bookmark, or the health was switched off while its page was open. The route is replaced, so that
+            // "back" does not return to a page that is not there
+            window.history.replaceState(
+                window.history.state,
+                '',
+                `${window.location.pathname}${window.location.search}#tab-overview`,
+            );
+            this.lastHash = window.location.hash;
+            this.setState({ currentTab: Router.getLocation() }, () => this.setCurrentTabTitle());
+        }
+    }
+
     /**
      * Updates the current currentTab in the states
      */
@@ -2864,6 +2884,10 @@ class App extends Router<AppProps, AppState> {
                 );
             }
             if (this.state.currentTab.tab === 'tab-health') {
+                if (this.state.healthDisabled) {
+                    // `componentDidUpdate` goes to the overview
+                    return null;
+                }
                 return (
                     <Suspense fallback={<Connecting loading />}>
                         <HealthPage
@@ -4186,11 +4210,13 @@ class App extends Router<AppProps, AppState> {
                                 onSystemSettings={() => Router.doNavigate(null, 'system')}
                                 menuButtons={this.renderMenuButtons()}
                                 healthCount={this.state.healthCount}
+                                healthDisabled={this.state.healthDisabled}
                                 user={this.state.user}
                             />
                         </DndProvider>
                         {this.state.connected &&
                         this.socket &&
+                        !this.state.healthDisabled &&
                         hasPermission(this.socket, { type: 'state', operation: 'read' }) &&
                         hasPermission(this.socket, { type: 'object', operation: 'list' }) ? (
                             <SystemHealth

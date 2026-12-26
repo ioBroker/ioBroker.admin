@@ -1,4 +1,4 @@
-import type { Fix, Finding, Issue, Lens, Severity } from './types';
+import type { Fix, Finding, Issue, Lens, Severity, UsageReason } from './types';
 import { setLocationHash } from '../../helpers/locationHash';
 import { christmasNow } from '../Christmas/useChristmas';
 
@@ -32,6 +32,11 @@ export interface Item {
     icon?: string;
     /** The icon of the device it is about, as the object browser shows it */
     objectIcon?: string;
+    /** About the objects that an adapter maintains: shown apart, not counted in the score */
+    diagnostic?: boolean;
+    /** For the states without an object: when each ID was written last, and why some are kept */
+    written?: Record<string, number>;
+    usedBy?: Record<string, UsageReason>;
 }
 
 /** A text of an adapter in the language, else in English, else in any */
@@ -163,7 +168,7 @@ function unconfirmedMessage(finding: Finding, name: string, t: Translate): strin
     const text =
         kind === 'part'
             ? t(
-                  '%s has not confirmed a command for %s, but reports otherwise: this part may not exist in its current mode',
+                  '%s has not confirmed a command for %s, but has reported other values since: the adapter does not set ack for this state, or the state is not available in the current mode of the device',
                   name,
                   since,
               )
@@ -208,9 +213,12 @@ function secretMessage(finding: Finding, t: Translate): string {
     return madeBy ? `${text} (${t('made by %s', madeBy)})` : text;
 }
 
-/** States without an object: the value is `count|deleted|from`, `deleted` when their instance is deleted */
+/**
+ * States without an object: the value is `count|deleted|from`, `deleted` when their instance is deleted. For another
+ * one, it tells also why Mio does not offer to delete some of them: `count||from|recent,root,system,used`
+ */
 function stateNoObjectMessage(finding: Finding, t: Translate): string {
-    const [count, deleted, from] = (finding.value || '').split('|');
+    const [count, deleted, from, reasons = ''] = (finding.value || '').split('|');
     if (deleted) {
         return count === '1'
             ? t('One state of the deleted instance %s has no object', finding.subject)
@@ -220,10 +228,61 @@ function stateNoObjectMessage(finding: Finding, t: Translate): string {
         count === '1'
             ? t('One state in %s has no object', finding.subject)
             : t('%s states in %s have no object', count, finding.subject);
-    // written by someone else than the instance itself or one of its plugins (`esphome.0.plugins.docker`): it would come back
-    return from && from !== finding.subject && !from.startsWith(`${finding.subject}.`)
-        ? `${text} (${t('last written by %s: probably a script or view still uses it', from)})`
-        : text;
+    // written lately by someone else than the instance itself or one of its plugins (`esphome.0.plugins.docker`): it
+    // would come back
+    const by =
+        reasons.includes('recent') && from && from !== finding.subject && !from.startsWith(`${finding.subject}.`)
+            ? ` (${t('last written by %s: probably a script or view still uses it', from)})`
+            : '';
+    // the exceptions of the user are taken out of both
+    const all = finding.ids?.length || 0;
+    const kept = all - (finding.fix?.type === 'deleteStates' ? finding.fix.ids.length : 0);
+    if (!reasons || kept <= 0) {
+        return `${text}${by}`;
+    }
+    const why = [
+        reasons.includes('recent') ? t('written in the last 30 days (would come back)') : '',
+        reasons.includes('root') ? t('the value of the instance itself, of unknown origin') : '',
+        reasons.includes('system') ? t('belongs to the system') : '',
+        reasons.includes('used') ? t('named in a script or a setting') : '',
+    ]
+        .filter(Boolean)
+        .join(', ');
+    return `${text}${by}. ${
+        kept === all
+            ? t('Not offered for deletion: %s', why)
+            : t('%s of them not offered for deletion: %s', String(kept), why)
+    }`;
+}
+
+/**
+ * Why an old state without an object is kept, for the list of its IDs: where it or its folder is named, e.g.
+ * "kept: its folder hm-rpc.0.ABC.2 is named in script.js.Heating"
+ *
+ * @param reason what the deep check found
+ * @param id the state
+ * @param t translate
+ */
+export function usedByText(reason: UsageReason, id: string, t: Translate): string {
+    const object = reason.objectId?.startsWith('system.adapter.')
+        ? t('the settings of %s', reason.objectId.slice('system.adapter.'.length))
+        : reason.objectId || t('a script or a setting');
+    const place =
+        [reason.source && reason.source !== 'system' ? reason.source : '', ...(reason.where || [])]
+            .filter(Boolean)
+            .join(' › ') || object;
+    const folder = reason.id && reason.id !== id ? reason.id : '';
+    switch (reason.kind) {
+        case 'usage':
+            if (folder && /[*/]/.test(folder)) {
+                return t('kept: matches %s, used in %s', folder, place);
+            }
+            return folder ? t('kept: its folder %s is used in %s', folder, place) : t('kept: used in %s', place);
+        case 'mention':
+            return folder ? t('kept: its folder %s is named in %s', folder, object) : t('kept: named in %s', object);
+        default:
+            return t('kept: named in a script or a setting');
+    }
 }
 
 export function findingMessage(finding: Finding, names: Record<string, string>, t: Translate): string {
@@ -262,6 +321,11 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
                 : t('%s folders, channels or devices above the objects of %s are missing', value, finding.subject);
         case 'stateNoObject':
             return stateNoObjectMessage(finding, t);
+        case 'legacyInstanceState':
+            return t(
+                '%s: old value written by js-controller before 7.2.3 directly on the instance namespace instead of info.connection. It is not used and will not be written again. Deleting removes only this value, not the instance or its objects.',
+                finding.subject,
+            );
         case 'stateWithChildren':
             return value === '1'
                 ? t('One data point in %s has objects below it: a data point must not have children', finding.subject)
@@ -428,7 +492,17 @@ export function findingItem(
         // a script or view that uses missing objects: the link comes from the instance that reported the usage
         source: finding.check === 'missingUsage' ? finding.value : undefined,
         fix: finding.fix,
+        diagnostic: finding.diagnostic,
+        written: finding.written,
+        usedBy: finding.usedBy,
     };
+}
+
+/** IDs as an array for a script, e.g. `['hue.0.lamp', 'hue.0.lamp.on']` */
+export function idsAsArray(ids: string[]): string {
+    const quoted = ids.map(id => `'${JSON.stringify(id).slice(1, -1).replace(/\\"/g, '"').replace(/'/g, "\\'")}'`);
+    const line = `[${quoted.join(', ')}]`;
+    return line.length <= 100 ? line : `[\n${quoted.map(id => `    ${id},\n`).join('')}]`;
 }
 
 /** What Mio is going to do, in one sentence for the question to the user */
@@ -472,6 +546,18 @@ export function fixText(item: Item, t: Translate): string {
                 : t('Delete %s objects of %s with their values', String(count), item.subject);
         }
         case 'deleteStates':
+            if (fix.legacy) {
+                return t('Delete the old value of js-controller on %s', fix.ids.join(', '));
+            }
+            if (fix.before) {
+                return fix.ids.length === 1
+                    ? t('Delete one state without an object of %s that nobody wrote for 30 days', fix.instance)
+                    : t(
+                          'Delete %s states without an object of %s that nobody wrote for 30 days',
+                          String(fix.ids.length),
+                          fix.instance,
+                      );
+            }
             return fix.ids.length === 1
                 ? t('Delete one state without an object of %s', fix.instance)
                 : t('Delete %s states without an object of %s', String(fix.ids.length), fix.instance);
@@ -665,6 +751,7 @@ export const CHECKS: { check: string; lens: Lens; title: string }[] = [
     { check: 'adapterNoInstance', lens: 'tidy', title: 'Adapters without an instance' },
     { check: 'missingParents', lens: 'tidy', title: 'Missing folders and channels above objects' },
     { check: 'stateNoObject', lens: 'tidy', title: 'States without an object' },
+    { check: 'legacyInstanceState', lens: 'tidy', title: 'Old values of js-controller on instances' },
     { check: 'unusedState', lens: 'tidy', title: 'Own data points that nothing uses' },
     { check: 'bigValue', lens: 'tidy', title: 'Data points with very big values' },
 ];

@@ -22,8 +22,13 @@ export type Fix =
     | { type: 'customs'; instance: string; ids: string[] }
     /** Delete objects (with their states), each with its children */
     | { type: 'delete'; ids: string[] }
-    /** Delete states that have no object, of the deleted instance `instance`, e.g. `hue.1` */
-    | { type: 'deleteStates'; instance: string; ids: string[] }
+    /**
+     * Delete states that have no object, of the deleted instance `instance`, e.g. `hue.1`. With `before`, `instance` is
+     * an existing instance or another namespace, and only the states that nobody wrote since then are deleted. With
+     * `legacy`, it is the old value of js-controller on the instance itself (`hue.0`): it is deleted only if it still
+     * looks like that
+     */
+    | { type: 'deleteStates'; instance: string; ids: string[]; before?: number; legacy?: boolean }
     /** Uninstall an adapter from a host (`iobroker del <adapter>` there), e.g. `{ host: 'raspi', adapter: 'hue' }` */
     | { type: 'uninstall'; host: string; adapter: string };
 
@@ -50,6 +55,25 @@ export interface Finding {
     message?: ioBroker.StringOrTranslated;
     /** The icon of the adapter, a path below admin */
     icon?: string;
+    /** About the objects that an adapter maintains: shown apart as "Adapter diagnostics", not counted in the score */
+    diagnostic?: boolean;
+    /** When each of the IDs was written last (`ts`), for the states without an object */
+    written?: Record<string, number>;
+    /** Why some of the IDs are not offered for deletion although they are old: where they are named */
+    usedBy?: Record<string, UsageReason>;
+}
+
+/** Why a state counts as used: the same as `UsageReason` in `src/lib/health/audit.ts` */
+export interface UsageReason {
+    kind: 'usage' | 'mention' | 'smartName' | 'custom' | 'creator';
+    /** The ID that was found: the state itself, a folder above it or a pattern */
+    id?: string;
+    /** For a usage: who tells it, an instance or `system` (aliases and enums) */
+    source?: string;
+    /** For a usage: the place, e.g. `['Rooms', 'Kitchen']` */
+    where?: string[];
+    /** The object of the place: a script, an enum, an alias, a chart, or the instance whose settings name it */
+    objectId?: string;
 }
 
 /** An instance that reports its own findings (`common.supportedMessages.health`), and what it answered */
@@ -130,6 +154,8 @@ export interface HealthSettings {
     checksOff: string[];
     /** The IDs of the issues and findings that are not to be reported again */
     ignored: string[];
+    /** The findings about devices that are not reported until the device is reachable again. Missing before admin 8.4.3 */
+    untilBack?: string[];
     /**
      * Objects that are not reported: an ID with everything below it, or a pattern with `*` and `?`; an instance hides
      * also what is reported about it or by it. Missing before admin 8.4.0
@@ -173,6 +199,8 @@ export interface SettingsChange {
     checksOff?: string[];
     ignore?: string[];
     report?: string[];
+    /** Not reported until the device is reachable again: added to `ignored` too */
+    untilBack?: string[];
     /** All exceptions, as they are to be */
     exceptions?: string[];
     voice?: Partial<VoiceSettings>;

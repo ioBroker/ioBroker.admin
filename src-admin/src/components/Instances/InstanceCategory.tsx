@@ -22,6 +22,14 @@ const styles: Record<string, React.CSSProperties> = {
         display: 'flex',
         alignItems: 'center',
     },
+    info: {
+        marginLeft: 'auto',
+        paddingRight: 8,
+        fontWeight: 'normal',
+        fontSize: 14,
+        opacity: 0.7,
+        whiteSpace: 'nowrap',
+    },
     wrapperChildren: {
         width: '100%',
     },
@@ -39,9 +47,30 @@ interface InstanceCategoryProps {
     children: JSX.Element[] | JSX.Element;
     expanded: boolean;
     onExpand: (expanded: boolean) => void;
+    /** Shown instead of the name, e.g. for a compact group */
+    title?: string | JSX.Element;
+    /** Shown instead of the icon of the category */
+    icon?: JSX.Element;
+    /** Shown on the right, e.g. the number of instances */
+    info?: string;
+    /** The color of the group: a bar on the left and the icon */
+    color?: string;
+    /** Buttons after the title, e.g. to edit the group: a click on them does not open or close the group */
+    actions?: JSX.Element | null;
 }
 
-function InstanceCategory({ name, key, children, expanded, onExpand }: InstanceCategoryProps): JSX.Element {
+function InstanceCategory({
+    name,
+    key,
+    children,
+    expanded,
+    onExpand,
+    title,
+    icon,
+    info,
+    color,
+    actions,
+}: InstanceCategoryProps): JSX.Element {
     return (
         <Accordion
             expanded={!!expanded}
@@ -51,16 +80,31 @@ function InstanceCategory({ name, key, children, expanded, onExpand }: InstanceC
             square
         >
             <AccordionSummary
-                style={styles.row}
+                style={color ? { ...styles.row, borderLeft: `6px solid ${color}`, paddingLeft: 2 } : styles.row}
                 expandIcon={<ExpandMoreIcon />}
+                slotProps={{ content: { style: { alignItems: 'center' } } }}
             >
                 <div style={styles.wrapperName}>
-                    <MaterialDynamicIcon
-                        iconName={name}
-                        style={styles.iconStyle}
-                    />
-                    {name}
+                    {icon ? (
+                        <span style={{ ...styles.iconStyle, display: 'flex', color }}>{icon}</span>
+                    ) : (
+                        <MaterialDynamicIcon
+                            iconName={name}
+                            style={styles.iconStyle}
+                        />
+                    )}
+                    {title || name}
+                    {actions ? (
+                        <span
+                            style={{ display: 'flex', marginLeft: 8 }}
+                            onClick={e => e.stopPropagation()}
+                            onFocus={e => e.stopPropagation()}
+                        >
+                            {actions}
+                        </span>
+                    ) : null}
                 </div>
+                {info ? <div style={styles.info}>{info}</div> : null}
             </AccordionSummary>
             <AccordionDetails style={styles.accordionDetails}>
                 <div style={styles.wrapperChildren}>{children}</div>

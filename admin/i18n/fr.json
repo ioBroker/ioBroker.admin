@@ -19,6 +19,8 @@
     "Client secret": "Secret client",
     "Config": "Page de configuration",
     "Disable Assistant": "Désactiver l'assistant dans l'interface graphique",
+    "Disable Health": "Désactiver « Santé » avec Mio",
+    "disableHealth_help": "Pas d'entrée de menu « Santé », pas de vérifications du système, pas de pop-ups ni de notifications",
     "Disable authentication": "Désactiver l'authentification",
     "Disable basic authentication": "Désactiver l'authentification de base",
     "Discard": "Jeter",

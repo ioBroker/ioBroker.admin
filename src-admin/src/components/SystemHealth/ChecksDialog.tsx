@@ -15,6 +15,8 @@ import {
     Stack,
     Switch,
     TextField,
+    ToggleButton,
+    ToggleButtonGroup,
     Typography,
     createFilterOptions,
 } from '@mui/material';
@@ -22,8 +24,18 @@ import type { AdminConnection } from '@iobroker/gui-components';
 import { adminHref } from '../../helpers/utils';
 import CheckIcon, { LensIcon } from './CheckIcon';
 import { CHECKS, LENS_TITLES, type Translate } from './messages';
-import { useHealthSwitch } from '../../helpers/adminSettings';
+import { useHealthFigure, useHealthSwitch, type HealthFigure } from '../../helpers/adminSettings';
+import Cat from './Cat';
+import Iobi from './Iobi';
+import { HelpFigure } from './plain';
 import { AUDIT_EVERY, LENSES, type AdapterHealthSource, type HealthSettings, type SettingsChange } from './types';
+
+/** Who may show the system status. The names are the same in every language and for each choice */
+const FIGURES: { value: HealthFigure; name?: string; text: string; picture: React.JSX.Element }[] = [
+    { value: 'mio', name: 'Mio', text: 'the tomcat', picture: <Cat pose="sitting" /> },
+    { value: 'iobi', name: 'Iobix', text: 'the power button', picture: <Iobi pose="sitting" /> },
+    { value: 'none', text: 'a symbol and plain words', picture: <HelpFigure size={48} /> },
+];
 
 /** The choices for the deep check in the background, by minutes */
 const EVERY_TITLES: Record<number, string> = {
@@ -294,7 +306,8 @@ export default function ChecksDialog({
 }: Props): React.JSX.Element {
     const [watch, setWatch] = useHealthSwitch('watch');
     const [popup, setPopup] = useHealthSwitch('popup');
-    const [mio, setMio] = useHealthSwitch('mio');
+    const [figure, setFigure] = useHealthFigure();
+    const mio = figure !== 'none';
     const [cat, setCat] = useHealthSwitch('cat');
     const [stroll, setStroll] = useHealthSwitch('stroll');
     const off = settings.checksOff;
@@ -470,18 +483,51 @@ export default function ChecksDialog({
                         label={t('Pop up with problems')}
                     />
                 </Box>
-                <Box>
-                    <FormControlLabel
+                <Box sx={{ my: 1 }}>
+                    <Typography
+                        id="mio-figure-label"
+                        variant="body2"
+                    >
+                        {t('Who shows the system status')}
+                    </Typography>
+                    <ToggleButtonGroup
+                        exclusive
+                        size="small"
                         disabled={!canChange}
-                        control={
-                            <Switch
-                                size="small"
-                                checked={mio}
-                                onChange={(_event, checked) => setMio(checked)}
-                            />
-                        }
-                        label={t('Show the cat Mio: without him, a help symbol and plain words')}
-                    />
+                        value={figure}
+                        aria-labelledby="mio-figure-label"
+                        onChange={(_event, value: HealthFigure | null) => value && setFigure(value)}
+                        sx={{ mt: 0.5, flexWrap: 'wrap' }}
+                    >
+                        {FIGURES.map(({ value, name, text, picture }) => (
+                            <ToggleButton
+                                key={value}
+                                value={value}
+                                sx={{ width: 132, flexDirection: 'column', textTransform: 'none', lineHeight: 1.3 }}
+                            >
+                                <Box
+                                    sx={{
+                                        width: 76,
+                                        height: 64,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        opacity: canChange ? 1 : 0.5,
+                                    }}
+                                >
+                                    {picture}
+                                </Box>
+                                <Box sx={{ fontWeight: 600 }}>{name || t('Nobody')}</Box>
+                                <Typography
+                                    variant="caption"
+                                    color="text.secondary"
+                                    sx={{ lineHeight: 1.2 }}
+                                >
+                                    {t(text)}
+                                </Typography>
+                            </ToggleButton>
+                        ))}
+                    </ToggleButtonGroup>
                 </Box>
                 <Box>
                     <FormControlLabel

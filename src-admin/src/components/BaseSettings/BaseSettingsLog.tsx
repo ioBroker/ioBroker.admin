@@ -166,7 +166,7 @@ export default class BaseSettingsLog extends Component<BaseSettingsLogProps, Bas
         this.state = {
             level: settings.level || 'info',
             maxDays: settings.maxDays || 7,
-            noStdout: settings.noStdout || true,
+            noStdout: settings.noStdout ?? true,
             transport: settings.transport || {},
             expanded: [],
         };

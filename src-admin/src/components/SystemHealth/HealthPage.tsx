@@ -14,6 +14,8 @@ import {
     Snackbar,
     Stack,
     TextField,
+    ToggleButton,
+    ToggleButtonGroup,
     Tooltip,
     Typography,
 } from '@mui/material';
@@ -26,33 +28,42 @@ import {
     CheckCircleOutlined,
     CleaningServicesOutlined,
     Close,
+    ContentCopy,
     Mic,
     Send,
     SettingsVoice,
+    SnoozeOutlined,
     ExpandLess,
     ExpandMore,
+    HomeOutlined,
     NotificationsOutlined,
     OpenInNew,
     QuestionAnswerOutlined,
     Refresh,
     Tune,
+    ViewListOutlined,
     VisibilityOffOutlined,
     VisibilityOutlined,
 } from '@mui/icons-material';
-import type { AdminConnection } from '@iobroker/gui-components';
+import { Utils, type AdminConnection } from '@iobroker/gui-components';
+import { useHealthFigure } from '../../helpers/adminSettings';
 import { resolveLink } from '../../helpers/resolveLink';
 import { useHealthDetails } from './api';
-import Cat, { type Pose } from './Cat';
+import type { Pose } from './Cat';
 import CheckIcon, { Battery, LensIcon, Yarn } from './CheckIcon';
 import ChecksDialog from './ChecksDialog';
 import DiskDialog from './DiskDialog';
+import Figure from './Figure';
 import FixDialog from './FixDialog';
+import HouseView from './HouseView';
+import IdList from './IdList';
 import {
     checkQuip,
     checkTitle,
     commandWaits,
     findingItem,
     fixText,
+    idsAsArray,
     isCheckOff,
     openLink,
     issueItem,
@@ -62,8 +73,8 @@ import {
     type Item,
     type Translate,
 } from './messages';
-import { HelpFigure, plainTranslate, useMioShown } from './plain';
-import { PlainContext } from './plainContext';
+import { figureTranslate, HelpFigure } from './plain';
+import { FigureContext } from './plainContext';
 import ScoreRing from './ScoreRing';
 import { DEFAULT_VOICE, LENSES, type Lens, type Severity } from './types';
 import { speechLang, useMio, useMioSummary, type MioPhase } from './useMio';
@@ -94,6 +105,9 @@ const GROUP_PREVIEW = 5;
 
 /** The kinds of findings that are shown as small cards, each with its own picture: like devices on a shelf */
 const TILES = ['lowBattery', 'unreachable', 'silent', 'unconfirmed', 'weakSignal', 'stopped'];
+
+/** The findings that can wait until their device is reachable again */
+const UNTIL_BACK_CHECKS = ['unreachable', 'silent'];
 
 /** How many small cards of a group are shown before "Show all" */
 const TILE_PREVIEW = 8;
@@ -249,11 +263,14 @@ const TALK_POSES: Partial<Record<MioPhase, Pose>> = {
  */
 function HealthPageContent({ socket, lang, canFix, showNotifications, t: translate }: Props): React.JSX.Element {
     // without Mio: a help symbol in his place, plain words and no jokes
-    const mio = useMioShown();
-    const t = useMemo(() => (mio ? translate : plainTranslate(translate)), [mio, translate]);
+    const [figure] = useHealthFigure();
+    // Mio, or Iobix in his place
+    const mio = figure !== 'none';
+    const t = useMemo(() => figureTranslate(figure, translate), [figure, translate]);
     const { details, error, checking: running, check: refresh, change } = useHealthDetails(socket, lang);
     // for the whole system: what is ignored or not checked here does not pop up or count either
     const ignored = details?.settings.ignored || [];
+    const untilBack = details?.settings.untilBack || [];
     const checksOff = details?.settings.checksOff || [];
     const canChange = !!details?.canChange;
     const [checksOpen, setChecksOpen] = useState(false);
@@ -262,12 +279,21 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
     const [lens, setLens] = useState<Lens | null>(null);
     const [open, setOpen] = useState<string[]>([]);
     const [showIgnored, setShowIgnored] = useState(false);
+    const [showDiagnostics, setShowDiagnostics] = useState(false);
     const [fixing, setFixing] = useState<Item[]>([]);
     const [result, setResult] = useState<{ fixed: number; errors: string[] } | null>(null);
     const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
     // the instances that Mio woke up: the button waits until the instance runs or the issue is gone
     const [woken, setWoken] = useState<string[]>([]);
     const [pats, setPats] = useState(0);
+    // the list of the findings, or the house with the devices in their rooms: kept in this browser
+    const [view, setView] = useState<'list' | 'house'>(() =>
+        window.localStorage.getItem('SystemHealth.view') === 'house' ? 'house' : 'list',
+    );
+    const changeView = (value: 'list' | 'house'): void => {
+        setView(value);
+        window.localStorage.setItem('SystemHealth.view', value);
+    };
     const [voiceOpen, setVoiceOpen] = useState(false);
     const [question, setQuestion] = useState('');
     const audit = details?.audit || null;
@@ -298,18 +324,22 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
             (!isCheckOff(item.check, checksOff) && !(starting && item.check === 'unreachable')),
     );
     const active = checked.filter(item => !ignored.includes(item.id));
+    // what an adapter has to repair in its own objects: listed apart, and not counted
+    const counted = active.filter(item => !item.diagnostic);
     // the admin adapter scores what counts, with the same lists
     const total = details?.report.score ?? 100;
     const lenses = details?.report.lenses;
     const fixable = canFix ? active.filter(item => item.fix) : [];
-    const top = active.find(item => item.severity !== 'info') || null;
+    const top = counted.find(item => item.severity !== 'info') || null;
     const loading = !details || (!audit && running);
     const counts = {
         error: active.filter(item => item.severity === 'error').length,
         warning: active.filter(item => item.severity === 'warning').length,
-        info: active.filter(item => item.severity === 'info').length,
+        info: counted.filter(item => item.severity === 'info').length,
     };
-    const shown = active.filter(item => !lens || item.lens === lens);
+    const inLens = active.filter(item => !lens || item.lens === lens);
+    const shown = inLens.filter(item => !item.diagnostic);
+    const diagnostics = inLens.filter(item => item.diagnostic);
     const hidden = checked.filter(item => ignored.includes(item.id) && (!lens || item.lens === lens));
 
     /** What the page shows, for the brain of Mio: the score, the areas and the findings, with the IDs of the repairs */
@@ -319,12 +349,15 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
             `Areas (0-100): ${LENSES.map(l => `${l} ${lenses?.[l] ?? 100}`).join(', ')}.`,
             active.length ? 'Findings:' : 'No findings.',
         ];
-        for (const item of active.slice(0, MIO_CONTEXT_ITEMS)) {
+        // the adapter diagnostics last: the adapter has to repair them, not the user
+        const ordered = [...counted, ...active.filter(item => item.diagnostic)];
+        for (const item of ordered.slice(0, MIO_CONTEXT_ITEMS)) {
             const repair = item.fix && canFix ? ` | repair: yes (${fixText(item, t)})` : '';
-            lines.push(`- id=${item.id} | ${item.severity} | ${item.lens} | ${item.message}${repair}`);
+            const diagnostic = item.diagnostic ? ' | adapter diagnostic: the adapter has to fix it, not counted' : '';
+            lines.push(`- id=${item.id} | ${item.severity} | ${item.lens} | ${item.message}${repair}${diagnostic}`);
         }
-        if (active.length > MIO_CONTEXT_ITEMS) {
-            lines.push(`... and ${active.length - MIO_CONTEXT_ITEMS} more`);
+        if (ordered.length > MIO_CONTEXT_ITEMS) {
+            lines.push(`... and ${ordered.length - MIO_CONTEXT_ITEMS} more`);
         }
         return lines.join('\n');
     }
@@ -342,10 +375,11 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         fixable: fixableOf,
         onRepair: list => setFixing(list),
         plain: !mio,
+        figure: figure === 'iobi' ? figure : undefined,
     });
 
     // talking with Mio: the voice mode above admin, or on his HTTPS page when admin runs over plain HTTP
-    const voiceTextsOfUser = useMemo(() => voiceTexts(t, !mio), [t, mio]);
+    const voiceTextsOfUser = useMemo(() => voiceTexts(t, figure), [t, figure]);
     const listenMode = (details?.settings.voice || DEFAULT_VOICE).stt === 'browser' ? 'browser' : 'record';
     const mioBackend = useMioBackend({
         socket,
@@ -361,6 +395,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
             }
         },
         plain: !mio,
+        figure: figure === 'iobi' ? figure : undefined,
     });
     const relay = useVoiceRelay({ socket, backend: mioBackend, lang, mode: listenMode, texts: voiceTextsOfUser });
     const [calling, setCalling] = useState(false);
@@ -388,7 +423,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         (details?.settings.voice?.summary ?? DEFAULT_VOICE.summary) && !loading && !running && active.length
             ? mioContext()
             : null,
-        !mio,
+        figure,
     );
     const bubble = useRef<HTMLDivElement>(null);
 
@@ -544,6 +579,43 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         change(ignore ? { ignore: ids } : { report: ids });
     }
 
+    /** May the finding wait until its device is reachable again */
+    function canWait(item: Item, isIgnored: boolean): boolean {
+        return canChange && !isIgnored && UNTIL_BACK_CHECKS.includes(item.check);
+    }
+
+    /** Under "Not reported": the finding is reported again when its device is back */
+    function renderUntilBack(item: Item): React.JSX.Element | null {
+        return untilBack.includes(item.id) ? (
+            <Typography
+                variant="caption"
+                color="text.secondary"
+                component="div"
+                sx={{ fontStyle: 'italic' }}
+            >
+                {t('until reachable again')}
+            </Typography>
+        ) : null;
+    }
+
+    /** Copies all IDs of a finding, also those that are not listed */
+    function renderCopyIds(ids: string[]): React.JSX.Element {
+        const label = t('Copy the IDs as an array for a script');
+        return (
+            <IconButton
+                size="small"
+                title={label}
+                aria-label={label}
+                onClick={() => {
+                    Utils.copyToClipboard(idsAsArray(ids));
+                    setNote({ text: t('Copied'), error: false });
+                }}
+            >
+                <ContentCopy sx={{ fontSize: 14 }} />
+            </IconButton>
+        );
+    }
+
     /** A finding in the list of its group: one line with small buttons */
     function renderMember(item: Item): React.JSX.Element {
         const isIgnored = ignored.includes(item.id);
@@ -568,6 +640,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         {item.message}
                     </Typography>
                     {renderSubject(item)}
+                    {renderUntilBack(item)}
                     {item.ids?.length ? (
                         <Typography
                             variant="caption"
@@ -576,6 +649,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         >
                             {item.ids.slice(0, 3).join(', ')}
                             {item.ids.length > 3 ? ` ${t('and %s more', String(item.ids.length - 3))}` : ''}
+                            {item.ids.length > 1 ? renderCopyIds(item.ids) : null}
                         </Typography>
                     ) : null}
                 </Box>
@@ -642,6 +716,16 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         ) : (
                             <VisibilityOffOutlined fontSize="small" />
                         )}
+                    </IconButton>
+                ) : null}
+                {canWait(item, isIgnored) ? (
+                    <IconButton
+                        size="small"
+                        title={t("Don't report until it is reachable again")}
+                        aria-label={t("Don't report until it is reachable again")}
+                        onClick={() => change({ untilBack: [item.id] })}
+                    >
+                        <SnoozeOutlined fontSize="small" />
                     </IconButton>
                 ) : null}
             </>
@@ -771,6 +855,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                             {item.subject}
                         </Typography>
                     ) : null}
+                    {renderUntilBack(item)}
                 </Box>
                 <Stack
                     direction="row"
@@ -890,6 +975,16 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                     {isIgnored ? t('Report these again') : t("Don't report these again")}
                                 </Button>
                             ) : null}
+                            {canWait(first, isIgnored) ? (
+                                <Button
+                                    size="small"
+                                    color="inherit"
+                                    startIcon={<SnoozeOutlined />}
+                                    onClick={() => change({ untilBack: group.map(item => item.id) })}
+                                >
+                                    {t("Don't report these until they are reachable again")}
+                                </Button>
+                            ) : null}
                             {canChange && first.check !== 'offline' ? (
                                 <Button
                                     size="small"
@@ -989,6 +1084,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                             {isIgnored ? null : renderGain(item.check)}
                         </Stack>
                         {renderSubject(item)}
+                        {renderUntilBack(item)}
                         {renderQuip(item)}
                         {item.ids?.length ? (
                             <>
@@ -1003,25 +1099,15 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                 >
                                     {item.ids.length === 1 ? item.ids[0] : t('%s IDs', String(item.ids.length))}
                                 </Button>
+                                {item.ids.length > 1 ? renderCopyIds(item.ids) : null}
                                 <Collapse in={expanded && item.ids.length > 1}>
-                                    <Box
-                                        component="ul"
-                                        sx={{
-                                            m: 0,
-                                            mt: 0.5,
-                                            pl: 2.5,
-                                            fontFamily: 'monospace',
-                                            fontSize: 12,
-                                            overflowWrap: 'anywhere',
-                                        }}
-                                    >
-                                        {item.ids.slice(0, SHOWN_IDS).map(id => (
-                                            <li key={id}>{id}</li>
-                                        ))}
-                                        {item.ids.length > SHOWN_IDS ? (
-                                            <li>{t('and %s more', String(item.ids.length - SHOWN_IDS))}</li>
-                                        ) : null}
-                                    </Box>
+                                    <IdList
+                                        ids={item.ids}
+                                        finding={item}
+                                        shown={SHOWN_IDS}
+                                        t={t}
+                                        sx={{ mt: 0.5, pl: 2.5 }}
+                                    />
                                 </Collapse>
                             </>
                         ) : null}
@@ -1081,6 +1167,16 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                     onClick={() => toggleIgnore(item)}
                                 >
                                     {isIgnored ? t('Unmute') : t("Don't report again")}
+                                </Button>
+                            ) : null}
+                            {canWait(item, isIgnored) ? (
+                                <Button
+                                    size="small"
+                                    color="inherit"
+                                    startIcon={<SnoozeOutlined />}
+                                    onClick={() => change({ untilBack: [item.id] })}
+                                >
+                                    {t("Don't report until it is reachable again")}
                                 </Button>
                             ) : null}
                         </Stack>
@@ -1361,12 +1457,12 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                         sx={{ width: 150, borderRadius: '50%', position: 'relative' }}
                                         onClick={pat}
                                     >
-                                        <Cat
+                                        <Figure
                                             key={pats}
                                             pose={pose}
                                         />
                                         {pats ? (
-                                            // not the key of the cat: with the same key, React kept the happy Mio next to the new one
+                                            // not the key of the figure: with the same key, React kept the happy Mio next to the new one
                                             <span key={`hearts-${pats}`}>
                                                 {[0, 1, 2].map(n => (
                                                     <svg
@@ -1625,6 +1721,30 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                 {t('Free up disk space')}
                             </Button>
                         ) : null}
+                        <ToggleButtonGroup
+                            size="small"
+                            exclusive
+                            value={view}
+                            onChange={(_e, value: 'list' | 'house' | null) => value && changeView(value)}
+                            aria-label={t('View')}
+                        >
+                            <ToggleButton
+                                value="list"
+                                aria-label={t('List')}
+                                sx={{ gap: 0.5, px: 1.25 }}
+                            >
+                                <ViewListOutlined fontSize="small" />
+                                {t('List')}
+                            </ToggleButton>
+                            <ToggleButton
+                                value="house"
+                                aria-label={t('House')}
+                                sx={{ gap: 0.5, px: 1.25 }}
+                            >
+                                <HomeOutlined fontSize="small" />
+                                {t('House')}
+                            </ToggleButton>
+                        </ToggleButtonGroup>
                         {audit ? (
                             <Typography
                                 variant="caption"
@@ -1671,172 +1791,215 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                     ) : null}
                 </Paper>
 
-                <Box
-                    sx={{
-                        display: 'grid',
-                        gap: 1.5,
-                        gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' },
-                    }}
-                >
-                    {LENSES.map(name => {
-                        const value = lenses?.[name] ?? 100;
-                        const count = active.filter(item => item.lens === name).length;
-                        const selected = lens === name;
-                        return (
-                            <Paper
-                                key={name}
-                                variant="outlined"
-                                className="mio-live"
-                                sx={{
-                                    borderRadius: 3,
-                                    borderColor: selected ? 'primary.main' : undefined,
-                                    borderWidth: selected ? 2 : 1,
-                                }}
-                            >
-                                <ButtonBase
-                                    aria-pressed={selected}
-                                    onClick={() => setLens(selected ? null : name)}
-                                    sx={{
-                                        width: '100%',
-                                        p: 1.25,
-                                        display: 'flex',
-                                        gap: 1.25,
-                                        alignItems: 'center',
-                                        textAlign: 'left',
-                                        borderRadius: 3,
-                                    }}
-                                >
-                                    <Box
-                                        sx={{
-                                            width: 46,
-                                            height: 46,
-                                            borderRadius: '50%',
-                                            bgcolor: LENS_BACKGROUND,
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            flexShrink: 0,
-                                        }}
-                                    >
-                                        <LensIcon
-                                            lens={name}
-                                            size={34}
-                                        />
-                                    </Box>
-                                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                                        <Stack
-                                            direction="row"
-                                            sx={{ justifyContent: 'space-between', alignItems: 'baseline' }}
-                                        >
-                                            <Typography
-                                                variant="body2"
-                                                noWrap
-                                            >
-                                                {t(LENS_TITLES[name])}
-                                            </Typography>
-                                            <Typography sx={{ fontWeight: 700 }}>
-                                                {loading ? '…' : `${value}%`}
-                                            </Typography>
-                                        </Stack>
-                                        <LinearProgress
-                                            variant={loading ? 'indeterminate' : 'determinate'}
-                                            value={value}
-                                            color={scoreColor(value)}
-                                            sx={{ my: 0.75, height: 6, borderRadius: 3 }}
-                                        />
-                                        <Typography
-                                            variant="caption"
-                                            color="text.secondary"
-                                        >
-                                            {count ? `${t('Findings')}: ${count}` : t('All good')}
-                                        </Typography>
-                                    </Box>
-                                </ButtonBase>
-                            </Paper>
-                        );
-                    })}
-                </Box>
-
-                <Stack spacing={1.5}>
-                    <Stack
-                        direction="row"
-                        spacing={1}
-                        sx={{ alignItems: 'center' }}
-                    >
-                        <Typography variant="h6">{t('Findings')}</Typography>
-                        {lens ? (
-                            <Chip
-                                size="small"
-                                label={t(LENS_TITLES[lens])}
-                                onDelete={() => setLens(null)}
-                            />
-                        ) : null}
-                        {checksOff.length ? (
-                            <Button
-                                size="small"
-                                color="inherit"
-                                sx={{ textTransform: 'none' }}
-                                onClick={() => setChecksOpen(true)}
-                            >
-                                {t('Not checked: %s', String(checksOff.length))}
-                            </Button>
-                        ) : null}
-                    </Stack>
-                    {!loading && !shown.length ? (
-                        <Paper
-                            variant="outlined"
-                            className="mio-run"
+                {view === 'house' ? (
+                    <HouseView
+                        socket={socket}
+                        lang={lang}
+                        t={t}
+                        items={active}
+                        figure={mio}
+                        checkedAt={audit?.checkedAt}
+                    />
+                ) : (
+                    <>
+                        <Box
                             sx={{
-                                p: 2,
-                                borderRadius: 3,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: 2,
+                                display: 'grid',
+                                gap: 1.5,
+                                gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' },
                             }}
                         >
-                            {mio ? (
-                                <Yarn size={72} />
-                            ) : (
-                                <CheckCircleOutlined
-                                    color="success"
-                                    sx={{ fontSize: 56 }}
-                                />
-                            )}
-                            <Box>
-                                <Typography
-                                    color="success.main"
-                                    sx={{ fontWeight: 600 }}
-                                >
-                                    {t('No errors and no warnings')}
-                                </Typography>
-                                <Typography
-                                    variant="body2"
-                                    color="text.secondary"
-                                    sx={{ fontStyle: 'italic' }}
-                                >
-                                    {mio ? t('Nothing to chase. Mio plays with his ball of yarn.') : ''}
-                                </Typography>
-                            </Box>
-                        </Paper>
-                    ) : null}
-                    {renderList(shown)}
-                    {hidden.length ? (
-                        <>
-                            <Button
-                                color="inherit"
-                                sx={{ alignSelf: 'flex-start' }}
-                                endIcon={showIgnored ? <ExpandLess /> : <ExpandMore />}
-                                onClick={() => setShowIgnored(!showIgnored)}
+                            {LENSES.map(name => {
+                                const value = lenses?.[name] ?? 100;
+                                const count = active.filter(item => item.lens === name).length;
+                                const selected = lens === name;
+                                return (
+                                    <Paper
+                                        key={name}
+                                        variant="outlined"
+                                        className="mio-live"
+                                        sx={{
+                                            borderRadius: 3,
+                                            borderColor: selected ? 'primary.main' : undefined,
+                                            borderWidth: selected ? 2 : 1,
+                                        }}
+                                    >
+                                        <ButtonBase
+                                            aria-pressed={selected}
+                                            onClick={() => setLens(selected ? null : name)}
+                                            sx={{
+                                                width: '100%',
+                                                p: 1.25,
+                                                display: 'flex',
+                                                gap: 1.25,
+                                                alignItems: 'center',
+                                                textAlign: 'left',
+                                                borderRadius: 3,
+                                            }}
+                                        >
+                                            <Box
+                                                sx={{
+                                                    width: 46,
+                                                    height: 46,
+                                                    borderRadius: '50%',
+                                                    bgcolor: LENS_BACKGROUND,
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    flexShrink: 0,
+                                                }}
+                                            >
+                                                <LensIcon
+                                                    lens={name}
+                                                    size={34}
+                                                />
+                                            </Box>
+                                            <Box sx={{ flex: 1, minWidth: 0 }}>
+                                                <Stack
+                                                    direction="row"
+                                                    sx={{ justifyContent: 'space-between', alignItems: 'baseline' }}
+                                                >
+                                                    <Typography
+                                                        variant="body2"
+                                                        noWrap
+                                                    >
+                                                        {t(LENS_TITLES[name])}
+                                                    </Typography>
+                                                    <Typography sx={{ fontWeight: 700 }}>
+                                                        {loading ? '…' : `${value}%`}
+                                                    </Typography>
+                                                </Stack>
+                                                <LinearProgress
+                                                    variant={loading ? 'indeterminate' : 'determinate'}
+                                                    value={value}
+                                                    color={scoreColor(value)}
+                                                    sx={{ my: 0.75, height: 6, borderRadius: 3 }}
+                                                />
+                                                <Typography
+                                                    variant="caption"
+                                                    color="text.secondary"
+                                                >
+                                                    {count ? `${t('Findings')}: ${count}` : t('All good')}
+                                                </Typography>
+                                            </Box>
+                                        </ButtonBase>
+                                    </Paper>
+                                );
+                            })}
+                        </Box>
+
+                        <Stack spacing={1.5}>
+                            <Stack
+                                direction="row"
+                                spacing={1}
+                                sx={{ alignItems: 'center' }}
                             >
-                                {t('Not reported: %s', String(hidden.length))}
-                            </Button>
-                            <Collapse in={showIgnored}>
-                                <Stack spacing={1.5}>{renderList(hidden)}</Stack>
-                            </Collapse>
-                        </>
-                    ) : null}
-                </Stack>
+                                <Typography variant="h6">{t('Findings')}</Typography>
+                                {lens ? (
+                                    <Chip
+                                        size="small"
+                                        label={t(LENS_TITLES[lens])}
+                                        onDelete={() => setLens(null)}
+                                    />
+                                ) : null}
+                                {checksOff.length ? (
+                                    <Button
+                                        size="small"
+                                        color="inherit"
+                                        sx={{ textTransform: 'none' }}
+                                        onClick={() => setChecksOpen(true)}
+                                    >
+                                        {t('Not checked: %s', String(checksOff.length))}
+                                    </Button>
+                                ) : null}
+                            </Stack>
+                            {!loading && !shown.length ? (
+                                <Paper
+                                    variant="outlined"
+                                    className="mio-run"
+                                    sx={{
+                                        p: 2,
+                                        borderRadius: 3,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        gap: 2,
+                                    }}
+                                >
+                                    {figure === 'iobi' ? (
+                                        <Box sx={{ width: 104, flexShrink: 0 }}>
+                                            <Figure pose="sleeping" />
+                                        </Box>
+                                    ) : mio ? (
+                                        <Yarn size={72} />
+                                    ) : (
+                                        <CheckCircleOutlined
+                                            color="success"
+                                            sx={{ fontSize: 56 }}
+                                        />
+                                    )}
+                                    <Box>
+                                        <Typography
+                                            color="success.main"
+                                            sx={{ fontWeight: 600 }}
+                                        >
+                                            {t('No errors and no warnings')}
+                                        </Typography>
+                                        <Typography
+                                            variant="body2"
+                                            color="text.secondary"
+                                            sx={{ fontStyle: 'italic' }}
+                                        >
+                                            {mio ? t('Nothing to chase. Mio plays with his ball of yarn.') : ''}
+                                        </Typography>
+                                    </Box>
+                                </Paper>
+                            ) : null}
+                            {renderList(shown)}
+                            {diagnostics.length ? (
+                                <>
+                                    <Button
+                                        color="inherit"
+                                        sx={{ alignSelf: 'flex-start' }}
+                                        endIcon={showDiagnostics ? <ExpandLess /> : <ExpandMore />}
+                                        onClick={() => setShowDiagnostics(!showDiagnostics)}
+                                    >
+                                        {t('Adapter diagnostics: %s', String(diagnostics.length))}
+                                    </Button>
+                                    <Collapse in={showDiagnostics}>
+                                        <Stack spacing={1.5}>
+                                            <Typography
+                                                variant="body2"
+                                                color="text.secondary"
+                                            >
+                                                {t(
+                                                    'These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.',
+                                                )}{' '}
+                                                {t('They do not count in the score.')}
+                                            </Typography>
+                                            {renderList(diagnostics)}
+                                        </Stack>
+                                    </Collapse>
+                                </>
+                            ) : null}
+                            {hidden.length ? (
+                                <>
+                                    <Button
+                                        color="inherit"
+                                        sx={{ alignSelf: 'flex-start' }}
+                                        endIcon={showIgnored ? <ExpandLess /> : <ExpandMore />}
+                                        onClick={() => setShowIgnored(!showIgnored)}
+                                    >
+                                        {t('Not reported: %s', String(hidden.length))}
+                                    </Button>
+                                    <Collapse in={showIgnored}>
+                                        <Stack spacing={1.5}>{renderList(hidden)}</Stack>
+                                    </Collapse>
+                                </>
+                            ) : null}
+                        </Stack>
+                    </>
+                )}
             </Stack>
             {calling
                 ? createPortal(
@@ -1924,7 +2087,8 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
             <Snackbar
                 open={!!note && !result}
                 autoHideDuration={note?.error ? null : 5000}
-                onClose={() => setNote(null)}
+                // the click that brings the next note would close it at once
+                onClose={(_event, reason) => reason !== 'clickaway' && setNote(null)}
             >
                 <Alert
                     severity={note?.error ? 'error' : 'info'}
@@ -1938,12 +2102,12 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
     );
 }
 
-/** The health page, whose pictures leave out the paws of Mio when the user switched him off */
+/** The health page, whose pictures have the paws of Mio only while he is there */
 export default function HealthPage(props: Props): React.JSX.Element {
-    const mio = useMioShown();
+    const [figure] = useHealthFigure();
     return (
-        <PlainContext.Provider value={!mio}>
+        <FigureContext.Provider value={figure}>
             <HealthPageContent {...props} />
-        </PlainContext.Provider>
+        </FigureContext.Provider>
     );
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Box, ButtonBase, Portal, Typography } from '@mui/material';
-import Cat from './Cat';
+import Figure from './Figure';
 
 interface Props {
     /** What Mio says when he stops */
@@ -173,7 +173,7 @@ export default function Stroll({
                         '& svg': { scale: walking && left ? '-1 1' : undefined },
                     }}
                 >
-                    <Cat
+                    <Figure
                         key={pats}
                         pose={pats ? 'happy' : walking ? 'walking' : 'sitting'}
                     />
