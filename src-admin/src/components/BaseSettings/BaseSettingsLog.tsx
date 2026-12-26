@@ -180,6 +180,8 @@ export default class BaseSettingsLog extends Component<BaseSettingsLogProps, Bas
 
     onChange(): void {
         const settings: SettingsLog = {
+            // keep what this form does not know, e.g. `colorize`
+            ...this.props.settings,
             level: this.state.level,
             maxDays: parseInt(this.state.maxDays as string, 10),
             noStdout: this.state.noStdout,

@@ -275,6 +275,7 @@ export default class BaseSettingsDialog extends Component<BaseSettingsDialogProp
         return (
             <BaseSettingsObjects
                 settings={this.state[name] || {}}
+                original={this.originalSettings[name] || {}}
                 t={this.props.t}
                 socket={this.props.socket}
                 currentHost={this.props.currentHost}
@@ -288,6 +289,7 @@ export default class BaseSettingsDialog extends Component<BaseSettingsDialogProp
         return (
             <BaseSettingsStates
                 settings={this.state[name] || {}}
+                original={this.originalSettings[name] || {}}
                 t={this.props.t}
                 socket={this.props.socket}
                 currentHost={this.props.currentHost}
