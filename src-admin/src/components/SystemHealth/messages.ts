@@ -223,11 +223,15 @@ function stateNoObjectMessage(finding: Finding, t: Translate): string {
         count === '1'
             ? t('One state in %s has no object', finding.subject)
             : t('%s states in %s have no object', count, finding.subject);
+    // a host runs no scripts or views
+    const writer = from?.startsWith('system.host.')
+        ? t('last written by %s', from)
+        : t('last written by %s: probably a script or view still uses it', from);
     // written lately by someone else than the instance itself or one of its plugins (`esphome.0.plugins.docker`): it
     // would come back
     const by =
         reasons.includes('recent') && from && from !== finding.subject && !from.startsWith(`${finding.subject}.`)
-            ? ` (${t('last written by %s: probably a script or view still uses it', from)})`
+            ? ` (${writer})`
             : '';
     // the exceptions of the user are taken out of both
     const all = finding.ids?.length || 0;

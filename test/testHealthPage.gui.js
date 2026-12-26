@@ -823,6 +823,20 @@ describe('Health page with Mio (isolated browser)', function () {
         assert.equal(copied.length, 26);
         assert.ok(copied.includes('admin.0.fresh'));
 
+        // the object browser does not show these states: a click on an ID shows what is in it
+        assert.ok(await page.$(`${card}//span[contains(., "Zustands-IDs:")]`));
+        const [stateId] = await page.$$(`${card}//li//button[. = "admin.0.0_userdata.0.old.10"]`);
+        await stateId.evaluate(button => button.click());
+        const dialog = '[aria-labelledby="mio-state-title"]';
+        await page.waitForSelector(`${dialog} dl`);
+        const shown = await page.$eval(dialog, element => element.textContent);
+        assert.match(shown, /admin\.0\.0_userdata\.0\.old\.10/);
+        assert.match(shown, /Wert10Typnumber/);
+        assert.match(shown, /system\.adapter\.javascript\.0/);
+        const [close] = await page.$$('xpath/.//div[@role="dialog"]//button[contains(., "Schließen")]');
+        await close.click();
+        await page.waitForSelector(dialog, { hidden: true });
+
         const [fix] = await page.$$(`${card}//button[contains(., "Mio behebt das")]`);
         await fix.evaluate(button => button.click());
         await page.waitForSelector('[aria-labelledby="mio-fix-title"]');

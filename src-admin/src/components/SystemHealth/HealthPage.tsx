@@ -10,6 +10,7 @@ import {
     Collapse,
     IconButton,
     LinearProgress,
+    Link,
     Paper,
     Snackbar,
     Stack,
@@ -75,6 +76,7 @@ import {
 import { figureTranslate, HelpFigure } from './plain';
 import { FigureContext } from './plainContext';
 import ScoreRing from './ScoreRing';
+import StateDialog from './StateDialog';
 import { DEFAULT_VOICE, LENSES, type Lens, type Severity } from './types';
 import { speechLang, useMio, useMioSummary, type MioPhase } from './useMio';
 import { canListenHere } from './voice';
@@ -98,6 +100,12 @@ const ORDER = { error: 0, warning: 1, info: 2 };
 
 /** How many IDs of a finding are listed */
 const SHOWN_IDS = 20;
+
+/** How many IDs of a finding are listed in its group */
+const MEMBER_IDS = 3;
+
+/** The findings whose IDs are states without an object: the object browser does not show them, so a click shows them */
+const STATE_CHECKS = ['stateNoObject', 'legacyInstanceState'];
 
 /** How many findings of a group are listed before "Show all" */
 const GROUP_PREVIEW = 5;
@@ -279,6 +287,8 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
     const [open, setOpen] = useState<string[]>([]);
     const [showIgnored, setShowIgnored] = useState(false);
     const [fixing, setFixing] = useState<Item[]>([]);
+    // the state without an object whose dialog is open, '' when it is closed
+    const [stateId, setStateId] = useState('');
     const [result, setResult] = useState<{ fixed: number; errors: string[] } | null>(null);
     const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
     // the instances that Mio woke up: the button waits until the instance runs or the issue is gone
@@ -607,6 +617,57 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         );
     }
 
+    /** The ID of a state without an object: a click shows what is in it */
+    function renderStateId(id: string): React.JSX.Element {
+        return (
+            <Link
+                component="button"
+                type="button"
+                variant="inherit"
+                sx={{ textAlign: 'left', verticalAlign: 'baseline', overflowWrap: 'anywhere' }}
+                onClick={() => setStateId(id)}
+            >
+                {id}
+            </Link>
+        );
+    }
+
+    /** The IDs of a finding about states without an object in one line, the first ones until the user wants more */
+    function renderStateIds(item: Item, ids: string[]): React.JSX.Element {
+        const expanded = open.includes(item.id);
+        const listed = ids.slice(0, expanded ? SHOWN_IDS : MEMBER_IDS);
+        const more = ids.length > listed.length ? t('and %s more', String(ids.length - listed.length)) : '';
+        return (
+            <Typography
+                variant="caption"
+                color="text.secondary"
+                component="div"
+                sx={{ fontFamily: 'monospace', overflowWrap: 'anywhere' }}
+            >
+                {`${ids.length === 1 ? t('State ID') : t('State IDs')}: `}
+                {listed.map((id, i) => (
+                    <React.Fragment key={id}>
+                        {i ? ', ' : ''}
+                        {renderStateId(id)}
+                    </React.Fragment>
+                ))}
+                {expanded && more ? ` ${more}` : ''}
+                {ids.length > MEMBER_IDS ? (
+                    <Button
+                        size="small"
+                        color="inherit"
+                        sx={{ ml: 0.5, py: 0, minWidth: 0, textTransform: 'none' }}
+                        endIcon={expanded ? <ExpandLess /> : <ExpandMore />}
+                        onClick={() => setOpen(expanded ? open.filter(id => id !== item.id) : [...open, item.id])}
+                    >
+                        {expanded ? t('Show less') : more}
+                    </Button>
+                ) : null}
+                {ids.length > 1 ? renderCopyIds(ids) : null}
+            </Typography>
+        );
+    }
+
     /** A finding in the list of its group: one line with small buttons */
     function renderMember(item: Item): React.JSX.Element {
         const isIgnored = ignored.includes(item.id);
@@ -632,14 +693,18 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                     </Typography>
                     {renderSubject(item)}
                     {renderUntilBack(item)}
-                    {item.ids?.length ? (
+                    {item.ids?.length && STATE_CHECKS.includes(item.check) ? (
+                        renderStateIds(item, item.ids)
+                    ) : item.ids?.length ? (
                         <Typography
                             variant="caption"
                             color="text.secondary"
                             sx={{ fontFamily: 'monospace', overflowWrap: 'anywhere' }}
                         >
-                            {item.ids.slice(0, 3).join(', ')}
-                            {item.ids.length > 3 ? ` ${t('and %s more', String(item.ids.length - 3))}` : ''}
+                            {item.ids.slice(0, MEMBER_IDS).join(', ')}
+                            {item.ids.length > MEMBER_IDS
+                                ? ` ${t('and %s more', String(item.ids.length - MEMBER_IDS))}`
+                                : ''}
                             {item.ids.length > 1 ? renderCopyIds(item.ids) : null}
                         </Typography>
                     ) : null}
@@ -1040,6 +1105,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
     function renderItem(item: Item): React.JSX.Element {
         const isIgnored = ignored.includes(item.id);
         const expanded = open.includes(item.id);
+        const states = STATE_CHECKS.includes(item.check);
         return (
             <Paper
                 key={item.id}
@@ -1077,8 +1143,18 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         {renderSubject(item)}
                         {renderUntilBack(item)}
                         {renderQuip(item)}
-                        {item.ids?.length ? (
+                        {states && item.ids?.length === 1 ? (
+                            renderStateIds(item, item.ids)
+                        ) : item.ids?.length ? (
                             <>
+                                {states ? (
+                                    <Typography
+                                        variant="caption"
+                                        color="text.secondary"
+                                    >
+                                        {`${t('State IDs')}:`}
+                                    </Typography>
+                                ) : null}
                                 <Button
                                     size="small"
                                     color="inherit"
@@ -1104,7 +1180,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                         }}
                                     >
                                         {item.ids.slice(0, SHOWN_IDS).map(id => (
-                                            <li key={id}>{id}</li>
+                                            <li key={id}>{states ? renderStateId(id) : id}</li>
                                         ))}
                                         {item.ids.length > SHOWN_IDS ? (
                                             <li>{t('and %s more', String(item.ids.length - SHOWN_IDS))}</li>
@@ -2026,6 +2102,15 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                     lang={lang}
                     plain={!mio}
                     onClose={() => setDiskHost(null)}
+                />
+            ) : null}
+            {stateId ? (
+                <StateDialog
+                    socket={socket}
+                    id={stateId}
+                    t={t}
+                    lang={lang}
+                    onClose={() => setStateId('')}
                 />
             ) : null}
             {fixing.length ? (
