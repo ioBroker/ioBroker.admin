@@ -589,6 +589,8 @@ object ID: show it with name, color and icon
 | `customFilter` | [optional] Cannot be used together with `types` settings. It is an object and not a JSON string.                                                                                                                                                                                                                         |
 | `filterFunc`   | [optional] Cannot be used together with `types` settings. It is a function that will be called for every object and must return true or false. Example: `obj.common.type === 'number'`                                                                                                                                   |
 | `fillOnSelect` | [optional] Fill other config fields when an object ID is selected. Format: `pathInObject1=>attr1,pathInObject2=>attr2(X)`. Append `(X)` to overwrite non-empty fields. Example: `common.name=>name,common.color=>color(X)` fills the `name` field with the object's name and overwrites `color` with the object's color. |
+| `showValue`    | [optional] Show the live value of the selected state with its unit under the field. The value lights up green if it rises and red if it falls, like in the object browser. Works in the columns of a `table` too                                                                                                         |
+| `digits`       | [optional] Number of decimal places of the value. Used only with `showValue`                                                                                                                                                                                                                                             |
 
 #### Examples for `customFilter`
 
@@ -2196,8 +2198,9 @@ The schema is used here: https://github.com/SchemaStore/schemastore/blob/6da29cd
 	### **WORK IN PROGRESS**
 -->
 ## Changelog
-### **WORK IN PROGRESS**
+### 10.1.28 (2026-12-23)
 - (@GermanBluefox) Schema: `instance` no longer requires `adapter`, so `adapters` alone is valid
+- (@GermanBluefox) `objectId`: the new option `showValue` shows the live value of the selected state with its unit under the field, green if it rises and red if it falls; `digits` sets the number of decimal places
 
 ### 10.1.27 (2026-11-28)
 - (@GermanBluefox) `accordion`: the new option `titleCheckbox` shows a checkbox item (e.g. "enabled") in the header of every section, so it can be switched without opening the section

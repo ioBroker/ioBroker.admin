@@ -100,6 +100,34 @@ export interface Finding {
     message?: ioBroker.StringOrTranslated;
     /** The icon of the adapter, a path below admin */
     icon?: string;
+    /**
+     * A finding about the structure of the objects that an adapter maintains, e.g. missing parents: the user cannot
+     * repair it, the adapter has to. Shown apart as "Adapter diagnostics" and not counted in the score (#3854).
+     */
+    diagnostic?: boolean;
+    /** When each of the IDs was written last (`ts`), for the states without an object */
+    written?: Record<string, number>;
+    /** Why some of the IDs are not offered for deletion although they are old: where they are named */
+    usedBy?: Record<string, UsageReason>;
+}
+
+/** Why a state counts as used, see {@link usageReason} */
+export interface UsageReason {
+    /**
+     * - `usage`: an instance or an object tells that it uses the ID or a folder above it (`getStateUsages`)
+     * - `mention`: the ID or its folder stands in a script, in the settings of an instance or in a chart
+     * - `smartName`, `custom`: its object has a smart name or custom settings
+     * - `creator`: the adapter that created its object is still installed
+     */
+    kind: 'usage' | 'mention' | 'smartName' | 'custom' | 'creator';
+    /** The ID that was found: the state itself, a folder above it or a pattern */
+    id?: string;
+    /** For a usage: who tells it, an instance or `system` (aliases and enums) */
+    source?: string;
+    /** For a usage: the place, e.g. `['Rooms', 'Kitchen']` */
+    where?: string[];
+    /** The object of the place: a script, an enum, an alias, a chart, or the instance whose settings name it */
+    objectId?: string;
 }
 
 /** The answer of `admin:getStateUsages`, as far as it is read here */
@@ -855,6 +883,7 @@ export function checkStructure(objects: Objects): Finding[] {
             value: String(ids.length),
             ids,
             link: objectLink(ids[0]),
+            ...(isAdapterNamespace(namespace) ? { diagnostic: true } : {}),
         });
     }
     for (const [namespace, parents] of missing) {
@@ -868,9 +897,19 @@ export function checkStructure(objects: Objects): Finding[] {
             value: String(ids.length),
             ids,
             link: objectLink(namespace),
+            ...(isAdapterNamespace(namespace) ? { diagnostic: true } : {}),
         });
     }
     return findings;
+}
+
+/** Namespaces `<name>.<number>` whose objects the user or scripts make, not an adapter */
+const USER_NAMESPACES = ['0_userdata', 'alias', 'system', 'enum', 'script', 'javascript'];
+
+/** Whether a namespace is the one of an adapter instance, e.g. `hue.0`: the adapter makes its objects there */
+export function isAdapterNamespace(namespace: string): boolean {
+    const match = /^([^.]+)\.\d+$/.exec(namespace);
+    return !!match && !USER_NAMESPACES.includes(match[1]);
 }
 
 /** `system.adapter.<adapter>.upload` has no object on purpose: js-controller shows there how far an upload is */
@@ -963,7 +1002,7 @@ export function checkStatesWithoutObject(
 ): Finding[] {
     const used = usedNamespaces(objects);
     const before = now - STATE_NO_OBJECT_OLD;
-    let isUsed: ((id: string) => boolean) | undefined;
+    let reasonOf: ((id: string) => UsageReason | null) | undefined;
     const groups = new Map<string, { instance: string | null; ids: string[]; ts: number; from: string }>();
     const legacy: { id: string; ts: number; from?: string }[] = [];
     for (const id of stateWithoutObjectIds(objects, stateIds)) {
@@ -992,6 +1031,12 @@ export function checkStatesWithoutObject(
         const instance = group.instance;
         const deleted = !!instance && !objects[`system.adapter.${instance}`] && !used.has(instance);
         const ids = group.ids.sort();
+        const written: Record<string, number> = {};
+        for (const id of ids) {
+            if (states[id]?.ts) {
+                written[id] = states[id].ts;
+            }
+        }
         const finding: Finding = {
             id: `stateNoObject/${namespace}`,
             check: 'stateNoObject',
@@ -1000,12 +1045,14 @@ export function checkStatesWithoutObject(
             subject: namespace,
             value: `${ids.length}|deleted|${group.from}`,
             ids,
+            written,
         };
         if (deleted) {
             finding.fix = { type: 'deleteStates', instance, ids };
             return finding;
         }
         const kept = new Set<'recent' | 'root' | 'system' | 'used'>();
+        const usedBy: Record<string, UsageReason> = {};
         const old = ids.filter(id => {
             const ts = states[id]?.ts;
             // without a time it cannot be told how old it is
@@ -1022,14 +1069,19 @@ export function checkStatesWithoutObject(
                 kept.add('root');
                 return false;
             }
-            isUsed ||= usageTest(objects, exactUsages(usages));
-            if (isUsed(id)) {
+            reasonOf ||= usageReason(objects, exactUsages(usages), { withoutObject: true });
+            const reason = reasonOf(id);
+            if (reason) {
                 kept.add('used');
+                usedBy[id] = reason;
                 return false;
             }
             return true;
         });
         finding.value = `${ids.length}||${group.from}|${[...kept].sort().join(',')}`;
+        if (Object.keys(usedBy).length) {
+            finding.usedBy = usedBy;
+        }
         if (old.length) {
             finding.fix = { type: 'deleteStates', instance: namespace, ids: old, before };
         }
@@ -1934,6 +1986,19 @@ function usagePattern(pattern: string): RegExp {
 const MENTION_LENGTH = 250;
 
 /**
+ * Whether an ID stands in a text as a whole: `hm-rpc.0.ABC.1` does not stand in `hm-rpc.0.ABC.10`. A dot may follow,
+ * then something below it is named.
+ */
+function mentions(text: string, id: string): boolean {
+    for (let pos = text.indexOf(id); pos !== -1; pos = text.indexOf(id, pos + 1)) {
+        if (!/[\w-]/.test(text.charAt(pos + id.length))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
  * Whether an ID stands in a text, for many IDs: all scripts together may have several MB. The places where
  * `<adapter>.<n>.` stands are collected once, and the IDs are searched only there.
  */
@@ -1956,56 +2021,108 @@ function mentionTest(text: string): (id: string) => boolean {
         let result = known.get(id);
         if (result === undefined) {
             const start = /^[^.]+\.[^.]+\./.exec(id)?.[0];
-            result = (start && id.length <= MENTION_LENGTH && !id.includes('\n') ? placesOf(start) : text).includes(id);
+            result = mentions(start && id.length <= MENTION_LENGTH && !id.includes('\n') ? placesOf(start) : text, id);
             known.set(id, result);
         }
         return result;
     };
 }
 
+/** A usage as {@link usageReason} reports it */
+type UsagePlace = Pick<UsageReason, 'source' | 'where' | 'objectId'>;
+
+/** A room or a function that holds the ID: says nothing about the states below a folder that have no object */
+function isEnumPlace(place: UsagePlace): boolean {
+    return place.source === SYSTEM_SOURCE && !!place.objectId?.startsWith('enum.');
+}
+
 /**
- * Whether something may use a state: what the instances and the objects tell (`getStateUsages`), an ID of it or of
- * its parent in the settings of an instance, in a script or in a chart (to find also IDs that a script puts
+ * Whether something may use a state, and why: what the instances and the objects tell (`getStateUsages`), an ID of
+ * it or of its parent in the settings of an instance, in a script or in a chart (to find also IDs that a script puts
  * together), or the adapter that created it is still there. When in doubt, it is used.
+ *
+ * With `withoutObject`, for states that have no object: a room or a function that holds a folder above such a state
+ * does not count, only one that names the state itself. A selector or a view of a room finds only states with an
+ * object.
  */
-function usageTest(objects: Objects, usages: UsageSources): (id: string) => boolean {
-    const exact = new Set<string>();
-    const patterns: RegExp[] = [];
-    for (const data of Object.values(usages.sources)) {
+function usageReason(
+    objects: Objects,
+    usages: UsageSources,
+    options: { withoutObject?: boolean } = {},
+): (id: string) => UsageReason | null {
+    const exact = new Map<string, UsagePlace[]>();
+    const patterns: { pattern: RegExp; id: string; place: UsagePlace }[] = [];
+    for (const [source, data] of Object.entries(usages.sources)) {
         for (const usage of data.usages) {
+            const place: UsagePlace = { source, where: usage.where, objectId: usage.objectId };
             if (usage.pattern) {
-                patterns.push(usagePattern(usage.id));
+                patterns.push({ pattern: usagePattern(usage.id), id: usage.id, place });
             } else {
-                exact.add(usage.id);
+                exact.set(usage.id, [...(exact.get(usage.id) || []), place]);
             }
         }
     }
-    const texts: string[] = [];
-    for (const obj of Object.values(objects)) {
+    const texts: { objectId: string; text: string }[] = [];
+    for (const [objectId, obj] of Object.entries(objects)) {
         if (obj?.type === 'instance' || obj?.type === 'chart') {
-            texts.push(JSON.stringify(obj.native || {}));
+            texts.push({ objectId, text: JSON.stringify(obj.native || {}) });
         } else if (obj?.type === 'script' && typeof obj.common?.source === 'string') {
-            texts.push(obj.common.source);
+            texts.push({ objectId, text: obj.common.source });
         }
     }
-    const isMentioned = mentionTest(texts.join('\n'));
+    const isMentioned = mentionTest(texts.map(entry => entry.text).join('\n'));
+    // where a mention stands: looked up only for the states that are kept, and once for all states of a folder
+    const mentionedIn = new Map<string, string>();
+    const placeOfMention = (id: string): string => {
+        let objectId = mentionedIn.get(id);
+        if (objectId === undefined) {
+            objectId = texts.find(entry => mentions(entry.text, id))?.objectId || '';
+            mentionedIn.set(id, objectId);
+        }
+        return objectId;
+    };
     return id => {
         const parts = id.split('.');
+        // the state itself first, then its folders
+        for (let i = parts.length - 1; i > 1; i--) {
+            const named = parts.slice(0, i + 1).join('.');
+            const place = exact
+                .get(named)
+                ?.find(candidate => !options.withoutObject || named === id || !isEnumPlace(candidate));
+            if (place) {
+                return { kind: 'usage', id: named, ...place };
+            }
+        }
+        const pattern = patterns.find(candidate => candidate.pattern.test(id));
+        if (pattern) {
+            return { kind: 'usage', id: pattern.id, ...pattern.place };
+        }
+        // a text with the ID has its parent, too
         const parent = parts.slice(0, -1).join('.');
+        const mentioned = isMentioned(id) ? id : parts.length > 3 && isMentioned(parent) ? parent : '';
+        if (mentioned) {
+            return { kind: 'mention', id: mentioned, objectId: placeOfMention(mentioned) };
+        }
         const common = objects[id]?.common as Partial<ioBroker.StateCommon> | undefined;
+        if (common?.smartName) {
+            return { kind: 'smartName' };
+        }
+        if (Object.values(common?.custom || {}).some(Boolean)) {
+            return { kind: 'custom' };
+        }
+        // an adapter keeps its data here, e.g. keys that survive a new installation
         const creator = instanceOfId((objects[id]?.from || '').replace(/^system\.adapter\./, ''));
-        return (
-            // the state or one of its folders
-            parts.some((_, i) => i > 1 && exact.has(parts.slice(0, i + 1).join('.'))) ||
-            patterns.some(pattern => pattern.test(id)) ||
-            // a text with the ID has its parent, too
-            isMentioned(parts.length > 3 ? parent : id) ||
-            !!common?.smartName ||
-            Object.values(common?.custom || {}).some(Boolean) ||
-            // an adapter keeps its data here, e.g. keys that survive a new installation
-            (!!creator && !USER_TOOLS.includes(creator.replace(/\.\d+$/, '')) && !!objects[`system.adapter.${creator}`])
-        );
+        if (creator && !USER_TOOLS.includes(creator.replace(/\.\d+$/, '')) && objects[`system.adapter.${creator}`]) {
+            return { kind: 'creator', objectId: `system.adapter.${creator}` };
+        }
+        return null;
     };
+}
+
+/** Whether something may use a state, see {@link usageReason} */
+function usageTest(objects: Objects, usages: UsageSources): (id: string) => boolean {
+    const reasonOf = usageReason(objects, usages);
+    return id => !!reasonOf(id);
 }
 
 /** The usages without the patterns: a pattern finds only states with an object, or waits for one that is written */

@@ -52,6 +52,20 @@ Additionally, the allowed instances should be selected in the appeared configura
 
 If this option is disabled, the simple configuration page could be accessed under `http://IP:8081/configs.html`
 
+## Documentation of the installation
+
+The button "Export documentation" in the header of the tab "Overview" creates a manual of the installation as a Markdown
+file, e.g. for maintenance or a handover. Only administrators see it. The file contains:
+
+- the hosts and instances, the rooms and the devices
+- for each device where it is used: scripts, views, scenes, logging, ... A use of an alias is listed at the device that
+  the alias points to
+- for each script, view or scene what it uses
+- the gaps: instances that do not run, did not answer or cannot tell what they use, and aliases without a target
+
+The file contains names and IDs only, no values, no settings of the instances and no source code. The uses are the same
+as in the tab "Objects", so an adapter has to support them (`common.supportedMessages.stateUsages`).
+
 ## AI assistant
 
 The admin interface includes an AI assistant (the floating button in the lower-right corner). It can answer
@@ -97,6 +111,20 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (@GermanBluefox) Overview: administrators can export a documentation of the installation as Markdown: rooms, devices and what depends on each device (#3886)
+- (@GermanBluefox) Overview: the js-controller update in the "System status" tile is no longer cut off
+- (@Gaspode69) Health: missing objects in the namespace of an adapter are listed apart as "Adapter diagnostics" and do not count in the score (#3854)
+- (@GermanBluefox) Health: the IDs of states without an object show when they were written last and where a kept one is named
+- (@GermanBluefox) Health: a room of the channel above a state without an object no longer keeps the state
+- (@GermanBluefox) Health: the temporary folder of the system is a kind of its own, on Windows nothing in it is chosen
+- (@GermanBluefox) Health: the question to delete in "Free up disk space" stands next to the buttons
+- (@GermanBluefox) Health: the house counts the too weak signals apart, "Load the mesh" explains what it does
+- (@GermanBluefox) Health: the object IDs in the findings are links to the object browser (#3842)
+- (@Brainbug01) The page is reloaded after admin was updated from npm or a URL in the install dialog; the window with the command stayed open
+- (@GermanBluefox) Custom settings of not installed adapters are shown in the object custom dialog and can be deleted (#3843)
+- (@GermanBluefox) Instances: an adapter with a web extension and a process of its own (`info.extension` false) is red when its process does not run (#3838)
+
+### 8.4.4 (2026-12-25)
 - (@searchformyusername) Quick access: the Node.js update symbol of a host is only shown for an update within the installed major version (#3152)
 - (@M1kad0) An adapter listed in `ifInstalledDependencies` is no longer demanded if it is not installed (#3877)
 - (@Gaspode69) Health: generic value states such as AES_KEY no longer make push-buttons silent sensors (#3858)
@@ -192,14 +220,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: passwords and private keys in plain text in data points
 - (@GermanBluefox) Health: exceptions by ID or pattern that are never reported
 - (@GermanBluefox) Health: the voice mode reads only the beginning of a long answer and has a stop button
-
-### 8.3.30 (2026-12-15)
-- (@GermanBluefox) Objects: usages also from adapters without a running instance, e.g. flow (`common.stateUsagesCollector`)
-- (@GermanBluefox) Device manager: media players as one player, cameras with a big view, PTZ and events (dm-gui-components 10.2.0)
-- (@GermanBluefox) Categories: names and descriptions in all languages at once (switch "All languages")
-- (@GermanBluefox) Categories: name, description, icon and color of the members can be edited
-- (@GermanBluefox) Adapters: admin updates itself from a `.tgz` file with the progress page of its host (js-controller with `CONTROLLER_UPGRADE_FROM_FILE`)
-- (@GermanBluefox) Health: the cat Mio watches the host while Admin is open and pops up with stopped or disconnected instances; the new page "Health" scores the system, lists the findings by area (devices, batteries, aliases, backups, leftovers, ...) and repairs what the user allows. See [docs/systemHealth.md](docs/systemHealth.md)
 
 ## License
 

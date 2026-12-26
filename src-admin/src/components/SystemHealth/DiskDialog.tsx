@@ -233,6 +233,7 @@ export default function DiskDialog({ socket, host, t, lang, plain, onClose }: Pr
 
     function renderCategory(category: CleanupCategory): React.JSX.Element {
         const items = category.items || [];
+        // an opt-in kind proposes nothing, but its checkbox still chooses all of it
         const proposed = items.filter(item => !item.keep).map(item => item.id);
         const ids = selection[category.key] || [];
         const all = !!proposed.length && proposed.every(id => ids.includes(id));
@@ -280,7 +281,7 @@ export default function DiskDialog({ socket, host, t, lang, plain, onClose }: Pr
                         variant="body2"
                         color="text.secondary"
                     >
-                        {categoryText(category.key, t)}
+                        {categoryText(category, t)}
                     </Typography>
                     {category.paths.length ? (
                         <Typography
@@ -535,10 +536,16 @@ export default function DiskDialog({ socket, host, t, lang, plain, onClose }: Pr
                     </Alert>
                 ) : null}
                 {report ? (report.scanned ? renderScanned(report) : renderRemote(report)) : null}
+            </DialogContent>
+            {/*
+             * The question stands in place of the buttons, not at the end of the list: there it was below the visible
+             * part of a long list, and the button above looked as if it did nothing.
+             */}
+            <DialogActions>
                 {confirm ? (
                     <Alert
                         severity="warning"
-                        sx={{ mt: 1 }}
+                        sx={{ flex: 1, py: 0 }}
                         action={
                             <Stack
                                 direction="row"
@@ -556,6 +563,7 @@ export default function DiskDialog({ socket, host, t, lang, plain, onClose }: Pr
                                     variant="contained"
                                     size="small"
                                     disableElevation
+                                    autoFocus
                                     onClick={() => void clean()}
                                 >
                                     {t('Yes, delete')}
@@ -565,26 +573,27 @@ export default function DiskDialog({ socket, host, t, lang, plain, onClose }: Pr
                     >
                         {t('Delete %s for good? This cannot be undone.', formatBytes(chosen))}
                     </Alert>
-                ) : null}
-            </DialogContent>
-            <DialogActions>
-                <Button
-                    color="inherit"
-                    disabled={deleting}
-                    onClick={onClose}
-                >
-                    {t('Close')}
-                </Button>
-                {deletable ? (
-                    <Button
-                        variant="contained"
-                        disableElevation
-                        disabled={deleting || loading || !chosen || confirm}
-                        onClick={() => setConfirm(true)}
-                    >
-                        {t('Delete %s', formatBytes(chosen))}
-                    </Button>
-                ) : null}
+                ) : (
+                    <>
+                        <Button
+                            color="inherit"
+                            disabled={deleting}
+                            onClick={onClose}
+                        >
+                            {t('Close')}
+                        </Button>
+                        {deletable ? (
+                            <Button
+                                variant="contained"
+                                disableElevation
+                                disabled={deleting || loading || !chosen}
+                                onClick={() => setConfirm(true)}
+                            >
+                                {t('Delete %s', formatBytes(chosen))}
+                            </Button>
+                        ) : null}
+                    </>
+                )}
             </DialogActions>
         </Dialog>
     );

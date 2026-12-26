@@ -15,6 +15,7 @@ import {
 } from '@mui/material';
 import type { AdminConnection } from '@iobroker/gui-components';
 import Figure from './Figure';
+import IdList from './IdList';
 import { HelpFigure } from './plain';
 import { applyFix } from './fixes';
 import { fixText, type Item, type Translate } from './messages';
@@ -56,11 +57,14 @@ export default function FixDialog({ socket, items, t, plain, onClose }: Props): 
             .map(item => item.id);
     });
     const [progress, setProgress] = useState(-1);
-    const [expanded, setExpanded] = useState<string[]>([]);
     const deletes = items.some(
         item => selected.includes(item.id) && (item.fix?.type === 'delete' || item.fix?.type === 'deleteStates'),
     );
     const uninstalls = items.some(item => selected.includes(item.id) && item.fix?.type === 'uninstall');
+    // states without an object of an existing instance: only the old ones are offered
+    const oldStates = items.some(
+        item => selected.includes(item.id) && item.fix?.type === 'deleteStates' && !!item.fix.before,
+    );
     const chosen = items.filter(item => selected.includes(item.id));
 
     async function run(): Promise<void> {
@@ -117,7 +121,6 @@ export default function FixDialog({ socket, items, t, plain, onClose }: Props): 
                         const text = fixText(item, t);
                         // one ID that the text names already is not listed again
                         const ids = affectedIds(item).filter((id, _i, all) => all.length > 1 || !text.includes(id));
-                        const open = expanded.includes(item.id);
                         return (
                             <Box key={item.id}>
                                 <FormControlLabel
@@ -155,44 +158,29 @@ export default function FixDialog({ socket, items, t, plain, onClose }: Props): 
                                 />
                                 {ids.length ? (
                                     <Box sx={{ pl: 5.25 }}>
-                                        <Box
-                                            component="ul"
-                                            sx={{
-                                                m: 0,
-                                                pl: 2,
-                                                maxHeight: 220,
-                                                overflow: 'auto',
-                                                fontFamily: 'monospace',
-                                                fontSize: 12,
-                                                overflowWrap: 'anywhere',
-                                            }}
-                                        >
-                                            {(open ? ids : ids.slice(0, SHOWN_IDS)).map(id => (
-                                                <li key={id}>{id}</li>
-                                            ))}
-                                        </Box>
-                                        {ids.length > SHOWN_IDS ? (
-                                            <Button
-                                                size="small"
-                                                color="inherit"
-                                                sx={{ textTransform: 'none' }}
-                                                onClick={() =>
-                                                    setExpanded(
-                                                        open
-                                                            ? expanded.filter(id => id !== item.id)
-                                                            : [...expanded, item.id],
-                                                    )
-                                                }
-                                            >
-                                                {open ? t('Show less') : `${t('Show all')} (${ids.length})`}
-                                            </Button>
-                                        ) : null}
+                                        <IdList
+                                            ids={ids}
+                                            finding={item}
+                                            shown={SHOWN_IDS}
+                                            t={t}
+                                            sx={{ pl: 2, maxHeight: 220, overflow: 'auto' }}
+                                        />
                                     </Box>
                                 ) : null}
                             </Box>
                         );
                     })}
                 </Stack>
+                {oldStates ? (
+                    <Alert
+                        severity="info"
+                        sx={{ mt: 2 }}
+                    >
+                        {t(
+                            'Only states that nobody wrote for 30 days are offered. A long pause does not always mean that a state is not needed, e.g. of a device used only in winter: check the dates.',
+                        )}
+                    </Alert>
+                ) : null}
                 {deletes ? (
                     <Alert
                         severity="warning"

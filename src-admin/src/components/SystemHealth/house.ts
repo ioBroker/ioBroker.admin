@@ -317,3 +317,28 @@ export function nameOf(name: ioBroker.StringOrTranslated | undefined, lang: stri
     }
     return (name as Record<string, string>)[lang] || name.en || Object.values(name)[0] || fallback;
 }
+
+/**
+ * The numbers above the house: the devices, those with a weak signal and, of them, those with a signal that is too
+ * weak (only these are what the list of findings reports), and those that are not reached
+ *
+ * @param all how many devices the house shows
+ * @param links the line of each device
+ */
+export function linkCounts(
+    all: number,
+    links: { level: Level; unreachable: boolean }[],
+): { all: number; weak: number; tooWeak: number; unreachable: number } {
+    const counts = { all, weak: 0, tooWeak: 0, unreachable: 0 };
+    for (const link of links) {
+        if (link.unreachable) {
+            counts.unreachable++;
+        } else if (link.level === 'weak' || link.level === 'bad') {
+            counts.weak++;
+            if (link.level === 'bad') {
+                counts.tooWeak++;
+            }
+        }
+    }
+    return counts;
+}

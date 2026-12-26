@@ -24,6 +24,7 @@ import { requestHouse } from './api';
 import Figure from './Figure';
 import {
     findingsByDevice,
+    linkCounts,
     lqiLevel,
     meshUplinks,
     nameOf,
@@ -589,19 +590,7 @@ export default function HouseView({ socket, lang, t, items, figure, checkedAt }:
         [house],
     );
 
-    const counts = useMemo(() => {
-        const all = house?.devices.length || 0;
-        let weak = 0;
-        let unreachable = 0;
-        for (const link of links) {
-            if (link.unreachable) {
-                unreachable++;
-            } else if (link.level === 'weak' || link.level === 'bad') {
-                weak++;
-            }
-        }
-        return { all, weak, unreachable };
-    }, [house, links]);
+    const counts = useMemo(() => linkCounts(house?.devices.length || 0, links), [house, links]);
 
     if (loading && !house) {
         return (
@@ -890,16 +879,25 @@ export default function HouseView({ socket, lang, t, items, figure, checkedAt }:
                                 </Typography>
                             </Stack>
                         ) : (
-                            <Button
-                                size="small"
-                                variant="text"
-                                disabled={mesh?.loading}
-                                startIcon={mesh?.loading ? <CircularProgress size={12} /> : <Refresh />}
-                                onClick={() => void askMesh(hub, !!mesh?.answer?.lqis)}
-                                sx={{ px: 0.5 }}
+                            // the mesh comes into the house, not into a map of its own: the tooltip says so
+                            <Tooltip
+                                title={t(
+                                    'Asks the Zigbee adapter for the ways through its routers. They are drawn as lines in the house and named in the tooltips of the devices, there is no map of its own.',
+                                )}
                             >
-                                {mesh?.answer?.lqis ? t('Ask the mesh again') : t('Show the mesh')}
-                            </Button>
+                                <span>
+                                    <Button
+                                        size="small"
+                                        variant="text"
+                                        disabled={mesh?.loading}
+                                        startIcon={mesh?.loading ? <CircularProgress size={12} /> : <Refresh />}
+                                        onClick={() => void askMesh(hub, !!mesh?.answer?.lqis)}
+                                        sx={{ px: 0.5 }}
+                                    >
+                                        {mesh?.answer?.lqis ? t('Ask the mesh again') : t('Load the mesh')}
+                                    </Button>
+                                </span>
+                            </Tooltip>
                         )}
                         {mesh?.error ? (
                             <Typography
@@ -1026,9 +1024,10 @@ export default function HouseView({ socket, lang, t, items, figure, checkedAt }:
                     sx={{ flex: 1 }}
                 >
                     {t(
-                        '%s devices with a radio or a problem, %s with a weak signal, %s not reached',
+                        '%s devices with a radio or a problem, %s with a weak signal (%s too weak), %s not reached',
                         String(counts.all),
                         String(counts.weak),
+                        String(counts.tooWeak),
                         String(counts.unreachable),
                     )}
                 </Typography>
@@ -1225,6 +1224,16 @@ export default function HouseView({ socket, lang, t, items, figure, checkedAt }:
                     <LegendLine link={{ level: 'bad', protocol: 'zigbee', unreachable: true }} />
                     <Typography variant="caption">{t('Not reached')}</Typography>
                 </Stack>
+                {/* the house shows a level more than the list of findings: why the numbers differ */}
+                <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ width: '100%', order: 1 }}
+                >
+                    {t(
+                        '"Too weak" is what the list of findings reports, when it stays so for an hour. "Weak" is only shown here.',
+                    )}
+                </Typography>
                 {zigbeeHubs.length ? (
                     <Stack
                         direction="row"

@@ -55,6 +55,25 @@ export interface Finding {
     message?: ioBroker.StringOrTranslated;
     /** The icon of the adapter, a path below admin */
     icon?: string;
+    /** About the objects that an adapter maintains: shown apart as "Adapter diagnostics", not counted in the score */
+    diagnostic?: boolean;
+    /** When each of the IDs was written last (`ts`), for the states without an object */
+    written?: Record<string, number>;
+    /** Why some of the IDs are not offered for deletion although they are old: where they are named */
+    usedBy?: Record<string, UsageReason>;
+}
+
+/** Why a state counts as used: the same as `UsageReason` in `src/lib/health/audit.ts` */
+export interface UsageReason {
+    kind: 'usage' | 'mention' | 'smartName' | 'custom' | 'creator';
+    /** The ID that was found: the state itself, a folder above it or a pattern */
+    id?: string;
+    /** For a usage: who tells it, an instance or `system` (aliases and enums) */
+    source?: string;
+    /** For a usage: the place, e.g. `['Rooms', 'Kitchen']` */
+    where?: string[];
+    /** The object of the place: a script, an enum, an alias, a chart, or the instance whose settings name it */
+    objectId?: string;
 }
 
 /** An instance that reports its own findings (`common.supportedMessages.health`), and what it answered */

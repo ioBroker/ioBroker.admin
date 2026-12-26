@@ -534,4 +534,44 @@ describe('System health in the admin adapter', () => {
             100,
         );
     });
+
+    it('lists the adapter diagnostics, but does not count them in the score (#3854)', () => {
+        const live = { issues: [], incomplete: false, pending: false, startingUntil: 0 };
+        const structure = (subject, diagnostic) => ({
+            id: `missingParents/${subject}`,
+            check: 'missingParents',
+            lens: 'tidy',
+            severity: 'info',
+            subject,
+            value: '3',
+            ids: [`${subject}.a`],
+            ...(diagnostic ? { diagnostic } : {}),
+        });
+        const audit = findings => ({ findings, checkedAt: Date.now(), names: {}, skipped: [] });
+        const settings = readSettings(null);
+        const adapters = buildReport(
+            live,
+            audit([structure('hue.0', true), structure('tr-064.0', true)]),
+            settings,
+            new Set(),
+        );
+        assert.equal(adapters.score, 100);
+        assert.deepEqual(adapters.gains, {});
+        assert.deepEqual(
+            adapters.findings.map(f => [f.subject, f.diagnostic]),
+            [
+                ['hue.0', true],
+                ['tr-064.0', true],
+            ],
+        );
+        // the own objects of the user still count
+        const own = buildReport(
+            live,
+            audit([structure('hue.0', true), structure('0_userdata.0')]),
+            settings,
+            new Set(),
+        );
+        assert.ok(own.score < 100);
+        assert.deepEqual(Object.keys(own.gains), ['missingParents']);
+    });
 });

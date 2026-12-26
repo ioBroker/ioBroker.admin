@@ -99,6 +99,7 @@ import CustomSelectButton from '../components/CustomSelectButton';
 import InstanceFilterDialog from '../components/Instances/InstanceFilterDialog';
 import InstanceCategory from '../components/Instances/InstanceCategory';
 import { CompactGroupDialog, CompactGroupDropTarget, DraggableInstance } from '../components/Instances/CompactGroupDnd';
+import { runsOnlyAsWebExtension } from '../helpers/webExtension';
 import {
     collectUsedResources,
     getDeclareUsedResources,
@@ -1357,8 +1358,10 @@ class Instances extends Component<InstancesProps, InstancesState> {
             const connection = this.states[`${obj._id.replace('system.adapter.', '')}.info.connection`];
             // The adapter runs as a web-extension inside a web instance => it has no own process, treat it as running.
             // Not if its host does not run, and not if it runs anyway: some have a process of their own besides,
-            // e.g. a Python adapter that brings pictures for the web server
-            if (common.webExtension && obj.native.webInstance && !alive?.val) {
+            // e.g. a Python adapter that brings pictures for the web server. One that tells so with
+            // `info.extension = false` is red when its process does not run (#3838)
+            const extension = this.states[`${obj._id.replace('system.adapter.', '')}.info.extension`];
+            if (runsOnlyAsWebExtension(obj, extension) && !alive?.val) {
                 return this.isHostAlive(common.host) ? 'green' : mode === 'daemon' ? 'red' : 'orangeDevice';
             }
 
@@ -1575,7 +1578,15 @@ class Instances extends Component<InstancesProps, InstancesState> {
                 declareUsedResources,
                 // runs inside the web server only while its host runs, and not if it has a process of its own besides
                 stoppedWhenWebExtension:
-                    instance.stoppedWhenWebExtension && !alive && this.isHostAlive(instance.host) ? true : undefined,
+                    instance.stoppedWhenWebExtension &&
+                    !alive &&
+                    this.isHostAlive(instance.host) &&
+                    runsOnlyAsWebExtension(
+                        instance.obj,
+                        this.states[`${id.replace('system.adapter.', '')}.info.extension`],
+                    )
+                        ? true
+                        : undefined,
                 allowInstanceSettings: this.props.repository[instance.adapter]
                     ? this.props.repository[instance.adapter].allowInstanceSettings
                     : true,

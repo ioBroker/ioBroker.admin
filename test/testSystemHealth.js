@@ -216,7 +216,7 @@ describe('System health', () => {
 
 describe('Deep check of the system health', () => {
     const audit = requireTs('../src/lib/health/audit.ts', __filename);
-    const { modeFix, findingMessage, commandWaits, idsAsArray } = requireTs(
+    const { modeFix, findingMessage, commandWaits, idsAsArray, usedByText } = requireTs(
         '../src-admin/src/components/SystemHealth/messages.ts',
         __filename,
     );
@@ -534,6 +534,20 @@ describe('Deep check of the system health', () => {
             ],
             'zigbee.1 is deleted, 0_userdata.0 itself needs no object, alias is not checked',
         );
+        // the objects of an adapter: only the adapter can repair them, they are shown apart (#3854)
+        assert.deepEqual(
+            findings.map(f => [f.subject, !!f.diagnostic]),
+            [
+                ['hue.0', true],
+                ['0_userdata.0', false],
+            ],
+        );
+        assert.deepEqual(
+            ['hue.0', 'tr-064.0', '0_userdata.0', 'javascript.1', 'alias.0', 'system.adapter', 'hue'].map(
+                audit.isAdapterNamespace,
+            ),
+            [true, true, false, false, false, false, false],
+        );
 
         objects['hue.0.lamp'] = { _id: 'hue.0.lamp', type: 'device', common: {} };
         objects['hue.0.rooms'] = { _id: 'hue.0.rooms', type: 'folder', common: {} };
@@ -677,6 +691,81 @@ describe('Deep check of the system health', () => {
         assert.deepEqual(excepted.fix, { ...admin.fix, ids: ['admin.0.just.over'] });
         const [less] = applyExceptions([admin], ['admin.0.in*']);
         assert.match(findingMessage(less, {}, t), /^5 states .* 3 of them not offered/);
+    });
+
+    it('tells why an old state without an object is kept, and a room of its channel does not keep it', () => {
+        const day = 86_400_000;
+        const old = { val: 1, ts: now - 400 * day, from: 'system.adapter.hm-rpc.0' };
+        const states = {
+            // the channel is in a room: says nothing about a state below it without an object
+            'hm-rpc.0.ABC.1.OLD': old,
+            // the room names the state itself
+            'hm-rpc.0.ABC.1.NAMED': { ...old, ts: now - 500 * day },
+            // a script names the channel
+            'hm-rpc.0.ABC.2.BUILT': old,
+            // only a longer ID stands in the script: hm-rpc.0.ABC.2 is no mention of hm-rpc.0.ABC.20
+            'hm-rpc.0.ABC.20.OTHER': old,
+            // a view uses the device
+            'hm-rpc.0.DEF.1.STATE': old,
+        };
+        objects['system.adapter.hm-rpc.0'] = instance('hm-rpc.0', {});
+        objects['script.js.Heizung'] = {
+            _id: 'script.js.Heizung',
+            type: 'script',
+            common: { source: "const channel = 'hm-rpc.0.ABC.2'; on(`${channel}.LEVEL`, () => {});" },
+        };
+        const usages = {
+            sources: {
+                system: {
+                    usages: [
+                        { id: 'hm-rpc.0.ABC.1', where: ['Rooms', 'Kitchen'], objectId: 'enum.rooms.kitchen' },
+                        { id: 'hm-rpc.0.ABC.1.NAMED', where: ['Rooms', 'Kitchen'], objectId: 'enum.rooms.kitchen' },
+                    ],
+                },
+                'vis-2.0': { usages: [{ id: 'hm-rpc.0.DEF', where: ['main', 'w000001'] }] },
+            },
+        };
+        const [finding, ...rest] = audit.checkStatesWithoutObject(objects, Object.keys(states), states, now, usages);
+        assert.deepEqual(rest, []);
+        assert.deepEqual(finding.fix.ids, ['hm-rpc.0.ABC.1.OLD', 'hm-rpc.0.ABC.20.OTHER']);
+        assert.deepEqual(finding.usedBy, {
+            'hm-rpc.0.ABC.1.NAMED': {
+                kind: 'usage',
+                id: 'hm-rpc.0.ABC.1.NAMED',
+                source: 'system',
+                where: ['Rooms', 'Kitchen'],
+                objectId: 'enum.rooms.kitchen',
+            },
+            'hm-rpc.0.ABC.2.BUILT': { kind: 'mention', id: 'hm-rpc.0.ABC.2', objectId: 'script.js.Heizung' },
+            'hm-rpc.0.DEF.1.STATE': {
+                kind: 'usage',
+                id: 'hm-rpc.0.DEF',
+                source: 'vis-2.0',
+                where: ['main', 'w000001'],
+                objectId: undefined,
+            },
+        });
+        // when each was written last, for the list
+        assert.equal(finding.written['hm-rpc.0.ABC.1.NAMED'], now - 500 * day);
+        assert.equal(Object.keys(finding.written).length, 5);
+
+        const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
+        assert.equal(
+            usedByText(finding.usedBy['hm-rpc.0.ABC.1.NAMED'], 'hm-rpc.0.ABC.1.NAMED', t),
+            'kept: used in Rooms › Kitchen',
+        );
+        assert.equal(
+            usedByText(finding.usedBy['hm-rpc.0.ABC.2.BUILT'], 'hm-rpc.0.ABC.2.BUILT', t),
+            'kept: its folder hm-rpc.0.ABC.2 is named in script.js.Heizung',
+        );
+        assert.equal(
+            usedByText(finding.usedBy['hm-rpc.0.DEF.1.STATE'], 'hm-rpc.0.DEF.1.STATE', t),
+            'kept: its folder hm-rpc.0.DEF is used in vis-2.0 › main › w000001',
+        );
+        assert.equal(
+            usedByText({ kind: 'mention', id: 'x.0.a', objectId: 'system.adapter.telegram.0' }, 'x.0.a', t),
+            'kept: named in the settings of telegram.0',
+        );
     });
 
     it('deletes old states without an object only when nothing changed since the check', async () => {
@@ -2329,7 +2418,10 @@ describe('System status without Mio', () => {
 
 describe('Links of the findings', () => {
     const { resolveLink } = requireTs('../src-admin/src/helpers/resolveLink.ts', __filename);
-    const { findingItem } = requireTs('../src-admin/src/components/SystemHealth/messages.ts', __filename);
+    const { findingItem, hasExistingObjects, objectRoute } = requireTs(
+        '../src-admin/src/components/SystemHealth/messages.ts',
+        __filename,
+    );
     const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
     const instance = (id, common, native = {}) => ({
         _id: `system.adapter.${id}`,
@@ -2378,6 +2470,37 @@ describe('Links of the findings', () => {
         assert.equal(await resolveLink(socket, '', '%web_protocol%://%ip%:%web_port%/x'), null);
         // an instance that does not exist has no host
         assert.equal(await resolveLink(socket, 'flow.0', '%web_protocol%://%ip%:%web_port%/x'), null);
+    });
+
+    it('links the IDs of a finding to the object browser, but not those of missing objects (#3842)', () => {
+        assert.equal(
+            objectRoute('shelly.0.SHEM#98CDAC1F4F40#1.Emeter0.Total'),
+            '#tab-objects/select/shelly.0.SHEM%2398CDAC1F4F40%231.Emeter0.Total',
+        );
+        for (const check of [
+            'customMissingInstance',
+            'invalidIds',
+            'namespaceNoAdapter',
+            'orphanObjects',
+            'stateWithChildren',
+            'unconfirmed',
+            'unreachable',
+            'unusedState',
+        ]) {
+            assert.equal(hasExistingObjects(check), true, check);
+        }
+        for (const check of [
+            'aliasMissingTarget',
+            'enumMissingMember',
+            'missingParents',
+            'missingUsage',
+            'sceneMissingMember',
+            'stateNoObject',
+            'iot:licenseExpires',
+            'checkOfTheFuture',
+        ]) {
+            assert.equal(hasExistingObjects(check), false, check);
+        }
     });
 
     it('knows the instance whose link it is', () => {

@@ -1,4 +1,4 @@
-import type { Fix, Finding, Issue, Lens, Severity } from './types';
+import type { Fix, Finding, Issue, Lens, Severity, UsageReason } from './types';
 import { setLocationHash } from '../../helpers/locationHash';
 import { christmasNow } from '../Christmas/useChristmas';
 
@@ -32,6 +32,11 @@ export interface Item {
     icon?: string;
     /** The icon of the device it is about, as the object browser shows it */
     objectIcon?: string;
+    /** About the objects that an adapter maintains: shown apart, not counted in the score */
+    diagnostic?: boolean;
+    /** For the states without an object: when each ID was written last, and why some are kept */
+    written?: Record<string, number>;
+    usedBy?: Record<string, UsageReason>;
 }
 
 /** A text of an adapter in the language, else in English, else in any */
@@ -71,6 +76,28 @@ export function openLink(link: string): boolean {
         return true;
     }
     return false;
+}
+
+/** The kinds of findings whose IDs are existing objects. The others list objects that are missing, or are not known */
+const CHECKS_WITH_OBJECTS = [
+    'customMissingInstance',
+    'invalidIds',
+    'namespaceNoAdapter',
+    'orphanObjects',
+    'stateWithChildren',
+    'unconfirmed',
+    'unreachable',
+    'unusedState',
+];
+
+/** Whether the IDs of a kind of finding can be opened in the object browser */
+export function hasExistingObjects(check: string): boolean {
+    return CHECKS_WITH_OBJECTS.includes(check);
+}
+
+/** The route to an object in the object browser, as `objectLink` of the deep check makes it */
+export function objectRoute(id: string): string {
+    return `#tab-objects/select/${encodeURIComponent(id)}`;
 }
 
 /** Mio repairs an unsupported mode by taking the mode of the adapter */
@@ -248,6 +275,36 @@ function stateNoObjectMessage(finding: Finding, t: Translate): string {
             ? t('Not offered for deletion: %s', why)
             : t('%s of them not offered for deletion: %s', String(kept), why)
     }`;
+}
+
+/**
+ * Why an old state without an object is kept, for the list of its IDs: where it or its folder is named, e.g.
+ * "kept: its folder hm-rpc.0.ABC.2 is named in script.js.Heating"
+ *
+ * @param reason what the deep check found
+ * @param id the state
+ * @param t translate
+ */
+export function usedByText(reason: UsageReason, id: string, t: Translate): string {
+    const object = reason.objectId?.startsWith('system.adapter.')
+        ? t('the settings of %s', reason.objectId.slice('system.adapter.'.length))
+        : reason.objectId || t('a script or a setting');
+    const place =
+        [reason.source && reason.source !== 'system' ? reason.source : '', ...(reason.where || [])]
+            .filter(Boolean)
+            .join(' › ') || object;
+    const folder = reason.id && reason.id !== id ? reason.id : '';
+    switch (reason.kind) {
+        case 'usage':
+            if (folder && /[*/]/.test(folder)) {
+                return t('kept: matches %s, used in %s', folder, place);
+            }
+            return folder ? t('kept: its folder %s is used in %s', folder, place) : t('kept: used in %s', place);
+        case 'mention':
+            return folder ? t('kept: its folder %s is named in %s', folder, object) : t('kept: named in %s', object);
+        default:
+            return t('kept: named in a script or a setting');
+    }
 }
 
 export function findingMessage(finding: Finding, names: Record<string, string>, t: Translate): string {
@@ -457,6 +514,9 @@ export function findingItem(
         // a script or view that uses missing objects: the link comes from the instance that reported the usage
         source: finding.check === 'missingUsage' ? finding.value : undefined,
         fix: finding.fix,
+        diagnostic: finding.diagnostic,
+        written: finding.written,
+        usedBy: finding.usedBy,
     };
 }
 
