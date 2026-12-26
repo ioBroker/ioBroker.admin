@@ -78,6 +78,28 @@ export function openLink(link: string): boolean {
     return false;
 }
 
+/** The kinds of findings whose IDs are existing objects. The others list objects that are missing, or are not known */
+const CHECKS_WITH_OBJECTS = [
+    'customMissingInstance',
+    'invalidIds',
+    'namespaceNoAdapter',
+    'orphanObjects',
+    'stateWithChildren',
+    'unconfirmed',
+    'unreachable',
+    'unusedState',
+];
+
+/** Whether the IDs of a kind of finding can be opened in the object browser */
+export function hasExistingObjects(check: string): boolean {
+    return CHECKS_WITH_OBJECTS.includes(check);
+}
+
+/** The route to an object in the object browser, as `objectLink` of the deep check makes it */
+export function objectRoute(id: string): string {
+    return `#tab-objects/select/${encodeURIComponent(id)}`;
+}
+
 /** Mio repairs an unsupported mode by taking the mode of the adapter */
 export function modeFix(issue: Issue): Fix | undefined {
     return issue.kind === 'mode'

@@ -20,41 +20,57 @@ interface Props {
     t: Translate;
     /** The box around the list */
     sx?: Record<string, unknown>;
+    /** How an ID is shown, e.g. as a link to the object browser; the ID as text if not given */
+    renderId?: (id: string) => React.ReactNode;
 }
 
-export default function IdList({ ids, finding, shown, t, sx }: Props): React.JSX.Element {
+/** When an ID was written last and why it is kept, after the ID */
+export function IdNote({
+    finding,
+    id,
+    t,
+}: {
+    finding: Pick<Finding, 'written' | 'usedBy'>;
+    id: string;
+    t: Translate;
+}): React.JSX.Element | null {
+    const ts = finding.written?.[id];
+    const reason = finding.usedBy?.[id];
+    const note = [
+        ts ? t('last written %s', new Date(ts).toLocaleDateString(I18n.getLanguage())) : '',
+        reason ? usedByText(reason, id, t) : '',
+    ]
+        .filter(Boolean)
+        .join(' · ');
+    return note ? (
+        <Box
+            component="span"
+            data-id-note
+            sx={{ fontFamily: 'initial', color: 'text.secondary', ml: 1 }}
+        >
+            {note}
+        </Box>
+    ) : null;
+}
+
+export default function IdList({ ids, finding, shown, t, sx, renderId }: Props): React.JSX.Element {
     const [all, setAll] = useState(false);
-    const lang = I18n.getLanguage();
     return (
         <>
             <Box
                 component="ul"
                 sx={{ m: 0, fontFamily: 'monospace', fontSize: 12, overflowWrap: 'anywhere', ...sx }}
             >
-                {(all ? ids : ids.slice(0, shown)).map(id => {
-                    const ts = finding.written?.[id];
-                    const reason = finding.usedBy?.[id];
-                    const note = [
-                        ts ? t('last written %s', new Date(ts).toLocaleDateString(lang)) : '',
-                        reason ? usedByText(reason, id, t) : '',
-                    ]
-                        .filter(Boolean)
-                        .join(' · ');
-                    return (
-                        <li key={id}>
-                            {id}
-                            {note ? (
-                                <Box
-                                    component="span"
-                                    data-id-note
-                                    sx={{ fontFamily: 'initial', color: 'text.secondary', ml: 1 }}
-                                >
-                                    {note}
-                                </Box>
-                            ) : null}
-                        </li>
-                    );
-                })}
+                {(all ? ids : ids.slice(0, shown)).map(id => (
+                    <li key={id}>
+                        {renderId ? renderId(id) : id}
+                        <IdNote
+                            finding={finding}
+                            id={id}
+                            t={t}
+                        />
+                    </li>
+                ))}
             </Box>
             {ids.length > shown ? (
                 <Button
