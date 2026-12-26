@@ -367,7 +367,21 @@ export function applyExceptions<T extends Finding>(findings: T[], exceptions: st
                 ? `${ids.length}${finding.value.slice(count.length)}`
                 : finding.value;
         const removed = finding.ids.filter(excepted);
-        result.push({ ...finding, ids, value, fix: fixWithout(finding.fix, ids, excepted, removed) });
+        const usageLocations = finding.usageLocations?.filter(location => !excepted(location.id));
+        // The parent link remains the existing shortcut unless it points specifically at an excepted usage.
+        const link =
+            finding.link &&
+            finding.usageLocations?.some(location => location.link === finding.link && excepted(location.id)) &&
+            !usageLocations?.some(location => location.link === finding.link)
+                ? usageLocations?.find(location => location.link)?.link
+                : finding.link;
+        result.push({
+            ...finding,
+            ids,
+            value,
+            ...(finding.usageLocations ? { usageLocations, link } : {}),
+            fix: fixWithout(finding.fix, ids, excepted, removed),
+        });
     }
     return result;
 }

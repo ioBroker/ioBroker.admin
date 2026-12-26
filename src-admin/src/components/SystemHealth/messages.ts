@@ -1,4 +1,4 @@
-import type { Fix, Finding, Issue, Lens, Severity, UsageReason } from './types';
+import type { Fix, Finding, Issue, Lens, Severity, UsageLocation, UsageReason } from './types';
 import { setLocationHash } from '../../helpers/locationHash';
 import { christmasNow } from '../Christmas/useChristmas';
 
@@ -18,6 +18,7 @@ export interface Item {
     value?: string;
     message: string;
     ids?: string[];
+    usageLocations?: UsageLocation[];
     link?: string;
     /** The instance that gave the link: its placeholders (`%web_port%`, ...) are resolved for it */
     source?: string;
@@ -509,6 +510,7 @@ export function findingItem(
         message: findingMessage(finding, names, t),
         // the instances that use a certificate are named in the message
         ids: finding.check.startsWith('certificate') ? undefined : finding.ids,
+        usageLocations: finding.usageLocations,
         objectIcon: icons[finding.subject],
         link: finding.link,
         // a script or view that uses missing objects: the link comes from the instance that reported the usage
@@ -517,6 +519,33 @@ export function findingItem(
         diagnostic: finding.diagnostic,
         written: finding.written,
         usedBy: finding.usedBy,
+    };
+}
+
+/** Exact locations grouped in the same order as the affected IDs, including IDs without locations. */
+export function usageLocationsById(item: Item): { id: string; locations: UsageLocation[] }[] {
+    const byId = new Map<string, UsageLocation[]>();
+    for (const location of item.usageLocations || []) {
+        const locations = byId.get(location.id);
+        if (locations) {
+            locations.push(location);
+        } else {
+            byId.set(location.id, [location]);
+        }
+    }
+    return (item.ids || []).map(id => ({ id, locations: byId.get(id) || [] }));
+}
+
+/** Avoid repeating the project and view and hide the internal VIS-2 template type, not a quoted widget name. */
+export function usageLocationLabel(item: Item, location: UsageLocation): { label: string; fullPath: string } {
+    const where = item.source?.startsWith('vis-2.')
+        ? location.where.map((part, index) => (index >= 2 ? part.replace(/(\b[wg]\d+) \([^()]*\)$/i, '$1') : part))
+        : location.where;
+    const fullPath = where.join(' › ');
+    const grouped = where.length > 2 && where.slice(0, 2).join(' › ') === item.subject;
+    return {
+        label: grouped ? where.slice(2).join(' › ') : fullPath,
+        fullPath,
     };
 }
 

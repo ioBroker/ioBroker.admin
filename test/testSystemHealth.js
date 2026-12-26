@@ -319,7 +319,49 @@ describe('Deep check of the system health', () => {
         assert.equal(findings[0].value, 'javascript.0');
         assert.deepEqual(findings[0].ids, ['hue.0.lamp.off', 'hue.0.dimmer']);
         assert.equal(findings[0].link, '#tab-javascript/script/script.js.Light/3');
+        assert.deepEqual(findings[0].usageLocations, [
+            { id: 'hue.0.lamp.off', where: ['Light', 'Line 3'], link: '#tab-javascript/script/script.js.Light/3' },
+            { id: 'hue.0.dimmer', where: ['Light', 'Line 9'], link: undefined },
+        ]);
+
         assert.deepEqual(audit.checkUsages(objects, null), []);
+    });
+
+    it('retains all distinct widget locations without changing view grouping, IDs or score', () => {
+        const first = {
+            id: 'gone.0.one',
+            where: ['main', 'view', 'w0001', 'Light'],
+            link: 'https://example.com/edit?main&widget=w0001#view',
+        };
+        const second = {
+            id: 'gone.0.one',
+            where: ['main', 'view', 'Group', 'w0002'],
+            link: 'https://example.com/edit?main&widget=w0002#view',
+        };
+        const third = { id: 'gone.0.two', where: ['main', 'view', 'w0003'] };
+        const fourth = {
+            id: 'gone.0.two',
+            where: ['main', 'view', 'w0003'],
+            link: 'https://example.com/edit?main&widget=w0003#view',
+        };
+        const samePlace = { ...fourth, id: 'gone.0.three' };
+        const source = 'vis-2.0';
+        const found = audit.checkUsages(objects, {
+            sources: { [source]: { usages: [first, second, first, third, fourth, samePlace] } },
+        });
+        assert.equal(found.length, 1);
+        assert.equal(found[0].id, 'missingUsage/vis-2.0/main › view');
+        assert.equal(found[0].link, first.link);
+        assert.deepEqual(found[0].ids, ['gone.0.one', 'gone.0.two', 'gone.0.three']);
+        assert.deepEqual(found[0].usageLocations, [first, second, { ...third, link: undefined }, fourth, samePlace]);
+        const legacy = { ...found[0] };
+        delete legacy.usageLocations;
+        assert.deepEqual(audit.score(found), audit.score([legacy]));
+        const noLocations = audit.checkUsages(objects, {
+            sources: { [source]: { usages: [{ id: 'gone.0.one', where: [] }] } },
+        });
+        assert.deepEqual(noLocations[0].ids, ['gone.0.one']);
+        assert.equal(noLocations[0].usageLocations, undefined);
     });
 
     it('finds broken instances and offers the fixes only where they are unambiguous', () => {
@@ -2418,7 +2460,7 @@ describe('System status without Mio', () => {
 
 describe('Links of the findings', () => {
     const { resolveLink } = requireTs('../src-admin/src/helpers/resolveLink.ts', __filename);
-    const { findingItem, hasExistingObjects, objectRoute } = requireTs(
+    const { findingItem, usageLocationsById, openLink, hasExistingObjects, objectRoute } = requireTs(
         '../src-admin/src/components/SystemHealth/messages.ts',
         __filename,
     );
@@ -2470,6 +2512,193 @@ describe('Links of the findings', () => {
         assert.equal(await resolveLink(socket, '', '%web_protocol%://%ip%:%web_port%/x'), null);
         // an instance that does not exist has no host
         assert.equal(await resolveLink(socket, 'flow.0', '%web_protocol%://%ip%:%web_port%/x'), null);
+    });
+
+    it('keeps individual location links associated with the missing IDs and resolves each with its source', async () => {
+        const first = {
+            id: 'gone.0.one',
+            where: ['main', 'view', 'w0001'],
+            link: '%web_protocol%://%ip%:%web_port%/vis-2/edit.html?main&widget=w0001#view',
+        };
+        const second = {
+            id: 'gone.0.one',
+            where: ['main', 'view', 'Group', 'w0002'],
+            link: '%web_protocol%://%ip%:%web_port%/vis-2/edit.html?main&widget=w0002#view',
+        };
+        const third = { id: 'gone.0.two', where: ['main', 'view', 'w0003'] };
+        const usage = findingItem(
+            {
+                id: 'missingUsage/vis-2.0/main › view',
+                check: 'missingUsage',
+                lens: 'config',
+                severity: 'warning',
+                subject: 'main › view',
+                value: 'vis-2.0',
+                ids: ['gone.0.one', 'gone.0.two', 'gone.0.legacy'],
+                usageLocations: [first, second, third, { ...third, id: 'gone.0.filtered' }],
+                link: first.link,
+            },
+            {},
+            t,
+        );
+        assert.deepEqual(usageLocationsById(usage), [
+            { id: 'gone.0.one', locations: [first, second] },
+            { id: 'gone.0.two', locations: [third] },
+            { id: 'gone.0.legacy', locations: [] },
+        ]);
+        for (const [index, location] of [first, second].entries()) {
+            assert.equal(
+                await resolveLink(socket, usage.source, location.link),
+                'http://192.168.1.129:8082/vis-2/edit.html?main&widget=w000' + (index + 1) + '#view',
+            );
+        }
+        assert.equal(openLink('javascript:alert(1)'), false);
+        assert.deepEqual(
+            usageLocationsById({ ...usage, usageLocations: undefined }),
+            usage.ids.map(id => ({ id, locations: [] })),
+        );
+    });
+
+    it('renders small findings directly with exact widget links and no expansion control', function () {
+        this.timeout(180_000);
+        const { createRequire } = require('node:module');
+        const frontendRequire = createRequire(require('node:path').join(__dirname, '../src-admin/package.json'));
+        const React = frontendRequire('react');
+        const { renderToStaticMarkup } = frontendRequire('react-dom/server');
+        const { default: UsageLocationList } = requireTs(
+            '../src-admin/src/components/SystemHealth/UsageLocationList.tsx',
+            __filename,
+        );
+        const item = {
+            subject: 'main › view',
+            source: 'vis-2.0',
+            ids: ['gone.0.one', 'gone.0.two', 'gone.0.sameWidget', 'gone.0.noDetails'],
+            usageLocations: [
+                { id: 'gone.0.one', where: ['main', 'view', 'Widget w0001 (tplJquiSlider)'], link: '#widget1' },
+                {
+                    id: 'gone.0.one',
+                    where: ['main', 'view', 'Group g0001', 'Widget w0002 "Light (kitchen)"'],
+                    link: '#widget2',
+                },
+                { id: 'gone.0.two', where: ['Script', 'Line 3'] },
+                { id: 'gone.0.sameWidget', where: ['main', 'view', 'Widget w0001 (tplJquiSlider)'], link: '#widget1' },
+            ],
+        };
+        const html = renderToStaticMarkup(React.createElement(UsageLocationList, { item, t, onOpen: () => {} }));
+        assert.match(html, /gone\.0\.one/);
+        assert.match(html, /gone\.0\.two/);
+        assert.match(html, /gone\.0\.noDetails/);
+        assert.match(html, />Widget w0001</);
+        assert.doesNotMatch(html, /tplJquiSlider/);
+        assert.match(html, />Group g0001 › Widget w0002 &quot;Light \(kitchen\)&quot;</);
+        assert.match(html, />Script › Line 3</);
+        assert.match(html, /aria-label="Open: main › view › Group g0001 › Widget w0002 &quot;Light \(kitchen\)&quot;"/);
+        // Widget first, followed by every missing target, with only one opening icon per widget.
+        assert.match(
+            html,
+            />Widget w0001<[^]*?>gone\.0\.one<[^]*?>gone\.0\.sameWidget<[^]*?>Group g0001 › Widget w0002/,
+        );
+        assert.match(html, />Script › Line 3<[^]*?>gone\.0\.two</);
+        assert.equal((html.match(/>Widget w0001</g) || []).length, 1);
+        const buttons = html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) || [];
+        assert.equal(buttons.length, 2);
+        for (const button of buttons) {
+            assert.doesNotMatch(button.slice(button.indexOf('>') + 1), /Widget w000[12]/);
+            assert.match(button, /<svg/);
+        }
+        assert.doesNotMatch(html, /aria-expanded|MuiCollapse/);
+
+        const previous = renderToStaticMarkup(
+            React.createElement(UsageLocationList, {
+                item: { subject: 'old', ids: ['gone.0.legacy'] },
+                t,
+                onOpen: () => {},
+            }),
+        );
+        assert.match(previous, /gone\.0\.legacy/);
+        assert.doesNotMatch(previous, /<button |aria-expanded/);
+    });
+
+    it('limits the initial preview to five widgets or IDs and preserves all copyable IDs', function () {
+        this.timeout(15000);
+        const { createRequire } = require('node:module');
+        const frontendRequire = createRequire(require('node:path').join(__dirname, '../src-admin/package.json'));
+        const React = frontendRequire('react');
+        const { renderToStaticMarkup } = frontendRequire('react-dom/server');
+        const { default: UsageLocationList } = requireTs(
+            '../src-admin/src/components/SystemHealth/UsageLocationList.tsx',
+            __filename,
+        );
+        const ids = Array.from({ length: 8 }, (_, index) => `gone.0.${index + 1}`);
+        const render = item =>
+            renderToStaticMarkup(React.createElement(UsageLocationList, { item, t, onOpen: () => {} }));
+        for (const source of ['vis-2.0', 'javascript.0']) {
+            const item = {
+                source,
+                subject: 'main › view',
+                ids,
+                usageLocations: ids.slice(0, 7).map((id, index) => ({
+                    id,
+                    where: ['main', 'view', `Widget w000${index + 1}`],
+                    link: `#widget${index + 1}`,
+                })),
+            };
+            const html = render(item);
+            for (const id of ids.slice(0, 5)) {
+                assert.ok(html.includes(id));
+            }
+            for (const id of ids.slice(5)) {
+                assert.ok(!html.includes(id));
+            }
+            assert.match(html, /aria-expanded="false"/);
+            assert.match(html, /Show all/);
+            assert.doesNotMatch(html, /Widget w0006/);
+            // Previewing does not modify the finding or truncate the IDs copied by HealthPage.
+            assert.deepEqual(item.ids, ids);
+        }
+        const exactlyFive = render({ subject: 'old', ids: ids.slice(0, 5) });
+        assert.doesNotMatch(exactlyFive, /Show all|aria-expanded/);
+        const legacy = render({ source: 'vis-2.0', subject: 'old', ids });
+        assert.match(legacy, /gone\.0\.5/);
+        assert.doesNotMatch(legacy, /gone\.0\.6/);
+        assert.match(legacy, /Show all/);
+    });
+
+    it('also limits multiple targets of one widget and multiple locations of one script ID', function () {
+        this.timeout(15000);
+        const { createRequire } = require('node:module');
+        const frontendRequire = createRequire(require('node:path').join(__dirname, '../src-admin/package.json'));
+        const React = frontendRequire('react');
+        const { renderToStaticMarkup } = frontendRequire('react-dom/server');
+        const { default: UsageLocationList } = requireTs(
+            '../src-admin/src/components/SystemHealth/UsageLocationList.tsx',
+            __filename,
+        );
+        const render = item =>
+            renderToStaticMarkup(React.createElement(UsageLocationList, { item, t, onOpen: () => {} }));
+        const ids = Array.from({ length: 7 }, (_, index) => `gone.0.${index + 1}`);
+        const vis = render({
+            subject: 'main › view',
+            source: 'vis-2.0',
+            ids,
+            usageLocations: ids.map(id => ({ id, where: ['main', 'view', 'Widget w0001'], link: '#widget1' })),
+        });
+        assert.match(vis, /gone\.0\.5/);
+        assert.doesNotMatch(vis, /gone\.0\.6/);
+        assert.match(vis, /Show all/);
+        const script = render({
+            subject: 'script.js.Test',
+            source: 'javascript.0',
+            ids: [ids[0]],
+            usageLocations: ids.map((_, index) => ({
+                id: ids[0],
+                where: [`Line ${index + 1}`],
+                link: `#line${index + 1}`,
+            })),
+        });
+        assert.match(script, /Line 5/);
+        assert.doesNotMatch(script, /Line 6/);
+        assert.match(script, /Show all/);
     });
 
     it('links the IDs of a finding to the object browser, but not those of missing objects (#3842)', () => {

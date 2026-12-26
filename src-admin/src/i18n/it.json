@@ -2881,5 +2881,22 @@
     "The file contains names and IDs, e.g. of rooms, devices and scripts, but no values, no settings of the instances and no source code. Check it before you pass it on.": "Il file contiene nomi e ID, ad es. di stanze, dispositivi e script, ma nessun valore, nessuna impostazione delle istanze e nessun codice sorgente. Controllarlo prima di inoltrarlo.",
     "Every instance is asked what it uses. This can take up to half a minute.": "A ogni istanza viene chiesto cosa usa. Può richiedere fino a mezzo minuto.",
     "Create file": "Crea file",
-    "The documentation could not be created: %s": "Impossibile creare la documentazione: %s"
+    "The documentation could not be created: %s": "Impossibile creare la documentazione: %s",
+    "Cannot read the adapter package. Select a valid npm .tgz file.": "Impossibile leggere il pacchetto dell’adattatore. Selezionare un file npm .tgz valido.",
+    "Checking the package and installed versions on hosts...": "Verifica del pacchetto e delle versioni installate sugli host...",
+    "This controller can only install files on the Admin host.": "Questo controller può installare file solo sull’host Admin.",
+    "Could not determine installed versions on hosts.": "Impossibile determinare le versioni installate sugli host.",
+    "Adapter not installed": "Adattatore non installato",
+    "Installed version unknown": "Versione installata sconosciuta",
+    "Downgrade": "Downgrade",
+    "Reinstall": "Reinstallare",
+    "New installation": "Nuova installazione",
+    "Select a reachable host with a verified installation status.": "Selezionare un host raggiungibile con stato di installazione verificato.",
+    "The host installation status changed. Review it before installing.": "Lo stato dell’installazione sull’host è cambiato. Verificarlo prima di installare.",
+    "The adapter package could not be inspected. Its name and version are unknown; verify the file yourself. Instances will not be restarted or created automatically.": "Non è stato possibile verificare il pacchetto dell’adattatore. Il nome e la versione sono sconosciuti; verificare il file. Le istanze non verranno riavviate o create automaticamente.",
+    "File transfer not supported on this host": "Trasferimento file non supportato su questo host",
+    "The package or installed version could not be verified. An Admin package must use the Admin self-update process.": "Non è stato possibile verificare il pacchetto o la versione installata. Un pacchetto Admin deve usare il processo di autoaggiornamento di Admin.",
+    "I have checked the file and target host and want to install anyway.": "Ho verificato il file e l’host di destinazione e desidero installare comunque.",
+    "I have checked the file and target host, confirm it is not an Admin package and want to install anyway.": "Ho verificato il file e l’host di destinazione, confermo che non è un pacchetto Admin e desidero installarlo comunque.",
+    "Select a reachable host that supports file installation.": "Selezionare un host raggiungibile che supporti l’installazione di file."
 }

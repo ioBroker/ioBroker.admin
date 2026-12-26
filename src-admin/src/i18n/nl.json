@@ -2881,5 +2881,22 @@
     "The file contains names and IDs, e.g. of rooms, devices and scripts, but no values, no settings of the instances and no source code. Check it before you pass it on.": "Het bestand bevat namen en ID's, bijv. van ruimtes, apparaten en scripts, maar geen waarden, geen instellingen van de instanties en geen broncode. Controleer het voordat u het doorgeeft.",
     "Every instance is asked what it uses. This can take up to half a minute.": "Elke instantie wordt gevraagd wat ze gebruikt. Dit kan tot een halve minuut duren.",
     "Create file": "Bestand maken",
-    "The documentation could not be created: %s": "De documentatie kon niet worden gemaakt: %s"
+    "The documentation could not be created: %s": "De documentatie kon niet worden gemaakt: %s",
+    "Cannot read the adapter package. Select a valid npm .tgz file.": "Het adapterpakket kan niet worden gelezen. Selecteer een geldig npm .tgz-bestand.",
+    "Checking the package and installed versions on hosts...": "Pakket en geïnstalleerde versies op hosts controleren...",
+    "This controller can only install files on the Admin host.": "Deze controller kan bestanden alleen op de Admin-host installeren.",
+    "Could not determine installed versions on hosts.": "Geïnstalleerde versies op hosts konden niet worden bepaald.",
+    "Adapter not installed": "Adapter niet geïnstalleerd",
+    "Installed version unknown": "Geïnstalleerde versie onbekend",
+    "Downgrade": "Downgrade",
+    "Reinstall": "Opnieuw installeren",
+    "New installation": "Nieuwe installatie",
+    "Select a reachable host with a verified installation status.": "Selecteer een bereikbare host met een geverifieerde installatiestatus.",
+    "The host installation status changed. Review it before installing.": "De installatiestatus op de host is gewijzigd. Controleer deze vóór de installatie.",
+    "The adapter package could not be inspected. Its name and version are unknown; verify the file yourself. Instances will not be restarted or created automatically.": "Het adapterpakket kon niet worden gecontroleerd. De naam en versie zijn onbekend; controleer het bestand zelf. Instanties worden niet automatisch opnieuw gestart of aangemaakt.",
+    "File transfer not supported on this host": "Bestandsoverdracht wordt niet ondersteund op deze host",
+    "The package or installed version could not be verified. An Admin package must use the Admin self-update process.": "Het pakket of de geïnstalleerde versie kon niet worden gecontroleerd. Een Admin-pakket moet via het zelfupdateproces van Admin worden geïnstalleerd.",
+    "I have checked the file and target host and want to install anyway.": "Ik heb het bestand en de doelhost gecontroleerd en wil toch installeren.",
+    "I have checked the file and target host, confirm it is not an Admin package and want to install anyway.": "Ik heb het bestand en de doelhost gecontroleerd, bevestig dat het geen Admin-pakket is en wil het toch installeren.",
+    "Select a reachable host that supports file installation.": "Selecteer een bereikbare host die bestandsinstallatie ondersteunt."
 }
