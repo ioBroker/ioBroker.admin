@@ -123,6 +123,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: the object IDs in the findings are links to the object browser (#3842)
 - (@Schimi1983) Health: a host that crashed or lost its power is reported as offline. If the first admin instance ran on it, another admin instance sends the notification
 - (Voodoo2man) Health: improved missing object diagnostics with exact widget IDs and direct links to each affected widget or script location
+- (@GermanBluefox) Health: the IDs of states without an object are labelled, and a click on one shows its value, who wrote it and when (#3866)
 - (Voodoo2man) Displayed the package and installed adapter versions before TGZ installations, checked file transfer support per host, and allowed explicit confirmation if version verification was unavailable.
 - (@Brainbug01) The page is reloaded after admin was updated from npm or a URL in the install dialog; the window with the command stayed open
 - (@GermanBluefox) Custom settings of not installed adapters are shown in the object custom dialog and can be deleted (#3843)
