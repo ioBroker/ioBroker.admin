@@ -113,6 +113,7 @@ const TYPE_FUNCTION_WORDS: Partial<Record<Types, string[]>> = {
     [Types.gate]: ['garagentor', 'gate', 'garage'],
     [Types.lock]: ['schloss', 'lock', ...SECURITY],
     [Types.motion]: SECURITY,
+    [Types.presence]: ['anwesenheit', 'presence', ...SECURITY],
     [Types.fireAlarm]: SECURITY,
     [Types.floodAlarm]: SECURITY,
     [Types.coAlarm]: SECURITY,

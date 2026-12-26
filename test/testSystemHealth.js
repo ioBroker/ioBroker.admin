@@ -216,7 +216,7 @@ describe('System health', () => {
 
 describe('Deep check of the system health', () => {
     const audit = requireTs('../src/lib/health/audit.ts', __filename);
-    const { modeFix, findingMessage, commandWaits, idsAsArray } = requireTs(
+    const { modeFix, findingMessage, commandWaits, idsAsArray, usedByText } = requireTs(
         '../src-admin/src/components/SystemHealth/messages.ts',
         __filename,
     );
@@ -319,7 +319,49 @@ describe('Deep check of the system health', () => {
         assert.equal(findings[0].value, 'javascript.0');
         assert.deepEqual(findings[0].ids, ['hue.0.lamp.off', 'hue.0.dimmer']);
         assert.equal(findings[0].link, '#tab-javascript/script/script.js.Light/3');
+        assert.deepEqual(findings[0].usageLocations, [
+            { id: 'hue.0.lamp.off', where: ['Light', 'Line 3'], link: '#tab-javascript/script/script.js.Light/3' },
+            { id: 'hue.0.dimmer', where: ['Light', 'Line 9'], link: undefined },
+        ]);
+
         assert.deepEqual(audit.checkUsages(objects, null), []);
+    });
+
+    it('retains all distinct widget locations without changing view grouping, IDs or score', () => {
+        const first = {
+            id: 'gone.0.one',
+            where: ['main', 'view', 'w0001', 'Light'],
+            link: 'https://example.com/edit?main&widget=w0001#view',
+        };
+        const second = {
+            id: 'gone.0.one',
+            where: ['main', 'view', 'Group', 'w0002'],
+            link: 'https://example.com/edit?main&widget=w0002#view',
+        };
+        const third = { id: 'gone.0.two', where: ['main', 'view', 'w0003'] };
+        const fourth = {
+            id: 'gone.0.two',
+            where: ['main', 'view', 'w0003'],
+            link: 'https://example.com/edit?main&widget=w0003#view',
+        };
+        const samePlace = { ...fourth, id: 'gone.0.three' };
+        const source = 'vis-2.0';
+        const found = audit.checkUsages(objects, {
+            sources: { [source]: { usages: [first, second, first, third, fourth, samePlace] } },
+        });
+        assert.equal(found.length, 1);
+        assert.equal(found[0].id, 'missingUsage/vis-2.0/main › view');
+        assert.equal(found[0].link, first.link);
+        assert.deepEqual(found[0].ids, ['gone.0.one', 'gone.0.two', 'gone.0.three']);
+        assert.deepEqual(found[0].usageLocations, [first, second, { ...third, link: undefined }, fourth, samePlace]);
+        const legacy = { ...found[0] };
+        delete legacy.usageLocations;
+        assert.deepEqual(audit.score(found), audit.score([legacy]));
+        const noLocations = audit.checkUsages(objects, {
+            sources: { [source]: { usages: [{ id: 'gone.0.one', where: [] }] } },
+        });
+        assert.deepEqual(noLocations[0].ids, ['gone.0.one']);
+        assert.equal(noLocations[0].usageLocations, undefined);
     });
 
     it('finds broken instances and offers the fixes only where they are unambiguous', () => {
@@ -534,6 +576,20 @@ describe('Deep check of the system health', () => {
             ],
             'zigbee.1 is deleted, 0_userdata.0 itself needs no object, alias is not checked',
         );
+        // the objects of an adapter: only the adapter can repair them, they are shown apart (#3854)
+        assert.deepEqual(
+            findings.map(f => [f.subject, !!f.diagnostic]),
+            [
+                ['hue.0', true],
+                ['0_userdata.0', false],
+            ],
+        );
+        assert.deepEqual(
+            ['hue.0', 'tr-064.0', '0_userdata.0', 'javascript.1', 'alias.0', 'system.adapter', 'hue'].map(
+                audit.isAdapterNamespace,
+            ),
+            [true, true, false, false, false, false, false],
+        );
 
         objects['hue.0.lamp'] = { _id: 'hue.0.lamp', type: 'device', common: {} };
         objects['hue.0.rooms'] = { _id: 'hue.0.rooms', type: 'folder', common: {} };
@@ -690,6 +746,81 @@ describe('Deep check of the system health', () => {
         assert.deepEqual(excepted.fix, { ...admin.fix, ids: ['admin.0.just.over'] });
         const [less] = applyExceptions([admin], ['admin.0.in*']);
         assert.match(findingMessage(less, {}, t), /^5 states .* 3 of them not offered/);
+    });
+
+    it('tells why an old state without an object is kept, and a room of its channel does not keep it', () => {
+        const day = 86_400_000;
+        const old = { val: 1, ts: now - 400 * day, from: 'system.adapter.hm-rpc.0' };
+        const states = {
+            // the channel is in a room: says nothing about a state below it without an object
+            'hm-rpc.0.ABC.1.OLD': old,
+            // the room names the state itself
+            'hm-rpc.0.ABC.1.NAMED': { ...old, ts: now - 500 * day },
+            // a script names the channel
+            'hm-rpc.0.ABC.2.BUILT': old,
+            // only a longer ID stands in the script: hm-rpc.0.ABC.2 is no mention of hm-rpc.0.ABC.20
+            'hm-rpc.0.ABC.20.OTHER': old,
+            // a view uses the device
+            'hm-rpc.0.DEF.1.STATE': old,
+        };
+        objects['system.adapter.hm-rpc.0'] = instance('hm-rpc.0', {});
+        objects['script.js.Heizung'] = {
+            _id: 'script.js.Heizung',
+            type: 'script',
+            common: { source: "const channel = 'hm-rpc.0.ABC.2'; on(`${channel}.LEVEL`, () => {});" },
+        };
+        const usages = {
+            sources: {
+                system: {
+                    usages: [
+                        { id: 'hm-rpc.0.ABC.1', where: ['Rooms', 'Kitchen'], objectId: 'enum.rooms.kitchen' },
+                        { id: 'hm-rpc.0.ABC.1.NAMED', where: ['Rooms', 'Kitchen'], objectId: 'enum.rooms.kitchen' },
+                    ],
+                },
+                'vis-2.0': { usages: [{ id: 'hm-rpc.0.DEF', where: ['main', 'w000001'] }] },
+            },
+        };
+        const [finding, ...rest] = audit.checkStatesWithoutObject(objects, Object.keys(states), states, now, usages);
+        assert.deepEqual(rest, []);
+        assert.deepEqual(finding.fix.ids, ['hm-rpc.0.ABC.1.OLD', 'hm-rpc.0.ABC.20.OTHER']);
+        assert.deepEqual(finding.usedBy, {
+            'hm-rpc.0.ABC.1.NAMED': {
+                kind: 'usage',
+                id: 'hm-rpc.0.ABC.1.NAMED',
+                source: 'system',
+                where: ['Rooms', 'Kitchen'],
+                objectId: 'enum.rooms.kitchen',
+            },
+            'hm-rpc.0.ABC.2.BUILT': { kind: 'mention', id: 'hm-rpc.0.ABC.2', objectId: 'script.js.Heizung' },
+            'hm-rpc.0.DEF.1.STATE': {
+                kind: 'usage',
+                id: 'hm-rpc.0.DEF',
+                source: 'vis-2.0',
+                where: ['main', 'w000001'],
+                objectId: undefined,
+            },
+        });
+        // when each was written last, for the list
+        assert.equal(finding.written['hm-rpc.0.ABC.1.NAMED'], now - 500 * day);
+        assert.equal(Object.keys(finding.written).length, 5);
+
+        const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
+        assert.equal(
+            usedByText(finding.usedBy['hm-rpc.0.ABC.1.NAMED'], 'hm-rpc.0.ABC.1.NAMED', t),
+            'kept: used in Rooms › Kitchen',
+        );
+        assert.equal(
+            usedByText(finding.usedBy['hm-rpc.0.ABC.2.BUILT'], 'hm-rpc.0.ABC.2.BUILT', t),
+            'kept: its folder hm-rpc.0.ABC.2 is named in script.js.Heizung',
+        );
+        assert.equal(
+            usedByText(finding.usedBy['hm-rpc.0.DEF.1.STATE'], 'hm-rpc.0.DEF.1.STATE', t),
+            'kept: its folder hm-rpc.0.DEF is used in vis-2.0 › main › w000001',
+        );
+        assert.equal(
+            usedByText({ kind: 'mention', id: 'x.0.a', objectId: 'system.adapter.telegram.0' }, 'x.0.a', t),
+            'kept: named in the settings of telegram.0',
+        );
     });
 
     it('deletes old states without an object only when nothing changed since the check', async () => {
@@ -2342,7 +2473,10 @@ describe('System status without Mio', () => {
 
 describe('Links of the findings', () => {
     const { resolveLink } = requireTs('../src-admin/src/helpers/resolveLink.ts', __filename);
-    const { findingItem } = requireTs('../src-admin/src/components/SystemHealth/messages.ts', __filename);
+    const { findingItem, usageLocationsById, openLink, hasExistingObjects, objectRoute } = requireTs(
+        '../src-admin/src/components/SystemHealth/messages.ts',
+        __filename,
+    );
     const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
     const instance = (id, common, native = {}) => ({
         _id: `system.adapter.${id}`,
@@ -2391,6 +2525,224 @@ describe('Links of the findings', () => {
         assert.equal(await resolveLink(socket, '', '%web_protocol%://%ip%:%web_port%/x'), null);
         // an instance that does not exist has no host
         assert.equal(await resolveLink(socket, 'flow.0', '%web_protocol%://%ip%:%web_port%/x'), null);
+    });
+
+    it('keeps individual location links associated with the missing IDs and resolves each with its source', async () => {
+        const first = {
+            id: 'gone.0.one',
+            where: ['main', 'view', 'w0001'],
+            link: '%web_protocol%://%ip%:%web_port%/vis-2/edit.html?main&widget=w0001#view',
+        };
+        const second = {
+            id: 'gone.0.one',
+            where: ['main', 'view', 'Group', 'w0002'],
+            link: '%web_protocol%://%ip%:%web_port%/vis-2/edit.html?main&widget=w0002#view',
+        };
+        const third = { id: 'gone.0.two', where: ['main', 'view', 'w0003'] };
+        const usage = findingItem(
+            {
+                id: 'missingUsage/vis-2.0/main › view',
+                check: 'missingUsage',
+                lens: 'config',
+                severity: 'warning',
+                subject: 'main › view',
+                value: 'vis-2.0',
+                ids: ['gone.0.one', 'gone.0.two', 'gone.0.legacy'],
+                usageLocations: [first, second, third, { ...third, id: 'gone.0.filtered' }],
+                link: first.link,
+            },
+            {},
+            t,
+        );
+        assert.deepEqual(usageLocationsById(usage), [
+            { id: 'gone.0.one', locations: [first, second] },
+            { id: 'gone.0.two', locations: [third] },
+            { id: 'gone.0.legacy', locations: [] },
+        ]);
+        for (const [index, location] of [first, second].entries()) {
+            assert.equal(
+                await resolveLink(socket, usage.source, location.link),
+                'http://192.168.1.129:8082/vis-2/edit.html?main&widget=w000' + (index + 1) + '#view',
+            );
+        }
+        assert.equal(openLink('javascript:alert(1)'), false);
+        assert.deepEqual(
+            usageLocationsById({ ...usage, usageLocations: undefined }),
+            usage.ids.map(id => ({ id, locations: [] })),
+        );
+    });
+
+    it('renders small findings directly with exact widget links and no expansion control', function () {
+        this.timeout(180_000);
+        const { createRequire } = require('node:module');
+        const frontendRequire = createRequire(require('node:path').join(__dirname, '../src-admin/package.json'));
+        const React = frontendRequire('react');
+        const { renderToStaticMarkup } = frontendRequire('react-dom/server');
+        const { default: UsageLocationList } = requireTs(
+            '../src-admin/src/components/SystemHealth/UsageLocationList.tsx',
+            __filename,
+        );
+        const item = {
+            subject: 'main › view',
+            source: 'vis-2.0',
+            ids: ['gone.0.one', 'gone.0.two', 'gone.0.sameWidget', 'gone.0.noDetails'],
+            usageLocations: [
+                { id: 'gone.0.one', where: ['main', 'view', 'Widget w0001 (tplJquiSlider)'], link: '#widget1' },
+                {
+                    id: 'gone.0.one',
+                    where: ['main', 'view', 'Group g0001', 'Widget w0002 "Light (kitchen)"'],
+                    link: '#widget2',
+                },
+                { id: 'gone.0.two', where: ['Script', 'Line 3'] },
+                { id: 'gone.0.sameWidget', where: ['main', 'view', 'Widget w0001 (tplJquiSlider)'], link: '#widget1' },
+            ],
+        };
+        const html = renderToStaticMarkup(React.createElement(UsageLocationList, { item, t, onOpen: () => {} }));
+        assert.match(html, /gone\.0\.one/);
+        assert.match(html, /gone\.0\.two/);
+        assert.match(html, /gone\.0\.noDetails/);
+        assert.match(html, />Widget w0001</);
+        assert.doesNotMatch(html, /tplJquiSlider/);
+        assert.match(html, />Group g0001 › Widget w0002 &quot;Light \(kitchen\)&quot;</);
+        assert.match(html, />Script › Line 3</);
+        assert.match(html, /aria-label="Open: main › view › Group g0001 › Widget w0002 &quot;Light \(kitchen\)&quot;"/);
+        // Widget first, followed by every missing target, with only one opening icon per widget.
+        assert.match(
+            html,
+            />Widget w0001<[^]*?>gone\.0\.one<[^]*?>gone\.0\.sameWidget<[^]*?>Group g0001 › Widget w0002/,
+        );
+        assert.match(html, />Script › Line 3<[^]*?>gone\.0\.two</);
+        assert.equal((html.match(/>Widget w0001</g) || []).length, 1);
+        const buttons = html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) || [];
+        assert.equal(buttons.length, 2);
+        for (const button of buttons) {
+            assert.doesNotMatch(button.slice(button.indexOf('>') + 1), /Widget w000[12]/);
+            assert.match(button, /<svg/);
+        }
+        assert.doesNotMatch(html, /aria-expanded|MuiCollapse/);
+
+        const previous = renderToStaticMarkup(
+            React.createElement(UsageLocationList, {
+                item: { subject: 'old', ids: ['gone.0.legacy'] },
+                t,
+                onOpen: () => {},
+            }),
+        );
+        assert.match(previous, /gone\.0\.legacy/);
+        assert.doesNotMatch(previous, /<button |aria-expanded/);
+    });
+
+    it('limits the initial preview to five widgets or IDs and preserves all copyable IDs', function () {
+        this.timeout(15000);
+        const { createRequire } = require('node:module');
+        const frontendRequire = createRequire(require('node:path').join(__dirname, '../src-admin/package.json'));
+        const React = frontendRequire('react');
+        const { renderToStaticMarkup } = frontendRequire('react-dom/server');
+        const { default: UsageLocationList } = requireTs(
+            '../src-admin/src/components/SystemHealth/UsageLocationList.tsx',
+            __filename,
+        );
+        const ids = Array.from({ length: 8 }, (_, index) => `gone.0.${index + 1}`);
+        const render = item =>
+            renderToStaticMarkup(React.createElement(UsageLocationList, { item, t, onOpen: () => {} }));
+        for (const source of ['vis-2.0', 'javascript.0']) {
+            const item = {
+                source,
+                subject: 'main › view',
+                ids,
+                usageLocations: ids.slice(0, 7).map((id, index) => ({
+                    id,
+                    where: ['main', 'view', `Widget w000${index + 1}`],
+                    link: `#widget${index + 1}`,
+                })),
+            };
+            const html = render(item);
+            for (const id of ids.slice(0, 5)) {
+                assert.ok(html.includes(id));
+            }
+            for (const id of ids.slice(5)) {
+                assert.ok(!html.includes(id));
+            }
+            assert.match(html, /aria-expanded="false"/);
+            assert.match(html, /Show all/);
+            assert.doesNotMatch(html, /Widget w0006/);
+            // Previewing does not modify the finding or truncate the IDs copied by HealthPage.
+            assert.deepEqual(item.ids, ids);
+        }
+        const exactlyFive = render({ subject: 'old', ids: ids.slice(0, 5) });
+        assert.doesNotMatch(exactlyFive, /Show all|aria-expanded/);
+        const legacy = render({ source: 'vis-2.0', subject: 'old', ids });
+        assert.match(legacy, /gone\.0\.5/);
+        assert.doesNotMatch(legacy, /gone\.0\.6/);
+        assert.match(legacy, /Show all/);
+    });
+
+    it('also limits multiple targets of one widget and multiple locations of one script ID', function () {
+        this.timeout(15000);
+        const { createRequire } = require('node:module');
+        const frontendRequire = createRequire(require('node:path').join(__dirname, '../src-admin/package.json'));
+        const React = frontendRequire('react');
+        const { renderToStaticMarkup } = frontendRequire('react-dom/server');
+        const { default: UsageLocationList } = requireTs(
+            '../src-admin/src/components/SystemHealth/UsageLocationList.tsx',
+            __filename,
+        );
+        const render = item =>
+            renderToStaticMarkup(React.createElement(UsageLocationList, { item, t, onOpen: () => {} }));
+        const ids = Array.from({ length: 7 }, (_, index) => `gone.0.${index + 1}`);
+        const vis = render({
+            subject: 'main › view',
+            source: 'vis-2.0',
+            ids,
+            usageLocations: ids.map(id => ({ id, where: ['main', 'view', 'Widget w0001'], link: '#widget1' })),
+        });
+        assert.match(vis, /gone\.0\.5/);
+        assert.doesNotMatch(vis, /gone\.0\.6/);
+        assert.match(vis, /Show all/);
+        const script = render({
+            subject: 'script.js.Test',
+            source: 'javascript.0',
+            ids: [ids[0]],
+            usageLocations: ids.map((_, index) => ({
+                id: ids[0],
+                where: [`Line ${index + 1}`],
+                link: `#line${index + 1}`,
+            })),
+        });
+        assert.match(script, /Line 5/);
+        assert.doesNotMatch(script, /Line 6/);
+        assert.match(script, /Show all/);
+    });
+
+    it('links the IDs of a finding to the object browser, but not those of missing objects (#3842)', () => {
+        assert.equal(
+            objectRoute('shelly.0.SHEM#98CDAC1F4F40#1.Emeter0.Total'),
+            '#tab-objects/select/shelly.0.SHEM%2398CDAC1F4F40%231.Emeter0.Total',
+        );
+        for (const check of [
+            'customMissingInstance',
+            'invalidIds',
+            'namespaceNoAdapter',
+            'orphanObjects',
+            'stateWithChildren',
+            'unconfirmed',
+            'unreachable',
+            'unusedState',
+        ]) {
+            assert.equal(hasExistingObjects(check), true, check);
+        }
+        for (const check of [
+            'aliasMissingTarget',
+            'enumMissingMember',
+            'missingParents',
+            'missingUsage',
+            'sceneMissingMember',
+            'stateNoObject',
+            'iot:licenseExpires',
+            'checkOfTheFuture',
+        ]) {
+            assert.equal(hasExistingObjects(check), false, check);
+        }
     });
 
     it('knows the instance whose link it is', () => {

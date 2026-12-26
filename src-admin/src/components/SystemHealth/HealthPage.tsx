@@ -57,14 +57,17 @@ import DiskDialog from './DiskDialog';
 import Figure from './Figure';
 import FixDialog from './FixDialog';
 import HouseView from './HouseView';
+import IdList, { IdNote } from './IdList';
 import {
     checkQuip,
     checkTitle,
     commandWaits,
     findingItem,
     fixText,
+    hasExistingObjects,
     idsAsArray,
     isCheckOff,
+    objectRoute,
     openLink,
     issueItem,
     LENS_TITLES,
@@ -81,6 +84,7 @@ import { DEFAULT_VOICE, LENSES, type Lens, type Severity } from './types';
 import { speechLang, useMio, useMioSummary, type MioPhase } from './useMio';
 import { canListenHere } from './voice';
 import VoiceDialog from './VoiceDialog';
+import UsageLocationList from './UsageLocationList';
 import { useMioBackend } from './voiceMode/adminBackend';
 import { useVoiceRelay } from './voiceMode/relay';
 import { voiceTexts } from './voiceMode/texts';
@@ -286,6 +290,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
     const [lens, setLens] = useState<Lens | null>(null);
     const [open, setOpen] = useState<string[]>([]);
     const [showIgnored, setShowIgnored] = useState(false);
+    const [showDiagnostics, setShowDiagnostics] = useState(false);
     const [fixing, setFixing] = useState<Item[]>([]);
     // the state without an object whose dialog is open, '' when it is closed
     const [stateId, setStateId] = useState('');
@@ -332,18 +337,22 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
             (!isCheckOff(item.check, checksOff) && !(starting && item.check === 'unreachable')),
     );
     const active = checked.filter(item => !ignored.includes(item.id));
+    // what an adapter has to repair in its own objects: listed apart, and not counted
+    const counted = active.filter(item => !item.diagnostic);
     // the admin adapter scores what counts, with the same lists
     const total = details?.report.score ?? 100;
     const lenses = details?.report.lenses;
     const fixable = canFix ? active.filter(item => item.fix) : [];
-    const top = active.find(item => item.severity !== 'info') || null;
+    const top = counted.find(item => item.severity !== 'info') || null;
     const loading = !details || (!audit && running);
     const counts = {
         error: active.filter(item => item.severity === 'error').length,
         warning: active.filter(item => item.severity === 'warning').length,
-        info: active.filter(item => item.severity === 'info').length,
+        info: counted.filter(item => item.severity === 'info').length,
     };
-    const shown = active.filter(item => !lens || item.lens === lens);
+    const inLens = active.filter(item => !lens || item.lens === lens);
+    const shown = inLens.filter(item => !item.diagnostic);
+    const diagnostics = inLens.filter(item => item.diagnostic);
     const hidden = checked.filter(item => ignored.includes(item.id) && (!lens || item.lens === lens));
 
     /** What the page shows, for the brain of Mio: the score, the areas and the findings, with the IDs of the repairs */
@@ -353,12 +362,15 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
             `Areas (0-100): ${LENSES.map(l => `${l} ${lenses?.[l] ?? 100}`).join(', ')}.`,
             active.length ? 'Findings:' : 'No findings.',
         ];
-        for (const item of active.slice(0, MIO_CONTEXT_ITEMS)) {
+        // the adapter diagnostics last: the adapter has to repair them, not the user
+        const ordered = [...counted, ...active.filter(item => item.diagnostic)];
+        for (const item of ordered.slice(0, MIO_CONTEXT_ITEMS)) {
             const repair = item.fix && canFix ? ` | repair: yes (${fixText(item, t)})` : '';
-            lines.push(`- id=${item.id} | ${item.severity} | ${item.lens} | ${item.message}${repair}`);
+            const diagnostic = item.diagnostic ? ' | adapter diagnostic: the adapter has to fix it, not counted' : '';
+            lines.push(`- id=${item.id} | ${item.severity} | ${item.lens} | ${item.message}${repair}${diagnostic}`);
         }
-        if (active.length > MIO_CONTEXT_ITEMS) {
-            lines.push(`... and ${active.length - MIO_CONTEXT_ITEMS} more`);
+        if (ordered.length > MIO_CONTEXT_ITEMS) {
+            lines.push(`... and ${ordered.length - MIO_CONTEXT_ITEMS} more`);
         }
         return lines.join('\n');
     }
@@ -511,8 +523,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
     }
 
     /** Opens the link of a finding, with its placeholders (`%web_port%`, ...) resolved as on the intro page */
-    function openItem(item: Item): void {
-        const link = item.link;
+    function openItem(item: Item, link = item.link): void {
         if (!link) {
             return;
         }
@@ -632,39 +643,39 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         );
     }
 
-    /** The IDs of a finding about states without an object in one line, the first ones until the user wants more */
-    function renderStateIds(item: Item, ids: string[]): React.JSX.Element {
-        const expanded = open.includes(item.id);
-        const listed = ids.slice(0, expanded ? SHOWN_IDS : MEMBER_IDS);
-        const more = ids.length > listed.length ? t('and %s more', String(ids.length - listed.length)) : '';
+    /** Preview missing object references in both standalone and grouped findings. */
+    function renderUsageDetails(item: Item): React.JSX.Element {
         return (
-            <Typography
-                variant="caption"
-                color="text.secondary"
-                component="div"
-                sx={{ fontFamily: 'monospace', overflowWrap: 'anywhere' }}
+            <UsageLocationList
+                item={item}
+                t={t}
+                onOpen={link => openItem(item, link)}
+            />
+        );
+    }
+
+    /**
+     * An ID of a finding: a link to the object browser, or only text if the object does not exist. The click goes
+     * through `openLink`, as every link of the page: Safari loads the page again over HTTP on a bare hash link (#3819)
+     */
+    function renderId(item: Item, id: string): React.ReactNode {
+        if (STATE_CHECKS.includes(item.check)) {
+            return renderStateId(id);
+        }
+        if (!hasExistingObjects(item.check)) {
+            return id;
+        }
+        const route = objectRoute(id);
+        return (
+            <Link
+                href={route}
+                onClick={event => {
+                    event.preventDefault();
+                    openLink(route);
+                }}
             >
-                {`${ids.length === 1 ? t('State ID') : t('State IDs')}: `}
-                {listed.map((id, i) => (
-                    <React.Fragment key={id}>
-                        {i ? ', ' : ''}
-                        {renderStateId(id)}
-                    </React.Fragment>
-                ))}
-                {expanded && more ? ` ${more}` : ''}
-                {ids.length > MEMBER_IDS ? (
-                    <Button
-                        size="small"
-                        color="inherit"
-                        sx={{ ml: 0.5, py: 0, minWidth: 0, textTransform: 'none' }}
-                        endIcon={expanded ? <ExpandLess /> : <ExpandMore />}
-                        onClick={() => setOpen(expanded ? open.filter(id => id !== item.id) : [...open, item.id])}
-                    >
-                        {expanded ? t('Show less') : more}
-                    </Button>
-                ) : null}
-                {ids.length > 1 ? renderCopyIds(ids) : null}
-            </Typography>
+                {id}
+            </Link>
         );
     }
 
@@ -690,18 +701,29 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         sx={{ overflowWrap: 'anywhere' }}
                     >
                         {item.message}
+                        {item.check === 'missingUsage' && item.ids && item.ids.length > 1
+                            ? renderCopyIds(item.ids)
+                            : null}
                     </Typography>
                     {renderSubject(item)}
                     {renderUntilBack(item)}
-                    {item.ids?.length && STATE_CHECKS.includes(item.check) ? (
-                        renderStateIds(item, item.ids)
+                    {item.check === 'missingUsage' && item.ids?.length ? (
+                        renderUsageDetails(item)
                     ) : item.ids?.length ? (
                         <Typography
                             variant="caption"
                             color="text.secondary"
                             sx={{ fontFamily: 'monospace', overflowWrap: 'anywhere' }}
                         >
-                            {item.ids.slice(0, MEMBER_IDS).join(', ')}
+                            {STATE_CHECKS.includes(item.check)
+                                ? `${item.ids.length === 1 ? t('State ID') : t('State IDs')}: `
+                                : ''}
+                            {item.ids.slice(0, MEMBER_IDS).map((id, i) => (
+                                <React.Fragment key={id}>
+                                    {i ? ', ' : ''}
+                                    {renderId(item, id)}
+                                </React.Fragment>
+                            ))}
                             {item.ids.length > MEMBER_IDS
                                 ? ` ${t('and %s more', String(item.ids.length - MEMBER_IDS))}`
                                 : ''}
@@ -1138,13 +1160,31 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                             >
                                 {item.message}
                             </Typography>
+                            {item.check === 'missingUsage' && item.ids && item.ids.length > 1
+                                ? renderCopyIds(item.ids)
+                                : null}
                             {isIgnored ? null : renderGain(item.check)}
                         </Stack>
                         {renderSubject(item)}
                         {renderUntilBack(item)}
                         {renderQuip(item)}
-                        {states && item.ids?.length === 1 ? (
-                            renderStateIds(item, item.ids)
+                        {item.check === 'missingUsage' && item.ids?.length ? (
+                            renderUsageDetails(item)
+                        ) : item.ids?.length === 1 ? (
+                            <Typography
+                                variant="caption"
+                                color="text.secondary"
+                                component="div"
+                                sx={{ fontFamily: 'monospace', overflowWrap: 'anywhere' }}
+                            >
+                                {states ? `${t('State ID')}: ` : ''}
+                                {renderId(item, item.ids[0])}
+                                <IdNote
+                                    finding={item}
+                                    id={item.ids[0]}
+                                    t={t}
+                                />
+                            </Typography>
                         ) : item.ids?.length ? (
                             <>
                                 {states ? (
@@ -1164,28 +1204,18 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                         setOpen(expanded ? open.filter(id => id !== item.id) : [...open, item.id])
                                     }
                                 >
-                                    {item.ids.length === 1 ? item.ids[0] : t('%s IDs', String(item.ids.length))}
+                                    {t('%s IDs', String(item.ids.length))}
                                 </Button>
-                                {item.ids.length > 1 ? renderCopyIds(item.ids) : null}
-                                <Collapse in={expanded && item.ids.length > 1}>
-                                    <Box
-                                        component="ul"
-                                        sx={{
-                                            m: 0,
-                                            mt: 0.5,
-                                            pl: 2.5,
-                                            fontFamily: 'monospace',
-                                            fontSize: 12,
-                                            overflowWrap: 'anywhere',
-                                        }}
-                                    >
-                                        {item.ids.slice(0, SHOWN_IDS).map(id => (
-                                            <li key={id}>{states ? renderStateId(id) : id}</li>
-                                        ))}
-                                        {item.ids.length > SHOWN_IDS ? (
-                                            <li>{t('and %s more', String(item.ids.length - SHOWN_IDS))}</li>
-                                        ) : null}
-                                    </Box>
+                                {renderCopyIds(item.ids)}
+                                <Collapse in={expanded}>
+                                    <IdList
+                                        ids={item.ids}
+                                        finding={item}
+                                        shown={SHOWN_IDS}
+                                        t={t}
+                                        sx={{ mt: 0.5, pl: 2.5 }}
+                                        renderId={id => renderId(item, id)}
+                                    />
                                 </Collapse>
                             </>
                         ) : null}
@@ -2034,6 +2064,32 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                 </Paper>
                             ) : null}
                             {renderList(shown)}
+                            {diagnostics.length ? (
+                                <>
+                                    <Button
+                                        color="inherit"
+                                        sx={{ alignSelf: 'flex-start' }}
+                                        endIcon={showDiagnostics ? <ExpandLess /> : <ExpandMore />}
+                                        onClick={() => setShowDiagnostics(!showDiagnostics)}
+                                    >
+                                        {t('Adapter diagnostics: %s', String(diagnostics.length))}
+                                    </Button>
+                                    <Collapse in={showDiagnostics}>
+                                        <Stack spacing={1.5}>
+                                            <Typography
+                                                variant="body2"
+                                                color="text.secondary"
+                                            >
+                                                {t(
+                                                    'These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.',
+                                                )}{' '}
+                                                {t('They do not count in the score.')}
+                                            </Typography>
+                                            {renderList(diagnostics)}
+                                        </Stack>
+                                    </Collapse>
+                                </>
+                            ) : null}
                             {hidden.length ? (
                                 <>
                                     <Button

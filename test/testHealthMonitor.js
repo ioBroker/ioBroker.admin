@@ -89,6 +89,29 @@ describe('System health in the admin adapter', () => {
         assert.ok(details.audit.findings.find(finding => finding.check === 'aliasMissingTarget').ids);
     });
 
+    it('includes exact usage locations in the GUI message after a deep check, not in the compact report', async () => {
+        const location = {
+            id: 'missing.0.value',
+            where: ['main', 'view', 'Widget w0001'],
+            link: 'https://example.com/edit?main&widget=w0001#view',
+        };
+        monitor = new HealthMonitor(adapter, {
+            language: () => 'en',
+            translate: text => text,
+            getUsages: async () => ({ sources: { 'vis-2.0': { usages: [location] } } }),
+            timing: { tick: 1e9, firstAudit: 0 },
+        });
+        await monitor.start();
+        const checked = JSON.parse(JSON.stringify(await monitor.handle({ cmd: 'check' }, true)));
+        const read = JSON.parse(JSON.stringify(await monitor.handle({ cmd: 'get' }, true)));
+        for (const result of [checked, read]) {
+            const finding = result.audit.findings.find(item => item.check === 'missingUsage');
+            assert.deepEqual(finding.usageLocations, [location]);
+            assert.deepEqual(finding.ids, ['missing.0.value']);
+            assert.equal(result.report.findings.find(item => item.check === 'missingUsage').usageLocations, undefined);
+        }
+    });
+
     it('keeps what is not reported and what is not checked for the whole system', async () => {
         await create().start();
         await monitor.check();
@@ -487,6 +510,15 @@ describe('System health in the admin adapter', () => {
                 finding('missingUsage/common.x', 'missingUsage', 'common.x', {
                     value: 'javascript.0',
                     ids: ['shelly.0.gone', 'hue.0.b'],
+                    link: '#tab-javascript/script/script.js.Test/1',
+                    usageLocations: [
+                        {
+                            id: 'shelly.0.gone',
+                            where: ['Script', 'Line 1'],
+                            link: '#tab-javascript/script/script.js.Test/1',
+                        },
+                        { id: 'hue.0.b', where: ['Script', 'Line 2'], link: '#tab-javascript/script/script.js.Test/2' },
+                    ],
                 }),
                 finding('missingUsage/common.y', 'missingUsage', 'common.y', {
                     value: 'javascript.0',
@@ -506,6 +538,13 @@ describe('System health in the admin adapter', () => {
         );
         // the objects of the hidden instance are left out of what the other instances use
         assert.deepEqual(applyExceptions(audit.findings, settings.exceptions).at(-1).ids, ['hue.0.b']);
+        assert.deepEqual(applyExceptions(audit.findings, settings.exceptions).at(-1).usageLocations, [
+            { id: 'hue.0.b', where: ['Script', 'Line 2'], link: '#tab-javascript/script/script.js.Test/2' },
+        ]);
+        assert.equal(
+            applyExceptions(audit.findings, settings.exceptions).at(-1).link,
+            '#tab-javascript/script/script.js.Test/2',
+        );
         assert.equal(issuesWithoutExceptions(live.issues, []), live.issues);
         assert.equal(issuesWithoutExceptions(live.issues, settings.exceptions).length, 3);
     });
@@ -533,5 +572,45 @@ describe('System health in the admin adapter', () => {
             buildReport(live, null, readSettings({ ignored: ['system.host.old/offline/old'] }), new Set()).score,
             100,
         );
+    });
+
+    it('lists the adapter diagnostics, but does not count them in the score (#3854)', () => {
+        const live = { issues: [], incomplete: false, pending: false, startingUntil: 0 };
+        const structure = (subject, diagnostic) => ({
+            id: `missingParents/${subject}`,
+            check: 'missingParents',
+            lens: 'tidy',
+            severity: 'info',
+            subject,
+            value: '3',
+            ids: [`${subject}.a`],
+            ...(diagnostic ? { diagnostic } : {}),
+        });
+        const audit = findings => ({ findings, checkedAt: Date.now(), names: {}, skipped: [] });
+        const settings = readSettings(null);
+        const adapters = buildReport(
+            live,
+            audit([structure('hue.0', true), structure('tr-064.0', true)]),
+            settings,
+            new Set(),
+        );
+        assert.equal(adapters.score, 100);
+        assert.deepEqual(adapters.gains, {});
+        assert.deepEqual(
+            adapters.findings.map(f => [f.subject, f.diagnostic]),
+            [
+                ['hue.0', true],
+                ['tr-064.0', true],
+            ],
+        );
+        // the own objects of the user still count
+        const own = buildReport(
+            live,
+            audit([structure('hue.0', true), structure('0_userdata.0')]),
+            settings,
+            new Set(),
+        );
+        assert.ok(own.score < 100);
+        assert.deepEqual(Object.keys(own.gains), ['missingParents']);
     });
 });

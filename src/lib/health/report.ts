@@ -229,7 +229,18 @@ export interface Live {
 /** A finding as the state `health.report` lists it: without the IDs and the repair, with the texts of an adapter */
 export type FindingSummary = Pick<
     Finding,
-    'id' | 'check' | 'lens' | 'severity' | 'subject' | 'value' | 'instance' | 'title' | 'message' | 'icon' | 'link'
+    | 'id'
+    | 'check'
+    | 'lens'
+    | 'severity'
+    | 'subject'
+    | 'value'
+    | 'instance'
+    | 'title'
+    | 'message'
+    | 'icon'
+    | 'link'
+    | 'diagnostic'
 >;
 
 /** What counts now: the content of the state `health.report`, for the GUI, scripts and visualizations */
@@ -356,7 +367,21 @@ export function applyExceptions<T extends Finding>(findings: T[], exceptions: st
                 ? `${ids.length}${finding.value.slice(count.length)}`
                 : finding.value;
         const removed = finding.ids.filter(excepted);
-        result.push({ ...finding, ids, value, fix: fixWithout(finding.fix, ids, excepted, removed) });
+        const usageLocations = finding.usageLocations?.filter(location => !excepted(location.id));
+        // The parent link remains the existing shortcut unless it points specifically at an excepted usage.
+        const link =
+            finding.link &&
+            finding.usageLocations?.some(location => location.link === finding.link && excepted(location.id)) &&
+            !usageLocations?.some(location => location.link === finding.link)
+                ? usageLocations?.find(location => location.link)?.link
+                : finding.link;
+        result.push({
+            ...finding,
+            ids,
+            value,
+            ...(finding.usageLocations ? { usageLocations, link } : {}),
+            fix: fixWithout(finding.fix, ids, excepted, removed),
+        });
     }
     return result;
 }
@@ -388,13 +413,15 @@ export function buildReport(
 ): HealthReport {
     const issues = activeIssues(live.issues, settings);
     const findings = activeFindings(audit?.findings || [], settings, !!live.startingUntil);
+    // what an adapter has to repair in its own objects is listed, but does not count
+    const counted = findings.filter(finding => !finding.diagnostic);
     const all = [
         ...issues.map((issue): Pick<Finding, 'lens' | 'severity'> & { check: string } => ({
             check: issue.kind,
             lens: 'running',
             severity: issue.severity,
         })),
-        ...findings,
+        ...counted,
     ];
     const offline = issues.some(issue => issue.kind === 'offline' && daemons.has(issue.host));
     const health = score(all, offline);
@@ -419,11 +446,12 @@ export function buildReport(
         startingUntil: live.startingUntil,
         settled: !live.incomplete && !live.pending,
         issues,
-        findings: findings.map(({ id, check, lens, severity, subject, value, instance, title, message, icon, link }) =>
-            // only an adapter knows the texts of its findings: without them, they could not be shown after a restart
-            instance
-                ? { id, check, lens, severity, subject, value, instance, title, message, icon, link }
-                : { id, check, lens, severity, subject, value },
+        findings: findings.map(
+            ({ id, check, lens, severity, subject, value, instance, title, message, icon, link, diagnostic }) =>
+                // only an adapter knows the texts of its findings: without them, they could not be shown after a restart
+                instance
+                    ? { id, check, lens, severity, subject, value, instance, title, message, icon, link }
+                    : { id, check, lens, severity, subject, value, ...(diagnostic ? { diagnostic } : {}) },
         ),
     };
 }

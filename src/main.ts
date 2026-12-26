@@ -68,6 +68,7 @@ import {
     type SearchLogFilesResult,
 } from './lib/logSearch';
 import { collectStateUsages, isAdministrator, type CollectedStateUsages } from './lib/stateUsages';
+import { buildDocumentation } from './lib/documentation';
 import { pushToUI } from './lib/uiPush';
 import { collectAdapterHealth } from './lib/health/adapters';
 import { clearHealth, HEALTH_CHANNEL, HealthMonitor, type HealthDetails } from './lib/health/monitor';
@@ -596,6 +597,10 @@ class Admin extends Adapter {
                 void this.processStateUsages(obj);
                 return;
             }
+            if (obj.command === 'admin:getDocumentation') {
+                void this.processDocumentation(obj);
+                return;
+            }
             if (obj.command === 'admin:health') {
                 void this.processHealth(obj);
                 return;
@@ -725,6 +730,50 @@ class Admin extends Adapter {
                     return translated[lang] || translated.en || text;
                 }),
             );
+        } catch (error) {
+            respond({ error: (error as Error).message });
+        }
+    }
+
+    /**
+     * Handle `admin:getDocumentation` from the overview tab: the documentation of the installation as Markdown.
+     * See `buildDocumentation`.
+     *
+     * The message holds `lang`, the language of the texts. As with the usages, only administrators get it: it names
+     * everything in the installation.
+     *
+     * @param obj the message object
+     */
+    private async processDocumentation(obj: ioBroker.Message): Promise<void> {
+        const respond = this.buildPushResponder<{ markdown: string } | { error: string }>(obj);
+        const session = this.getUiSession(obj);
+        if (!session?.user) {
+            respond({ error: 'The documentation can only be requested from a subscribed admin GUI session' });
+            return;
+        }
+        try {
+            if (!(await isAdministrator(this, session.user))) {
+                respond({ error: 'No permission: only administrators may export the documentation' });
+                return;
+            }
+            const message = (obj.message && typeof obj.message === 'object' ? obj.message : {}) as { lang?: unknown };
+            const lang = (typeof message.lang === 'string' ? message.lang : systemLanguage) as ioBroker.Languages;
+            const translate = (text: string): string => {
+                // without an argument, a text with a placeholder comes back empty: the placeholder stays
+                const translated = I18n.getTranslatedObject(text, '%s');
+                return translated[lang] || translated.en || text;
+            };
+            const [list, usages] = await Promise.all([
+                this.getObjectListAsync({ include_docs: true }),
+                collectStateUsages(this, { lang, user: session.user }, translate),
+            ]);
+            const objects: Record<string, ioBroker.Object> = {};
+            for (const row of list?.rows || []) {
+                if (row.doc) {
+                    objects[row.doc._id] = row.doc;
+                }
+            }
+            respond({ markdown: await buildDocumentation(objects, usages, { lang, translate, created: new Date() }) });
         } catch (error) {
             respond({ error: (error as Error).message });
         }

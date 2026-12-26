@@ -13,13 +13,23 @@ import { basename, join, posix, win32 } from 'node:path';
 
 /** The kinds of things that can go */
 export type CleanupKey =
-    'backups' | 'dbBackups' | 'logs' | 'tmp' | 'npmLeftovers' | 'npmCache' | 'aptCache' | 'systemLogs' | 'autoremove';
+    | 'backups'
+    | 'dbBackups'
+    | 'logs'
+    | 'tmp'
+    | 'systemTmp'
+    | 'npmLeftovers'
+    | 'npmCache'
+    | 'aptCache'
+    | 'systemLogs'
+    | 'autoremove';
 
 export const CLEANUP_KEYS: CleanupKey[] = [
     'backups',
     'dbBackups',
     'logs',
     'tmp',
+    'systemTmp',
     'npmLeftovers',
     'npmCache',
     'aptCache',
@@ -56,6 +66,11 @@ export interface CleanupCategory {
     more?: number;
     /** Admin deletes it itself */
     canDelete: boolean;
+    /**
+     * Not proposed and not counted in what could go: files of other programs may be among the items, e.g. in the
+     * temporary folder of Windows, where the owner of a file cannot be told. The user chooses them himself.
+     */
+    optIn?: boolean;
     /** Only root may delete it: the commands are for the shell */
     root?: boolean;
     /** On another drive than the data of ioBroker, e.g. a share of a NAS: deleting there frees nothing here */
@@ -112,7 +127,10 @@ export interface DiskContext {
     tmpDir: string;
     /** The npm cache, if not in the home folder */
     npmCache?: string;
-    /** The user ID of this process: only its own entries in the temporary folder of the system are proposed */
+    /**
+     * The user ID of this process: only its own entries in the temporary folder of the system are listed. Without it
+     * (Windows) all old entries there are listed, but none is proposed.
+     */
     uid?: number;
     /** Folders of the system, other in tests */
     system?: { aptArchives?: string; journal?: string; varLog?: string; aptGet?: string };
@@ -126,7 +144,7 @@ export interface DiskContext {
 export const KEEP_BACKUPS = 3;
 /** Files and folders in temporary folders younger than this stay: something may still work with them */
 const TMP_AGE = 60 * 60_000;
-/** Entries of the user of ioBroker in the temporary folder of the system younger than this stay */
+/** Entries in the temporary folder of the system younger than this stay */
 const SYSTEM_TMP_AGE = 24 * 60 * 60_000;
 /** Log files changed within this time stay: one of them is written now */
 const LOG_AGE = 24 * 60 * 60_000;
@@ -408,13 +426,8 @@ function logsCommand(directory: string, prefix: string, asUser: (cmd: string) =>
     );
 }
 
-/** Temporary files of ioBroker, and those of its user in the temporary folder of the system */
-async function scanTmp(
-    context: DiskContext,
-    budget: Budget,
-    now: number,
-    dataDevice: number | null,
-): Promise<CleanupCategory | null> {
+/** Temporary files of ioBroker in its own folders */
+async function scanTmp(context: DiskContext, budget: Budget, now: number): Promise<CleanupCategory | null> {
     const { asUser } = runners(context);
     const own = [...new Set([join(context.controllerDir, 'tmp'), join(context.rootDir, 'tmp')])];
     const paths: string[] = [];
@@ -431,24 +444,55 @@ async function scanTmp(
         );
         commands.push(tmpCommand(directory, asUser));
     }
-    const systemTmp = context.tmpDir;
-    const systemDevice = await deviceOf(systemTmp);
-    // a temporary folder in memory (tmpfs) or on another drive frees nothing here
-    if (systemTmp && existsSync(systemTmp) && (dataDevice === null || systemDevice === dataDevice)) {
-        const entries = (await entriesOf(systemTmp, budget)).filter(
-            entry => now - entry.mtime > SYSTEM_TMP_AGE && (context.uid === undefined || entry.uid === context.uid),
-        );
-        if (entries.length) {
-            paths.push(systemTmp);
-            items.push(...toItems(entries).map(item => ({ ...item, name: join(systemTmp, item.name) })));
-            commands.push(systemTmpCommand(systemTmp, context, asUser));
-        }
-    }
     if (!items.length) {
         return null;
     }
     items.sort((a, b) => b.mtime - a.mtime);
     return withItems({ key: 'tmp', paths, size: sum(items), canDelete: true, commands }, items);
+}
+
+/**
+ * Old entries in the temporary folder of the system, a kind of its own: other programs keep their files there, too.
+ * Where the owner of a file is known, only those of the user of ioBroker are listed and proposed. On Windows it is
+ * not known (no `process.getuid`), so everything old is listed, but nothing is proposed.
+ */
+async function scanSystemTmp(
+    context: DiskContext,
+    budget: Budget,
+    now: number,
+    dataDevice: number | null,
+): Promise<CleanupCategory | null> {
+    const systemTmp = context.tmpDir;
+    if (!systemTmp || !existsSync(systemTmp)) {
+        return null;
+    }
+    // a temporary folder in memory (tmpfs) or on another drive frees nothing here
+    const systemDevice = await deviceOf(systemTmp);
+    if (dataDevice !== null && systemDevice !== dataDevice) {
+        return null;
+    }
+    const ownerKnown = context.uid !== undefined;
+    const entries = (await entriesOf(systemTmp, budget)).filter(
+        entry => now - entry.mtime > SYSTEM_TMP_AGE && (!ownerKnown || entry.uid === context.uid),
+    );
+    if (!entries.length) {
+        return null;
+    }
+    const items = toItems(entries)
+        .map(item => ({ ...item, name: join(systemTmp, item.name) }))
+        .sort((a, b) => b.mtime - a.mtime);
+    const { asUser } = runners(context);
+    return withItems(
+        {
+            key: 'systemTmp',
+            paths: [systemTmp],
+            size: sum(items),
+            canDelete: true,
+            ...(ownerKnown ? {} : { optIn: true }),
+            commands: [systemTmpCommand(systemTmp, context, asUser)],
+        },
+        items,
+    );
 }
 
 /** Runs a command only if the folder exists: on another host admin does not know */
@@ -759,7 +803,8 @@ export async function scanDisk(context: DiskContext): Promise<DiskReport> {
         await scanBackups(context, 'backups', budget, dataDevice),
         await scanBackups(context, 'dbBackups', budget, dataDevice),
         await scanLogs(context, budget, now),
-        await scanTmp(context, budget, now, dataDevice),
+        await scanTmp(context, budget, now),
+        await scanSystemTmp(context, budget, now, dataDevice),
         await scanNpmLeftovers(context, budget, now),
         await scanNpmCache(context, budget),
         await scanApt(context, budget),
@@ -832,13 +877,17 @@ export function remoteDiskReport(context: DiskContext, disk: DiskReport['disk'])
             },
             {
                 key: 'tmp',
-                paths: [...tmp, context.tmpDir],
+                paths: tmp,
                 size: null,
                 canDelete: false,
-                commands: [
-                    ...tmp.map(directory => ifDirectory(directory, tmpCommand(directory, asUser))),
-                    systemTmpCommand(context.tmpDir, context, asUser),
-                ],
+                commands: tmp.map(directory => ifDirectory(directory, tmpCommand(directory, asUser))),
+            },
+            {
+                key: 'systemTmp',
+                paths: [context.tmpDir],
+                size: null,
+                canDelete: false,
+                commands: [systemTmpCommand(context.tmpDir, context, asUser)],
             },
             {
                 key: 'npmLeftovers',

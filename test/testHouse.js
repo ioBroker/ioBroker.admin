@@ -1,8 +1,17 @@
 const assert = require('node:assert/strict');
 const { require: requireTs } = require('tsx/cjs/api');
 const { buildHouse, floorRank } = requireTs('../src/lib/health/house.ts', __filename);
-const { findingsByDevice, lqiLevel, meshUplinks, pathToHub, signalLevel, signalText, usedRouters, zigbeeDeviceId } =
-    requireTs('../src-admin/src/components/SystemHealth/house.ts', __filename);
+const {
+    findingsByDevice,
+    linkCounts,
+    lqiLevel,
+    meshUplinks,
+    pathToHub,
+    signalLevel,
+    signalText,
+    usedRouters,
+    zigbeeDeviceId,
+} = requireTs('../src-admin/src/components/SystemHealth/house.ts', __filename);
 
 const instance = (id, common = {}) => ({
     _id: `system.adapter.${id}`,
@@ -229,6 +238,21 @@ describe('House of the system health', () => {
         assert.equal(signalText('x.rssi', {}, -71.4), '-71 dBm');
         assert.equal(signalText('x.lqi', {}, 80), 'LQI 80');
         assert.equal(signalText('x.signal', { unit: '%' }, 35), '35 %');
+    });
+
+    it('counts a too weak signal also as weak, as the list of findings reports only the too weak ones', () => {
+        // -80 dBm is weak, -88 dBm too weak: only the second is reported in the list of findings
+        const levels = [-60, -80, -88, -95].map(value => signalLevel('zigbee.0.a.rssi', { role: 'value.rssi' }, value));
+        assert.deepEqual(levels, ['strong', 'weak', 'bad', 'bad']);
+        assert.deepEqual(
+            linkCounts(6, [
+                ...levels.map(level => ({ level, unreachable: false })),
+                // not reached counts as that, not as weak
+                { level: 'bad', unreachable: true },
+                { level: 'unknown', unreachable: false },
+            ]),
+            { all: 6, weak: 3, tooWeak: 2, unreachable: 1 },
+        );
     });
 
     it('finds the way of each device through the Zigbee mesh', () => {

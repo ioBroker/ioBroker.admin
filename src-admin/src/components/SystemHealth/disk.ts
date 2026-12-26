@@ -7,7 +7,16 @@ import { sendPushRequest } from '@/helpers/pushRequest';
 import type { Translate } from './messages';
 
 export type CleanupKey =
-    'backups' | 'dbBackups' | 'logs' | 'tmp' | 'npmLeftovers' | 'npmCache' | 'aptCache' | 'systemLogs' | 'autoremove';
+    | 'backups'
+    | 'dbBackups'
+    | 'logs'
+    | 'tmp'
+    | 'systemTmp'
+    | 'npmLeftovers'
+    | 'npmCache'
+    | 'aptCache'
+    | 'systemLogs'
+    | 'autoremove';
 
 export interface CleanupItem {
     /** The absolute path */
@@ -31,6 +40,8 @@ export interface CleanupCategory {
     more?: number;
     /** Admin deletes it itself */
     canDelete: boolean;
+    /** Not proposed and not counted: files of other programs may be among them, the user chooses them himself */
+    optIn?: boolean;
     /** Only root may delete it */
     root?: boolean;
     /** On another drive than the data of ioBroker */
@@ -74,6 +85,7 @@ export const CATEGORY_TITLES: Record<CleanupKey, string> = {
     dbBackups: 'Old backups of the databases',
     logs: 'Old log files',
     tmp: 'Temporary files',
+    systemTmp: 'Temporary folder of the system',
     npmLeftovers: 'Leftovers of npm',
     npmCache: 'npm cache',
     aptCache: 'apt cache',
@@ -82,8 +94,8 @@ export const CATEGORY_TITLES: Record<CleanupKey, string> = {
 };
 
 /** What each kind is, in a sentence */
-export function categoryText(key: CleanupKey, t: Translate): string {
-    switch (key) {
+export function categoryText(category: Pick<CleanupCategory, 'key' | 'optIn'>, t: Translate): string {
+    switch (category.key) {
         case 'backups':
             return t('Backups of ioBroker and BackItUp. The newest %s of each kind stay.', String(KEEP_BACKUPS));
         case 'dbBackups':
@@ -95,6 +107,12 @@ export function categoryText(key: CleanupKey, t: Translate): string {
             return t('Log files of ioBroker that were not written for a day.');
         case 'tmp':
             return t('Left over from installations and backups, older than an hour.');
+        case 'systemTmp':
+            return category.optIn
+                ? t(
+                      'Files of all programs, older than a day. Nothing is chosen: other programs may still need them, choose only what you know.',
+                  )
+                : t('Files of the user of ioBroker, older than a day.');
         case 'npmLeftovers':
             return t('Folders that an interrupted installation left in node_modules.');
         case 'npmCache':
@@ -134,11 +152,11 @@ export function cleanDisk(socket: AdminConnection, host: string, selection: Sele
     return requestDisk<CleanupResult>(socket, { cmd: 'clean', host, selection }, CLEAN_TIMEOUT);
 }
 
-/** What admin proposes: all items of the kinds that it deletes itself, but the newest backups */
+/** What admin proposes: all items of the kinds that it deletes itself, but the newest backups and the opt-in kinds */
 export function proposedSelection(report: DiskReport): Selection {
     const selection: Selection = {};
     for (const category of report.categories) {
-        if (category.canDelete && category.items?.length) {
+        if (category.canDelete && !category.optIn && category.items?.length) {
             const ids = category.items.filter(item => !item.keep).map(item => item.id);
             if (ids.length) {
                 selection[category.key] = ids;
@@ -162,9 +180,12 @@ export function selectedSize(report: DiskReport, selection: Selection): number {
     return size;
 }
 
-/** Bytes that could go: what admin deletes itself and what root deletes in the shell */
+/** Bytes that could go: what admin deletes itself and what root deletes in the shell, without the opt-in kinds */
 export function possibleSize(report: DiskReport): number {
-    return report.categories.reduce((total, category) => total + (category.otherDisk ? 0 : category.size || 0), 0);
+    return report.categories.reduce(
+        (total, category) => total + (category.otherDisk || category.optIn ? 0 : category.size || 0),
+        0,
+    );
 }
 
 /** The commands for the shell, each kind under its title as a comment */

@@ -8,6 +8,7 @@ const {
     mkdtempSync,
     readdirSync,
     rmSync,
+    statSync,
     symlinkSync,
     utimesSync,
     writeFileSync,
@@ -119,6 +120,7 @@ describe('Free up disk space', () => {
             'dbBackups',
             'logs',
             'tmp',
+            'systemTmp',
             'npmLeftovers',
             'npmCache',
             'aptCache',
@@ -148,7 +150,16 @@ describe('Free up disk space', () => {
             ['iobroker.2026-12-11.log.gz', 'iobroker.2026-12-10.log'],
         );
         assert.equal(byKey.logs.size, 3500);
-        assert.deepEqual(byKey.tmp.items.map(item => item.size).sort(), [400, 60].sort());
+        assert.deepEqual(
+            byKey.tmp.items.map(item => item.size),
+            [400],
+        );
+        // without the user ID (Windows) the owner is unknown: everything old is listed, but not proposed
+        assert.deepEqual(
+            byKey.systemTmp.items.map(item => item.size),
+            [60],
+        );
+        assert.equal(byKey.systemTmp.optIn, true);
         assert.deepEqual(byKey.npmLeftovers.items.map(item => item.name.replace(/\\/g, '/')).sort(), [
             '.iobroker.hue-AbCd1234',
             '@iobroker/.socket-classes-Xy98Zq76',
@@ -169,6 +180,21 @@ describe('Free up disk space', () => {
         assert.deepEqual(byKey.autoremove.packages, ['linux-image-6.1.0-old']);
         assert.deepEqual(byKey.autoremove.commands, ['sudo apt-get autoremove --purge']);
         assert.ok(report.look.some(line => line.startsWith('df -h ')));
+    });
+
+    it('lists and proposes only the own entries of the temporary folder of the system when the owner is known', async () => {
+        const own = statSync(join(context.tmpDir, 'iobroker-cmd-abc')).uid;
+        const mine = await scanDisk({ ...context, uid: own });
+        const systemTmp = mine.categories.find(category => category.key === 'systemTmp');
+        assert.deepEqual(
+            systemTmp.items.map(item => item.size),
+            [60],
+        );
+        assert.equal(systemTmp.optIn, undefined);
+        assert.match(systemTmp.commands[0], / -user iobroker -mtime \+0 /);
+        // the entries of another user are not even listed
+        const other = await scanDisk({ ...context, uid: own + 1 });
+        assert.ok(!other.categories.some(category => category.key === 'systemTmp'));
     });
 
     it('keeps the newest backups of each instance and each host', async () => {
@@ -273,7 +299,7 @@ describe('Free up disk space', () => {
     it('in a container: no sudo, no apt and no logs of the system', async () => {
         const report = await scanDisk({ ...context, docker: true, autoremovable: async () => ['x'] });
         const keys = report.categories.map(category => category.key);
-        assert.deepEqual(keys, ['backups', 'dbBackups', 'logs', 'tmp', 'npmLeftovers', 'npmCache']);
+        assert.deepEqual(keys, ['backups', 'dbBackups', 'logs', 'tmp', 'systemTmp', 'npmLeftovers', 'npmCache']);
         assert.ok(report.categories.every(category => category.commands.every(line => !line.includes('sudo'))));
     });
 

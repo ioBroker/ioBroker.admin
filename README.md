@@ -52,6 +52,20 @@ Additionally, the allowed instances should be selected in the appeared configura
 
 If this option is disabled, the simple configuration page could be accessed under `http://IP:8081/configs.html`
 
+## Documentation of the installation
+
+The button "Export documentation" in the header of the tab "Overview" creates a manual of the installation as a Markdown
+file, e.g. for maintenance or a handover. Only administrators see it. The file contains:
+
+- the hosts and instances, the rooms and the devices
+- for each device where it is used: scripts, views, scenes, logging, ... A use of an alias is listed at the device that
+  the alias points to
+- for each script, view or scene what it uses
+- the gaps: instances that do not run, did not answer or cannot tell what they use, and aliases without a target
+
+The file contains names and IDs only, no values, no settings of the instances and no source code. The uses are the same
+as in the tab "Objects", so an adapter has to support them (`common.supportedMessages.stateUsages`).
+
 ## AI assistant
 
 The admin interface includes an AI assistant (the floating button in the lower-right corner). It can answer
@@ -97,7 +111,21 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
-* (GermanBluefox) Health: the IDs of states without an object are labelled, and a click on one shows its value, who wrote it and when (#3866)
+- (@GermanBluefox) Overview: administrators can export a documentation of the installation as Markdown: rooms, devices and what depends on each device (#3886)
+- (@GermanBluefox) Overview: the js-controller update in the "System status" tile is no longer cut off
+- (@Gaspode69) Health: missing objects in the namespace of an adapter are listed apart as "Adapter diagnostics" and do not count in the score (#3854)
+- (@GermanBluefox) Health: the IDs of states without an object show when they were written last and where a kept one is named
+- (@GermanBluefox) Health: a room of the channel above a state without an object no longer keeps the state
+- (@GermanBluefox) Health: the temporary folder of the system is a kind of its own, on Windows nothing in it is chosen
+- (@GermanBluefox) Health: the question to delete in "Free up disk space" stands next to the buttons
+- (@GermanBluefox) Health: the house counts the too weak signals apart, "Load the mesh" explains what it does
+- (@GermanBluefox) Health: the object IDs in the findings are links to the object browser (#3842)
+- (Voodoo2man) Health: improved missing object diagnostics with exact widget IDs and direct links to each affected widget or script location
+- (@GermanBluefox) Health: the IDs of states without an object are labelled, and a click on one shows its value, who wrote it and when (#3866)
+- (Voodoo2man) Displayed the package and installed adapter versions before TGZ installations, checked file transfer support per host, and allowed explicit confirmation if version verification was unavailable.
+- (@Brainbug01) The page is reloaded after admin was updated from npm or a URL in the install dialog; the window with the command stayed open
+- (@GermanBluefox) Custom settings of not installed adapters are shown in the object custom dialog and can be deleted (#3843)
+- (@GermanBluefox) Instances: an adapter with a web extension and a process of its own (`info.extension` false) is red when its process does not run (#3838)
 
 ### 8.4.4 (2026-12-25)
 - (@searchformyusername) Quick access: the Node.js update symbol of a host is only shown for an update within the installed major version (#3152)
@@ -120,6 +148,8 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Objects: the buttons to expand show the open folder again and the buttons to collapse the closed one
 - (@GermanBluefox) `@tsconfig/node22` is only a development dependency and outdated e-mail addresses of the authors were removed (#3881)
 - (@monlex13) Base settings: "With password" (multi-host) and "No stdout outputs" (log) stay off after saving; they were shown and saved as on again
+- (@GermanBluefox) The new state roles `sensor.presence`, `level.mode.custom`, `value.mode.custom`, `value.power.active` and those of cameras can be selected when editing an object or an alias
+- (@GermanBluefox) Assignment to rooms and functions: presence sensors are suggested for a function named presence ("Anwesenheit") or security
 - (@searchformyusername) The dialog of the Node.js update says that Node.js stays in the installed major version and links to the description of a major upgrade (#2553)
 
 ### 8.4.3 (2026-12-21)

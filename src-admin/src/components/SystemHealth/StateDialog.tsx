@@ -36,7 +36,8 @@ function valueType(value: unknown): string {
 
 /** The value as text, an object as JSON; a long one is cut off */
 function valueText(value: unknown): string {
-    const text = typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value);
+    // a text as it is, everything else as JSON: a number, true/false, null and objects
+    const text = typeof value === 'string' ? value : JSON.stringify(value ?? null, null, 2);
     return text.length > SHOWN_CHARACTERS ? `${text.substring(0, SHOWN_CHARACTERS)}…` : text;
 }
 

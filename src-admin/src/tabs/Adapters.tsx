@@ -1902,9 +1902,6 @@ export default class Adapters extends AdapterInstallDialog<AdaptersProps, Adapte
                 installed={this.state.installedGlobal}
                 socket={context.socket}
                 currentHost={context.currentHost}
-                hostsWorker={context.hostsWorker}
-                expertMode={context.expertMode}
-                themeType={context.themeType}
                 commandRunning={this.props.commandRunning}
                 upload={adapterName =>
                     new Promise<void>(resolve =>
