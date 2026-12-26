@@ -1053,4 +1053,79 @@ describe('Health page with Mio (isolated browser)', function () {
         await click('Schließen');
         await page.waitForFunction(() => !document.querySelector('[aria-labelledby="mio-disk-title"]'));
     });
+
+    it('expands usage previews for VIS-2 and scripts and copies every missing ID even when collapsed', async () => {
+        const copyLabel = 'IDs als Array für ein Skript kopieren';
+        const configure = sources =>
+            page.evaluate(async list => {
+                window.usages = { sources: {} };
+                for (const source of list) {
+                    const vis = source === 'vis-2.0';
+                    const prefix = vis ? 'preview.0.vis' : 'preview.0.script';
+                    window.usages.sources[source] = {
+                        usages: Array.from({ length: 7 }, (_, index) => ({
+                            id: `${prefix}.${index + 1}`,
+                            where: vis
+                                ? ['Preview', 'View', `Widget w000${index + 1}`]
+                                : ['PreviewScript', `Line ${index + 1}`],
+                            ...(vis ? {} : { objectId: 'script.js.PreviewScript' }),
+                            link: `#preview${index + 1}`,
+                        })),
+                    };
+                }
+                await window.backend.monitor.handle({ cmd: 'check' }, true);
+            }, sources);
+        await page.evaluate(() => {
+            document.execCommand = command => {
+                if (command === 'copy') {
+                    window.copiedUsage = window.getSelection().toString();
+                    return true;
+                }
+                return false;
+            };
+        });
+        try {
+            for (const sources of [['vis-2.0'], ['javascript.0'], ['vis-2.0', 'javascript.0']]) {
+                await configure(sources);
+                for (const source of sources) {
+                    const prefix = source === 'vis-2.0' ? 'preview.0.vis' : 'preview.0.script';
+                    await page.waitForFunction(p => document.body.textContent.includes(`${p}.5`), {}, prefix);
+                    // A standalone card and a member in a grouped card both put copy beside the finding heading.
+                    const copy = await page.evaluateHandle(
+                        (label, p) =>
+                            [...document.querySelectorAll('button')].find(
+                                button =>
+                                    button.getAttribute('aria-label') === label &&
+                                    button.parentElement.parentElement.textContent.includes(`${p}.1`),
+                            ),
+                        copyLabel,
+                        prefix,
+                    );
+                    const copyButton = copy.asElement();
+                    assert.ok(copyButton, `copy button for ${source}`);
+                    const panel = await copyButton.evaluateHandle(button => button.parentElement.parentElement);
+                    const panelText = () => panel.evaluate(element => element.textContent);
+                    assert.match(await panelText(), new RegExp(`${prefix.replaceAll('.', '\\.')}\\.5`));
+                    assert.ok(!(await panelText()).includes(`${prefix}.6`));
+                    await copyButton.evaluate(button => button.click());
+                    const copied = await page.evaluate(() => window.copiedUsage);
+                    assert.equal(
+                        copied,
+                        `[\n${Array.from({ length: 7 }, (_, index) => `    '${prefix}.${index + 1}',\n`).join('')}]`,
+                    );
+                    await panel.evaluate(element => element.querySelector('button[aria-expanded="false"]').click());
+                    await page.waitForFunction(p => document.body.textContent.includes(`${p}.7`), {}, prefix);
+                    assert.ok((await panelText()).includes(`${prefix}.7`));
+                    await panel.evaluate(element => element.querySelector('button[aria-expanded="true"]').click());
+                    await page.waitForFunction(p => !document.body.textContent.includes(`${p}.7`), {}, prefix);
+                    await panel.dispose();
+                    await copy.dispose();
+                }
+            }
+        } finally {
+            await page.evaluate(() => {
+                delete document.execCommand;
+            });
+        }
+    });
 });

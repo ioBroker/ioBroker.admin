@@ -77,6 +77,13 @@ export type CheckId =
     /** A finding that an adapter reports about itself: `<adapter>:<kind>`, e.g. `iot:licenseExpires` */
     | `${string}:${string}`;
 
+/** An exact reported use of an affected ID, including its adapter-provided navigation target. */
+export interface UsageLocation {
+    id: string;
+    where: string[];
+    link?: string;
+}
+
 /** One finding of the deep check */
 export interface Finding {
     /** Stable, for "don't report again" */
@@ -90,6 +97,8 @@ export interface Finding {
     value?: string;
     /** The affected IDs, e.g. the missing ones */
     ids?: string[];
+    /** Exact locations of missing references, grouped by the affected ID in the UI */
+    usageLocations?: UsageLocation[];
     /** Route inside admin (`#...`), or a URL for the findings of adapters */
     link?: string;
     fix?: Fix;
@@ -310,6 +319,7 @@ export function checkEmptyEnums(objects: Objects): Finding[] {
 /** IDs that the scripts, views, ... use, but that do not exist */
 export function checkUsages(objects: Objects, usages: UsageSources | null): Finding[] {
     const byPlace = new Map<string, Finding>();
+    const locationsByPlace = new Map<string, Set<string>>();
     for (const [source, data] of Object.entries(usages?.sources || {})) {
         if (source === SYSTEM_SOURCE) {
             continue;
@@ -338,6 +348,21 @@ export function checkUsages(objects: Objects, usages: UsageSources | null): Find
             }
             if (!finding.ids!.includes(usage.id)) {
                 finding.ids!.push(usage.id);
+            }
+            // Keep the full adapter-provided path, not just the project and view used for grouping.
+            // A repeated read/write of one ID in one place is one location, but separate widgets are not.
+            if (usage.where.length || usage.link) {
+                const location: UsageLocation = { id: usage.id, where: [...usage.where], link: usage.link };
+                const locationKey = JSON.stringify([location.id, location.where, location.link]);
+                let seen = locationsByPlace.get(key);
+                if (!seen) {
+                    seen = new Set();
+                    locationsByPlace.set(key, seen);
+                }
+                if (!seen.has(locationKey)) {
+                    seen.add(locationKey);
+                    (finding.usageLocations ||= []).push(location);
+                }
             }
         }
     }
