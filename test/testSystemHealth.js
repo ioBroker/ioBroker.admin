@@ -605,6 +605,19 @@ describe('Deep check of the system health', () => {
             ),
             'One state in esphome.0 has no object. Not offered for deletion: written in the last 30 days (would come back)',
         );
+        // a host is no script or view either, but it is named (#3866)
+        const writtenBy = from =>
+            findingMessage({ ...findings[2], subject: 'esphome.0', value: `1||${from}|recent` }, {}, t);
+        assert.equal(
+            writtenBy('system.host.boat'),
+            'One state in esphome.0 has no object (last written by system.host.boat). ' +
+                'Not offered for deletion: written in the last 30 days (would come back)',
+        );
+        assert.equal(
+            writtenBy('web.0'),
+            'One state in esphome.0 has no object (last written by web.0: probably a script or view still uses it). ' +
+                'Not offered for deletion: written in the last 30 days (would come back)',
+        );
     });
 
     it('deletes no state without an object that was written lately or that a script, a view or a setting names', () => {
