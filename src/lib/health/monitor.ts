@@ -66,6 +66,11 @@ export const TIMING = {
     retry: 5 * 60_000,
     /** An error of a host or an instance is notified only when it lasted this long: an update stops an instance for a while */
     notifyAfter: 5 * 60_000,
+    /**
+     * How long `alive` of a host must be missing until the host is offline. js-controller renews it every 15 seconds by
+     * default, but a restart of the database or a jump of its clock leaves a short gap
+     */
+    expired: 60_000,
     /** How long a host may take to tell its notifications */
     hostTimeout: 5_000,
     /** How long a host may take to list its adapters: it reads the io-package.json of each and asks the other hosts */
@@ -184,8 +189,10 @@ export class HealthMonitor {
     private stopped = false;
     private written = '';
     private report: HealthReport | null = null;
-    /** Only the first enabled admin instance that watches the health sends notifications */
-    private notifies = false;
+    /** The enabled admin instances that watch the health, the first one first, see {@link notifies} */
+    private admins: { number: number; namespace: string; host: string }[] = [];
+    /** When the `alive` states of the hosts were there last: they expire */
+    private readonly aliveSeen = new Map<string, number>();
     /** The errors of the hosts and instances that were notified and are still there */
     private readonly notifiedIssues = new Set<string>();
     /** The errors of the deep check that were notified and are still there */
@@ -231,6 +238,10 @@ export class HealthMonitor {
             (last?.findings || [])
                 .filter(item => item.severity === 'error')
                 .forEach(item => this.notifiedFindings.add(item.id));
+            // ... and a host that was offline does not have to be missing for that long again
+            (last?.issues || [])
+                .filter(item => item.kind === 'offline')
+                .forEach(item => this.aliveSeen.set(item.host, 0));
         } catch {
             // no report yet
         }
@@ -481,14 +492,31 @@ export class HealthMonitor {
                 this.notes.delete(host);
             }
         }
-        const admins = Object.entries(instanceObjects)
+        this.admins = Object.entries(instanceObjects)
             .filter(
                 ([id, obj]) =>
                     /^system\.adapter\.admin\.\d+$/.test(id) && obj.common?.enabled && !obj.native?.disableHealth,
             )
-            .map(([id]) => Number(id.split('.').pop()))
-            .sort((a, b) => a - b);
-        this.notifies = `admin.${admins[0]}` === this.adapter.namespace;
+            .map(([id, obj]) => ({
+                number: Number(id.split('.').pop()),
+                namespace: id.replace(/^system\.adapter\./, ''),
+                host: `system.host.${obj.common.host}`,
+            }))
+            .sort((a, b) => a.number - b.number);
+    }
+
+    /**
+     * Only one admin instance notifies an error: the first enabled one that watches the health. It cannot tell that its
+     * own host is offline: the next one on another host tells the hosts that are offline then. The other errors wait
+     * until the first one is back, it knows which of them it told already.
+     */
+    private notifies(error: NewError): boolean {
+        if (this.admins[0]?.namespace === this.adapter.namespace) {
+            return true;
+        }
+        const offline = this.live.issues.filter(issue => issue.kind === 'offline').map(issue => issue.host);
+        const substitute = this.admins.find(admin => !offline.includes(admin.host));
+        return error.check === 'offline' && substitute?.namespace === this.adapter.namespace;
     }
 
     /** The system notifications of the hosts that are alive */
@@ -599,8 +627,17 @@ export class HealthMonitor {
         const live: Live = { issues: [], incomplete: false, pending: false, startingUntil: 0 };
         for (const host of this.hosts) {
             const inspection = this.inspections.get(host)!;
+            const aliveSeen = values.has(`${host}.alive`) ? now : (this.aliveSeen.get(host) ?? now);
+            this.aliveSeen.set(host, aliveSeen);
             const report = withNotifications(
-                checkHealth(host, inspection.daemons, values, now, inspection.modeIssues),
+                checkHealth(
+                    host,
+                    inspection.daemons,
+                    values,
+                    now,
+                    inspection.modeIssues,
+                    now - aliveSeen >= this.timing.expired,
+                ),
                 this.notes.get(host) || [],
             )!;
             live.issues.push(...report.issues);
@@ -656,7 +693,7 @@ export class HealthMonitor {
      */
     private async notify(report: HealthReport): Promise<void> {
         const now = Date.now();
-        const fresh: NewError[] = [];
+        const found: NewError[] = [];
         const issues = new Set<string>();
         for (const issue of report.issues) {
             if (issue.severity !== 'error' || NOT_NOTIFIED.includes(issue.kind)) {
@@ -666,7 +703,7 @@ export class HealthMonitor {
             const since = this.firstSeen.get(issue.id) ?? now;
             this.firstSeen.set(issue.id, since);
             if (now - since >= this.timing.notifyAfter && !this.notifiedIssues.has(issue.id)) {
-                fresh.push({ id: issue.id, check: issue.kind, subject: issue.subject });
+                found.push({ id: issue.id, check: issue.kind, subject: issue.subject });
                 this.notifiedIssues.add(issue.id);
             }
         }
@@ -679,7 +716,7 @@ export class HealthMonitor {
                 if (finding.severity === 'error') {
                     findings.add(finding.id);
                     if (!this.notifiedFindings.has(finding.id)) {
-                        fresh.push({
+                        found.push({
                             id: finding.id,
                             check: finding.check,
                             subject: finding.subject,
@@ -691,7 +728,8 @@ export class HealthMonitor {
             }
             forget(this.notifiedFindings, findings);
         }
-        if (!fresh.length || !this.notifies || !this.settings.notify) {
+        const fresh = found.filter(error => this.notifies(error));
+        if (!fresh.length || !this.settings.notify) {
             return;
         }
         const text = notificationText(fresh, this.audit?.names || {}, this.options.language(), this.options.translate);

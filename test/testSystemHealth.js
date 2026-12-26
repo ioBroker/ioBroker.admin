@@ -159,6 +159,41 @@ describe('System health', () => {
         assert.deepEqual(kinds(), ['device']);
     });
 
+    it('reports a crashed host: its alive state is not false, but expired', () => {
+        const check = expired => checkHealth(host, ['hue.0'], values, now, [], expired);
+        values.set(host + '.uptime', state(500, now - 30_000));
+        assert.deepEqual(check(true).issues, []);
+        // js-controller renews it as long as it runs; the states of the instances expire too
+        values.delete(host + '.alive');
+        values.delete('system.adapter.hue.0.alive');
+        assert.deepEqual(
+            check(false),
+            { incomplete: true, issues: [] },
+            'not at once: the database may have restarted',
+        );
+        assert.deepEqual(check(true), {
+            incomplete: false,
+            issues: [
+                {
+                    id: host + '/offline/local',
+                    host,
+                    subject: 'local',
+                    kind: 'offline',
+                    severity: 'error',
+                    tab: 'tab-hosts',
+                },
+            ],
+        });
+        // it started again
+        values.set(host + '.alive', state(true, now));
+        assert.deepEqual(check(true).issues, []);
+
+        // no state of the host at all: it never ran, or the database lost them. That tells nothing
+        values.delete(host + '.alive');
+        values.delete(host + '.uptime');
+        assert.deepEqual(check(true), { incomplete: true, issues: [] });
+    });
+
     it('takes the system notifications of the host instead of checking the disk itself', () => {
         const category = (severity, messages, name) => ({
             severity,
