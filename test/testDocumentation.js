@@ -226,8 +226,10 @@ describe('documentation: buildDocumentation', () => {
 
     it('has a target for every link and the same number of cells in every row of a table', async () => {
         const objects = createObjects();
-        objects[CONTACT].common.name = 'Contact | [x](http://evil.example) <img src=x>';
-        const text = await build(objects, createUsages());
+        objects[CONTACT].common.name = 'Contact \\| [x](http://evil.example) <img src=x>';
+        const usages = createUsages();
+        usages.sources['javascript.0'].usages.push({ id: '/(opened|a\\|b)$/', pattern: true, where: ['A \\| B'] });
+        const text = await build(objects, usages);
         const anchors = new Set([...text.matchAll(/<a id="([^"]+)">/g)].map(match => match[1]));
         const links = [...text.matchAll(/\]\(#([^)]+)\)/g)].map(match => match[1]);
         assert.ok(links.length > 8);
@@ -238,7 +240,7 @@ describe('documentation: buildDocumentation', () => {
         assert.doesNotMatch(text, /(?<!\\)<img|(?<!\\)\]\(http/);
         let cells = 0;
         for (const line of text.split('\n')) {
-            const count = line.startsWith('|') ? line.replace(/\\\|/g, '').split('|').length : 0;
+            const count = line.startsWith('|') ? line.replace(/\\./g, '').split('|').length : 0;
             assert.ok(!cells || !count || count === cells, line);
             cells = count;
         }
@@ -261,7 +263,8 @@ describe('documentation: Markdown', () => {
 
     it('writes IDs as code', () => {
         assert.strictEqual(codeCell('a.0.b_c'), '`a.0.b_c`');
-        assert.strictEqual(codeCell('a|b'), '`a\\|b`');
+        assert.strictEqual(codeCell('a.0|b'), '<code>a.0&#124;b</code>');
+        assert.strictEqual(codeCell('/a\\|<b>/'), '<code>/a&#92;&#124;&#60;b&#62;/</code>');
         assert.strictEqual(codeCell('a`b'), '`` a`b ``');
     });
 

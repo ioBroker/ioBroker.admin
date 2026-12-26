@@ -79,9 +79,16 @@ export function escapeText(text: string): string {
         .replace(/^(\d+)([.)])(?=\s|$)/, '$1\\$2');
 }
 
-/** An ID as code in a cell of a table, where a pipe needs a backslash even in code */
+/**
+ * An ID or a pattern as code in a cell of a table. A pipe ends the cell even in code, and a backslash before it is no
+ * help if the text has one there already (`a\|b` in a regular expression), so such a text is written as HTML.
+ */
 export function codeCell(text: string): string {
-    const line = text.replace(/\s+/g, ' ').replace(/\|/g, '\\|');
+    const line = text.replace(/\s+/g, ' ');
+    if (line.includes('|')) {
+        // every special character as its code: it is neither HTML nor formatting then
+        return `<code>${line.replace(/[!-,:-@[-`{-~]/g, char => `&#${char.charCodeAt(0)};`)}</code>`;
+    }
     const longest = Math.max(0, ...(line.match(/`+/g) || []).map(ticks => ticks.length));
     const fence = '`'.repeat(longest + 1);
     return longest ? `${fence} ${line} ${fence}` : `${fence}${line}${fence}`;
