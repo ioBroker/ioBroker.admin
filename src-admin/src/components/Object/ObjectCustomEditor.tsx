@@ -10,10 +10,11 @@ import {
     Paper,
     FormControlLabel,
     Checkbox,
+    Button,
 } from '@mui/material';
 
 // Icons
-import { ExpandMore as ExpandMoreIcon } from '@mui/icons-material';
+import { ExpandMore as ExpandMoreIcon, Warning as WarningIcon, Delete as DeleteIcon } from '@mui/icons-material';
 
 import { DialogConfirm, type IobTheme } from '@iobroker/gui-components';
 
@@ -90,6 +91,25 @@ const styles: Record<string, React.CSSProperties> = {
     },
     enabledInvisible: {
         display: 'none',
+    },
+    orphanedIcon: {
+        marginRight: 5,
+        width: 32,
+        height: 32,
+        color: '#f57d00',
+    },
+    orphanedHint: {
+        paddingLeft: 20,
+        fontSize: 14,
+        opacity: 0.7,
+    },
+    orphanedDeleted: {
+        textDecoration: 'line-through',
+    },
+    orphanedSettings: {
+        maxHeight: 300,
+        overflow: 'auto',
+        fontSize: 12,
     },
 };
 
@@ -270,7 +290,10 @@ export default class ObjectCustomEditor extends Component<ObjectCustomEditorProp
             ?.statesFilter;
 
         let fn: (objectId: string) => boolean;
-        if (statesFilter === undefined) {
+        if (!this.props.customsInstances.includes(instance)) {
+            // The instance does not exist anymore (orphaned settings): only objects that still have its settings
+            fn = (objectId: string): boolean => !!this.props.objects[objectId]?.common?.custom?.[instance];
+        } else if (statesFilter === undefined) {
             fn = () => true;
         } else if (statesFilter === true) {
             const prefix = `${instance}.`;
@@ -293,6 +316,27 @@ export default class ObjectCustomEditor extends Component<ObjectCustomEditorProp
     getFilteredObjectIDs(instance: string): string[] {
         const fn = this.getStatesFilterFunction(instance);
         return this.props.objectIDs.filter(fn);
+    }
+
+    /** Get the instances that have settings in common.custom of the selected objects, but do not exist anymore */
+    getOrphanedCustoms(): string[] {
+        const orphaned: string[] = [];
+        this.props.objectIDs.forEach(id => {
+            const custom = this.props.objects[id]?.common?.custom;
+            if (custom) {
+                Object.keys(custom).forEach(instance => {
+                    if (
+                        custom[instance] &&
+                        !orphaned.includes(instance) &&
+                        !this.props.customsInstances.includes(instance) &&
+                        !this.props.objects[`system.adapter.${instance}`]
+                    ) {
+                        orphaned.push(instance);
+                    }
+                });
+            }
+        });
+        return orphaned.sort();
     }
 
     async getCustomTemplate(adapter: string): Promise<void> {
@@ -584,6 +628,21 @@ export default class ObjectCustomEditor extends Component<ObjectCustomEditorProp
         return data;
     }
 
+    toggleExpanded(instance: string): void {
+        const expanded = [...this.state.expanded];
+        const pos = expanded.indexOf(instance);
+        if (pos === -1) {
+            expanded.push(instance);
+        } else {
+            expanded.splice(pos, 1);
+        }
+        ((window as any)._localStorage || window.localStorage).setItem('App.customsExpanded', JSON.stringify(expanded));
+        if (pos === -1) {
+            ((window as any)._localStorage || window.localStorage).setItem('App.customsLastExpanded', instance);
+        }
+        this.setState({ expanded });
+    }
+
     renderOneCustom(
         instance: string,
         instanceObj: ioBroker.InstanceObject,
@@ -653,26 +712,7 @@ export default class ObjectCustomEditor extends Component<ObjectCustomEditorProp
                 style={i % 2 ? styles.accordionOdd : styles.accordionEven}
                 expanded={this.state.expanded.includes(instance)}
                 ref={this.refTemplate[instance]}
-                onChange={() => {
-                    const expanded = [...this.state.expanded];
-                    const pos = expanded.indexOf(instance);
-                    if (pos === -1) {
-                        expanded.push(instance);
-                    } else {
-                        expanded.splice(pos, 1);
-                    }
-                    ((window as any)._localStorage || window.localStorage).setItem(
-                        'App.customsExpanded',
-                        JSON.stringify(expanded),
-                    );
-                    if (pos === -1) {
-                        ((window as any)._localStorage || window.localStorage).setItem(
-                            'App.customsLastExpanded',
-                            instance,
-                        );
-                    }
-                    this.setState({ expanded });
-                }}
+                onChange={() => this.toggleExpanded(instance)}
             >
                 <AccordionSummary
                     expandIcon={<ExpandMoreIcon />}
@@ -798,6 +838,82 @@ export default class ObjectCustomEditor extends Component<ObjectCustomEditorProp
 
                         {help}
                     </div>
+                </AccordionDetails>
+            </Accordion>
+        );
+    }
+
+    /**
+     * Mark the settings of a not installed adapter instance for deletion or undo it
+     *
+     * @param instance instance ID, like `statistics.0`
+     * @param remove true to delete the settings on save, false to keep them
+     */
+    onOrphanedDelete(instance: string, remove: boolean): void {
+        this.cachedNewValues = this.cachedNewValues || this.state.newValues;
+        const newValues = AdminUtils.deepClone(this.cachedNewValues);
+        if (remove) {
+            newValues[instance] = null;
+        } else {
+            delete newValues[instance];
+        }
+        this.cachedNewValues = newValues;
+        this.setState({ newValues, hasChanges: this.isChanged(newValues) }, () => {
+            this.cachedNewValues = undefined;
+            if (this.props.onChange) {
+                this.props.onChange(!!this.state.hasChanges);
+            }
+        });
+    }
+
+    /** Render the settings of an instance, that does not exist anymore. They can only be deleted */
+    renderOrphanedCustom(instance: string, i: number): JSX.Element {
+        const willBeDeleted = this.state.newValues[instance] === null;
+        const ids = this.props.objectIDs.filter(id => this.props.objects[id]?.common?.custom?.[instance]);
+
+        return (
+            <Accordion
+                key={instance}
+                id={`Accordion_${instance}`}
+                style={i % 2 ? styles.accordionOdd : styles.accordionEven}
+                expanded={this.state.expanded.includes(instance)}
+                onChange={() => this.toggleExpanded(instance)}
+            >
+                <AccordionSummary
+                    expandIcon={<ExpandMoreIcon />}
+                    data-id={instance}
+                    sx={{ '& .MuiAccordionSummary-content': { alignItems: 'center' } }}
+                    style={i % 2 ? styles.accordionHeaderOdd : styles.accordionHeaderEven}
+                >
+                    <WarningIcon style={styles.orphanedIcon} />
+                    <Typography style={{ ...styles.heading, ...(willBeDeleted ? styles.orphanedDeleted : undefined) }}>
+                        {this.props.t('Settings %s', instance)}
+                    </Typography>
+                    <div style={styles.orphanedHint}>{this.props.t('Adapter is not installed')}</div>
+                </AccordionSummary>
+                <AccordionDetails style={{ display: 'block' }}>
+                    {this.props.objectIDs.length > 1 ? (
+                        <Typography style={willBeDeleted ? styles.orphanedDeleted : undefined}>
+                            {this.props.t('Settings exist in %s objects', ids.length.toString())}
+                        </Typography>
+                    ) : (
+                        <pre
+                            style={{
+                                ...styles.orphanedSettings,
+                                ...(willBeDeleted ? styles.orphanedDeleted : undefined),
+                            }}
+                        >
+                            {JSON.stringify(this.props.objects[ids[0]]?.common?.custom?.[instance], null, 2)}
+                        </pre>
+                    )}
+                    <Button
+                        variant="contained"
+                        color={willBeDeleted ? 'grey' : 'error'}
+                        startIcon={willBeDeleted ? null : <DeleteIcon />}
+                        onClick={() => this.onOrphanedDelete(instance, !willBeDeleted)}
+                    >
+                        {willBeDeleted ? this.props.t('Keep settings') : this.props.t('Delete settings')}
+                    </Button>
                 </AccordionDetails>
             </Accordion>
         );
@@ -1036,6 +1152,8 @@ export default class ObjectCustomEditor extends Component<ObjectCustomEditorProp
                             }
                             return null;
                         })}
+                    {this.state.maxOids === 0 &&
+                        this.getOrphanedCustoms().map(instance => this.renderOrphanedCustom(instance, index++))}
                 </div>
                 {this.renderConfirmationDialog()}
             </Paper>

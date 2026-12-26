@@ -2418,7 +2418,10 @@ describe('System status without Mio', () => {
 
 describe('Links of the findings', () => {
     const { resolveLink } = requireTs('../src-admin/src/helpers/resolveLink.ts', __filename);
-    const { findingItem } = requireTs('../src-admin/src/components/SystemHealth/messages.ts', __filename);
+    const { findingItem, hasExistingObjects, objectRoute } = requireTs(
+        '../src-admin/src/components/SystemHealth/messages.ts',
+        __filename,
+    );
     const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
     const instance = (id, common, native = {}) => ({
         _id: `system.adapter.${id}`,
@@ -2467,6 +2470,37 @@ describe('Links of the findings', () => {
         assert.equal(await resolveLink(socket, '', '%web_protocol%://%ip%:%web_port%/x'), null);
         // an instance that does not exist has no host
         assert.equal(await resolveLink(socket, 'flow.0', '%web_protocol%://%ip%:%web_port%/x'), null);
+    });
+
+    it('links the IDs of a finding to the object browser, but not those of missing objects (#3842)', () => {
+        assert.equal(
+            objectRoute('shelly.0.SHEM#98CDAC1F4F40#1.Emeter0.Total'),
+            '#tab-objects/select/shelly.0.SHEM%2398CDAC1F4F40%231.Emeter0.Total',
+        );
+        for (const check of [
+            'customMissingInstance',
+            'invalidIds',
+            'namespaceNoAdapter',
+            'orphanObjects',
+            'stateWithChildren',
+            'unconfirmed',
+            'unreachable',
+            'unusedState',
+        ]) {
+            assert.equal(hasExistingObjects(check), true, check);
+        }
+        for (const check of [
+            'aliasMissingTarget',
+            'enumMissingMember',
+            'missingParents',
+            'missingUsage',
+            'sceneMissingMember',
+            'stateNoObject',
+            'iot:licenseExpires',
+            'checkOfTheFuture',
+        ]) {
+            assert.equal(hasExistingObjects(check), false, check);
+        }
     });
 
     it('knows the instance whose link it is', () => {

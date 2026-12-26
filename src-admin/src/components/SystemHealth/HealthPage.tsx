@@ -10,6 +10,7 @@ import {
     Collapse,
     IconButton,
     LinearProgress,
+    Link,
     Paper,
     Snackbar,
     Stack,
@@ -56,15 +57,17 @@ import DiskDialog from './DiskDialog';
 import Figure from './Figure';
 import FixDialog from './FixDialog';
 import HouseView from './HouseView';
-import IdList from './IdList';
+import IdList, { IdNote } from './IdList';
 import {
     checkQuip,
     checkTitle,
     commandWaits,
     findingItem,
     fixText,
+    hasExistingObjects,
     idsAsArray,
     isCheckOff,
+    objectRoute,
     openLink,
     issueItem,
     LENS_TITLES,
@@ -616,6 +619,28 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         );
     }
 
+    /**
+     * An ID of a finding: a link to the object browser, or only text if the object does not exist. The click goes
+     * through `openLink`, as every link of the page: Safari loads the page again over HTTP on a bare hash link (#3819)
+     */
+    function renderId(item: Item, id: string): React.ReactNode {
+        if (!hasExistingObjects(item.check)) {
+            return id;
+        }
+        const route = objectRoute(id);
+        return (
+            <Link
+                href={route}
+                onClick={event => {
+                    event.preventDefault();
+                    openLink(route);
+                }}
+            >
+                {id}
+            </Link>
+        );
+    }
+
     /** A finding in the list of its group: one line with small buttons */
     function renderMember(item: Item): React.JSX.Element {
         const isIgnored = ignored.includes(item.id);
@@ -647,7 +672,12 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                             color="text.secondary"
                             sx={{ fontFamily: 'monospace', overflowWrap: 'anywhere' }}
                         >
-                            {item.ids.slice(0, 3).join(', ')}
+                            {item.ids.slice(0, 3).map((id, i) => (
+                                <React.Fragment key={id}>
+                                    {i ? ', ' : ''}
+                                    {renderId(item, id)}
+                                </React.Fragment>
+                            ))}
                             {item.ids.length > 3 ? ` ${t('and %s more', String(item.ids.length - 3))}` : ''}
                             {item.ids.length > 1 ? renderCopyIds(item.ids) : null}
                         </Typography>
@@ -1086,7 +1116,21 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         {renderSubject(item)}
                         {renderUntilBack(item)}
                         {renderQuip(item)}
-                        {item.ids?.length ? (
+                        {item.ids?.length === 1 ? (
+                            <Typography
+                                variant="caption"
+                                color="text.secondary"
+                                component="div"
+                                sx={{ fontFamily: 'monospace', overflowWrap: 'anywhere' }}
+                            >
+                                {renderId(item, item.ids[0])}
+                                <IdNote
+                                    finding={item}
+                                    id={item.ids[0]}
+                                    t={t}
+                                />
+                            </Typography>
+                        ) : item.ids?.length ? (
                             <>
                                 <Button
                                     size="small"
@@ -1097,16 +1141,17 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                         setOpen(expanded ? open.filter(id => id !== item.id) : [...open, item.id])
                                     }
                                 >
-                                    {item.ids.length === 1 ? item.ids[0] : t('%s IDs', String(item.ids.length))}
+                                    {t('%s IDs', String(item.ids.length))}
                                 </Button>
-                                {item.ids.length > 1 ? renderCopyIds(item.ids) : null}
-                                <Collapse in={expanded && item.ids.length > 1}>
+                                {renderCopyIds(item.ids)}
+                                <Collapse in={expanded}>
                                     <IdList
                                         ids={item.ids}
                                         finding={item}
                                         shown={SHOWN_IDS}
                                         t={t}
                                         sx={{ mt: 0.5, pl: 2.5 }}
+                                        renderId={id => renderId(item, id)}
                                     />
                                 </Collapse>
                             </>
