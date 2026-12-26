@@ -113,6 +113,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 ### **WORK IN PROGRESS**
 - (@GermanBluefox) Overview: administrators can export a documentation of the installation as Markdown: rooms, devices and what depends on each device (#3886)
 - (@GermanBluefox) Overview: the js-controller update in the "System status" tile is no longer cut off
+- (@Schimi1983) Base settings: the hosts of a Redis Sentinel stay a list, and settings that the dialog does not show (e.g. `sentinelName`, `fence`, `dbLossTimeout`) are kept
 - (@Gaspode69) Health: missing objects in the namespace of an adapter are listed apart as "Adapter diagnostics" and do not count in the score (#3854)
 - (@GermanBluefox) Health: the IDs of states without an object show when they were written last and where a kept one is named
 - (@GermanBluefox) Health: a room of the channel above a state without an object no longer keeps the state
