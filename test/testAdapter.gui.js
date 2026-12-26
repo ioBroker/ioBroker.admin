@@ -1,4 +1,3 @@
-const assert = require('node:assert/strict');
 const engineHelper = require('@iobroker/legacy-testing/engineHelper');
 const guiHelper = require('@iobroker/legacy-testing/guiHelper');
 
@@ -21,7 +20,7 @@ describe('admin-gui', () => {
         await guiHelper.screenshot(`${__dirname}/..`, gPage, '00_started');
     });
 
-    it('reloads the page if admin has another version after a reconnect', async function () {
+    it('reloads the page after admin was updated by a command', async function () {
         this.timeout(120_000);
         // the socket of the page can be closed, and the server seems to have a newer version from then on
         await gPage.evaluateOnNewDocument(() => {
@@ -50,17 +49,18 @@ describe('admin-gui', () => {
         await gPage.reload();
         await gPage.waitForSelector('a[href$="#easy"]', { timeout: 60_000 });
 
-        const message = new Promise(resolve =>
-            gPage.once('dialog', dialog => {
-                resolve(dialog.message());
-                void dialog.accept();
-            }),
-        );
         await gPage.evaluate(() => {
             window.oldPage = true;
-            window.simulateAdminUpdate();
+            // the dialog with the running command, as "Install from custom URL" opens it
+            const root = document.getElementById('root');
+            let fiber = root[Object.keys(root).find(key => key.startsWith('__reactContainer$'))];
+            while (!fiber.stateNode?.executeCommand) {
+                fiber = fiber.child;
+            }
+            fiber.stateNode.executeCommand('url iobroker.admin@latest --host test', 'test');
         });
-        assert.match(await message, /New adapter version detected/);
+        await gPage.waitForSelector('.MuiDialog-root');
+        await gPage.evaluate(() => window.simulateAdminUpdate());
         await gPage.waitForFunction(() => !window.oldPage, { timeout: 40_000 });
     });
 

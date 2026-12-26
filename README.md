@@ -97,7 +97,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
-- (@Brainbug01) The page is reloaded after admin was updated with "Install from custom URL" or in the console; the window with the command stayed open
+- (@Brainbug01) The page is reloaded after admin was updated with "Install from custom URL"; the window with the command stayed open
 
 ### 8.4.4 (2026-12-25)
 - (@searchformyusername) Quick access: the Node.js update symbol of a host is only shown for an update within the installed major version (#3152)

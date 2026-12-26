@@ -1292,11 +1292,12 @@ class App extends Router<AppProps, AppState> {
                             console.log(
                                 `Stored version: ${this.state.versionAdmin}, new version: ${versionInfo.version}`,
                             );
-                            // the update dialog shows its result first and has its own button to reload
+                            // only while a command runs: other pages would lose their unsaved input without a question,
+                            // and the dialog of the normal update has its own button to reload
                             if (
+                                this.state.commandRunning &&
                                 this.state.versionAdmin &&
-                                this.state.versionAdmin !== versionInfo.version &&
-                                !this.state.updating
+                                this.state.versionAdmin !== versionInfo.version
                             ) {
                                 window.alert('New adapter version detected. Reloading...');
                                 setTimeout(() => window.location.reload(), 500);
