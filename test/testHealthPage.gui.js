@@ -698,7 +698,7 @@ describe('Health page with Mio (isolated browser)', function () {
         assert.match(await text(), /Was Mio prüft/);
     });
 
-    it('shows Iobi instead of Mio for those who choose him', async () => {
+    it('shows Iobix instead of Mio for those who choose him', async () => {
         const settings = () => page.evaluate(() => window.objects['system.config']?.common.admin?.health);
         const choice = name => page.$(`[aria-labelledby="mio-figure-label"] button[value="${name}"]`);
         const close = async () => {
@@ -710,36 +710,36 @@ describe('Health page with Mio (isolated browser)', function () {
         await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
         assert.equal(await (await choice('mio')).evaluate(button => button.getAttribute('aria-pressed')), 'true');
         await (await choice('iobi')).click();
-        await page.waitForFunction(() => document.getElementById('mio-checks-title').textContent === 'Was Iobi prüft');
+        await page.waitForFunction(() => document.getElementById('mio-checks-title').textContent === 'Was Iobix prüft');
         const { figure, mio } = await settings();
         assert.deepEqual({ figure, mio }, { figure: 'iobi', mio: true });
         // he has the switches of Mio
-        await page.waitForSelector('xpath/.//label[contains(., "Iobi auf der Übersicht")]//input[not(@disabled)]');
+        await page.waitForSelector('xpath/.//label[contains(., "Iobix auf der Übersicht")]//input[not(@disabled)]');
         await close();
 
-        assert.ok(await page.$('.mio-figure.iobi'), 'Iobi');
+        assert.ok(await page.$('.mio-figure.iobi'), 'Iobix');
         assert.equal(await page.$('.mio-figure:not(.iobi)'), null, 'no cat');
         const words = await text();
         assert.doesNotMatch(words, /Mio/);
-        assert.match(words, /Was Iobi prüft/);
+        assert.match(words, /Was Iobix prüft/);
         assert.doesNotMatch(words, /Katze|Kater|miaut|schnurrt|Fell/);
 
         // the AI speaks as him, for a question as in the voice mode
         await page.evaluate(() => {
             window.backend.mioSent.length = 0;
-            window.backend.mio = async () => ({ answer: 'Hier spricht Iobi.', fixes: [] });
+            window.backend.mio = async () => ({ answer: 'Hier spricht Iobix.', fixes: [] });
         });
-        await page.click('button[aria-label="Iobi schreiben"]');
-        await page.type('input[aria-label="Frag Iobi..."]', 'Wer bist du?');
+        await page.click('button[aria-label="Iobix schreiben"]');
+        await page.type('input[aria-label="Frag Iobix..."]', 'Wer bist du?');
         await page.keyboard.press('Enter');
-        await page.waitForFunction(() => document.body.textContent.includes('Hier spricht Iobi.'));
+        await page.waitForFunction(() => document.body.textContent.includes('Hier spricht Iobix.'));
         const [question] = await page.evaluate(() => window.backend.mioSent);
         assert.equal(question.figure, 'iobi');
         assert.equal(question.plain, false);
         await page.click('button[aria-label="Gespräch beenden"]');
 
         // nobody, and then Mio again
-        await click('Was Iobi prüft');
+        await click('Was Iobix prüft');
         await page.waitForSelector('[aria-labelledby="mio-checks-title"]');
         await (await choice('none')).click();
         await page.waitForFunction(() => window.objects['system.config'].common.admin.health.mio === false);
@@ -836,7 +836,13 @@ describe('Health page with Mio (isolated browser)', function () {
             items.map(li => li.textContent),
         );
         assert.equal(listed.length, 25);
-        assert.ok(!listed.includes('admin.0.fresh'));
+        assert.ok(!listed.some(id => id.startsWith('admin.0.fresh')));
+        // each ID with the day it was written last, and why the pause is no proof
+        assert.ok(
+            listed.every(id => / · |zuletzt geschrieben am /.test(id)),
+            listed[0],
+        );
+        assert.match(await text(), /Angeboten werden nur Zustände, die 30 Tage lang niemand geschrieben hat/);
         assert.match(
             await text(),
             /25 Zustände ohne Objekt von admin\.0 löschen, die seit 30 Tagen niemand geschrieben hat/,
@@ -857,6 +863,67 @@ describe('Health page with Mio (isolated browser)', function () {
             delete window.states['admin.0.0_userdata.0.old.12'];
             delete window.states['admin.0.fresh'];
         });
+    });
+
+    it('shows what an adapter has to repair in its own objects apart, without counting it (#3854)', async () => {
+        // a click by script: a closing dialog of the test before may still lie over the page
+        const press = async label => {
+            const [button] = await page.$$(`xpath/.//button[contains(., "${label}")]`);
+            assert.ok(button, `button "${label}"`);
+            await button.evaluate(b => b.click());
+        };
+        // only what is shown: the texts of the bundle and the closed sections are left out
+        const shows = re => page.evaluate(source => new RegExp(source, 'i').test(document.body.innerText), re.source);
+        const waitShown = (re, not) =>
+            page.waitForFunction(
+                (source, without) => new RegExp(source, 'i').test(document.body.innerText) !== without,
+                {},
+                re.source,
+                !!not,
+            );
+        /** Check again and wait for the new report: its score and the number of adapter diagnostics */
+        const check = async () => {
+            const last = await page.evaluate(() => window.backend.monitor.details(true).report.checkedAt);
+            await waitShown(/Erneut prüfen/);
+            await press('Erneut prüfen');
+            await page.waitForFunction(
+                old => {
+                    const details = window.backend.monitor.details(true);
+                    return !details.running && details.report.checkedAt > old;
+                },
+                {},
+                last,
+            );
+            await waitShown(/Erneut prüfen/);
+            return page.evaluate(() => {
+                const { report } = window.backend.monitor.details(true);
+                return { score: report.score, diagnostics: report.findings.filter(f => f.diagnostic).length };
+            });
+        };
+        const missing = /2 Ordner, Kanäle oder Geräte über den Objekten von hue\.0 fehlen/;
+        const extra = 'hue.0.extra.deep.on';
+        const before = await check();
+        await page.evaluate(id => {
+            window.objects[id] = {
+                _id: id,
+                type: 'state',
+                common: { name: 'on', type: 'boolean', role: 'switch', read: true, write: true },
+                native: {},
+            };
+        }, extra);
+        const after = await check();
+        assert.deepEqual(after, { score: before.score, diagnostics: before.diagnostics + 1 }, 'the score stays');
+        const button = `Adapter-Diagnose: ${after.diagnostics}`;
+        await waitShown(new RegExp(button));
+        assert.equal(await shows(missing), false, 'not in the list of findings');
+        await press(button);
+        await waitShown(missing);
+        assert.ok(await shows(/Diese Objekte legt der Adapter an: Normalerweise ist nichts zu tun/));
+        assert.ok(await shows(/Sie zählen nicht für die Punktzahl/));
+
+        await page.evaluate(id => Reflect.deleteProperty(window.objects, id), extra);
+        assert.deepEqual(await check(), before);
+        assert.equal(await shows(missing), false);
     });
 
     it('frees up disk space: deletes what the user chose and offers the commands for root', async () => {
@@ -906,6 +973,23 @@ describe('Health page with Mio (isolated browser)', function () {
                                   ],
                                   commands: ['sudo -H -u iobroker find ...'],
                               },
+                              // on Windows the owner of a file is unknown: listed, but not proposed
+                              {
+                                  key: 'systemTmp',
+                                  paths: ['C:\\Windows\\TEMP'],
+                                  size: 0.5 * GB,
+                                  canDelete: true,
+                                  optIn: true,
+                                  items: [
+                                      {
+                                          id: 'C:\\Windows\\TEMP\\other.tmp',
+                                          name: 'C:\\Windows\\TEMP\\other.tmp',
+                                          size: 0.5 * GB,
+                                          mtime: Date.UTC(2026, 11, 1),
+                                      },
+                                  ],
+                                  commands: [],
+                              },
                           ]),
                     {
                         key: 'aptCache',
@@ -923,8 +1007,15 @@ describe('Health page with Mio (isolated browser)', function () {
                     : { freed: 0.8 * GB, deleted: 2, errors: [], report: report(true) };
         });
         await click('Speicherplatz freigeben');
-        // what admin deletes itself and what only root may delete
+        // what admin deletes itself and what only root may delete, without the temporary folder of the system
         await page.waitForFunction(() => /1\.2 GB können auf home freigegeben werden/.test(document.body.textContent));
+        assert.equal(
+            await page.evaluate(
+                () => document.querySelector('input[aria-label="Temporärer Ordner des Systems"]').checked,
+            ),
+            false,
+        );
+        assert.match(await text(), /Dateien aller Programme/);
         assert.match(await text(), /1\.4 GB von 32\.0 GB frei/);
         assert.match(await text(), /Nur root darf das löschen/);
         assert.match(await text(), /sudo apt-get clean/);
@@ -936,7 +1027,10 @@ describe('Health page with Mio (isolated browser)', function () {
         // without the log files
         await page.click('input[aria-label="Alte Logdateien"]');
         await click('819.2 MB löschen');
-        await page.waitForFunction(() => /819\.2 MB endgültig löschen\?/.test(document.body.textContent));
+        // the question stands in place of the buttons: always in sight, also below a long list
+        await page.waitForFunction(() =>
+            /819\.2 MB endgültig löschen\?/.test(document.querySelector('.MuiDialogActions-root')?.textContent || ''),
+        );
         await click('Ja, löschen');
         await page.waitForFunction(() =>
             /819\.2 MB freigegeben: 2 Dateien und Ordner gelöscht/.test(document.body.textContent),

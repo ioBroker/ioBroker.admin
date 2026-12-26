@@ -79,7 +79,7 @@ import Figure from './SystemHealth/Figure';
 import { useMioShown } from './SystemHealth/plain';
 import { ChristmasHat } from './Christmas';
 
-/** Mio or Iobi as the icon of the health page, or a help symbol for those who want neither */
+/** Mio or Iobix as the icon of the health page, or a help symbol for those who want neither */
 function MioIcon(): JSX.Element {
     const shown = useMioShown();
     return shown ? (

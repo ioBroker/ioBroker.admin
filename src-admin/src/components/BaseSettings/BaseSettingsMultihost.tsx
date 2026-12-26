@@ -53,7 +53,7 @@ export default class BaseSettingsMultihost extends Component<BaseSettingsMultiho
 
         this.state = {
             enabled: settings.enabled || false,
-            secure: settings.secure || true,
+            secure: settings.secure ?? true,
             password: '',
         };
 

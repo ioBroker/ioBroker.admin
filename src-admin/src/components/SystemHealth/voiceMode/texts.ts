@@ -6,7 +6,7 @@ import type { VoiceTexts } from './types';
  * The texts of the voice mode in the language of the user
  *
  * @param t the translation of admin
- * @param figure who shows the system status: Mio, Iobi or nobody
+ * @param figure who shows the system status: Mio, Iobix or nobody
  */
 export function voiceTexts(t: Translate, figure: HealthFigure = 'mio'): VoiceTexts {
     return {

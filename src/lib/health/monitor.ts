@@ -8,6 +8,7 @@
  */
 import type { AdapterHealth } from './adapters';
 import { runAudit, WEAK_AFTER, type Audit, type BaseSettings, type Objects, type UsageSources } from './audit';
+import { buildHouse, type House } from './house';
 import {
     checkHealth,
     inspectInstances,
@@ -267,22 +268,37 @@ export class HealthMonitor {
         };
     }
 
+    /** All objects */
+    private async readAllObjects(): Promise<Objects> {
+        const list = await this.adapter.getObjectListAsync({ include_docs: true });
+        const objects: Objects = {};
+        for (const row of list?.rows || []) {
+            if (row.doc) {
+                objects[row.doc._id] = row.doc;
+            }
+        }
+        return objects;
+    }
+
+    /**
+     * The house for the page: the rooms with the devices that have a radio, and those with a finding of the last deep
+     * check that is not hidden
+     */
+    async house(): Promise<House> {
+        const objects = await this.readAllObjects();
+        const findings = applyExceptions(this.audit?.findings || [], this.settings.exceptions).filter(
+            finding => !this.settings.ignored.includes(finding.id),
+        );
+        return buildHouse(objects, findings);
+    }
+
     /** Run the deep check now, or wait for the one that runs */
     check(): Promise<Audit> {
         if (!this.auditing) {
             void this.adapter.setStateAsync(RUNNING, true, true).catch(() => {});
             this.auditing = runAudit(
                 {
-                    getObjects: async () => {
-                        const list = await this.adapter.getObjectListAsync({ include_docs: true });
-                        const objects: Objects = {};
-                        for (const row of list?.rows || []) {
-                            if (row.doc) {
-                                objects[row.doc._id] = row.doc;
-                            }
-                        }
-                        return objects;
-                    },
+                    getObjects: () => this.readAllObjects(),
                     getStates: ids => readStates(this.adapter, ids),
                     getStateIds: () => readStateIds(this.adapter),
                     getUsages: this.options.getUsages,
@@ -330,7 +346,8 @@ export class HealthMonitor {
 
     /**
      * A request of the GUI: `get` (the default) answers at once, `check` when the deep check is done and the hosts
-     * and instances were read again, e.g. after a repair; `settings` changes the settings, if `canChange`.
+     * and instances were read again, e.g. after a repair; `settings` changes the settings, if `canChange`; `house`
+     * gives the rooms with their devices.
      *
      * @param request the message
      * @param request.cmd what to do
@@ -340,11 +357,13 @@ export class HealthMonitor {
     async handle(
         request: { cmd?: string; change?: SettingsChange },
         canChange: boolean,
-    ): Promise<HealthDetails | { error: string }> {
+    ): Promise<HealthDetails | { house: House } | { error: string }> {
         try {
             switch (request.cmd || 'get') {
                 case 'get':
                     break;
+                case 'house':
+                    return { house: await this.house() };
                 case 'check':
                     await this.check();
                     this.objectsAt = 0;

@@ -15,7 +15,7 @@ interface Props {
     children: React.ReactNode;
 }
 
-/** The score as a ring that fills clockwise. At its end walks the paw of Mio, the power symbol of Iobi, or a dot */
+/** The score as a ring that fills clockwise. At its end walks the paw of Mio, the power symbol of Iobix, or a dot */
 export default function ScoreRing({ value, loading, color, children }: Props): React.JSX.Element {
     const theme = useTheme();
     const figure = useContext(FigureContext);

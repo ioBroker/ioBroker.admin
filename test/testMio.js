@@ -110,10 +110,10 @@ describe('Mio talks', () => {
             assert.match(plain, /\[\[fix:<ID>\]\]/);
             assert.equal(cleanQuestion({ text: 'x' }).plain, false);
             assert.equal(cleanQuestion({ text: 'x', plain: true }).plain, true);
-            // or Iobi answers, by the same rules
+            // or Iobix answers, by the same rules
             const iobi = mioInstructions('Score 80 of 100', false, 'iobi');
-            assert.match(iobi, /You are Iobi, the power button/);
-            assert.match(iobi, /as Iobi \(first person/);
+            assert.match(iobi, /You are Iobix, the power button/);
+            assert.match(iobi, /as Iobix \(first person/);
             assert.doesNotMatch(iobi, /Mio|tomcat/);
             assert.match(iobi, /\[\[fix:<ID>\]\]/);
             assert.equal(cleanQuestion({ text: 'x', figure: 'iobi' }).figure, 'iobi');
@@ -266,10 +266,10 @@ describe('Mio talks', () => {
             assert.doesNotMatch(plain, /Mio|tomcat/);
             assert.match(plain, /no jokes/);
             assert.match(plain, /hue\.0 does not run/);
-            // or Iobi says it
+            // or Iobix says it
             assert.equal(mio.cleanSummaryRequest({ context: 'x', figure: 'iobi' }).figure, 'iobi');
             const iobi = mio.summaryInstructions({ ...request, figure: 'iobi' });
-            assert.match(iobi, /as Iobi \(first person/);
+            assert.match(iobi, /as Iobix \(first person/);
             assert.doesNotMatch(iobi, /Mio|tomcat/);
             const text = mio.summaryInstructions(request);
             assert.match(text, /two to four short sentences/);
@@ -283,7 +283,7 @@ describe('Mio talks', () => {
             assert.notEqual(mio.summaryKey('assistant.0', request), key);
             assert.notEqual(mio.summaryKey('admin', { ...request, lang: 'en' }), key);
             assert.notEqual(mio.summaryKey('admin', { ...request, context: `${request.context}.` }), key);
-            // said by Mio, by Iobi or in plain words
+            // said by Mio, by Iobix or in plain words
             const plain = mio.summaryKey('admin', { ...request, plain: true });
             const iobi = mio.summaryKey('admin', { ...request, figure: 'iobi' });
             assert.equal(new Set([key, plain, iobi]).size, 3);

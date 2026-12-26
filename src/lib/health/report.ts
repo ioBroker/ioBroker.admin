@@ -229,7 +229,18 @@ export interface Live {
 /** A finding as the state `health.report` lists it: without the IDs and the repair, with the texts of an adapter */
 export type FindingSummary = Pick<
     Finding,
-    'id' | 'check' | 'lens' | 'severity' | 'subject' | 'value' | 'instance' | 'title' | 'message' | 'icon' | 'link'
+    | 'id'
+    | 'check'
+    | 'lens'
+    | 'severity'
+    | 'subject'
+    | 'value'
+    | 'instance'
+    | 'title'
+    | 'message'
+    | 'icon'
+    | 'link'
+    | 'diagnostic'
 >;
 
 /** What counts now: the content of the state `health.report`, for the GUI, scripts and visualizations */
@@ -388,13 +399,15 @@ export function buildReport(
 ): HealthReport {
     const issues = activeIssues(live.issues, settings);
     const findings = activeFindings(audit?.findings || [], settings, !!live.startingUntil);
+    // what an adapter has to repair in its own objects is listed, but does not count
+    const counted = findings.filter(finding => !finding.diagnostic);
     const all = [
         ...issues.map((issue): Pick<Finding, 'lens' | 'severity'> & { check: string } => ({
             check: issue.kind,
             lens: 'running',
             severity: issue.severity,
         })),
-        ...findings,
+        ...counted,
     ];
     const offline = issues.some(issue => issue.kind === 'offline' && daemons.has(issue.host));
     const health = score(all, offline);
@@ -419,11 +432,12 @@ export function buildReport(
         startingUntil: live.startingUntil,
         settled: !live.incomplete && !live.pending,
         issues,
-        findings: findings.map(({ id, check, lens, severity, subject, value, instance, title, message, icon, link }) =>
-            // only an adapter knows the texts of its findings: without them, they could not be shown after a restart
-            instance
-                ? { id, check, lens, severity, subject, value, instance, title, message, icon, link }
-                : { id, check, lens, severity, subject, value },
+        findings: findings.map(
+            ({ id, check, lens, severity, subject, value, instance, title, message, icon, link, diagnostic }) =>
+                // only an adapter knows the texts of its findings: without them, they could not be shown after a restart
+                instance
+                    ? { id, check, lens, severity, subject, value, instance, title, message, icon, link }
+                    : { id, check, lens, severity, subject, value, ...(diagnostic ? { diagnostic } : {}) },
         ),
     };
 }
@@ -473,6 +487,7 @@ export const CHECK_TITLES: Record<string, string> = {
     adapterNoInstance: 'Adapters without an instance',
     missingParents: 'Missing folders and channels above objects',
     stateNoObject: 'States without an object',
+    legacyInstanceState: 'Old values of js-controller on instances',
 };
 
 /** One error for the notification */

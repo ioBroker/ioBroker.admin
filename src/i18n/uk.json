@@ -66,6 +66,7 @@
     "Data points with objects below them": "Точки даних з об’єктами під ними",
     "Missing folders and channels above objects": "Відсутні папки й канали над об’єктами",
     "States without an object": "Стани без об’єкта",
+    "Old values of js-controller on instances": "Старі значення js-controller на екземплярах",
     "Objects of adapters that are not installed": "Об’єкти адаптерів, які не встановлено",
     "Adapters without an instance": "Адаптери без екземпляра"
 }

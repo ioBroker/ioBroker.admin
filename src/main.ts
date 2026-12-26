@@ -71,6 +71,7 @@ import { collectStateUsages, isAdministrator, type CollectedStateUsages } from '
 import { pushToUI } from './lib/uiPush';
 import { collectAdapterHealth } from './lib/health/adapters';
 import { clearHealth, HEALTH_CHANNEL, HealthMonitor, type HealthDetails } from './lib/health/monitor';
+import type { House } from './lib/health/house';
 import { DEFAULT_VOICE, type SettingsChange, type VoiceSettings } from './lib/health/report';
 import { VoiceServer } from './lib/health/voiceServer';
 import {
@@ -739,7 +740,7 @@ class Admin extends Adapter {
      * @param obj the message object
      */
     private async processHealth(obj: ioBroker.Message): Promise<void> {
-        const respond = this.buildPushResponder<HealthDetails | { error: string }>(obj);
+        const respond = this.buildPushResponder<HealthDetails | { house: House } | { error: string }>(obj);
         const monitor = this.health;
         if (!monitor) {
             respond({ error: this.config.disableHealth ? HEALTH_DISABLED : 'The system health is not watched yet' });

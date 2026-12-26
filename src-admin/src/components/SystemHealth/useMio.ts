@@ -30,7 +30,7 @@ interface Options {
     onRepair: (items: Item[]) => void;
     /** Without Mio: the AI does not speak as the cat */
     plain?: boolean;
-    /** The AI speaks as Iobi, not as Mio */
+    /** The AI speaks as Iobix, not as Mio */
     figure?: 'iobi';
 }
 
@@ -236,7 +236,7 @@ export interface MioSummary {
  * @param socket the connection
  * @param lang the language of the user
  * @param context what the page shows, as for the questions; null while it checks, without findings or when switched off
- * @param figure who shows the system status: the AI speaks as Mio, as Iobi or, without a figure, as neither
+ * @param figure who shows the system status: the AI speaks as Mio, as Iobix or, without a figure, as neither
  */
 export function useMioSummary(
     socket: AdminConnection,
@@ -244,7 +244,7 @@ export function useMioSummary(
     context: string | null,
     figure: HealthFigure = 'mio',
 ): MioSummary {
-    // said by Mio, by Iobi or in plain words, the same state is another summary
+    // said by Mio, by Iobix or in plain words, the same state is another summary
     const key = context === null ? null : `${figure}\n${context}`;
     const [result, setResult] = useState<{ key: string; text: string } | null>(null);
     const [asked, setAsked] = useState('');

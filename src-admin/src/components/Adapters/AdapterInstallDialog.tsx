@@ -572,28 +572,27 @@ export default abstract class AdapterInstallDialog<
             if (typeof ifInstalledDependencies === 'object' && !Array.isArray(ifInstalledDependencies)) {
                 const adapters = Object.keys(ifInstalledDependencies);
                 for (const a of adapters) {
+                    const installed = context.installedGlobal[a];
+
+                    // The version is only relevant if the adapter is installed, else it is not a dependency at all
+                    if (!installed) {
+                        continue;
+                    }
+
                     const entry: AdapterDependencies = {
                         name: a,
                         version: ifInstalledDependencies[a],
-                        installed: false,
-                        installedVersion: null,
+                        installed: true,
+                        installedVersion: installed.version,
                         rightVersion: false,
                     };
 
-                    if (entry.name) {
-                        const installed = context.installedGlobal[entry.name];
-
-                        entry.installed = !!installed;
-                        entry.installedVersion = installed ? installed.version : null;
-                        try {
-                            entry.rightVersion = installed
-                                ? semver.satisfies(installed.version, entry.version || '*', {
-                                      includePrerelease: true,
-                                  })
-                                : true;
-                        } catch {
-                            entry.rightVersion = true;
-                        }
+                    try {
+                        entry.rightVersion = semver.satisfies(installed.version, entry.version || '*', {
+                            includePrerelease: true,
+                        });
+                    } catch {
+                        entry.rightVersion = true;
                     }
 
                     result.push(entry);

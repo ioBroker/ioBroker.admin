@@ -10,6 +10,7 @@ import {
     StopCircle as StopIcon,
     UnfoldLess as UnfoldLessIcon,
     UnfoldMore as UnfoldMoreIcon,
+    Upgrade as UpgradeIcon,
 } from '@mui/icons-material';
 
 import { IconInstance } from '@/icons/IconInstance';
@@ -883,8 +884,12 @@ export default class Overview extends Component<OverviewProps, OverviewState> {
                         chip={
                             controllerUpdate
                                 ? {
-                                      label: t('js-controller %s available', controllerAvailable),
+                                      // short, so that it fits below "Attention" - the arrow says
+                                      // "update" and the whole sentence is in the tooltip
+                                      label: `js-controller ${controllerAvailable}`,
                                       color: 'warning',
+                                      icon: <UpgradeIcon />,
+                                      tooltip: t('js-controller %s available', controllerAvailable),
                                   }
                                 : undefined
                         }

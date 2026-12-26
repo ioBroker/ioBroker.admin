@@ -97,16 +97,37 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (@GermanBluefox) Overview: the js-controller update in the "System status" tile is no longer cut off
+- (@Gaspode69) Health: missing objects in the namespace of an adapter are listed apart as "Adapter diagnostics" and do not count in the score (#3854)
+- (@GermanBluefox) Health: the IDs of states without an object show when they were written last and where a kept one is named
+- (@GermanBluefox) Health: a room of the channel above a state without an object no longer keeps the state
+- (@GermanBluefox) Health: the temporary folder of the system is a kind of its own, on Windows nothing in it is chosen
+- (@GermanBluefox) Health: the question to delete in "Free up disk space" stands next to the buttons
+- (@GermanBluefox) Health: the house counts the too weak signals apart, "Load the mesh" explains what it does
+- (@GermanBluefox) Health: the object IDs in the findings are links to the object browser (#3842)
+
+### 8.4.4 (2026-12-25)
+- (@searchformyusername) Quick access: the Node.js update symbol of a host is only shown for an update within the installed major version (#3152)
+- (@M1kad0) An adapter listed in `ifInstalledDependencies` is no longer demanded if it is not installed (#3877)
 - (@Gaspode69) Health: generic value states such as AES_KEY no longer make push-buttons silent sensors (#3858)
 - (@GermanBluefox) Health: states without an object that nobody wrote for 30 days can be deleted, and all IDs of a finding copied
-- (@GermanBluefox) Health: Iobi, the power button of the ioBroker logo, can be chosen instead of Mio
+- (@GermanBluefox) Health: Iobix, the power button of the ioBroker logo, can be chosen instead of Mio
 - (@GermanBluefox) Health: repeated or garbled text after an answer of the AI is cut off
+- (@Brainbug01) Health: "Free up disk space" keeps the newest backups of each adapter instance and each host (#3848)
+- (@GermanBluefox) Health: clearer text for commands that a device has not confirmed (#3868)
+- (@GermanBluefox) Health: the English texts say "state" instead of "data point" (#3867)
+- (@GermanBluefox) Health: old values of js-controller before 7.2.3 on instances (e.g. `hue.0`) are explained and can be deleted (#3860)
+- (@GermanBluefox) Health: house view with the radio devices and their problems by room, and the Zigbee mesh
+- (@GermanBluefox) Health: a device with an `unreach` state is judged by it, not by `online`, so sleeping Shelly sensors on battery are no longer unreachable
 - (@GermanBluefox) Instances: the list can be grouped by the process the instances run in: own process, js-controller or compact group
 - (@GermanBluefox) Instances: compact groups can get a name and a color; instances can be moved to another group or host by drag and drop
 - (@GermanBluefox) Instances: a daemon with a web extension is no longer shown as running when its host does not run
 - (@GermanBluefox) Instances: "default group" in the dialog of the compact group no longer moves the instance into the process of js-controller
 - (@GermanBluefox) Instances: dark host icons are shown on white, so they stay visible in the dark theme
-- (@GermanBluefox) Health: the object IDs in the findings are links to the object browser (#3842)
+- (@GermanBluefox) Objects: the buttons to expand show the open folder again and the buttons to collapse the closed one
+- (@GermanBluefox) `@tsconfig/node22` is only a development dependency and outdated e-mail addresses of the authors were removed (#3881)
+- (@monlex13) Base settings: "With password" (multi-host) and "No stdout outputs" (log) stay off after saving; they were shown and saved as on again
+- (@searchformyusername) The dialog of the Node.js update says that Node.js stays in the installed major version and links to the description of a major upgrade (#2553)
 
 ### 8.4.3 (2026-12-21)
 - (@GermanBluefox) The prompt for external MCP clients no longer mentions admin-local tools in the knowledge part (#3812)
@@ -179,14 +200,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: passwords and private keys in plain text in data points
 - (@GermanBluefox) Health: exceptions by ID or pattern that are never reported
 - (@GermanBluefox) Health: the voice mode reads only the beginning of a long answer and has a stop button
-
-### 8.3.30 (2026-12-15)
-- (@GermanBluefox) Objects: usages also from adapters without a running instance, e.g. flow (`common.stateUsagesCollector`)
-- (@GermanBluefox) Device manager: media players as one player, cameras with a big view, PTZ and events (dm-gui-components 10.2.0)
-- (@GermanBluefox) Categories: names and descriptions in all languages at once (switch "All languages")
-- (@GermanBluefox) Categories: name, description, icon and color of the members can be edited
-- (@GermanBluefox) Adapters: admin updates itself from a `.tgz` file with the progress page of its host (js-controller with `CONTROLLER_UPGRADE_FROM_FILE`)
-- (@GermanBluefox) Health: the cat Mio watches the host while Admin is open and pops up with stopped or disconnected instances; the new page "Health" scores the system, lists the findings by area (devices, batteries, aliases, backups, leftovers, ...) and repairs what the user allows. See [docs/systemHealth.md](docs/systemHealth.md)
 
 ## License
 

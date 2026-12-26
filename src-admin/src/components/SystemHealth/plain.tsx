@@ -1,5 +1,5 @@
 /**
- * Without Mio: for those who do not want the cat, the system status shows Iobi in his place (see `Iobi.tsx`), or a help
+ * Without Mio: for those who do not want the cat, the system status shows Iobix in his place (see `Iobi.tsx`), or a help
  * symbol that does not move and plain words, without jokes. The choice is in "What Mio checks", for the whole system.
  */
 import React from 'react';
@@ -9,7 +9,7 @@ import { useHealthFigure } from '../../helpers/adminSettings';
 
 export { figureTranslate } from './plainTexts';
 
-/** Whether a figure is wanted, Mio or Iobi: on by default */
+/** Whether a figure is wanted, Mio or Iobix: on by default */
 export function useMioShown(): boolean {
     return useHealthFigure()[0] !== 'none';
 }
