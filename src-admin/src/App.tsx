@@ -1286,13 +1286,18 @@ class App extends Router<AppProps, AppState> {
                             connected: false,
                         });
                     } else if (progress === PROGRESS.READY) {
-                        // BF: (2022.05.09) here must be this.socket.getVersion(true), but I have no idea why it does not work :(
                         try {
-                            const versionInfo = await this.socket.getVersion();
+                            // not from the cache: after an update of admin it still has the old version
+                            const versionInfo = await this.socket.getVersion(true);
                             console.log(
                                 `Stored version: ${this.state.versionAdmin}, new version: ${versionInfo.version}`,
                             );
-                            if (this.state.versionAdmin && this.state.versionAdmin !== versionInfo.version) {
+                            // the update dialog shows its result first and has its own button to reload
+                            if (
+                                this.state.versionAdmin &&
+                                this.state.versionAdmin !== versionInfo.version &&
+                                !this.state.updating
+                            ) {
                                 window.alert('New adapter version detected. Reloading...');
                                 setTimeout(() => window.location.reload(), 500);
                             }
