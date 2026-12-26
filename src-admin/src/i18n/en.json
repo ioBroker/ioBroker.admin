@@ -2881,5 +2881,22 @@
     "The file contains names and IDs, e.g. of rooms, devices and scripts, but no values, no settings of the instances and no source code. Check it before you pass it on.": "The file contains names and IDs, e.g. of rooms, devices and scripts, but no values, no settings of the instances and no source code. Check it before you pass it on.",
     "Every instance is asked what it uses. This can take up to half a minute.": "Every instance is asked what it uses. This can take up to half a minute.",
     "Create file": "Create file",
-    "The documentation could not be created: %s": "The documentation could not be created: %s"
+    "The documentation could not be created: %s": "The documentation could not be created: %s",
+    "Cannot read the adapter package. Select a valid npm .tgz file.": "Cannot read the adapter package. Select a valid npm .tgz file.",
+    "Checking the package and installed versions on hosts...": "Checking the package and installed versions on hosts...",
+    "This controller can only install files on the Admin host.": "This controller can only install files on the Admin host.",
+    "Could not determine installed versions on hosts.": "Could not determine installed versions on hosts.",
+    "Adapter not installed": "Adapter not installed",
+    "Installed version unknown": "Installed version unknown",
+    "Downgrade": "Downgrade",
+    "Reinstall": "Reinstall",
+    "New installation": "New installation",
+    "Select a reachable host with a verified installation status.": "Select a reachable host with a verified installation status.",
+    "The host installation status changed. Review it before installing.": "The host installation status changed. Review it before installing.",
+    "The adapter package could not be inspected. Its name and version are unknown; verify the file yourself. Instances will not be restarted or created automatically.": "The adapter package could not be inspected. Its name and version are unknown; verify the file yourself. Instances will not be restarted or created automatically.",
+    "File transfer not supported on this host": "File transfer not supported on this host",
+    "The package or installed version could not be verified. An Admin package must use the Admin self-update process.": "The package or installed version could not be verified. An Admin package must use the Admin self-update process.",
+    "I have checked the file and target host and want to install anyway.": "I have checked the file and target host and want to install anyway.",
+    "I have checked the file and target host, confirm it is not an Admin package and want to install anyway.": "I have checked the file and target host, confirm it is not an Admin package and want to install anyway.",
+    "Select a reachable host that supports file installation.": "Select a reachable host that supports file installation."
 }
