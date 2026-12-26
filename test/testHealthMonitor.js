@@ -253,6 +253,81 @@ describe('System health in the admin adapter', () => {
         assert.ok(adapter.notifications.length, 'admin.1 tells the errors');
     });
 
+    describe('a crashed host', () => {
+        const remote = 'system.host.remote';
+        const texts = () => adapter.notifications.map(note => note.text);
+        const issues = () =>
+            JSON.parse(states[`${adapter.namespace}.health.report`].val).issues.map(
+                issue => `${issue.kind}:${issue.subject}`,
+            );
+        /** Its states expire, only the uptime stays */
+        const crash = (id, ...instances) =>
+            [`${id}.alive`, ...instances.map(name => `system.adapter.${name}.alive`)].forEach(name => {
+                delete states[name];
+            });
+        const run = (id, ...instances) =>
+            [`${id}.alive`, ...instances.map(name => `system.adapter.${name}.alive`)].forEach(name => {
+                states[name] = { val: true, lc: old };
+            });
+
+        beforeEach(() => {
+            objects[remote] = { _id: remote, type: 'host', common: { name: 'remote' }, native: {} };
+            objects['system.adapter.admin.1'] = instance('admin.1', { host: 'remote' });
+            run(remote, 'admin.1', 'hue.0');
+            states['system.adapter.admin.1.connected'] = { val: true, lc: old };
+            states[`${host}.uptime`] = { val: 100, lc: old };
+            states[`${remote}.uptime`] = { val: 100, lc: old };
+        });
+
+        it('is reported when its alive state is missing for a while', async () => {
+            await create({ expired: 30, firstAudit: 1e9 }).start();
+            crash(remote, 'admin.1');
+            await monitor.tick();
+            assert.deepEqual(issues(), ['device:zigbee.0'], 'the database may have restarted');
+            assert.equal(report().settled, false);
+            await new Promise(resolve => setTimeout(resolve, 40));
+            await monitor.tick();
+            assert.deepEqual(issues(), ['device:zigbee.0', 'offline:remote']);
+            assert.deepEqual(texts(), ['Hosts that are offline: remote']);
+            monitor.stop();
+
+            // a restart of admin does not forget it, or it would be notified again
+            await create({ expired: 60_000, firstAudit: 1e9 }).start();
+            assert.deepEqual(issues(), ['device:zigbee.0', 'offline:remote']);
+            assert.deepEqual(texts(), ['Hosts that are offline: remote']);
+        });
+
+        it('is notified by an admin instance on another host if the first one ran on it', async () => {
+            adapter = fakeAdapter(objects, states, 'admin.1');
+            await create({ expired: 0 }).start();
+            await monitor.tick();
+            assert.deepEqual(texts(), [], 'admin.0 tells the errors');
+
+            crash(host, 'admin.0', 'hue.0', 'zigbee.0');
+            await monitor.tick();
+            assert.deepEqual(texts(), ['Hosts that are offline: home']);
+            // the other errors wait for admin.0: it knows which of them it told already
+            await monitor.check();
+            await flush();
+            assert.equal(adapter.notifications.length, 1);
+
+            run(host, 'admin.0', 'hue.0', 'zigbee.0');
+            await monitor.tick();
+            crash(remote);
+            await monitor.tick();
+            assert.equal(adapter.notifications.length, 1, 'admin.0 is back and tells the errors again');
+        });
+
+        it('leaves the other errors to the only admin instance, even if its own host seems to be offline', async () => {
+            delete objects['system.adapter.admin.1'];
+            await create({ expired: 0 }).start();
+            crash(host);
+            await monitor.check();
+            await flush();
+            assert.ok(texts().some(text => text.includes('alias.0.light')));
+        });
+    });
+
     it('empties the states when the health is switched off, and keeps the settings', async () => {
         await create().start();
         await monitor.check();
