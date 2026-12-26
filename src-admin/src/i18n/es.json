@@ -2871,5 +2871,11 @@
     "\"Too weak\" is what the list of findings reports, when it stays so for an hour. \"Weak\" is only shown here.": "«Demasiado débil» es lo que informa la lista de hallazgos cuando se mantiene así durante una hora. «Débil» solo se muestra aquí.",
     "Adapter diagnostics: %s": "Diagnóstico de adaptadores: %s",
     "They do not count in the score.": "No cuentan para la puntuación.",
-    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "Estos objetos los crea el adaptador: normalmente no tiene que hacer nada. Compruebe si el adaptador ya tiene un issue al respecto, si no, infórmelo allí y espere una actualización."
+    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "Estos objetos los crea el adaptador: normalmente no tiene que hacer nada. Compruebe si el adaptador ya tiene un issue al respecto, si no, infórmelo allí y espere una actualización.",
+    "Export documentation": "Exportar documentación",
+    "Creates a manual of this installation as a Markdown file: hosts, instances, rooms and devices, and what depends on each device.": "Crea un manual de esta instalación como archivo Markdown: hosts, instancias, habitaciones y dispositivos, y qué depende de cada dispositivo.",
+    "The file contains names and IDs, e.g. of rooms, devices and scripts, but no values, no settings of the instances and no source code. Check it before you pass it on.": "El archivo contiene nombres e ID, p. ej. de habitaciones, dispositivos y scripts, pero no contiene valores, ajustes de las instancias ni código fuente. Revíselo antes de compartirlo.",
+    "Every instance is asked what it uses. This can take up to half a minute.": "Se pregunta a cada instancia qué usa. Esto puede tardar hasta medio minuto.",
+    "Create file": "Crear archivo",
+    "The documentation could not be created: %s": "No se pudo crear la documentación: %s"
 }

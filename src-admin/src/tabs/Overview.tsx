@@ -2,6 +2,7 @@ import React, { Component } from 'react';
 
 import { alpha, Box, Card, Chip, IconButton, LinearProgress, Tooltip, Typography } from '@mui/material';
 import {
+    Description as DocumentationIcon,
     Extension as AdapterIcon,
     LockOutlined as LockIcon,
     Memory as StatusIcon,
@@ -36,6 +37,7 @@ import { hasPermission, permissionLabel, SEND_TO_HOST } from '@/helpers/permissi
 
 import ResourcesChart, { loadSeries, saveSeries, type ChartSeriesConfig } from '@/components/Overview/ResourcesChart';
 import ResourcesChartSettings from '@/components/Overview/ResourcesChartSettings';
+import DocumentationDialog from '@/components/Overview/DocumentationDialog';
 import { LastBackupRow } from '@/components/BackupInfo';
 
 /** How often the counters are refreshed */
@@ -134,6 +136,8 @@ interface OverviewState {
     chartSeries: ChartSeriesConfig[] | null;
     /** The dialog choosing the data points of the chart is open */
     chartSettingsOpen: boolean;
+    /** The dialog that exports the documentation is open */
+    documentationOpen: boolean;
     /** Collapsed chart card: only its heading is left and the log card gets the room */
     chartMinimized: boolean;
     /** System notifications of the host with messages, alerts first - they turn "OK" into "Attention" */
@@ -180,6 +184,7 @@ export default class Overview extends Component<OverviewProps, OverviewState> {
             chartMinimized: (window._localStorage || window.localStorage).getItem(CHART_MINIMIZED_KEY) === 'true',
             chartSeries: loadSeries(props.currentHost),
             chartSettingsOpen: false,
+            documentationOpen: false,
             systemNotifications: [],
             notificationAnswer: null,
         };
@@ -868,6 +873,18 @@ export default class Overview extends Component<OverviewProps, OverviewState> {
                                 color={ok ? 'success' : 'error'}
                             />
                         ) : null}
+                        {/* the backend gives it only to administrators */}
+                        {this.props.socket.isAdministrator() ? (
+                            <Tooltip title={t('Export documentation')}>
+                                <IconButton
+                                    size="small"
+                                    aria-label={t('Export documentation')}
+                                    onClick={() => this.setState({ documentationOpen: true })}
+                                >
+                                    <DocumentationIcon />
+                                </IconButton>
+                            </Tooltip>
+                        ) : null}
                         {/* the host name is no longer written out - the selector already shows it */}
                         <Box sx={{ ml: 'auto', pl: 1 }}>{this.props.hostSelector}</Box>
                     </Box>
@@ -1015,6 +1032,14 @@ export default class Overview extends Component<OverviewProps, OverviewState> {
                     {this.renderLog()}
                 </Box>
                 {this.renderChartSettings()}
+                {this.state.documentationOpen ? (
+                    <DocumentationDialog
+                        socket={this.props.socket}
+                        t={t}
+                        lang={this.props.lang}
+                        onClose={() => this.setState({ documentationOpen: false })}
+                    />
+                ) : null}
             </Box>
         );
     }

@@ -2871,5 +2871,11 @@
     "\"Too weak\" is what the list of findings reports, when it stays so for an hour. \"Weak\" is only shown here.": "«Demasiado fraco» é o que a lista de resultados reporta, quando se mantém assim durante uma hora. «Fraco» só é mostrado aqui.",
     "Adapter diagnostics: %s": "Diagnóstico dos adaptadores: %s",
     "They do not count in the score.": "Não contam para a pontuação.",
-    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "Estes objetos são criados pelo adaptador: normalmente não precisa de fazer nada. Verifique se o adaptador já tem um issue sobre isso, se não, reporte-o lá e aguarde uma atualização."
+    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "Estes objetos são criados pelo adaptador: normalmente não precisa de fazer nada. Verifique se o adaptador já tem um issue sobre isso, se não, reporte-o lá e aguarde uma atualização.",
+    "Export documentation": "Exportar documentação",
+    "Creates a manual of this installation as a Markdown file: hosts, instances, rooms and devices, and what depends on each device.": "Cria um manual desta instalação como ficheiro Markdown: hosts, instâncias, divisões e dispositivos, e o que depende de cada dispositivo.",
+    "The file contains names and IDs, e.g. of rooms, devices and scripts, but no values, no settings of the instances and no source code. Check it before you pass it on.": "O ficheiro contém nomes e IDs, p. ex. de divisões, dispositivos e scripts, mas não contém valores, configurações das instâncias nem código-fonte. Verifique-o antes de o partilhar.",
+    "Every instance is asked what it uses. This can take up to half a minute.": "Cada instância é questionada sobre o que utiliza. Isto pode demorar até meio minuto.",
+    "Create file": "Criar ficheiro",
+    "The documentation could not be created: %s": "Não foi possível criar a documentação: %s"
 }

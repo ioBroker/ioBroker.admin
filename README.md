@@ -52,6 +52,20 @@ Additionally, the allowed instances should be selected in the appeared configura
 
 If this option is disabled, the simple configuration page could be accessed under `http://IP:8081/configs.html`
 
+## Documentation of the installation
+
+The button "Export documentation" in the header of the tab "Overview" creates a manual of the installation as a Markdown
+file, e.g. for maintenance or a handover. Only administrators see it. The file contains:
+
+- the hosts and instances, the rooms and the devices
+- for each device where it is used: scripts, views, scenes, logging, ... A use of an alias is listed at the device that
+  the alias points to
+- for each script, view or scene what it uses
+- the gaps: instances that do not run, did not answer or cannot tell what they use, and aliases without a target
+
+The file contains names and IDs only, no values, no settings of the instances and no source code. The uses are the same
+as in the tab "Objects", so an adapter has to support them (`common.supportedMessages.stateUsages`).
+
 ## AI assistant
 
 The admin interface includes an AI assistant (the floating button in the lower-right corner). It can answer
@@ -97,6 +111,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (@GermanBluefox) Overview: administrators can export a documentation of the installation as Markdown: rooms, devices and what depends on each device (#3886)
 - (@GermanBluefox) Overview: the js-controller update in the "System status" tile is no longer cut off
 - (@Gaspode69) Health: missing objects in the namespace of an adapter are listed apart as "Adapter diagnostics" and do not count in the score (#3854)
 - (@GermanBluefox) Health: the IDs of states without an object show when they were written last and where a kept one is named

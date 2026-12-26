@@ -2871,5 +2871,11 @@
     "\"Too weak\" is what the list of findings reports, when it stays so for an hour. \"Weak\" is only shown here.": "„Za słaby” zgłasza też lista wyników, jeśli utrzymuje się przez godzinę. „Słaby” jest pokazywany tylko tutaj.",
     "Adapter diagnostics: %s": "Diagnostyka adapterów: %s",
     "They do not count in the score.": "Nie wliczają się do wyniku.",
-    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "Te obiekty tworzy adapter: zwykle nie musisz nic robić. Sprawdź, czy adapter ma już zgłoszenie (issue) w tej sprawie, jeśli nie, zgłoś to tam i poczekaj na aktualizację."
+    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "Te obiekty tworzy adapter: zwykle nie musisz nic robić. Sprawdź, czy adapter ma już zgłoszenie (issue) w tej sprawie, jeśli nie, zgłoś to tam i poczekaj na aktualizację.",
+    "Export documentation": "Eksportuj dokumentację",
+    "Creates a manual of this installation as a Markdown file: hosts, instances, rooms and devices, and what depends on each device.": "Tworzy podręcznik tej instalacji jako plik Markdown: hosty, instancje, pomieszczenia i urządzenia oraz to, co zależy od każdego urządzenia.",
+    "The file contains names and IDs, e.g. of rooms, devices and scripts, but no values, no settings of the instances and no source code. Check it before you pass it on.": "Plik zawiera nazwy i identyfikatory, np. pomieszczeń, urządzeń i skryptów, ale nie zawiera wartości, ustawień instancji ani kodu źródłowego. Sprawdź go przed przekazaniem.",
+    "Every instance is asked what it uses. This can take up to half a minute.": "Każda instancja jest pytana, czego używa. Może to potrwać do pół minuty.",
+    "Create file": "Utwórz plik",
+    "The documentation could not be created: %s": "Nie udało się utworzyć dokumentacji: %s"
 }

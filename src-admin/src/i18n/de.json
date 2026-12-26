@@ -2871,5 +2871,11 @@
     "\"Too weak\" is what the list of findings reports, when it stays so for an hour. \"Weak\" is only shown here.": "„Zu schwach“ meldet auch die Liste der Befunde, wenn es eine Stunde so bleibt. „Schwach“ wird nur hier gezeigt.",
     "Adapter diagnostics: %s": "Adapter-Diagnose: %s",
     "They do not count in the score.": "Sie zählen nicht für die Punktzahl.",
-    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "Diese Objekte legt der Adapter an: Normalerweise ist nichts zu tun. Bitte prüfen, ob es beim Adapter schon ein Issue dazu gibt, es sonst dort melden und auf ein Update warten."
+    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "Diese Objekte legt der Adapter an: Normalerweise ist nichts zu tun. Bitte prüfen, ob es beim Adapter schon ein Issue dazu gibt, es sonst dort melden und auf ein Update warten.",
+    "Export documentation": "Dokumentation exportieren",
+    "Creates a manual of this installation as a Markdown file: hosts, instances, rooms and devices, and what depends on each device.": "Erstellt ein Handbuch dieser Installation als Markdown-Datei: Hosts, Instanzen, Räume und Geräte und was von jedem Gerät abhängt.",
+    "The file contains names and IDs, e.g. of rooms, devices and scripts, but no values, no settings of the instances and no source code. Check it before you pass it on.": "Die Datei enthält Namen und IDs, z. B. von Räumen, Geräten und Skripten, aber keine Werte, keine Einstellungen der Instanzen und keine Quelltexte. Prüfen Sie sie, bevor Sie sie weitergeben.",
+    "Every instance is asked what it uses. This can take up to half a minute.": "Jede Instanz wird gefragt, was sie verwendet. Das kann bis zu einer halben Minute dauern.",
+    "Create file": "Datei erstellen",
+    "The documentation could not be created: %s": "Die Dokumentation konnte nicht erstellt werden: %s"
 }

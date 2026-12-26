@@ -2871,5 +2871,11 @@
     "\"Too weak\" is what the list of findings reports, when it stays so for an hour. \"Weak\" is only shown here.": "\"Too weak\" is what the list of findings reports, when it stays so for an hour. \"Weak\" is only shown here.",
     "Adapter diagnostics: %s": "Adapter diagnostics: %s",
     "They do not count in the score.": "They do not count in the score.",
-    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update."
+    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.",
+    "Export documentation": "Export documentation",
+    "Creates a manual of this installation as a Markdown file: hosts, instances, rooms and devices, and what depends on each device.": "Creates a manual of this installation as a Markdown file: hosts, instances, rooms and devices, and what depends on each device.",
+    "The file contains names and IDs, e.g. of rooms, devices and scripts, but no values, no settings of the instances and no source code. Check it before you pass it on.": "The file contains names and IDs, e.g. of rooms, devices and scripts, but no values, no settings of the instances and no source code. Check it before you pass it on.",
+    "Every instance is asked what it uses. This can take up to half a minute.": "Every instance is asked what it uses. This can take up to half a minute.",
+    "Create file": "Create file",
+    "The documentation could not be created: %s": "The documentation could not be created: %s"
 }

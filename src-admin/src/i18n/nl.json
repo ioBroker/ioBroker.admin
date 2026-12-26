@@ -2871,5 +2871,11 @@
     "\"Too weak\" is what the list of findings reports, when it stays so for an hour. \"Weak\" is only shown here.": "'Te zwak' meldt ook de lijst met bevindingen, als het een uur zo blijft. 'Zwak' wordt alleen hier getoond.",
     "Adapter diagnostics: %s": "Adapterdiagnose: %s",
     "They do not count in the score.": "Ze tellen niet mee voor de score.",
-    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "Deze objecten worden door de adapter aangemaakt: meestal hoeft u niets te doen. Controleer of de adapter hier al een issue over heeft, meld het daar als dat niet zo is, en wacht op een update."
+    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "Deze objecten worden door de adapter aangemaakt: meestal hoeft u niets te doen. Controleer of de adapter hier al een issue over heeft, meld het daar als dat niet zo is, en wacht op een update.",
+    "Export documentation": "Documentatie exporteren",
+    "Creates a manual of this installation as a Markdown file: hosts, instances, rooms and devices, and what depends on each device.": "Maakt een handleiding van deze installatie als Markdown-bestand: hosts, instanties, ruimtes en apparaten, en wat van elk apparaat afhangt.",
+    "The file contains names and IDs, e.g. of rooms, devices and scripts, but no values, no settings of the instances and no source code. Check it before you pass it on.": "Het bestand bevat namen en ID's, bijv. van ruimtes, apparaten en scripts, maar geen waarden, geen instellingen van de instanties en geen broncode. Controleer het voordat u het doorgeeft.",
+    "Every instance is asked what it uses. This can take up to half a minute.": "Elke instantie wordt gevraagd wat ze gebruikt. Dit kan tot een halve minuut duren.",
+    "Create file": "Bestand maken",
+    "The documentation could not be created: %s": "De documentatie kon niet worden gemaakt: %s"
 }

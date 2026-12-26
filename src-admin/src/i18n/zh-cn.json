@@ -2871,5 +2871,11 @@
     "\"Too weak\" is what the list of findings reports, when it stays so for an hour. \"Weak\" is only shown here.": "“太弱”在持续一小时后也会出现在发现列表中。“弱”只在这里显示。",
     "Adapter diagnostics: %s": "适配器诊断：%s",
     "They do not count in the score.": "它们不计入分数。",
-    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "这些对象由适配器创建：通常您无需执行任何操作。请检查该适配器是否已有相关 issue，如果没有，请在那里报告，并等待更新。"
+    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "这些对象由适配器创建：通常您无需执行任何操作。请检查该适配器是否已有相关 issue，如果没有，请在那里报告，并等待更新。",
+    "Export documentation": "导出文档",
+    "Creates a manual of this installation as a Markdown file: hosts, instances, rooms and devices, and what depends on each device.": "将此安装的手册创建为 Markdown 文件：主机、实例、房间和设备，以及依赖于每个设备的内容。",
+    "The file contains names and IDs, e.g. of rooms, devices and scripts, but no values, no settings of the instances and no source code. Check it before you pass it on.": "该文件包含名称和 ID（例如房间、设备和脚本），但不包含数值、实例设置和源代码。转交前请先检查。",
+    "Every instance is asked what it uses. This can take up to half a minute.": "将询问每个实例使用了什么。这可能需要长达半分钟。",
+    "Create file": "创建文件",
+    "The documentation could not be created: %s": "无法创建文档：%s"
 }

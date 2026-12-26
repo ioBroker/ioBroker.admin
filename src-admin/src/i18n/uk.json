@@ -2871,5 +2871,11 @@
     "\"Too weak\" is what the list of findings reports, when it stays so for an hour. \"Weak\" is only shown here.": "«Занадто слабкий» повідомляє і список знахідок, якщо так триває годину. «Слабкий» показується лише тут.",
     "Adapter diagnostics: %s": "Діагностика адаптерів: %s",
     "They do not count in the score.": "Вони не враховуються в оцінці.",
-    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "Ці об’єкти створює адаптер: зазвичай вам нічого не потрібно робити. Перевірте, чи є вже issue про це в адаптера, якщо ні, повідомте про це там і дочекайтеся оновлення."
+    "These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.": "Ці об’єкти створює адаптер: зазвичай вам нічого не потрібно робити. Перевірте, чи є вже issue про це в адаптера, якщо ні, повідомте про це там і дочекайтеся оновлення.",
+    "Export documentation": "Експорт документації",
+    "Creates a manual of this installation as a Markdown file: hosts, instances, rooms and devices, and what depends on each device.": "Створює посібник цього встановлення як файл Markdown: хости, екземпляри, кімнати та пристрої, а також що залежить від кожного пристрою.",
+    "The file contains names and IDs, e.g. of rooms, devices and scripts, but no values, no settings of the instances and no source code. Check it before you pass it on.": "Файл містить назви та ID, наприклад кімнат, пристроїв і скриптів, але не містить значень, налаштувань екземплярів і вихідного коду. Перевірте його, перш ніж передавати.",
+    "Every instance is asked what it uses. This can take up to half a minute.": "Кожен екземпляр запитується, що він використовує. Це може тривати до пів хвилини.",
+    "Create file": "Створити файл",
+    "The documentation could not be created: %s": "Не вдалося створити документацію: %s"
 }
