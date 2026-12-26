@@ -47,6 +47,7 @@ export type CheckId =
     | 'instanceNoAdapter'
     | 'instanceUnknownHost'
     | 'scriptUnknownEngine'
+    | 'defaultHistoryMissing'
     | 'debugLog'
     | 'portConflict'
     | 'noAuth'
@@ -464,6 +465,8 @@ export function checkInstances(
     const findings: Finding[] = [];
     const hosts = Object.keys(objects).filter(id => objects[id]?.type === 'host');
     const instances = new Set<string>();
+    /** The instances that keep a history (`common.getHistory`): history, sql, influxdb ... */
+    const histories: string[] = [];
     /** The instances that want one port, by `<host>:<port>` and `<host>:<port>/udp` */
     const ports = new Map<string, string[]>();
     const registry = readPortRegistry(objects, states);
@@ -475,6 +478,9 @@ export function checkInstances(
         const common = obj.common as ioBroker.InstanceCommon;
         const instance = id.replace(/^system\.adapter\./, '');
         instances.add(instance);
+        if ((common as { getHistory?: boolean }).getHistory) {
+            histories.push(instance);
+        }
         if (!objects[id.replace(/\.\d+$/, '')]) {
             findings.push({
                 id: `instanceNoAdapter/${instance}`,
@@ -616,6 +622,25 @@ export function checkInstances(
                         : undefined,
             });
         }
+    }
+
+    // charts and adapters ask the default history when a data point names none: a deleted instance never answers
+    const defaultHistory = (objects['system.config']?.common as { defaultHistory?: unknown } | undefined)
+        ?.defaultHistory;
+    if (typeof defaultHistory === 'string' && defaultHistory && !instances.has(defaultHistory)) {
+        findings.push({
+            id: `defaultHistoryMissing/${defaultHistory}`,
+            check: 'defaultHistoryMissing',
+            lens: 'config',
+            severity: 'warning',
+            subject: defaultHistory,
+            link: '#tab-health/system',
+            // with one history instance there is only one that can be meant
+            fix:
+                histories.length === 1
+                    ? { type: 'extend', id: 'system.config', patch: { common: { defaultHistory: histories[0] } } }
+                    : undefined,
+        });
     }
     return findings;
 }

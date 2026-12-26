@@ -127,6 +127,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (Voodoo2man) Displayed the package and installed adapter versions before TGZ installations, checked file transfer support per host, and allowed explicit confirmation if version verification was unavailable.
 - (@Brainbug01) The page is reloaded after admin was updated from npm or a URL in the install dialog; the window with the command stayed open
 - (@GermanBluefox) Custom settings of not installed adapters are shown in the object custom dialog and can be deleted (#3843)
+- (@ticaki) Health: a default history in the system settings that is a deleted instance is reported, with one history instance left it can be set by a click
 - (@GermanBluefox) Instances: an adapter with a web extension and a process of its own (`info.extension` false) is red when its process does not run (#3838)
 
 ### 8.4.4 (2026-12-25)

@@ -472,6 +472,7 @@ export const CHECK_TITLES: Record<string, string> = {
     instanceNoAdapter: 'Instances whose adapter is not installed',
     instanceUnknownHost: 'Instances on a host that does not exist',
     scriptUnknownEngine: 'Scripts in a javascript instance that does not exist',
+    defaultHistoryMissing: 'Default history is an instance that does not exist',
     portConflict: 'Servers on the same port',
     invalidIds: 'IDs with characters that are not allowed',
     stateWithChildren: 'Data points with objects below them',
