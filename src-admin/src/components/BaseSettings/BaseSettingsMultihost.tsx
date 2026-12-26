@@ -71,10 +71,13 @@ export default class BaseSettingsMultihost extends Component<BaseSettingsMultiho
     }
 
     onChange(): void {
-        const newState: BaseSettingsMultihostState = {
+        const newState: MultihostSettings = {
+            // keep what this form does not know, e.g. `persist` and `pairing`
+            ...this.props.settings,
             enabled: this.state.enabled,
             secure: this.state.secure,
         };
+        delete newState.password;
 
         if (this.state.password) {
             void this.props.socket.encrypt(this.state.password).then((encodedPass: string) => {

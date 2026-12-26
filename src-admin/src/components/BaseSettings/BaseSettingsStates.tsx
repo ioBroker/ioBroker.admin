@@ -22,6 +22,8 @@ import { DialogConfirm, type IobTheme, type Translate } from '@iobroker/gui-comp
 
 import { type AdminConnection } from '@iobroker/socket-client';
 
+import { listToText, textToHost, textToPort } from './databaseSettings';
+
 const styles: Record<string, any> = {
     paper: {
         height: '100%',
@@ -109,14 +111,16 @@ interface BaseSettingsStatesProps {
     t: Translate;
     onChange: (settings: SettingsStates) => void;
     settings: SettingsStates;
+    /** The settings as they were read, also those that this form does not know */
+    original: SettingsStates;
     currentHost: string;
     socket: AdminConnection;
 }
 
 interface BaseSettingsStatesState {
     type: 'file' | 'jsonl' | 'redis';
-    host: string | string[];
-    port: number | string | number[] | string[];
+    host: string;
+    port: number | string;
     connectTimeout: number | string;
     writeFileInterval: number | string;
     dataDir: string;
@@ -170,8 +174,9 @@ export default class BaseSettingsStates extends Component<BaseSettingsStatesProp
 
         this.state = {
             type: settings.type || 'file',
-            host: Array.isArray(settings.host) ? settings.host.join(',') : settings.host || '127.0.0.1',
-            port: settings.port || DEFAULT_PORT,
+            host: listToText(settings.host || '127.0.0.1'),
+            // 0 means that the host is the path of a unix socket
+            port: listToText(settings.port ?? DEFAULT_PORT),
             connectTimeout: settings.connectTimeout || 2000,
             writeFileInterval: settings.writeFileInterval || 5000,
             dataDir: settings.dataDir || '',
@@ -190,15 +195,13 @@ export default class BaseSettingsStates extends Component<BaseSettingsStatesProp
                 settings.jsonlOptions.autoCompress.sizeFactorMinimumSize || 25000,
             jsonlOptions_throttleFS_intervalMs: settings.jsonlOptions.throttleFS.intervalMs || 60000,
             jsonlOptions_throttleFS_maxBufferedCommands: settings.jsonlOptions.throttleFS.maxBufferedCommands || 100,
-            textIP: BaseSettingsStates.calculateTextIP(
-                Array.isArray(settings.host) ? settings.host.join(',') : settings.host || '127.0.0.1',
-            ),
+            textIP: BaseSettingsStates.calculateTextIP(listToText(settings.host || '127.0.0.1')),
 
             IPs: ['0.0.0.0', '127.0.0.1'],
             loading: true,
             showWarningDialog: false,
             toConfirmType: '',
-            originalDBType: settings.type || 'file',
+            originalDBType: this.props.original.type || 'file',
             noFileCache: settings.noFileCache || false,
         };
 
@@ -206,11 +209,6 @@ export default class BaseSettingsStates extends Component<BaseSettingsStatesProp
     }
 
     private static calculateTextIP(host: string, IPs?: string[]): boolean {
-        // Handle array host (multiple IPs as array)
-        if (Array.isArray(host)) {
-            return true;
-        }
-
         // Check if host contains non-IP characters (domain names) or multiple IPs
         const hasNonIPChars = !!host.match(/[^.\d]/) || host.includes(',');
 
@@ -237,10 +235,7 @@ export default class BaseSettingsStates extends Component<BaseSettingsStatesProp
             if (!IPs.includes('127.0.0.1')) {
                 IPs.push('127.0.0.1');
             }
-            const textIP = BaseSettingsStates.calculateTextIP(
-                Array.isArray(this.state.host) ? this.state.host[0] : this.state.host,
-                IPs,
-            );
+            const textIP = BaseSettingsStates.calculateTextIP(this.state.host, IPs);
             this.setState(
                 { IPs, loading: false, textIP },
                 () => this.focusRef.current && this.focusRef.current.focus(),
@@ -252,25 +247,41 @@ export default class BaseSettingsStates extends Component<BaseSettingsStatesProp
         // Recalculate textIP if the settings change
         if (prevProps.settings !== this.props.settings) {
             const settings: SettingsStates = this.props.settings || {};
-            const newHost = Array.isArray(settings.host) ? settings.host.join(',') : settings.host || '127.0.0.1';
+            const newHost = listToText(settings.host || '127.0.0.1');
 
-            if (newHost !== this.state.host) {
+            // not while a list is typed: "a," and "a, b" are the hosts "a" and "a,b"
+            if (newHost !== listToText(this.getHost())) {
                 const textIP = BaseSettingsStates.calculateTextIP(newHost, this.state.IPs);
                 this.setState({ host: newHost, textIP });
             }
         }
     }
 
+    private getHost(): string | string[] {
+        return textToHost(this.state.host, this.state.type);
+    }
+
     onChange(): void {
+        // Keep what this form does not know, e.g. `sentinelName` or `options.sentinelPassword`
+        const known: SettingsStates = { ...this.props.original };
+        // the form shows it as `options.auth_pass` and stores it there
+        delete known.pass;
+        if (this.state.type !== this.state.originalDBType) {
+            // they tell how to connect to the other type, e.g. with TLS to a Redis
+            delete known.options;
+        }
+
         const settings = {
+            ...known,
             type: this.state.type,
-            host: this.state.host,
-            port: parseInt(this.state.port as string, 10),
+            host: this.getHost(),
+            port: textToPort(String(this.state.port)),
             noFileCache: this.state.noFileCache,
             connectTimeout: parseInt(this.state.connectTimeout as string, 10),
             writeFileInterval: parseInt(this.state.writeFileInterval as string, 10),
             dataDir: this.state.dataDir,
             options: {
+                ...known.options,
                 auth_pass: this.state.options_auth_pass || null,
                 retry_max_delay: parseInt(this.state.options_retry_max_delay as string, 10),
                 retry_max_count: parseInt(this.state.options_retry_max_count as string, 10),
@@ -278,6 +289,7 @@ export default class BaseSettingsStates extends Component<BaseSettingsStatesProp
                 family: parseInt(this.state.options_family as string, 10),
             },
             backup: {
+                ...known.backup,
                 disabled: this.state.backup_disabled,
                 files: parseInt(this.state.backup_files as string, 10),
                 hours: parseInt(this.state.backup_hours as string, 10),
@@ -285,7 +297,9 @@ export default class BaseSettingsStates extends Component<BaseSettingsStatesProp
                 path: this.state.backup_path,
             },
             jsonlOptions: {
+                ...known.jsonlOptions,
                 autoCompress: {
+                    ...known.jsonlOptions?.autoCompress,
                     sizeFactor: parseInt(this.state.jsonlOptions_autoCompress_sizeFactor as string, 10),
                     sizeFactorMinimumSize: parseInt(
                         this.state.jsonlOptions_autoCompress_sizeFactorMinimumSize as string,
@@ -293,6 +307,7 @@ export default class BaseSettingsStates extends Component<BaseSettingsStatesProp
                     ),
                 },
                 throttleFS: {
+                    ...known.jsonlOptions?.throttleFS,
                     intervalMs: parseInt(this.state.jsonlOptions_throttleFS_intervalMs as string, 10),
                     maxBufferedCommands: parseInt(this.state.jsonlOptions_throttleFS_maxBufferedCommands as string, 10),
                 },
@@ -389,13 +404,8 @@ export default class BaseSettingsStates extends Component<BaseSettingsStatesProp
                                                     showWarningDialog: true,
                                                 });
                                             } else {
-                                                let port;
-
-                                                if (e.target.value === 'redis') {
-                                                    port = 6379;
-                                                } else {
-                                                    port = DEFAULT_PORT;
-                                                }
+                                                // back to the database that is used
+                                                const port = listToText(this.props.original.port ?? DEFAULT_PORT);
                                                 this.setState({ type: e.target.value, port }, () => this.onChange());
                                             }
                                         }}
@@ -462,7 +472,8 @@ export default class BaseSettingsStates extends Component<BaseSettingsStatesProp
                                 variant="standard"
                                 style={styles.controlItem}
                                 value={this.state.port}
-                                type="number"
+                                // the Sentinels may have different ports
+                                type={`${this.state.host}${this.state.port}`.includes(',') ? 'text' : 'number'}
                                 slotProps={{ htmlInput: { min: 1, max: 65535 } }}
                                 onChange={e => this.setState({ port: e.target.value }, () => this.onChange())}
                                 label={this.props.t('Port')}

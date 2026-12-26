@@ -87,6 +87,8 @@ export default class BaseSettingsSystem extends Component<BaseSettingsSystemProp
 
     onChange(): void {
         this.props.onChange({
+            // keep what this form does not know, e.g. `fence` and `dbLossTimeout`
+            ...this.props.settings,
             memoryLimitMB: this.state.memoryLimitMB,
             hostname: this.state.hostname,
             statisticsInterval: this.state.statisticsInterval,
