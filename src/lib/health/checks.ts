@@ -189,13 +189,21 @@ export function startingUntil(host: string, instances: string[], states: Values,
     return until > now ? until : 0;
 }
 
-/** A missing optional connection indicator is normal. Only an explicit false signals a failure. */
+/**
+ * A missing optional connection indicator is normal. Only an explicit false signals a failure.
+ *
+ * A host is offline when js-controller stopped (`alive` is false), but also when it crashed or lost its power or
+ * network: nobody writes false then, `alive` just expires and is missing for longer (`expired`). That the host ran
+ * before is told by its `uptime`, which does not expire: without it, the states of the host are not known, e.g. because
+ * the database lost them.
+ */
 export function checkHealth(
     host: string,
     instances: string[],
     states: Values,
     now: number,
     modeIssues: ModeIssue[] = [],
+    expired = false,
 ): Report {
     const issues: Issue[] = [];
     const report: Report = { issues, incomplete: false };
@@ -208,7 +216,7 @@ export function checkHealth(
     }
 
     // One offline host explains its instances. Their last values may already be stale.
-    if (hostAlive === false) {
+    if (hostAlive === false || (expired && hostAlive === undefined && states.has(`${host}.uptime`))) {
         add('offline', hostName, 'error');
         return report;
     }
