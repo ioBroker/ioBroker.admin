@@ -22,6 +22,7 @@ import { McpServer, type McpConfig } from '@iobroker/mcp-server';
 import type { AdminAdapterConfig } from '../types';
 import { getAdminPublicPath } from './utils';
 import { InstanceProxy } from './instanceProxy';
+import { isInFolder, isPlainUrl, isPublicPath, splitUrl, type WwwEntry } from './publicPaths';
 
 let AdapterStore;
 /** Content of a socket-io file */
@@ -217,7 +218,7 @@ export default class Web {
     private indexHTML = '';
     baseDir = join(__dirname, '..', '..');
     dirName = normalize(`${this.baseDir}/admin/`.replace(/\\/g, '/')).replace(/\\/g, '/');
-    private unprotectedFiles: { name: string; isDir: boolean }[] | null = null;
+    private unprotectedFiles: WwwEntry[] | null = null;
     systemConfig: Partial<ioBroker.SystemConfigObject> = {};
 
     // todo delete after React will be main
@@ -264,14 +265,33 @@ export default class Web {
 
         this.systemLanguage = this.options?.systemLanguage || 'en';
         this.publicPath = getAdminPublicPath(this.settings.reverseProxy, this.adapter.namespace);
-        this.instanceProxy = new InstanceProxy(this.adapter, this.publicPath);
+        // Through the OAuth2 model and not from the store: it refuses the token of a user who was disabled or got a new
+        // password. Without the login there is no model, and no token is asked for.
+        this.instanceProxy = new InstanceProxy(
+            this.adapter,
+            this.publicPath,
+            async token => (await this.oauth2Model?.getTokenInfo(token)) || null,
+        );
 
         void this.#init();
     }
 
+    /**
+     * Page with the content of a log file
+     *
+     * A log line holds text of whoever could cause it, e.g., the user name of a failed login. So it is escaped here and
+     * never reaches the browser as HTML: the script of the template starts only after the browser has parsed the page.
+     *
+     * @param fileName name of the log file; the file is read if there is no `text`
+     * @param text content of the log file
+     */
     decorateLogFile(fileName: string, text?: string): string {
-        const log = text || readFileSync(fileName).toString();
-        return logTemplate.replace('@@title@@', parse(fileName).name).replace('@@body@@', log);
+        const values: Record<string, string> = {
+            title: escapeHtml(parse(fileName).name),
+            body: escapeHtml(text ?? readFileSync(fileName).toString()),
+        };
+        // By a function, as a replacement string would take `$&` or `$'` in the log for a pattern
+        return logTemplate.replace(/@@(title|body)@@/g, (_match, name: string) => values[name]);
     }
 
     setLanguage(lang: ioBroker.Languages): void {
@@ -695,6 +715,14 @@ export default class Web {
     async #init(): Promise<void> {
         if (this.settings.port) {
             this.server.app = express();
+            // In front of everything else, so that no check sees another path than the router
+            this.server.app.use((req: Request, res: Response, next: NextFunction): void => {
+                if (isPlainUrl(req.url)) {
+                    next();
+                } else {
+                    res.status(400).end();
+                }
+            });
             // A proxied answer is passed on as the instance sends it: compressed, if the instance compresses, and
             // without the buffering of compression, which would hold back a stream like server-sent events
             this.server.app.use(
@@ -783,7 +811,9 @@ export default class Web {
                     // User can ask server if authentication enabled
                     res.setHeader('Content-Type', 'application/json');
                     res.json({ auth: this.settings.auth });
-                } else if (url === '/favicon.ico') {
+                    return;
+                }
+                if (url === '/favicon.ico') {
                     res.set('Content-Type', 'image/x-icon');
                     if (this.systemConfig.native?.vendor.ico) {
                         // convert base64 to ico
@@ -877,7 +907,7 @@ export default class Web {
                     }
 
                     if (accessToken) {
-                        void this.adapter.getSession(`a:${accessToken}`, (token: ioBroker.Session | null): void => {
+                        void this.oauth2Model!.getTokenInfo(accessToken).then((token): void => {
                             if (!token?.user) {
                                 res.json({ expireInSec: 0 });
                             } else {
@@ -934,39 +964,17 @@ export default class Web {
                         return;
                     }
                     if ((req.isAuthenticated && !req.isAuthenticated()) || (!req.isAuthenticated && !req.user)) {
-                        const pathName = req.url.split('?')[0];
-                        if (
-                            pathName.startsWith('/login/') ||
-                            // An OAuth redirect target is reached by a cross-site top-level navigation
-                            // from the authorization server. The session cookie is `SameSite=Strict`, so
-                            // the browser never sends it here and even a logged-in user would be bounced
-                            // to the login page. The route only forwards the query to the addressed
-                            // instance; deciding whether the callback belongs to a login it started is
-                            // the adapter's job, which is what the OAuth `state` parameter is for.
-                            pathName.startsWith('/oauth2_callbacks/') ||
-                            pathName.endsWith('.ico') ||
-                            pathName.endsWith('manifest.json')
-                        ) {
-                            return next();
-                        }
-                        // protect all paths except
                         this.unprotectedFiles ||= readdirSync(this.wwwDir).map(file => {
                             const stat = lstatSync(join(this.wwwDir, file));
                             return { name: file, isDir: stat.isDirectory() };
                         });
-                        if (
-                            pathName &&
-                            pathName !== '/' &&
-                            !this.unprotectedFiles.find(file =>
-                                file.isDir ? pathName.startsWith(`/${file.name}/`) : `/${file.name}` === pathName,
-                            )
-                        ) {
+                        // `req.path` and not `req.url`: it is the path that the router takes
+                        if (isPublicPath(req.path, this.unprotectedFiles)) {
+                            next();
+                        } else {
                             res.redirect(
                                 `${this.loginPage}&href=${encodeURIComponent(this.publicPath + req.url.replace(/^\//, ''))}`,
                             );
-                        } else {
-                            next();
-                            return;
                         }
                     } else {
                         next();
@@ -1003,7 +1011,7 @@ export default class Web {
 
             // send log files
             this.server.app.get('/log/*any', (req: Request, res: Response): void => {
-                let parts = decodeURIComponent(req.url).split('/');
+                let parts = splitUrl(req.url).path.split('/');
                 if (parts.length === 5) {
                     // remove first "/"
                     parts.shift();
@@ -1099,7 +1107,7 @@ export default class Web {
 
                             fileName = normalize(join(logFolder, fileName).replace(/\\/g, '/')).replace(/\\/g, '/');
 
-                            if (fileName.startsWith(logFolder) && existsSync(fileName)) {
+                            if (isInFolder(logFolder, fileName) && existsSync(fileName)) {
                                 const stat = lstatSync(fileName);
                                 // if a file is an archive
                                 if (fileName.toLowerCase().endsWith('.gz')) {
@@ -1271,24 +1279,19 @@ export default class Web {
             // reverse proxy with url rewrite for couchdb attachments in <adapter-name>.admin
             this.server.app.use('/adapter/', (req: Request, res: Response): void => {
                 // Example: /example/?0&attr=1
-                let url: string;
-                try {
-                    url = decodeURIComponent(req.url);
-                } catch {
-                    // ignore
-                    url = req.url;
-                }
+                const { path, query } = splitUrl(req.url);
+                let url = path;
 
                 // sanitize url
 
                 // add index.html
-                url = url.replace(/\/($|\?|#)/, '/index.html$1');
+                url = url.replace(/\/$/, '/index.html');
 
                 // Read config files for admin from /adapters/admin/admin/...
                 if (url.startsWith(`/${this.adapter.name}/`)) {
                     url = url.replace(`/${this.adapter.name}/`, this.dirName);
                     // important: Linux does not normalize "\" but readFile accepts it as '/'
-                    url = normalize(url.replace(/\?.*/, '').replace(/\\/g, '/')).replace(/\\/g, '/');
+                    url = normalize(url.replace(/\\/g, '/')).replace(/\\/g, '/');
 
                     if (url.startsWith(this.dirName)) {
                         try {
@@ -1323,12 +1326,7 @@ export default class Web {
                 const adapterName = parts.shift();
                 const id = `${adapterName}.admin`;
                 url = parts.join('/');
-                const pos = url.indexOf('?');
-                let _instance = 0;
-                if (pos !== -1) {
-                    _instance = parseInt(url.substring(pos + 1), 10) || 0;
-                    url = url.substring(0, pos);
-                }
+                const _instance = parseInt(query, 10) || 0;
 
                 if (this.settings.accessLimit) {
                     if (url === 'index.html' || url === 'index_m.html') {
@@ -1374,16 +1372,11 @@ export default class Web {
             // reverse proxy with url rewrite for couchdb attachments in <adapter-name>
             this.server.app.use('/files/', async (req: Request, res: Response): Promise<void> => {
                 // Example: /vis.0/main/img/image.png
-                let url: string;
-                try {
-                    url = decodeURIComponent(req.url);
-                } catch {
-                    // ignore
-                    url = req.url;
-                }
+                const { path, query } = splitUrl(req.url);
+                let url = path;
 
                 // add index.html
-                url = url.replace(/\/($|\?|#)/, '/index.html$1');
+                url = url.replace(/\/$/, '/index.html');
 
                 const parts = url.split('/');
                 // Skip first /files
@@ -1391,12 +1384,7 @@ export default class Web {
                 // Get ID
                 const adapterName = parts.shift() || '';
                 url = parts.join('/');
-                const pos = url.indexOf('?');
-                let _instance = 0;
-                if (pos !== -1) {
-                    _instance = parseInt(url.substring(pos + 1), 10) || 0;
-                    url = url.substring(0, pos);
-                }
+                const _instance = parseInt(query, 10) || 0;
 
                 if (this.settings.accessLimit) {
                     if (url === 'index.html' || url === 'index_m.html') {

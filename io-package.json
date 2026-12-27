@@ -251,6 +251,7 @@
     "loginMotto": "",
     "language": "",
     "reverseProxy": [],
+    "allowedOrigins": "",
     "loadingBackgroundColor": "",
     "loadingHideLogo": false,
     "loadingBackgroundImage": false,

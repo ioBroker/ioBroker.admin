@@ -3,6 +3,8 @@
     "Access to instances": "Dostęp do instancji",
     "Admin adapter settings": "Ustawienia adaptera administracyjnego",
     "Allow access only to specific instances": "Zezwalaj na dostęp tylko do określonych instancji",
+    "Allowed web pages": "Dozwolone strony internetowe",
+    "Only without authentication: admin refuses web pages of other hosts. If admin does not connect behind a reverse proxy, enter its address, e.g. https://iobroker.example.com. Several are divided by comma.": "Tylko bez uwierzytelniania: admin odrzuca strony internetowe z innych hostów. Jeśli admin nie łączy się za odwrotnym proxy, wpisz jego adres, np. https://iobroker.example.com. Kilka adresów oddziel przecinkami.",
     "An existing ioBroker user can be connected with an account of an identity provider on the \"Users\" page. The sign-in then happens there instead of with the ioBroker password. Users are never created automatically.": "Istniejącego użytkownika ioBroker można połączyć z kontem dostawcy tożsamości na stronie \"Użytkownicy\". Logowanie odbywa się wtedy tam, a nie hasłem ioBroker. Użytkownicy nigdy nie są tworzeni automatycznie.",
     "Answer ACME challenges": "Odpowiadaj na wyzwania ACME",
     "Apply access rights for selected instances": "Zastosuj prawa dostępu do wybranych instancji",

@@ -3,6 +3,8 @@
     "Access to instances": "访问实例",
     "Admin adapter settings": "admin适配器的设置",
     "Allow access only to specific instances": "只允许访问特定实例",
+    "Allowed web pages": "允许的网页",
+    "Only without authentication: admin refuses web pages of other hosts. If admin does not connect behind a reverse proxy, enter its address, e.g. https://iobroker.example.com. Several are divided by comma.": "仅在未启用身份验证时：admin 拒绝来自其他主机的网页。如果 admin 在反向代理后面无法连接，请输入其地址，例如 https://iobroker.example.com。多个地址用逗号分隔。",
     "An existing ioBroker user can be connected with an account of an identity provider on the \"Users\" page. The sign-in then happens there instead of with the ioBroker password. Users are never created automatically.": "可以在“用户”页面将现有的 ioBroker 用户与身份提供商的账户关联。此后登录在身份提供商处完成，而不再使用 ioBroker 密码。系统绝不会自动创建用户。",
     "Answer ACME challenges": "响应 ACME 质询",
     "Apply access rights for selected instances": "对选定实例应用访问权限",

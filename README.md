@@ -128,6 +128,11 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@Brainbug01) The page is reloaded after admin was updated from npm or a URL in the install dialog; the window with the command stayed open
 - (@GermanBluefox) Custom settings of not installed adapters are shown in the object custom dialog and can be deleted (#3843)
 - (@GermanBluefox) Instances: an adapter with a web extension and a process of its own (`info.extension` false) is red when its process does not run (#3838)
+- (@GermanBluefox) Security: the page of a log file shows HTML in the log as text
+- (@GermanBluefox) Security: only the login page itself is delivered without a login
+- (@GermanBluefox) Security: a condition in the news of ioBroker is compared and no longer executed
+- (@GermanBluefox) Security: sessions end when the user is disabled or deleted or gets a new password
+- (@GermanBluefox) Security: without the login, web pages of other hosts cannot connect to admin; exceptions in the instance settings
 
 ### 8.4.4 (2026-12-25)
 - (@searchformyusername) Quick access: the Node.js update symbol of a host is only shown for an update within the installed major version (#3152)

@@ -26,6 +26,8 @@ export interface AdminAdapterConfig extends ioBroker.AdapterConfig {
     loginHideLogo: boolean;
     loginMotto: string;
     noBasicAuth: boolean;
+    /** Further web pages that may use admin without the login: origins or host names, divided by comma */
+    allowedOrigins: string;
     port: number;
     secure: boolean;
     thresholdValue: number;
