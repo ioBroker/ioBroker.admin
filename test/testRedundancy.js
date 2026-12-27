@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const { require: requireTs } = require('tsx/cjs/api');
 const {
     parsePair,
+    canMove,
     getPairSummary,
     getSelectableModes,
     getMode,
@@ -86,6 +87,17 @@ describe('Redundant pair', () => {
         assert.match(getSeverity({ synchronized: false }).text, /does not have all data/);
         assert.match(getSeverity({ synchronized: false, router: false }).text, /router does not answer to ping/);
         assert.match(getSeverity({ synchronized: false, partner: false }).text, /does not answer/);
+        const problems = '{"iputils-arping":"is not installed"}';
+        assert.match(getSeverity({ synchronized: false, problems }).text, /a program is missing/);
+    });
+
+    it('can move the role if both hosts hear each other and have the same data', () => {
+        const isPossible = change => canMove(parsePair({ ...healthy, ...change }));
+        assert.equal(isPossible({}), true);
+        assert.equal(isPossible({ synchronized: false }), false);
+        assert.equal(isPossible({ synchronized: false, router: false }), true);
+        assert.equal(isPossible({ synchronized: false, router: false, partner: false }), false);
+        assert.equal(isPossible({ synchronized: false, problems: '{"iputils-ping":"is not installed"}' }), true);
     });
 
     describe('modes of an instance', () => {
@@ -98,7 +110,10 @@ describe('Redundant pair', () => {
                 'none',
             ]);
             const supportedModes = ['hot'];
-            assert.deepEqual(getSelectableModes(create({ supportedModes }, {}, { mode: 'schedule' })), ['cold', 'none']);
+            assert.deepEqual(getSelectableModes(create({ supportedModes }, {}, { mode: 'schedule' })), [
+                'cold',
+                'none',
+            ]);
             assert.deepEqual(getSelectableModes(create({ supportedModes }, {}, { platform: 'Python' })), [
                 'cold',
                 'none',

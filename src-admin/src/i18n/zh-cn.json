@@ -2907,6 +2907,7 @@
     "I have checked the file and target host, confirm it is not an Admin package and want to install anyway.": "我已检查文件和目标主机，确认这不是 Admin 软件包，并仍然希望安装。",
     "Select a reachable host that supports file installation.": "请选择支持文件安装且可访问的主机。",
     "The other host %s does not answer. If this one fails, nobody takes over.": "另一台主机 %s 没有响应。如果本机发生故障，将没有主机接管。",
+    "The other host %s cannot take over, a program is missing there.": "另一台主机 %s 无法接管，那里缺少一个程序。",
     "The router does not answer to ping. Without it the other host %s cannot take over.": "路由器不响应 ping。没有它，另一台主机 %s 无法接管。",
     "The other host %s cannot take over yet, it does not have all data.": "另一台主机 %s 还不能接管，它尚未获得全部数据。",
     "The other host %s only answers on the direct line.": "另一台主机 %s 只在直连线路上有响应。",

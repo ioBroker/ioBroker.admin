@@ -147,6 +147,25 @@ export function watchPair(socket: PairSocket, hostId: string, onChange: (values:
 }
 
 /**
+ * Whether the slave has not got a program it needs to take over
+ *
+ * @param pair the state of the pair
+ */
+function isProgramMissing(pair: PairState): boolean {
+    return Object.keys(pair.problems).some(name => /^(iproute2|iputils-\w+)$/.test(name));
+}
+
+/**
+ * Whether the slave can become the master if this one gives its role away. Both hosts hear each other then, so it needs
+ * neither the router nor the program that looks for the shared address
+ *
+ * @param pair the state of the pair
+ */
+export function canMove(pair: PairState): boolean {
+    return pair.synchronized || (pair.partner && (!pair.router || isProgramMissing(pair)));
+}
+
+/**
  * Say in one sentence how the pair is
  *
  * @param pair the state of the pair
@@ -161,6 +180,9 @@ export function getPairSummary(pair: PairState): { severity: PairSeverity; text:
             severity: 'error',
             text: 'The router does not answer to ping. Without it the other host %s cannot take over.',
         };
+    }
+    if (!pair.synchronized && isProgramMissing(pair)) {
+        return { severity: 'error', text: 'The other host %s cannot take over, a program is missing there.' };
     }
     if (!pair.synchronized) {
         return { severity: 'error', text: 'The other host %s cannot take over yet, it does not have all data.' };

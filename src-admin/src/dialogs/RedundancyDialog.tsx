@@ -42,6 +42,7 @@ import {
     type PairState,
     type PairValues,
     type RedundancyMode,
+    canMove,
     changeHostSetting,
     changeMode,
     getHostSetting,
@@ -636,7 +637,7 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
                 <DialogActions>
                     <Button
                         variant="contained"
-                        disabled={!pair?.synchronized || !!this.state.movingTo}
+                        disabled={!pair || !canMove(pair) || !!this.state.movingTo}
                         startIcon={<MoveIcon />}
                         onClick={() => this.setState({ confirmMove: true })}
                     >

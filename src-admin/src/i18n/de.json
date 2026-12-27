@@ -2907,6 +2907,7 @@
     "I have checked the file and target host, confirm it is not an Admin package and want to install anyway.": "Ich habe Datei und Zielhost geprüft, bestätige, dass es sich nicht um ein Admin-Paket handelt, und möchte trotzdem installieren.",
     "Select a reachable host that supports file installation.": "Wählen Sie einen erreichbaren Host, der die Dateiinstallation unterstützt.",
     "The other host %s does not answer. If this one fails, nobody takes over.": "Der andere Host %s antwortet nicht. Fällt dieser aus, übernimmt niemand.",
+    "The other host %s cannot take over, a program is missing there.": "Der andere Host %s kann nicht übernehmen, dort fehlt ein Programm.",
     "The router does not answer to ping. Without it the other host %s cannot take over.": "Der Router antwortet nicht auf Ping. Ohne ihn kann der andere Host %s nicht übernehmen.",
     "The other host %s cannot take over yet, it does not have all data.": "Der andere Host %s kann noch nicht übernehmen, ihm fehlen noch Daten.",
     "The other host %s only answers on the direct line.": "Der andere Host %s antwortet nur über die direkte Leitung.",
