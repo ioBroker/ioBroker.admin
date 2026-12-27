@@ -1,4 +1,35 @@
 # Older changes
+## 8.4.0 (2026-12-17)
+- (@GermanBluefox) Hosts: the updates of the operating system can be installed from admin, the listed packages or the whole system (`apt-get full-upgrade`), and admin shows when the system has to be restarted and restarts it after asking; also from the notifications of the host. Needs js-controller 8.1
+- (@GermanBluefox) Health: the admin adapter checks all hosts, also without an open browser, writes the result to `admin.0.health.*` and reports new errors as a notification; what Mio checks and what is not reported applies to the whole system and can be changed by administrators only. See [docs/systemHealth.md](docs/systemHealth.md)
+- (@GermanBluefox) Health: a picture for every kind of finding, small cards for batteries and sensors, points per repair and "Wake up" for stopped instances
+- (@GermanBluefox) Health: the score of an area shows a percent sign (#3804)
+- (@GermanBluefox) Log: "requesting/received all objects" only at level debug (#3801)
+- (@GermanBluefox) Health: removing the settings of a deleted instance from objects works with js-controller (#3798)
+- (@GermanBluefox) Health: the dialog of a repair lists the IDs of the objects that are deleted or changed (#3800)
+- (@GermanBluefox) Health: "Open" shows a device or object in the tree of the object browser instead of its JSON (#3802)
+- (@GermanBluefox) Health: the ID stands under the name of a device or object, names need not be unique (#3803)
+- (@GermanBluefox) Health: "Enabled instances that are not running" instead of "Instances that are not running" (#3805)
+- (@GermanBluefox) Health: servers on the same port are taken from the registry of the host (js-controller 8) (#3799)
+- (@GermanBluefox) Menu: "Rooms and functions" under the categories, also found by the quick filter (#3810)
+- (@GermanBluefox) Health: adapters report their own findings, e.g. a license that expires (`common.supportedMessages.health`, message `getHealth`, see [docs/systemHealth.md](docs/systemHealth.md))
+- (@GermanBluefox) Health: certificates of servers that end within 14 days or have ended
+- (@GermanBluefox) Health: after a repair, only one Mio is shown
+- (@GermanBluefox) Health: devices that are reported show their own icon, with the problem as a badge
+- (@GermanBluefox) Health: logins without HTTPS, databases open in the network without a password and the default password of the user admin
+- (@GermanBluefox) AI chat: `@iobroker/mcp-server` 1.13.0 with `explain_state`, `storage_usage`, `list_backups` and the security check of `diagnose`
+- (@GermanBluefox) Health: talk with Mio by voice or text; he explains the findings and proposes repairs (AI of the system settings, assistant or pi-agent)
+- (@GermanBluefox) Health: "Ask Mio" on every finding, and a short summary by the AI after each check
+- (@GermanBluefox) Health: a voice mode for Mio like a call; over HTTP he offers his own HTTPS page
+- (@GermanBluefox) Health: commands that the device has not confirmed (`ack`), also for unreachable devices and adapters that never confirm
+- (@GermanBluefox) Health: Mio can be switched off: a help symbol and plain words instead of the cat
+- (@GermanBluefox) Health: devices with a weak radio signal (RSSI, link quality) at two checks in a row
+- (@GermanBluefox) Health: own data points that nobody wrote for a year and nothing uses
+- (@GermanBluefox) Health: data points of the user with very big values
+- (@GermanBluefox) Health: passwords and private keys in plain text in data points
+- (@GermanBluefox) Health: exceptions by ID or pattern that are never reported
+- (@GermanBluefox) Health: the voice mode reads only the beginning of a long answer and has a stop button
+
 ## 8.3.30 (2026-12-15)
 - (@GermanBluefox) Objects: usages also from adapters without a running instance, e.g. flow (`common.stateUsagesCollector`)
 - (@GermanBluefox) Device manager: media players as one player, cameras with a big view, PTZ and events (dm-gui-components 10.2.0)
