@@ -84,6 +84,7 @@ describe('Redundant pair', () => {
         assert.match(getSeverity({ mainNetwork: false, problems: '{"a":"b"}' }).text, /only answers on the direct/);
         assert.equal(getSeverity({ problems: '{"system.adapter.zigbee.0":"no stick"}' }).severity, 'warning');
         assert.match(getSeverity({ synchronized: false }).text, /does not have all data/);
+        assert.match(getSeverity({ synchronized: false, router: false }).text, /router does not answer to ping/);
         assert.match(getSeverity({ synchronized: false, partner: false }).text, /does not answer/);
     });
 

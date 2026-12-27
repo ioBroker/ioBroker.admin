@@ -53,7 +53,7 @@ export interface PairState {
     behind: number | null;
     /** Serial ports and sticks per address of the host */
     devices: Record<string, string[]>;
-    /** What does not work on the slave, per ID of the instance or name of the adapter */
+    /** What does not work on the slave or because of it, per ID of the instance or name of the adapter */
     problems: Record<string, string>;
 }
 
@@ -155,6 +155,12 @@ export function watchPair(socket: PairSocket, hostId: string, onChange: (values:
 export function getPairSummary(pair: PairState): { severity: PairSeverity; text: string } {
     if (!pair.partner) {
         return { severity: 'error', text: 'The other host %s does not answer. If this one fails, nobody takes over.' };
+    }
+    if (!pair.synchronized && !pair.router) {
+        return {
+            severity: 'error',
+            text: 'The router does not answer to ping. Without it the other host %s cannot take over.',
+        };
     }
     if (!pair.synchronized) {
         return { severity: 'error', text: 'The other host %s cannot take over yet, it does not have all data.' };
