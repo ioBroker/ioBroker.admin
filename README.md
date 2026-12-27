@@ -110,6 +110,9 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- (@handcraftedbygod) Intro: a new or changed link is no longer lost when the shown instances were changed too (#3899)
+
 ### 8.5.1 (2026-12-27)
 - (@GermanBluefox) Health: a list of all batteries tells when each will probably be almost empty, and a battery that will be soon is reported (#3885)
 - (@GermanBluefox) First setup: the wizard proposes to enable the authentication

@@ -1021,7 +1021,7 @@ class Intro extends React.Component<IntroProps, IntroState> {
             systemConfig.common.intro = this.state.deactivated || undefined;
             changed = true;
         }
-        if (!changed && JSON.stringify(systemConfig.native.introLinks) !== JSON.stringify(this.state.introLinks)) {
+        if (JSON.stringify(systemConfig.native.introLinks) !== JSON.stringify(this.state.introLinks)) {
             changed = true;
             systemConfig.native.introLinks = this.state.introLinks;
         }
