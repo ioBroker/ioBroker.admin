@@ -113,6 +113,8 @@ The icons may not be reused in other projects without the proper flaticon licens
 ### **WORK IN PROGRESS**
 - (@GermanBluefox) Health: a list of all batteries tells when each will probably be almost empty, and a battery that will be soon is reported (#3885)
 - (@GermanBluefox) First setup: the wizard proposes to enable the authentication
+- (@GermanBluefox) Users without administrator rights get the changes of objects again, the server asked for their rights in an endless loop
+- (@GermanBluefox) Improved the rights for users without administrator rights
 
 ### 8.5.0 (2026-12-27)
 - (@GermanBluefox) Overview: administrators can export a documentation of the installation as Markdown: rooms, devices and what depends on each device (#3886)
