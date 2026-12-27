@@ -888,6 +888,31 @@
       "native": {}
     },
     {
+      "_id": "health.batteries",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Levels of the batteries by day as JSON",
+          "de": "Ladestände der Batterien nach Tagen als JSON",
+          "ru": "Уровни заряда батарей по дням в формате JSON",
+          "pt": "Níveis das baterias por dia em JSON",
+          "nl": "Batterijniveaus per dag als JSON",
+          "fr": "Niveaux des piles par jour en JSON",
+          "it": "Livelli delle batterie per giorno in JSON",
+          "es": "Niveles de las baterías por día en JSON",
+          "pl": "Poziomy baterii według dni jako JSON",
+          "uk": "Рівні заряду батарей за днями у форматі JSON",
+          "zh-cn": "每日电池电量（JSON）"
+        },
+        "read": true,
+        "write": false,
+        "role": "json",
+        "type": "string",
+        "def": ""
+      },
+      "native": {}
+    },
+    {
       "_id": "health.running",
       "type": "state",
       "common": {

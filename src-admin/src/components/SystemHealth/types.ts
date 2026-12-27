@@ -153,7 +153,41 @@ export interface Audit {
     restored?: boolean;
     /** The instances that report their own findings. Missing before admin 8.4.0 */
     adapters?: AdapterHealthSource[];
+    /** The batteries with their forecasts, not set if they are switched off. Missing before admin 8.6.0 */
+    batteries?: BatteryState[];
 }
+
+/** The level of a battery and when it will be almost empty: the same as in `src/lib/health/battery.ts` */
+export interface BatteryState {
+    /** The state with the level in percent */
+    id: string;
+    /** The ID of its device */
+    device: string;
+    level: number;
+    /** When the device reported it */
+    ts: number;
+    forecast: {
+        result: 'date' | 'low' | 'old' | 'collecting' | 'steady' | 'unsteady' | 'rechargeable';
+        /** The period in which it will be almost empty, for `date` */
+        from?: number;
+        to?: number;
+        /** The number of days with a level that count, and the first of them */
+        days: number;
+        since?: number;
+        /** The battery was probably changed on this day */
+        changedAt?: number;
+    };
+}
+
+/** When a battery is reported */
+export interface BatteryLimits {
+    /** Below this level it is almost empty, in percent */
+    level: number;
+    /** So many days before, it is reported that it will be almost empty soon */
+    days: number;
+}
+
+export const DEFAULT_BATTERY: BatteryLimits = { level: 15, days: 30 };
 
 /** The settings of the system health, for the whole system */
 export interface HealthSettings {
@@ -174,6 +208,8 @@ export interface HealthSettings {
     notify: boolean;
     /** How the user talks with Mio. Missing before admin 8.4.0 */
     voice?: VoiceSettings;
+    /** When a battery is reported. Missing before admin 8.6.0 */
+    battery?: BatteryLimits;
 }
 
 /** How the user talks with Mio */
@@ -213,6 +249,7 @@ export interface SettingsChange {
     /** All exceptions, as they are to be */
     exceptions?: string[];
     voice?: Partial<VoiceSettings>;
+    battery?: Partial<BatteryLimits>;
 }
 
 /** What counts now: the content of the state `admin.X.health.report` */

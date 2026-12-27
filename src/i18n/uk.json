@@ -121,5 +121,6 @@
     "Where": "Де",
     "What is missing": "Чого бракує",
     "Devices without a room: %s": "Пристрої без кімнати: %s",
-    "These instances cannot tell which data points they use. If they use data points of other adapters, this is missing here:": "Ці екземпляри не можуть повідомити, які точки даних вони використовують. Якщо вони використовують точки даних інших адаптерів, тут цього немає:"
+    "These instances cannot tell which data points they use. If they use data points of other adapters, this is missing here:": "Ці екземпляри не можуть повідомити, які точки даних вони використовують. Якщо вони використовують точки даних інших адаптерів, тут цього немає:",
+    "Batteries that will be almost empty soon": "Батареї, які скоро майже розрядяться"
 }
