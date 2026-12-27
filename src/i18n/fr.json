@@ -121,5 +121,6 @@
     "Where": "Où",
     "What is missing": "Ce qui manque",
     "Devices without a room: %s": "Appareils sans pièce : %s",
-    "These instances cannot tell which data points they use. If they use data points of other adapters, this is missing here:": "Ces instances ne peuvent pas indiquer les points de données qu'elles utilisent. Si elles utilisent des points de données d'autres adaptateurs, cela manque ici :"
+    "These instances cannot tell which data points they use. If they use data points of other adapters, this is missing here:": "Ces instances ne peuvent pas indiquer les points de données qu'elles utilisent. Si elles utilisent des points de données d'autres adaptateurs, cela manque ici :",
+    "Batteries that will be almost empty soon": "Piles bientôt presque vides"
 }

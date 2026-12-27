@@ -7,6 +7,7 @@ import type { AdminConnection } from '@iobroker/gui-components';
 import { sendPushRequest } from '@/helpers/pushRequest';
 import type { House } from './house';
 import {
+    DEFAULT_BATTERY,
     DEFAULT_VOICE,
     type HealthDetails,
     type HealthReport,
@@ -91,6 +92,7 @@ export function applyChange(settings: HealthSettings, change: SettingsChange): H
         untilBack: [...(settings.untilBack || []).filter(id => !changed.includes(id)), ...(change.untilBack || [])],
         exceptions: change.exceptions ?? settings.exceptions,
         voice: change.voice ? { ...DEFAULT_VOICE, ...settings.voice, ...change.voice } : settings.voice,
+        battery: change.battery ? { ...DEFAULT_BATTERY, ...settings.battery, ...change.battery } : settings.battery,
     };
 }
 

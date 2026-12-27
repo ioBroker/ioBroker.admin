@@ -121,5 +121,6 @@
     "Where": "位置",
     "What is missing": "缺少的内容",
     "Devices without a room: %s": "没有房间的设备：%s",
-    "These instances cannot tell which data points they use. If they use data points of other adapters, this is missing here:": "这些实例无法说明其使用的数据点。如果它们使用了其他适配器的数据点，此处将缺少该信息："
+    "These instances cannot tell which data points they use. If they use data points of other adapters, this is missing here:": "这些实例无法说明其使用的数据点。如果它们使用了其他适配器的数据点，此处将缺少该信息：",
+    "Batteries that will be almost empty soon": "即将耗尽的电池"
 }
