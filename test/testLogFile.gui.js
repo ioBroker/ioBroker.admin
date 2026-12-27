@@ -1,7 +1,24 @@
 const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
+const Module = require('node:module');
 const { require: requireTs } = require('tsx/cjs/api');
-const { default: Web } = requireTs('../src/lib/web.ts', __filename);
+
+/** `web.ts` without js-controller: on GitHub it is not installed yet when mocha loads this file */
+function loadWeb() {
+    const load = Module._load;
+    Module._load = function (request, ...args) {
+        return request === '@iobroker/adapter-core'
+            ? { commonTools: {}, EXIT_CODES: {}, I18n: {} }
+            : load.call(this, request, ...args);
+    };
+    try {
+        return requireTs('../src/lib/web.ts', __filename).default;
+    } finally {
+        Module._load = load;
+    }
+}
+
+const Web = loadWeb();
 
 const PREFIX = '2026-12-27 10:00:00.000  - \x1B[33mwarn\x1B[39m: admin.0 (1) Invalid password for ';
 const USERS = [
