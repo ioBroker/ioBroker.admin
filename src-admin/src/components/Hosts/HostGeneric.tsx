@@ -27,6 +27,7 @@ import {
     RestartAlt as RestartAltIcon,
     SystemUpdateAlt as SystemUpdateAltIcon,
     ViewInAr as ContainerIcon,
+    SyncAlt as PairIcon,
 } from '@mui/icons-material';
 
 import { BiChevronDown, BiChevronUp } from 'react-icons/bi';
@@ -52,6 +53,7 @@ import BaseSettingsDialog from '@/dialogs/BaseSettingsDialog';
 import OsUpdateDialog from '@/dialogs/OsUpdateDialog';
 import SystemRebootDialog from '@/dialogs/SystemRebootDialog';
 import DockerUpdateDialog from '@/dialogs/DockerUpdateDialog';
+import RedundancyDialog from '@/dialogs/RedundancyDialog';
 import { isDockerUpdateRunning, parseDockerAgent, parseDockerUpdateStatus } from '@/helpers/dockerUpdate';
 import {
     FEATURE_OS_REBOOT,
@@ -60,6 +62,7 @@ import {
     parseOsUpgradeStatus,
     parseStringList,
 } from '@/helpers/osUpdates';
+import { type PairState, type PairValues, getPairSummary, parsePair, watchPair } from '@/helpers/redundancy';
 import { CONTROLLER_CHANGELOG_URL } from '@/helpers/utils';
 import type { RepoAdapterObject } from '@/components/Adapters/Utils';
 import type { NotificationsCount } from '@/types';
@@ -341,6 +344,9 @@ export interface HostGenericState {
     /** An update of the container runs (`dockerUpdateStatus`) */
     dockerUpdateRunning: boolean;
     dockerUpdateDialog: boolean;
+    /** The states of the redundant pair the host belongs to */
+    pairValues: PairValues;
+    redundancyDialog: boolean;
 }
 
 export default abstract class HostGeneric<
@@ -386,6 +392,8 @@ export default abstract class HostGeneric<
     /** Whether the features for the OS updates were asked from the controller already, and if it was alive then */
     private osFeaturesCheckedAlive: boolean | null = null;
 
+    private stopWatchingPair: (() => void) | null = null;
+
     constructor(props: TProps) {
         super(props);
         this.state = {
@@ -411,6 +419,8 @@ export default abstract class HostGeneric<
             dockerAgentVal: null,
             dockerUpdateRunning: false,
             dockerUpdateDialog: false,
+            pairValues: {},
+            redundancyDialog: false,
         } as TState;
     }
 
@@ -495,6 +505,9 @@ export default abstract class HostGeneric<
         void this.props.socket.subscribeState(`${this.props.hostId}.rebootRequiredPackages`, this.osStateFunc);
         void this.props.socket.subscribeState(`${this.props.hostId}.dockerAgent`, this.dockerStateFunc);
         void this.props.socket.subscribeState(`${this.props.hostId}.dockerUpdateStatus`, this.dockerStateFunc);
+        this.stopWatchingPair = watchPair(this.props.socket, this.props.hostId, pairValues =>
+            this.setState({ pairValues }),
+        );
     }
 
     componentWillUnmount(): void {
@@ -518,6 +531,7 @@ export default abstract class HostGeneric<
         this.props.socket.unsubscribeState(`${this.props.hostId}.rebootRequiredPackages`, this.osStateFunc);
         this.props.socket.unsubscribeState(`${this.props.hostId}.dockerAgent`, this.dockerStateFunc);
         this.props.socket.unsubscribeState(`${this.props.hostId}.dockerUpdateStatus`, this.dockerStateFunc);
+        this.stopWatchingPair?.();
     }
 
     dockerStateFunc = (id: string, state: ioBroker.State | null | undefined): void => {
@@ -794,7 +808,8 @@ export default abstract class HostGeneric<
         // js-controller 8.1 writes the state only while an agent serves the container, so it can update it
         const dockerAgent = parseDockerAgent(this.state.dockerAgentVal);
         const showDocker = !!dockerAgent || this.state.dockerUpdateRunning;
-        if (!showUpdates && !showReboot && !showDocker) {
+        const pair = parsePair(this.state.pairValues);
+        if (!showUpdates && !showReboot && !showDocker && !pair) {
             return null;
         }
         let dockerTooltip = '';
@@ -810,6 +825,7 @@ export default abstract class HostGeneric<
                 component="span"
                 sx={{ display: 'inline-flex', alignItems: 'center', verticalAlign: 'middle' }}
             >
+                {pair ? this.renderPairIndicator(pair) : null}
                 {showUpdates ? (
                     <Tooltip
                         title={
@@ -893,6 +909,44 @@ export default abstract class HostGeneric<
                 ) : null}
             </Box>
         );
+    }
+
+    /**
+     * Shows how the redundant pair is, and opens its dialog
+     *
+     * @param pair the state of the pair
+     */
+    renderPairIndicator(pair: PairState): React.JSX.Element {
+        const { severity, text } = getPairSummary(pair);
+        return (
+            <Tooltip
+                title={`${this.props.t('Redundant pair')}: ${this.props.t(text, pair.slave)}`}
+                slotProps={{ popper: { sx: genericStyles.tooltip } }}
+            >
+                <IconButton
+                    size="small"
+                    color={severity}
+                    onClick={event => {
+                        event.stopPropagation();
+                        this.setState({ redundancyDialog: true });
+                    }}
+                >
+                    <PairIcon />
+                </IconButton>
+            </Tooltip>
+        );
+    }
+
+    renderRedundancyDialog(): React.JSX.Element | null {
+        return this.state.redundancyDialog ? (
+            <RedundancyDialog
+                socket={this.props.socket}
+                hostId={this.props.hostId}
+                hostName={this.props.host.common.name}
+                t={this.props.t}
+                onClose={() => this.setState({ redundancyDialog: false })}
+            />
+        ) : null;
     }
 
     renderOsDialogs(): React.JSX.Element | null {
@@ -1324,6 +1378,7 @@ export default abstract class HostGeneric<
                 {this.renderEditObjectDialog()}
                 {this.baseSettingsSettingsDialog()}
                 {this.renderOsDialogs()}
+                {this.renderRedundancyDialog()}
             </>
         );
     }

@@ -111,6 +111,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (@GermanBluefox) Hosts: a redundant pair shows both hosts, their connections and what the instances do on the slave; the role of the master can be moved with a button. It needs js-controller from the branch `feature/redundancy`
 - (@GermanBluefox) Overview: administrators can export a documentation of the installation as Markdown: rooms, devices and what depends on each device (#3886)
 - (@GermanBluefox) Overview: the js-controller update in the "System status" tile is no longer cut off
 - (@Schimi1983) Base settings: the hosts of a Redis Sentinel stay a list, and settings that the dialog does not show (e.g. `sentinelName`, `fence`, `dbLossTimeout`) are kept

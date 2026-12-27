@@ -1,0 +1,274 @@
+/**
+ * A redundant pair: two hosts with the same system, and one of them (the slave) takes over if the other one fails
+ *
+ * js-controller shows its state in `system.host.<host>.redundancy.*` while the host belongs to a pair. What an instance
+ * does on the slave is stored in `common.redundancy` of the instance.
+ */
+
+/** What an instance does while its host is the slave */
+export type RedundancyMode = 'cold' | 'warm' | 'hot' | 'none';
+
+/** All modes in the order to show them */
+export const REDUNDANCY_MODES: RedundancyMode[] = ['cold', 'warm', 'hot', 'none'];
+
+/** `common.redundancy` of an instance */
+export interface InstanceRedundancy {
+    /** What the adapter can do besides `cold` and `none`, set by its developer */
+    supportedModes?: RedundancyMode[];
+    /** Settings that can be different on both hosts, set by the developer of the adapter */
+    hostSpecific?: string[];
+    /** What the user has chosen, `cold` if absent */
+    mode?: RedundancyMode;
+    /** With the mode `none`: address of the host the instance runs on. It runs on the master if absent */
+    host?: string;
+    /** Settings that replace the ones in `native`, per address of the host */
+    hosts?: Record<string, Record<string, unknown>>;
+}
+
+/** The part of an instance the functions here need */
+export interface RedundantInstance {
+    common: { mode?: string; platform?: string };
+    native?: Record<string, unknown>;
+}
+
+/** State of the pair */
+export interface PairState {
+    /** Address of the master */
+    master: string;
+    /** Address of the slave */
+    slave: string;
+    /** Address the devices use, it is always on the master */
+    sharedAddress: string;
+    /** The slave can take over */
+    synchronized: boolean;
+    /** The slave answers */
+    partner: boolean;
+    /** The slave answers in the main network */
+    mainNetwork: boolean;
+    /** The slave answers on the direct line, null if there is none */
+    directLine: boolean | null;
+    /** The master sees the router */
+    router: boolean;
+    /** Number of changes the slave does not have yet, null if it needs a whole copy or is not connected */
+    behind: number | null;
+    /** Serial ports and sticks per address of the host */
+    devices: Record<string, string[]>;
+    /** What does not work on the slave, per ID of the instance or name of the adapter */
+    problems: Record<string, string>;
+}
+
+/** Values of the states below `system.host.<host>.redundancy` */
+export type PairValues = Record<string, ioBroker.StateValue | undefined>;
+
+/** How urgent it is to repair the pair */
+export type PairSeverity = 'success' | 'warning' | 'error';
+
+/** Value of a setting that can be changed here */
+type SettingValue = string | number | undefined;
+
+/** An object from the JSON of a state */
+function parseObject<T>(val: unknown): Record<string, T> {
+    try {
+        const parsed: unknown = JSON.parse(String(val));
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, T>) : {};
+    } catch {
+        return {};
+    }
+}
+
+/**
+ * Read the state of the pair
+ *
+ * @param values values of the states below `system.host.<host>.redundancy`
+ * @returns null if the host does not belong to a pair
+ */
+export function parsePair(values: PairValues): PairState | null {
+    const { master, slave, sharedAddress } = values;
+    if (!master || typeof master !== 'string' || !slave || typeof slave !== 'string') {
+        return null;
+    }
+    return {
+        master,
+        slave,
+        sharedAddress: typeof sharedAddress === 'string' ? sharedAddress : '',
+        synchronized: values.synchronized === true,
+        partner: values.partner === true,
+        mainNetwork: values.mainNetwork === true,
+        directLine: typeof values.directLine === 'boolean' ? values.directLine : null,
+        router: values.router === true,
+        behind: typeof values.behind === 'number' ? values.behind : null,
+        devices: parseObject<string[]>(values.devices),
+        problems: parseObject<string>(values.problems),
+    };
+}
+
+/** The part of the connection `watchPair` needs */
+export interface PairSocket {
+    subscribeState(id: string, cb: ioBroker.StateChangeHandler): Promise<void>;
+    unsubscribeState(id: string, cb: ioBroker.StateChangeHandler): void;
+    getForeignStates(pattern: string): Promise<Record<string, ioBroker.State | null | undefined>>;
+    registerConnectionHandler(handler: (connected: boolean) => void): void;
+    unregisterConnectionHandler(handler: (connected: boolean) => void): void;
+}
+
+/**
+ * Get the states of the pair and all their changes
+ *
+ * @param socket the connection
+ * @param hostId ID of the host
+ * @param onChange called with all values after every change
+ * @returns ends it
+ */
+export function watchPair(socket: PairSocket, hostId: string, onChange: (values: PairValues) => void): () => void {
+    const prefix = `${hostId}.redundancy.`;
+    let values: PairValues = {};
+    const onState = (id: string, state: ioBroker.State | null | undefined): void => {
+        values = { ...values, [id.substring(prefix.length)]: state?.val };
+        onChange(values);
+    };
+    const read = (): Promise<void> =>
+        socket
+            .getForeignStates(`${prefix}*`)
+            .then(states => Object.entries(states).forEach(([id, state]) => onState(id, state)));
+    // If the role moves, the new master writes them before the browser is connected again
+    const onConnection = (connected: boolean): void => {
+        if (connected) {
+            read().catch((e: unknown) => console.warn(`Cannot read the state of the pair: ${String(e)}`));
+        }
+    };
+    socket
+        .subscribeState(`${prefix}*`, onState)
+        .catch((e: unknown) => console.warn(`Cannot read the state of the pair: ${String(e)}`));
+    socket.registerConnectionHandler(onConnection);
+    return () => {
+        socket.unsubscribeState(`${prefix}*`, onState);
+        socket.unregisterConnectionHandler(onConnection);
+    };
+}
+
+/**
+ * Say in one sentence how the pair is
+ *
+ * @param pair the state of the pair
+ * @returns the text to translate, `%s` is the address of the slave
+ */
+export function getPairSummary(pair: PairState): { severity: PairSeverity; text: string } {
+    if (!pair.partner) {
+        return { severity: 'error', text: 'The other host %s does not answer. If this one fails, nobody takes over.' };
+    }
+    if (!pair.synchronized) {
+        return { severity: 'error', text: 'The other host %s cannot take over yet, it does not have all data.' };
+    }
+    if (!pair.mainNetwork) {
+        return { severity: 'warning', text: 'The other host %s only answers on the direct line.' };
+    }
+    if (pair.directLine === false) {
+        return { severity: 'warning', text: 'The direct line to the other host %s does not work.' };
+    }
+    if (Object.keys(pair.problems).length) {
+        return { severity: 'warning', text: 'The other host %s can take over, but not everything works there.' };
+    }
+    return { severity: 'success', text: 'The other host %s can take over at any time.' };
+}
+
+/**
+ * Get the settings for the redundancy of an instance
+ *
+ * @param instance the instance
+ */
+export function getRedundancy(instance: RedundantInstance): InstanceRedundancy {
+    return (instance.common as { redundancy?: InstanceRedundancy }).redundancy ?? {};
+}
+
+/**
+ * Get the modes the user can choose. js-controller only gives the role of the host to instances that run all the time
+ *
+ * @param instance the instance
+ */
+export function getSelectableModes(instance: RedundantInstance): RedundancyMode[] {
+    const { supportedModes = [] } = getRedundancy(instance);
+    const isPrepared = instance.common.mode === 'daemon' && instance.common.platform !== 'Python';
+    return REDUNDANCY_MODES.filter(
+        mode => mode === 'cold' || mode === 'none' || (isPrepared && supportedModes.includes(mode)),
+    );
+}
+
+/**
+ * Get what the instance does on the slave
+ *
+ * @param instance the instance
+ */
+export function getMode(instance: RedundantInstance): RedundancyMode {
+    const { mode = 'cold' } = getRedundancy(instance);
+    return getSelectableModes(instance).includes(mode) ? mode : 'cold';
+}
+
+/**
+ * Get the names of the settings that can be different on both hosts: what the developer says, and every device
+ *
+ * @param instance the instance
+ */
+export function getHostSettings(instance: RedundantInstance): string[] {
+    const { hostSpecific = [], hosts = {} } = getRedundancy(instance);
+    const native = instance.native ?? {};
+    const isText = (name: string): boolean => ['string', 'number'].includes(typeof (native[name] ?? ''));
+    const devices = Object.keys(native).filter(name => /^\/dev\/\S+$/.test(String(native[name])));
+    const changed = Object.values(hosts).flatMap(settings => Object.keys(settings));
+    return [...new Set([...hostSpecific, ...devices, ...changed])].filter(isText);
+}
+
+/**
+ * Get a setting on one of the hosts
+ *
+ * @param instance the instance
+ * @param address address of the host
+ * @param name name of the setting
+ */
+export function getHostSetting(instance: RedundantInstance, address: string, name: string): string {
+    const own = getRedundancy(instance).hosts?.[address];
+    return String(((own && name in own ? own[name] : instance.native?.[name]) as SettingValue) ?? '');
+}
+
+/**
+ * Change a setting on one of the hosts. The type stays the same, and nothing is stored if it is the same as in the
+ * normal settings
+ *
+ * @param instance the instance
+ * @param address address of the host
+ * @param name name of the setting
+ * @param value the new value
+ * @returns the new `common.redundancy`
+ */
+export function changeHostSetting(
+    instance: RedundantInstance,
+    address: string,
+    name: string,
+    value: string,
+): InstanceRedundancy {
+    const { hosts = {}, ...others } = getRedundancy(instance);
+    const normal = instance.native?.[name] as SettingValue;
+    const settings = { ...hosts[address] };
+    if (value === String(normal ?? '')) {
+        delete settings[name];
+    } else {
+        settings[name] = typeof normal === 'number' && value.trim() && !isNaN(Number(value)) ? Number(value) : value;
+    }
+    const newHosts = { ...hosts, [address]: settings };
+    if (!Object.keys(settings).length) {
+        delete newHosts[address];
+    }
+    return Object.keys(newHosts).length ? { ...others, hosts: newHosts } : others;
+}
+
+/**
+ * Change what an instance does on the slave
+ *
+ * @param instance the instance
+ * @param mode the new mode
+ * @param host with the mode `none`: address of the host the instance runs on, empty for the master
+ * @returns the new `common.redundancy`
+ */
+export function changeMode(instance: RedundantInstance, mode: RedundancyMode, host?: string): InstanceRedundancy {
+    const { host: _host, ...others } = getRedundancy(instance);
+    return { ...others, mode, ...(mode === 'none' && host && { host }) };
+}
