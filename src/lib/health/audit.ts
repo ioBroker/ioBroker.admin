@@ -5,6 +5,7 @@
  */
 import { X509Certificate } from 'node:crypto';
 import type { AdapterHealth, AdapterHealthSource } from './adapters';
+import { isLevel, type BatteryForecast } from './battery';
 
 /** The areas of the score */
 export type Lens = 'running' | 'config' | 'devices' | 'tidy' | 'security' | 'recovery';
@@ -65,6 +66,7 @@ export type CheckId =
     | 'namespaceNoAdapter'
     | 'adapterNoInstance'
     | 'lowBattery'
+    | 'batterySoon'
     | 'unreachable'
     | 'silent'
     | 'unconfirmed'
@@ -190,6 +192,9 @@ const OWNED_NAMESPACES: Record<string, string> = { scene: 'scenes' };
 
 /** Shows the object in the tree of the object browser, where the user sees it with its states (not as JSON) */
 const objectLink = (id: string): string => `#tab-objects/select/${encodeURIComponent(id)}`;
+
+/** The route to a room, a function or another enum in the categories */
+const enumLink = (id: string): string => `#tab-enums/select/${encodeURIComponent(id)}`;
 const instanceLink = (id: string): string => `#tab-instances/instance/${id}`;
 
 /** The states an alias points to: its ID, or its IDs to read and to write */
@@ -253,7 +258,7 @@ export function checkReferences(objects: Objects): Finding[] {
                     severity: 'warning',
                     subject: id,
                     ids: missing,
-                    link: '#tab-enums',
+                    link: enumLink(id),
                     fix: { type: 'enumMembers', id, remove: missing },
                 });
             }
@@ -312,7 +317,7 @@ export function checkEmptyEnums(objects: Objects): Finding[] {
             lens: 'tidy',
             severity: 'info',
             subject: id,
-            link: '#tab-enums',
+            link: enumLink(id),
             fix: { type: 'delete', ids: [id] },
         }));
 }
@@ -1185,6 +1190,21 @@ export function checkHosts(objects: Objects, now: number): Finding[] {
     return findings;
 }
 
+const DAY = 86_400_000;
+
+/** A battery below this level is almost empty, in percent */
+export const LOW_BATTERY = 15;
+
+/** When a battery is reported */
+export interface BatteryLimits {
+    /** Below this level it is almost empty, in percent */
+    level: number;
+    /** So many days before, it is reported that it will be almost empty soon */
+    days: number;
+}
+
+export const DEFAULT_BATTERY: BatteryLimits = { level: LOW_BATTERY, days: 30 };
+
 /** Roles of the states read for the device checks */
 export const DEVICE_ROLES = [
     'indicator.lowbat',
@@ -1763,12 +1783,14 @@ function checkUnconfirmed(
  * @param states the states of `deviceStateIds`
  * @param now the clock
  * @param weakSince since when the signal of each device is weak, by the checks before (see `runAudit`)
+ * @param batteryLevel a battery below this level is almost empty, in percent
  */
 export function checkDevices(
     objects: Objects,
     states: DeviceStates,
     now: number,
     weakSince: Record<string, number> = {},
+    batteryLevel = LOW_BATTERY,
 ): Finding[] {
     const battery = new Map<string, string>();
     const unreachable = new Set<string>();
@@ -1820,7 +1842,11 @@ export function checkDevices(
                 break;
             case 'value.battery':
                 // only percentages: a voltage cannot be judged without knowing the battery
-                if ((common.unit === '%' || !common.unit) && typeof state.val === 'number' && state.val < 15) {
+                if (
+                    (common.unit === '%' || !common.unit) &&
+                    typeof state.val === 'number' &&
+                    state.val < batteryLevel
+                ) {
                     battery.set(device, `${Math.round(state.val)} %`);
                 }
                 break;
@@ -1912,6 +1938,89 @@ export function checkDevices(
     ];
 }
 
+/** The level of a battery at the last deep check */
+export interface BatteryNow {
+    /** The state with the level in percent */
+    id: string;
+    /** The ID of its device */
+    device: string;
+    level: number;
+    /** When the device reported it */
+    ts: number;
+    /** The history instance that records it */
+    history?: { instance: string; changesOnly: boolean };
+}
+
+/** The levels of all batteries of enabled instances that the devices reported in percent */
+export function batteryLevels(objects: Objects, states: DeviceStates): BatteryNow[] {
+    let devices: Set<string> | undefined;
+    const getDevices = (): Set<string> => (devices ||= ownDevices(objects));
+    const batteries: BatteryNow[] = [];
+    for (const [id, state] of Object.entries(states)) {
+        const common = objects[id]?.common as ioBroker.StateCommon | undefined;
+        const instance = instanceOfId(id);
+        if (
+            !common ||
+            !instance ||
+            !objects[`system.adapter.${instance}`]?.common?.enabled ||
+            deviceRole(id, common) !== 'value.battery' ||
+            !isLevel(state?.val) ||
+            !state.ack ||
+            !state.ts
+        ) {
+            continue;
+        }
+        const device = deviceOf(objects, id, getDevices);
+        if (!device) {
+            continue;
+        }
+        const history = Object.entries((common.custom || {}) as Record<string, Record<string, unknown> | null>).find(
+            ([name, custom]) => {
+                const recorder = objects[`system.adapter.${name}`]?.common as ioBroker.InstanceCommon | undefined;
+                return custom?.enabled && recorder?.enabled && recorder.getHistory;
+            },
+        );
+        batteries.push({
+            id,
+            device,
+            level: state.val,
+            ts: state.ts,
+            ...(history ? { history: { instance: history[0], changesOnly: !!history[1]?.changesOnly } } : {}),
+        });
+    }
+    return batteries;
+}
+
+/** The batteries that will be almost empty soon: one finding per device, for the battery that is the first one */
+export function checkBatteryForecasts(
+    batteries: BatteryNow[],
+    forecasts: Record<string, BatteryForecast>,
+    now: number,
+    limits: BatteryLimits,
+): Finding[] {
+    const first = new Map<string, { battery: BatteryNow; from: number; to: number }>();
+    for (const battery of batteries) {
+        const { result, from, to } = forecasts[battery.id] || {};
+        if (result !== 'date' || !from || !to || from > now + limits.days * DAY) {
+            continue;
+        }
+        const known = first.get(battery.device);
+        if (!known || from < known.from) {
+            first.set(battery.device, { battery, from, to });
+        }
+    }
+    return [...first].map(([device, { battery, from, to }]): Finding => ({
+        id: `batterySoon/${device}`,
+        check: 'batterySoon',
+        lens: 'devices',
+        severity: 'info',
+        subject: device,
+        // the level now and the period
+        value: `${Math.round(battery.level)}|${from}|${to}`,
+        link: objectLink(battery.id),
+    }));
+}
+
 /** The states of backitup that tell about the last backup */
 export function backupStateIds(objects: Objects): string[] {
     return Object.keys(objects)
@@ -1921,8 +2030,6 @@ export function backupStateIds(objects: Objects): string[] {
             return [`${instance}.history.iobrokerLastTime`, `${instance}.history.iobrokerSuccess`];
         });
 }
-
-const DAY = 86_400_000;
 
 /** Is there a recent backup? Only backitup is known: other ways of a backup cannot be seen from here */
 export function checkBackup(
@@ -2584,6 +2691,13 @@ export interface Audit {
     adapters?: AdapterHealthSource[];
     /** Since when the radio signal of each device is weak: the next check reports those that stay weak */
     weakSignals?: Record<string, number>;
+    /** The levels of the batteries with their forecasts, not set if they are switched off */
+    batteries?: BatteryState[];
+}
+
+/** A battery with its forecast */
+export interface BatteryState extends BatteryNow {
+    forecast: BatteryForecast;
 }
 
 /** Where the deep check reads the system from */
@@ -2604,10 +2718,19 @@ export interface AuditSource {
     getInstalled?(host: string): Promise<string[] | null>;
     /** Whether the user admin can log in with this password */
     checkPassword?(user: string, password: string): Promise<boolean>;
+    /** Keeps the levels and tells when the batteries will be almost empty, by `BatteryNow.id`; no forecast if not set */
+    getForecasts?(batteries: BatteryNow[], now: number): Promise<Record<string, BatteryForecast>>;
 }
 
 /** The findings about devices: they show the icon of the device */
-export const DEVICE_CHECKS: CheckId[] = ['lowBattery', 'unreachable', 'silent', 'unconfirmed', 'weakSignal'];
+export const DEVICE_CHECKS: CheckId[] = [
+    'lowBattery',
+    'batterySoon',
+    'unreachable',
+    'silent',
+    'unconfirmed',
+    'weakSignal',
+];
 
 /** A bigger icon (a data URL) is not sent to the browser */
 const MAX_ICON_LENGTH = 32_768;
@@ -2640,6 +2763,7 @@ export function objectIcon(objects: Objects, id: string): string | null {
 export const COSTLY_CHECKS = [
     'missingUsage',
     'lowBattery',
+    'batterySoon',
     'unreachable',
     'silent',
     'unconfirmed',
@@ -2661,12 +2785,14 @@ export const COSTLY_CHECKS = [
  * @param off the checks that are switched off
  * @param now the clock, for the age of the reports and backups
  * @param weakSince since when the radio signal of each device is weak, from the check before (`Audit.weakSignals`)
+ * @param limits when a battery is reported
  */
 export async function runAudit(
     source: AuditSource,
     off: string[],
     now: () => number = Date.now,
     weakSince: Record<string, number> = {},
+    limits: BatteryLimits = DEFAULT_BATTERY,
 ): Promise<Audit> {
     const withoutObject = !!source.getStateIds && !off.includes('stateNoObject');
     // IDs that cannot be read skip only this check, also when `getStateIds` throws at once
@@ -2680,9 +2806,7 @@ export async function runAudit(
     const [objects, allStateIds] = await Promise.all([source.getObjects(), readStateIds()]);
     // only for these the values are read, for `ts` and `from`
     const orphanStateIds = stateWithoutObjectIds(objects, allStateIds);
-    const devices = ['lowBattery', 'unreachable', 'silent', 'unconfirmed', 'weakSignal'].some(
-        check => !off.includes(check),
-    );
+    const devices = DEVICE_CHECKS.some(check => !off.includes(check));
     const hosts = Object.keys(objects).filter(id => objects[id]?.type === 'host');
     const databases = !!source.getBaseSettings && !off.includes('databaseOpen');
     const adapterPackages = !!source.getInstalled && !off.includes('adapterNoInstance');
@@ -2738,9 +2862,30 @@ export async function runAudit(
             weakNow[device] = weakSince[device] ?? checkedAt;
         }
     }
+    let batteries: BatteryState[] | undefined;
+    if (source.getForecasts && !off.includes('batterySoon')) {
+        const levels = batteryLevels(objects, states);
+        // without the diary there are no forecasts, the other checks do not need it
+        const forecasts = await source.getForecasts(levels, checkedAt).catch(() => null);
+        batteries = levels.map(battery => ({
+            ...battery,
+            forecast: forecasts?.[battery.id] || { result: 'collecting', days: 0 },
+        }));
+    }
+    const deviceFindings = checkDevices(objects, states, checkedAt, weakNow, limits.level);
+    const lowBatteries = new Set(
+        deviceFindings.filter(finding => finding.check === 'lowBattery').map(finding => finding.subject),
+    );
     const findings = [
         ...auditObjects(objects, off.includes('missingUsage') ? null : usages, checkedAt, states),
-        ...checkDevices(objects, states, checkedAt, weakNow),
+        ...deviceFindings,
+        // a battery that is almost empty is reported as such
+        ...checkBatteryForecasts(
+            (batteries || []).filter(battery => !lowBatteries.has(battery.device)),
+            Object.fromEntries((batteries || []).map(battery => [battery.id, battery.forecast])),
+            checkedAt,
+            limits,
+        ),
         ...checkBackup(objects, states, checkedAt),
         ...checkDatabases(objects, baseSettings),
         ...checkInstalledAdapters(objects, installed),
@@ -2761,6 +2906,16 @@ export async function runAudit(
             icons[finding.subject] = icon;
         }
     }
+    for (const { device } of batteries || []) {
+        const name = objects[device]?.common?.name;
+        if (name) {
+            names[device] = name;
+        }
+        const icon = objectIcon(objects, device);
+        if (icon) {
+            icons[device] = icon;
+        }
+    }
     return {
         // the caller leaves out the findings of the checks that are switched off
         findings,
@@ -2775,6 +2930,7 @@ export async function runAudit(
         ],
         adapters: adapters?.sources,
         weakSignals: weakNow,
+        batteries,
     };
 }
 

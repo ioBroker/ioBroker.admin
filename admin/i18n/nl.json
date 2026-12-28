@@ -3,6 +3,8 @@
     "Access to instances": "Toegang tot instanties",
     "Admin adapter settings": "Admin adapter instellingen",
     "Allow access only to specific instances": "Sta alleen toegang toe tot specifieke instanties",
+    "Allowed web pages": "Toegestane webpagina's",
+    "Only without authentication: admin refuses web pages of other hosts. If admin does not connect behind a reverse proxy, enter its address, e.g. https://iobroker.example.com. Several are divided by comma.": "Alleen zonder authenticatie: admin weigert webpagina's van andere hosts. Als admin achter een reverse proxy geen verbinding maakt, voer dan het adres ervan in, bijv. https://iobroker.example.com. Scheid meerdere adressen met een komma.",
     "An existing ioBroker user can be connected with an account of an identity provider on the \"Users\" page. The sign-in then happens there instead of with the ioBroker password. Users are never created automatically.": "Een bestaande ioBroker-gebruiker kan op de pagina \"Gebruikers\" worden gekoppeld aan een account van een identiteitsprovider. Het aanmelden gebeurt dan daar in plaats van met het ioBroker-wachtwoord. Gebruikers worden nooit automatisch aangemaakt.",
     "Answer ACME challenges": "ACME-uitdagingen beantwoorden",
     "Apply access rights for selected instances": "Pas toegangsrechten toe voor geselecteerde instanties",

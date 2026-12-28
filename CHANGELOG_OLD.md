@@ -1,4 +1,66 @@
 # Older changes
+## 8.4.2 (2026-12-19)
+- (@GermanBluefox) Health: icon and widget sets are no longer adapters without an instance (#3837)
+- (@GermanBluefox) Switches of Mio and the Christmas decoration are kept in `system.config`
+- (@GermanBluefox) Health: a device of an instance is no longer counted again from `info.clients` (#3832)
+- (@GermanBluefox) Health: states without an object; Mio deletes those of deleted instances (#3824)
+- (@GermanBluefox) Updated gui-components to 10.4.18: the usage button in the object browser is as big as the other icons
+
+## 8.4.1 (2026-12-19)
+- (@GermanBluefox) Health: "Free up disk space" for old backups, logs, temporary files and caches
+- (@GermanBluefox) Christmas decoration from December 1 to January 5, can be switched off
+- (@GermanBluefox) Added a switch to turn off the pop-ups of the system status (#3822)
+- (@dodoshell) Admin no longer stops when the answer for a closed tab cannot be delivered (#3825)
+- (@GermanBluefox) Rating: a comment with a question points to the forum and the issues
+- (@GermanBluefox) Health: uninstall adapters that have no instance on a host
+- (@ofri-peretz) Adapter files: a directory under `/adapter/admin/` returns 404 instead of a crash
+- (@GermanBluefox) Assistant: MCP tools that change something need a confirmation (#3812)
+- (@GermanBluefox) Assistant: the prompt for external MCP clients lists no admin-only tools (#3812)
+- (@searchformyusername) Log search includes the last hour when the clocks go back (#3813)
+- (@GermanBluefox) Health: "Open" resolves placeholders like `%web_port%` in links
+- (@GermanBluefox) Health: instances can be hidden in "What Mio checks"
+- (@GermanBluefox) Health: the summary of Mio no longer triggers commands of the assistant
+- (@GermanBluefox) Health: scenes in `scene.0` are no longer deleted by a repair (#3817)
+- (@GermanBluefox) Health: missing members of scenes are found
+- (@GermanBluefox) Safari over plain HTTP no longer reloads the page on navigation (#3819)
+- (@GermanBluefox) Updated gui-components to 10.4.17 (#3807, #3809)
+- (@GermanBluefox) Hosts: update a Docker container to its newest image via [iob-docker-agent](https://github.com/ioBroker/iob-docker-agent)
+- (@GermanBluefox) Health: an offline Ping target or MQTT client is reported by itself (#3818)
+- (@GermanBluefox) Object browser: usage markers follow changes without reopening the tab
+- (@GermanBluefox) Health: reports misplaced objects, missing folders and objects of removed adapters (#3821)
+- (@GermanBluefox) Health: `STICKY_UNREACH` of hm-rpc no longer marks a device as unreachable
+
+## 8.4.0 (2026-12-17)
+- (@GermanBluefox) Hosts: the updates of the operating system can be installed from admin, the listed packages or the whole system (`apt-get full-upgrade`), and admin shows when the system has to be restarted and restarts it after asking; also from the notifications of the host. Needs js-controller 8.1
+- (@GermanBluefox) Health: the admin adapter checks all hosts, also without an open browser, writes the result to `admin.0.health.*` and reports new errors as a notification; what Mio checks and what is not reported applies to the whole system and can be changed by administrators only. See [docs/systemHealth.md](docs/systemHealth.md)
+- (@GermanBluefox) Health: a picture for every kind of finding, small cards for batteries and sensors, points per repair and "Wake up" for stopped instances
+- (@GermanBluefox) Health: the score of an area shows a percent sign (#3804)
+- (@GermanBluefox) Log: "requesting/received all objects" only at level debug (#3801)
+- (@GermanBluefox) Health: removing the settings of a deleted instance from objects works with js-controller (#3798)
+- (@GermanBluefox) Health: the dialog of a repair lists the IDs of the objects that are deleted or changed (#3800)
+- (@GermanBluefox) Health: "Open" shows a device or object in the tree of the object browser instead of its JSON (#3802)
+- (@GermanBluefox) Health: the ID stands under the name of a device or object, names need not be unique (#3803)
+- (@GermanBluefox) Health: "Enabled instances that are not running" instead of "Instances that are not running" (#3805)
+- (@GermanBluefox) Health: servers on the same port are taken from the registry of the host (js-controller 8) (#3799)
+- (@GermanBluefox) Menu: "Rooms and functions" under the categories, also found by the quick filter (#3810)
+- (@GermanBluefox) Health: adapters report their own findings, e.g. a license that expires (`common.supportedMessages.health`, message `getHealth`, see [docs/systemHealth.md](docs/systemHealth.md))
+- (@GermanBluefox) Health: certificates of servers that end within 14 days or have ended
+- (@GermanBluefox) Health: after a repair, only one Mio is shown
+- (@GermanBluefox) Health: devices that are reported show their own icon, with the problem as a badge
+- (@GermanBluefox) Health: logins without HTTPS, databases open in the network without a password and the default password of the user admin
+- (@GermanBluefox) AI chat: `@iobroker/mcp-server` 1.13.0 with `explain_state`, `storage_usage`, `list_backups` and the security check of `diagnose`
+- (@GermanBluefox) Health: talk with Mio by voice or text; he explains the findings and proposes repairs (AI of the system settings, assistant or pi-agent)
+- (@GermanBluefox) Health: "Ask Mio" on every finding, and a short summary by the AI after each check
+- (@GermanBluefox) Health: a voice mode for Mio like a call; over HTTP he offers his own HTTPS page
+- (@GermanBluefox) Health: commands that the device has not confirmed (`ack`), also for unreachable devices and adapters that never confirm
+- (@GermanBluefox) Health: Mio can be switched off: a help symbol and plain words instead of the cat
+- (@GermanBluefox) Health: devices with a weak radio signal (RSSI, link quality) at two checks in a row
+- (@GermanBluefox) Health: own data points that nobody wrote for a year and nothing uses
+- (@GermanBluefox) Health: data points of the user with very big values
+- (@GermanBluefox) Health: passwords and private keys in plain text in data points
+- (@GermanBluefox) Health: exceptions by ID or pattern that are never reported
+- (@GermanBluefox) Health: the voice mode reads only the beginning of a long answer and has a stop button
+
 ## 8.3.30 (2026-12-15)
 - (@GermanBluefox) Objects: usages also from adapters without a running instance, e.g. flow (`common.stateUsagesCollector`)
 - (@GermanBluefox) Device manager: media players as one player, cameras with a big view, PTZ and events (dm-gui-components 10.2.0)

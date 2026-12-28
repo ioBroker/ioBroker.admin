@@ -3,6 +3,8 @@
     "Access to instances": "Zugriff auf Instanzen (Einfacher Modus)",
     "Admin adapter settings": "Admin Instanz-Einstellungen",
     "Allow access only to specific instances": "Zugriff nur auf bestimmte Instanzen zulassen",
+    "Allowed web pages": "Erlaubte Webseiten",
+    "Only without authentication: admin refuses web pages of other hosts. If admin does not connect behind a reverse proxy, enter its address, e.g. https://iobroker.example.com. Several are divided by comma.": "Nur ohne Authentifizierung: Admin lehnt Webseiten anderer Hosts ab. Wenn sich Admin hinter einem Reverse-Proxy nicht verbindet, dessen Adresse eintragen, z. B. https://iobroker.example.com. Mehrere durch Komma trennen.",
     "An existing ioBroker user can be connected with an account of an identity provider on the \"Users\" page. The sign-in then happens there instead of with the ioBroker password. Users are never created automatically.": "Ein vorhandener ioBroker-Benutzer kann auf der Seite \"Benutzer\" mit einem Konto eines Identitätsanbieters verbunden werden. Die Anmeldung erfolgt dann dort statt mit dem ioBroker-Passwort. Benutzer werden nie automatisch angelegt.",
     "Answer ACME challenges": "ACME-Challenges beantworten",
     "Apply access rights for selected instances": "Zugriffsrechte für ausgewählte Instanzen an den ausgewählten Nutzer verteilen",

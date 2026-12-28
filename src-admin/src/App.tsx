@@ -4234,7 +4234,10 @@ class App extends Router<AppProps, AppState> {
                                 showOverlay={
                                     App.isAdminTab(this.state.currentTab.tab) &&
                                     this.state.currentTab.tab !== 'tab-health' &&
-                                    !this.state.currentTab.dialog
+                                    (!this.state.currentTab.dialog ||
+                                        // the enums tab has the selected enum there, this is no dialog
+                                        (this.state.currentTab.tab === 'tab-enums' &&
+                                            !['system', 'discovery'].includes(this.state.currentTab.dialog)))
                                 }
                                 dockWidth={this.state.chatDockWidth}
                                 allowHosts={

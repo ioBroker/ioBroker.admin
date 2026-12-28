@@ -24,6 +24,7 @@ import {
     AlarmOn,
     AutoAwesome,
     AutoFixHigh,
+    BatteryChargingFull,
     Block,
     ChatBubbleOutlined,
     CheckCircleOutlined,
@@ -51,6 +52,7 @@ import { useHealthFigure } from '../../helpers/adminSettings';
 import { resolveLink } from '../../helpers/resolveLink';
 import { useHealthDetails } from './api';
 import type { Pose } from './Cat';
+import BatteriesDialog from './BatteriesDialog';
 import CheckIcon, { Battery, LensIcon, Yarn } from './CheckIcon';
 import ChecksDialog from './ChecksDialog';
 import DiskDialog from './DiskDialog';
@@ -59,6 +61,7 @@ import FixDialog from './FixDialog';
 import HouseView from './HouseView';
 import IdList, { IdNote } from './IdList';
 import {
+    batteryPeriod,
     checkQuip,
     checkTitle,
     commandWaits,
@@ -115,7 +118,7 @@ const STATE_CHECKS = ['stateNoObject', 'legacyInstanceState'];
 const GROUP_PREVIEW = 5;
 
 /** The kinds of findings that are shown as small cards, each with its own picture: like devices on a shelf */
-const TILES = ['lowBattery', 'unreachable', 'silent', 'unconfirmed', 'weakSignal', 'stopped'];
+const TILES = ['lowBattery', 'batterySoon', 'unreachable', 'silent', 'unconfirmed', 'weakSignal', 'stopped'];
 
 /** The findings that can wait until their device is reachable again */
 const UNTIL_BACK_CHECKS = ['unreachable', 'silent'];
@@ -285,6 +288,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
     const checksOff = details?.settings.checksOff || [];
     const canChange = !!details?.canChange;
     const [checksOpen, setChecksOpen] = useState(false);
+    const [batteriesOpen, setBatteriesOpen] = useState(false);
     // the host of the dialog to free up disk space: '' for that of admin, null when it is closed
     const [diskHost, setDiskHost] = useState<string | null>(null);
     const [lens, setLens] = useState<Lens | null>(null);
@@ -815,14 +819,16 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         const isIgnored = ignored.includes(item.id);
         let picture: React.JSX.Element;
         let detail = '';
-        if (item.check === 'lowBattery') {
+        // both have the level first in their value
+        const isBattery = item.check === 'lowBattery' || item.check === 'batterySoon';
+        if (isBattery) {
             picture = (
                 <Battery
                     level={batteryLevel(item.value)}
                     size={38}
                 />
             );
-            detail = item.value || '';
+            detail = item.check === 'lowBattery' ? item.value || '' : batteryPeriod(item.value, t);
         } else {
             picture = (
                 <CheckIcon
@@ -845,7 +851,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                 <DevicePicture
                     icon={item.objectIcon}
                     badge={
-                        item.check === 'lowBattery' ? (
+                        isBattery ? (
                             <Battery
                                 level={batteryLevel(item.value)}
                                 size={18}
@@ -1819,6 +1825,16 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         >
                             {t('What Mio checks')}
                         </Button>
+                        {audit?.batteries?.length ? (
+                            <Button
+                                variant="outlined"
+                                color="inherit"
+                                startIcon={<BatteryChargingFull />}
+                                onClick={() => setBatteriesOpen(true)}
+                            >
+                                {t('Batteries')}
+                            </Button>
+                        ) : null}
                         {canChange ? (
                             <Button
                                 variant="outlined"
@@ -2148,6 +2164,18 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         }
                     }}
                     t={t}
+                />
+            ) : null}
+            {batteriesOpen && audit?.batteries ? (
+                <BatteriesDialog
+                    batteries={audit.batteries}
+                    names={audit.names}
+                    limits={details?.settings.battery}
+                    canChange={canChange}
+                    onChange={change}
+                    onClose={() => setBatteriesOpen(false)}
+                    t={t}
+                    lang={lang}
                 />
             ) : null}
             {diskHost !== null ? (

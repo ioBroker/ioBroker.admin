@@ -806,6 +806,45 @@ const CHECK_PICTURES: Record<string, () => React.JSX.Element> = {
             />
         </>
     ),
+    // a battery that is half empty, and the clock that runs for it
+    batterySoon: () => (
+        <>
+            <rect
+                x="3"
+                y="17"
+                width="33"
+                height="22"
+                rx="4.5"
+                fill={WHITE}
+            />
+            <rect
+                x="7"
+                y="21"
+                width="12"
+                height="14"
+                rx="1.5"
+                fill={ORANGE}
+                stroke="none"
+            />
+            <circle
+                cx="34"
+                cy="14"
+                r="10"
+                fill={YELLOW}
+            />
+            <g className="mio-i-turn">
+                <circle
+                    cx="34"
+                    cy="14"
+                    r="10"
+                    fill="none"
+                    stroke="none"
+                />
+                <path d="M34 14V8" />
+            </g>
+            <path d="M34 14h4" />
+        </>
+    ),
     // a switch that was flipped, and the clock that waits for the device to confirm it
     unconfirmed: () => (
         <>

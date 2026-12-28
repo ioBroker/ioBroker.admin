@@ -698,6 +698,28 @@ describe('Health page with Mio (isolated browser)', function () {
         assert.match(await text(), /Was Mio prüft/);
     });
 
+    it('lists the batteries with their forecasts and changes the limits', async () => {
+        await click('Batterien');
+        await page.waitForSelector('#health-batteries-title');
+        const rows = await page.$$eval('[role="dialog"] li', items => items.map(item => item.textContent));
+        // the almost empty one first
+        assert.equal(rows.length, 2);
+        assert.ok(rows[0].includes('10 %') && rows[0].includes('Fenster Bad') && rows[0].includes('Jetzt fast leer'));
+        assert.ok(rows[1].includes('80 %') && rows[1].includes('Noch keine Prognose'), rows[1]);
+        assert.ok(rows[1].includes('Letzter Wert'));
+        const [level] = await page.$$('[role="dialog"] [role="combobox"]');
+        await level.click();
+        const [choice] = await page.$$('xpath/.//li[@role="option" and .="20 %"]');
+        await choice.click();
+        await page.waitForFunction(() => window.backend.monitor.details(true).settings.battery.level === 20);
+        await page.evaluate(() => window.backend.monitor.change({ battery: { level: 15 } }));
+        // the menu fades out above the button
+        await page.waitForFunction(() => !document.querySelector('[role="listbox"]'));
+        const [close] = await page.$$('xpath/.//div[@role="dialog"]//button[contains(., "Schließen")]');
+        await close.click();
+        await page.waitForFunction(() => !document.querySelector('[role="dialog"]'));
+    });
+
     it('shows Iobix instead of Mio for those who choose him', async () => {
         const settings = () => page.evaluate(() => window.objects['system.config']?.common.admin?.health);
         const choice = name => page.$(`[aria-labelledby="mio-figure-label"] button[value="${name}"]`);

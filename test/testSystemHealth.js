@@ -318,6 +318,10 @@ describe('Deep check of the system health', () => {
             },
         );
         const findings = audit.checkReferences(objects);
+        assert.equal(
+            findings.find(f => f.subject === 'enum.rooms.kitchen').link,
+            '#tab-enums/select/enum.rooms.kitchen',
+        );
         assert.deepEqual(findings.find(f => f.subject === 'enum.rooms.kitchen').fix, {
             type: 'enumMembers',
             id: 'enum.rooms.kitchen',
@@ -325,6 +329,23 @@ describe('Deep check of the system health', () => {
         });
         assert.deepEqual(findings.find(f => f.subject === 'scene.0.evening').fix.remove, ['hue.0.old']);
         assert.equal(findings.find(f => f.subject === 'scene.0.night').fix, undefined);
+    });
+
+    it('leads from an empty room or function directly to it in the categories', () => {
+        const getEnum = (id, members) => ({ _id: id, type: 'enum', common: { name: id, members }, native: {} });
+        const findings = audit.checkEmptyEnums({
+            'enum.rooms': getEnum('enum.rooms', []),
+            'enum.rooms.bath': getEnum('enum.rooms.bath', ['hue.0.lamp.on']),
+            'enum.rooms.büro/süd': getEnum('enum.rooms.büro/süd', []),
+            'enum.functions.light': getEnum('enum.functions.light', undefined),
+        });
+        assert.deepEqual(
+            findings.map(f => f.link),
+            [
+                `#tab-enums/select/${encodeURIComponent('enum.rooms.büro/süd')}`,
+                '#tab-enums/select/enum.functions.light',
+            ],
+        );
     });
 
     it('reports the IDs that active scripts use but that do not exist, one finding per script', () => {

@@ -57,14 +57,7 @@ import {
 import type { HostInfo } from '@iobroker/socket-client';
 
 import AdminUtils from '@/helpers/AdminUtils';
-import {
-    EXECUTE,
-    hasPermission,
-    lockedText,
-    objectLockedText,
-    OBJECT_WRITE,
-    SEND_TO_HOST,
-} from '@/helpers/permissions';
+import { EXECUTE, hasPermission, lockedText, objectLockedText, OBJECT_WRITE } from '@/helpers/permissions';
 import {
     adminSettingsWritable,
     changeCompactGroupSettings,
@@ -821,8 +814,9 @@ class Instances extends Component<InstancesProps, InstancesState> {
 
     /** Reads from the host whether it runs the adapters in compact mode */
     async readCompactMode(): Promise<void> {
-        // the base settings come from the host: without `sendTo` the instances are shown without compact groups
-        if (!hasPermission(this.props.socket, SEND_TO_HOST)) {
+        // the base settings hold passwords, so the host gives them only to users who may execute commands:
+        // without this right the instances are shown without compact groups
+        if (!hasPermission(this.props.socket, EXECUTE)) {
             return;
         }
         let compact = false;
@@ -844,7 +838,7 @@ class Instances extends Component<InstancesProps, InstancesState> {
      * not asked, and one host that does not answer does not keep the others back.
      */
     async readCompactModeOfOtherHosts(instances: ioBroker.InstanceObject[]): Promise<void> {
-        if (!hasPermission(this.props.socket, SEND_TO_HOST)) {
+        if (!hasPermission(this.props.socket, EXECUTE)) {
             return;
         }
         const hosts: string[] = [];

@@ -121,5 +121,6 @@
     "Where": "Waar",
     "What is missing": "Wat ontbreekt",
     "Devices without a room: %s": "Apparaten zonder ruimte: %s",
-    "These instances cannot tell which data points they use. If they use data points of other adapters, this is missing here:": "Deze instanties kunnen niet zeggen welke datapunten ze gebruiken. Als ze datapunten van andere adapters gebruiken, ontbreekt dat hier:"
+    "These instances cannot tell which data points they use. If they use data points of other adapters, this is missing here:": "Deze instanties kunnen niet zeggen welke datapunten ze gebruiken. Als ze datapunten van andere adapters gebruiken, ontbreekt dat hier:",
+    "Batteries that will be almost empty soon": "Batterijen die binnenkort bijna leeg zijn"
 }

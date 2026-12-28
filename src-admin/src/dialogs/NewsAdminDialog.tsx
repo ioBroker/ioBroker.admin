@@ -13,6 +13,7 @@ import {
 
 import { I18n, type IobTheme, Utils } from '@iobroker/gui-components';
 import type { CompactAdapterInfo } from '@/types';
+import { compareNumber } from '@/helpers/compareNumber';
 import type { CompactInstanceInfo } from '@/components/Adapters/AdapterUpdateDialog';
 
 const styles: Record<string, any> = {
@@ -309,8 +310,7 @@ export const checkMessages = (messages: Message[], lastMessageId: string, contex
             }
 
             if (showIt && message['number-of-objects']) {
-                // eslint-disable-next-line no-eval
-                showIt = eval(`${context.noObjects} ${message['number-of-objects']}`);
+                showIt = compareNumber(context.noObjects, message['number-of-objects']);
             }
 
             if (showIt && message['objects-db-type']) {
