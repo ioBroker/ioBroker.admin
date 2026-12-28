@@ -110,7 +110,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 8.5.2 (2026-12-28)
 - (@GermanBluefox) Categories: the selected category is in the address, so links and the back and forward buttons of the browser work
 - (@GermanBluefox) Health: Mio leads from an empty category, or one with missing objects, directly to it
 - (@GermanBluefox) Improved the rights for users without administrator rights
@@ -182,13 +182,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) States can be selected by room and function
 - (@GermanBluefox) News condition `number-of-objects` counts the objects in memory instead of loading them all from the database (#3850)
 - (@GermanBluefox) System health: missing parents are also checked in 0_userdata.0, alias objects are no longer checked for data points with children (#3821)
-
-### 8.4.2 (2026-12-19)
-- (@GermanBluefox) Health: icon and widget sets are no longer adapters without an instance (#3837)
-- (@GermanBluefox) Switches of Mio and the Christmas decoration are kept in `system.config`
-- (@GermanBluefox) Health: a device of an instance is no longer counted again from `info.clients` (#3832)
-- (@GermanBluefox) Health: states without an object; Mio deletes those of deleted instances (#3824)
-- (@GermanBluefox) Updated gui-components to 10.4.18: the usage button in the object browser is as big as the other icons
 
 ## License
 

@@ -1,4 +1,11 @@
 # Older changes
+## 8.4.2 (2026-12-19)
+- (@GermanBluefox) Health: icon and widget sets are no longer adapters without an instance (#3837)
+- (@GermanBluefox) Switches of Mio and the Christmas decoration are kept in `system.config`
+- (@GermanBluefox) Health: a device of an instance is no longer counted again from `info.clients` (#3832)
+- (@GermanBluefox) Health: states without an object; Mio deletes those of deleted instances (#3824)
+- (@GermanBluefox) Updated gui-components to 10.4.18: the usage button in the object browser is as big as the other icons
+
 ## 8.4.1 (2026-12-19)
 - (@GermanBluefox) Health: "Free up disk space" for old backups, logs, temporary files and caches
 - (@GermanBluefox) Christmas decoration from December 1 to January 5, can be switched off
