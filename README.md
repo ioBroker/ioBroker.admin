@@ -111,6 +111,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (@GermanBluefox) Users can change their own password without the right to write users. Without the login, the password of the default user can be changed only with this right
 - (@GermanBluefox) Categories: the selected category is in the address, so links and the back and forward buttons of the browser work
 - (@GermanBluefox) Health: Mio leads from an empty category, or one with missing objects, directly to it
 - (@GermanBluefox) Improved the rights for users without administrator rights
