@@ -114,6 +114,14 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Hosts: a redundant pair shows both hosts, their connections and what the instances do on the slave; the role of the master can be moved with a button. It needs js-controller from the branch `feature/redundancy`
 - (@GermanBluefox) Redundant pair: admin supports the mode `warm`, so it is reachable within a few seconds after the other host has taken over
 
+### 8.5.2 (2026-12-28)
+- (@GermanBluefox) Categories: the selected category is in the address, so links and the back and forward buttons of the browser work
+- (@GermanBluefox) Health: Mio leads from an empty category, or one with missing objects, directly to it
+- (@GermanBluefox) Improved the rights for users without administrator rights
+- (@GermanBluefox) admin starts also if the stored content of a repository is damaged (#3900)
+- (@GermanBluefox) Users: dragging in the color picker no longer crashes the page (#3893)
+- (@GermanBluefox) Improved the display of SVG icons
+
 ### 8.5.1 (2026-12-27)
 - (@GermanBluefox) Health: a list of all batteries tells when each will probably be almost empty, and a battery that will be soon is reported (#3885)
 - (@GermanBluefox) First setup: the wizard proposes to enable the authentication
@@ -178,13 +186,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) States can be selected by room and function
 - (@GermanBluefox) News condition `number-of-objects` counts the objects in memory instead of loading them all from the database (#3850)
 - (@GermanBluefox) System health: missing parents are also checked in 0_userdata.0, alias objects are no longer checked for data points with children (#3821)
-
-### 8.4.2 (2026-12-19)
-- (@GermanBluefox) Health: icon and widget sets are no longer adapters without an instance (#3837)
-- (@GermanBluefox) Switches of Mio and the Christmas decoration are kept in `system.config`
-- (@GermanBluefox) Health: a device of an instance is no longer counted again from `info.clients` (#3832)
-- (@GermanBluefox) Health: states without an object; Mio deletes those of deleted instances (#3824)
-- (@GermanBluefox) Updated gui-components to 10.4.18: the usage button in the object browser is as big as the other icons
 
 ## License
 
