@@ -111,7 +111,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
-- (@ThomasPohl) Credentials: added the template "Google Service Account" with a masked multiline field for the private key
+- (@ThomasPohl) Credentials: added the template "Login/private key" with a masked multiline field for the key
 
 ### 8.5.1 (2026-12-27)
 - (@GermanBluefox) Health: a list of all batteries tells when each will probably be almost empty, and a battery that will be soon is reported (#3885)

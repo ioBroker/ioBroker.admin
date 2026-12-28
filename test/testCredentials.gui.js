@@ -11,22 +11,22 @@ describe('Credentials with a multiline key (isolated browser)', function () {
     let page;
     const errors = [];
 
-    const ID = 'system.credentials.google-service-account';
+    const ID = 'system.credentials.server';
     const PLACEHOLDER = '__SOME_PASSWORD__';
     const KEY = '-----BEGIN PRIVATE KEY-----\nAAAA\nBBBB\n-----END PRIVATE KEY-----\n';
-    const EMAIL = '#credential_clientEmail';
+    const LOGIN = '#credential_login';
     const PRIVATE_KEY = 'textarea#credential_privateKey';
 
     const stored = () => ({
         _id: ID,
         type: 'config',
-        common: { name: 'google' },
+        common: { name: 'server' },
         native: {
-            type: 'google',
-            form: 'googleServiceAccount',
+            type: 'custom',
+            form: 'privateKey',
             version: 1,
             encryptedFields: ['privateKey'],
-            clientEmail: 'test@example.iam.gserviceaccount.com',
+            login: 'user',
             privateKey: PLACEHOLDER,
         },
     });
@@ -102,16 +102,18 @@ describe('Credentials with a multiline key (isolated browser)', function () {
         assert.deepEqual(errors, []);
     });
 
-    it('creates a Google service account and keeps the line breaks of the key', async () => {
+    it('creates a login with a private key and keeps the line breaks of the key', async () => {
         await page.evaluate(() => window.openCredentials([]));
         await (await page.waitForSelector('button[aria-label="add"]')).click();
         await (await page.waitForSelector('[role="dialog"] [role="combobox"]')).click();
-        await (await page.waitForSelector('xpath/.//li[contains(., "Google Service Account")]')).click();
+        await (await page.waitForSelector('xpath/.//li[contains(., "Login/private key")]')).click();
         await page.waitForFunction(() => !document.querySelector('[role="listbox"]'));
+        // the category stays at its default
+        await page.type('[role="dialog"] input[type="text"]', 'server');
         await (await page.waitForSelector(button('Create'))).click();
 
         await page.waitForSelector(PRIVATE_KEY);
-        await page.type(EMAIL, 'test@example.iam.gserviceaccount.com');
+        await page.type(LOGIN, 'user');
         await page.keyboard.press('Enter');
         assert.equal(await page.evaluate(() => document.activeElement.id), 'credential_privateKey');
 
@@ -122,14 +124,14 @@ describe('Credentials with a multiline key (isolated browser)', function () {
         assert.equal((await native()).privateKey, 'first\nsecond');
 
         await paste(KEY);
-        const { type, form, encryptedFields, clientEmail, privateKey } = await native();
+        const { type, form, encryptedFields, login, privateKey } = await native();
         assert.deepEqual(
-            { type, form, encryptedFields, clientEmail, privateKey },
+            { type, form, encryptedFields, login, privateKey },
             {
-                type: 'google',
-                form: 'googleServiceAccount',
+                type: 'email',
+                form: 'privateKey',
                 encryptedFields: ['privateKey'],
-                clientEmail: 'test@example.iam.gserviceaccount.com',
+                login: 'user',
                 privateKey: KEY,
             },
         );

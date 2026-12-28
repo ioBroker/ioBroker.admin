@@ -16,13 +16,13 @@ export const SOME_PASSWORD = '__SOME_PASSWORD__';
 export const CREDENTIALS_VERSION = 1;
 
 /** Categories of credentials (stored in `native.type`) */
-export type CredentialType = 'email' | 'cloud' | 'ai' | 'aws' | 'azure' | 'google' | 'custom';
+export type CredentialType = 'email' | 'cloud' | 'ai' | 'aws' | 'azure' | 'custom';
 
 /** All credential categories */
-export const CREDENTIAL_TYPES: CredentialType[] = ['email', 'cloud', 'ai', 'aws', 'azure', 'google', 'custom'];
+export const CREDENTIAL_TYPES: CredentialType[] = ['email', 'cloud', 'ai', 'aws', 'azure', 'custom'];
 
 /** The forms a credential can have: login/password, a single key, or a cloud-provider field set */
-export type CredentialForm = 'login' | 'key' | 'aws' | 'azure' | 'googleServiceAccount';
+export type CredentialForm = 'login' | 'key' | 'aws' | 'azure' | 'privateKey';
 
 /** One entry of a `select` field's dropdown */
 export interface CredentialFieldOption {
@@ -127,8 +127,8 @@ export const CREDENTIAL_FORMS: Record<CredentialForm, CredentialFieldDefinition[
         { name: 'subscriptionKey', type: 'password', encrypted: true, required: true, label: 'Subscription Key' },
         { name: 'region', type: 'select', required: true, label: 'Region', options: AZURE_REGIONS },
     ],
-    googleServiceAccount: [
-        { name: 'clientEmail', type: 'text', required: true, label: 'Service account e-mail' },
+    privateKey: [
+        { name: 'login', type: 'text', required: true, label: 'Login' },
         {
             name: 'privateKey',
             type: 'password',
@@ -143,7 +143,7 @@ export const CREDENTIAL_FORMS: Record<CredentialForm, CredentialFieldDefinition[
 /**
  * Prepares the input of a multiline field.
  *
- * In a JSON key file, like the one of a Google service account, the line breaks of the key are escaped (`\n`).
+ * If the key is stored in a JSON file, its line breaks are escaped (`\n`).
  * They are turned into real ones, so the key can be copied from the file as it is.
  *
  * @param value The entered text

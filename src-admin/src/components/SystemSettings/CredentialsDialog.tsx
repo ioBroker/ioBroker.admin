@@ -217,13 +217,6 @@ const CREDENTIAL_TEMPLATES: Record<string, CredentialTemplate> = {
         type: 'azure',
         name: 'azure',
     },
-    google: {
-        label: 'Google Service Account',
-        icon: <CredentialIcon src={ICON_DATA.google} />,
-        form: 'googleServiceAccount',
-        type: 'google',
-        name: 'google-service-account',
-    },
     email: {
         label: 'credential_type_email',
         translate: true,
@@ -255,6 +248,13 @@ const CREDENTIAL_TEMPLATES: Record<string, CredentialTemplate> = {
         type: null,
     },
     key: { label: 'Key', translate: true, icon: <CredentialIcon src={ICON_DATA.key} />, form: 'key', type: null },
+    privateKey: {
+        label: 'Login/private key',
+        translate: true,
+        icon: <CredentialIcon src={ICON_DATA.privateKey} />,
+        form: 'privateKey',
+        type: null,
+    },
 };
 
 /** Icons of the credential categories */
@@ -264,7 +264,6 @@ const CREDENTIAL_TYPE_ICONS: Record<CredentialType, JSX.Element> = {
     ai: <SmartToyIcon fontSize="small" />,
     aws: <CredentialIcon src={ICON_DATA.aws} />,
     azure: <CredentialIcon src={ICON_DATA.azure} />,
-    google: <CredentialIcon src={ICON_DATA.google} />,
     custom: <TuneIcon fontSize="small" />,
 };
 
