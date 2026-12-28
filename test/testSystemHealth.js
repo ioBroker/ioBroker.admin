@@ -448,6 +448,36 @@ describe('Deep check of the system health', () => {
         assert.equal(audit.checkInstances(objects).find(f => f.check === 'instanceUnknownHost').fix, undefined);
     });
 
+    it('finds a default history that is a deleted instance and sets the only one that is left', () => {
+        const config = history => ({ _id: 'system.config', type: 'config', common: { defaultHistory: history } });
+        const found = () => audit.checkInstances(objects).filter(f => f.check === 'defaultHistoryMissing');
+        objects['system.adapter.sql.1'] = instance('sql.1', { getHistory: true });
+        objects['system.config'] = config('sql.1');
+        assert.deepEqual(found(), []);
+        // nothing is chosen: js-controller takes the first history instance itself
+        objects['system.config'] = config('');
+        assert.deepEqual(found(), []);
+        objects['system.config'] = config('influxdb.1');
+        assert.deepEqual(found(), [
+            {
+                id: 'defaultHistoryMissing/influxdb.1',
+                check: 'defaultHistoryMissing',
+                lens: 'config',
+                severity: 'warning',
+                subject: 'influxdb.1',
+                link: '#tab-health/system',
+                fix: { type: 'extend', id: 'system.config', patch: { common: { defaultHistory: 'sql.1' } } },
+            },
+        ]);
+        // with a second history instance Mio cannot know which one is meant, without any there is nothing to set
+        objects['system.adapter.history.0'] = instance('history.0', { getHistory: true });
+        assert.equal(found()[0].fix, undefined);
+        delete objects['system.adapter.history.0'];
+        delete objects['system.adapter.sql.1'];
+        assert.equal(found().length, 1);
+        assert.equal(found()[0].fix, undefined);
+    });
+
     it('finds two servers on one port and an admin without password, but not the port of a device', () => {
         objects['system.adapter.admin'] = adapter('admin');
         objects['system.adapter.admin.0'] = instance('admin.0', {}, { port: 8081, bind: '0.0.0.0', auth: false });
