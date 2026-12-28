@@ -109,6 +109,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 <!--
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
+- (@Garfonso) Discovery: the inputs dialog (e.g. for a PIN or password) works again, nested inputs like `native.devices.0.pin` no longer replace the whole array
 -->
 ### **WORK IN PROGRESS**
 - (@GermanBluefox) Users can change their own password without the right to write users. Without the login, the password of the default user can be changed only with this right
