@@ -384,6 +384,11 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
             return t('Instance %s should run on host "%s", which does not exist', finding.subject, value);
         case 'scriptUnknownEngine':
             return t('Script %s should run in %s, which does not exist', finding.subject, value);
+        case 'defaultHistoryMissing':
+            return t(
+                'The default history in the system settings is %s, which does not exist: charts that ask it stay empty',
+                finding.subject,
+            );
         case 'debugLog':
             return t('%s logs at level "%s": this fills the log and the disk', finding.subject, value);
         case 'portConflict':
@@ -588,6 +593,9 @@ export function fixText(item: Item, t: Translate): string {
             if (common.loglevel) {
                 return t('Set the log level of %s to "%s"', id, common.loglevel);
             }
+            if (common.defaultHistory) {
+                return t('Set the default history to %s', common.defaultHistory);
+            }
             if (common.engine) {
                 return t('Run script %s in %s', id, common.engine.replace(/^system\.adapter\./, ''));
             }
@@ -688,6 +696,8 @@ export function checkQuip(check: string, t: Translate): string {
             return t('It wants to live in a house that does not exist.');
         case 'scriptUnknownEngine':
             return t('A script without an engine goes nowhere.');
+        case 'defaultHistoryMissing':
+            return t('Asking someone who moved out. I could wait at that door all day.');
         case 'portConflict':
             return t('Two want the same seat. Like me and the dog on the sofa.');
         case 'invalidIds':
@@ -790,6 +800,7 @@ export const CHECKS: { check: string; lens: Lens; title: string }[] = [
     { check: 'instanceNoAdapter', lens: 'config', title: 'Instances whose adapter is not installed' },
     { check: 'instanceUnknownHost', lens: 'config', title: 'Instances on a host that does not exist' },
     { check: 'scriptUnknownEngine', lens: 'config', title: 'Scripts in a javascript instance that does not exist' },
+    { check: 'defaultHistoryMissing', lens: 'config', title: 'Default history is an instance that does not exist' },
     { check: 'portConflict', lens: 'config', title: 'Servers on the same port' },
     { check: 'invalidIds', lens: 'config', title: 'IDs with characters that are not allowed' },
     { check: 'stateWithChildren', lens: 'config', title: 'Data points with objects below them' },
