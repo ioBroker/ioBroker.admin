@@ -27,7 +27,7 @@
     "@iobroker/ai-core": "^0.0.6",
     "@iobroker/mcp-server": "^1.13.0",
     "@iobroker/plugin-docker": "^1.4.0",
-    "@iobroker/socket-classes": "^2.14.2",
+    "@iobroker/socket-classes": "^2.14.3",
     "@iobroker/webserver": "^3.6.0",
     "@iobroker/ws-server": "^4.7.0",
     "ajv": "^8.20.0",
