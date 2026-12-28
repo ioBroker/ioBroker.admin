@@ -49,6 +49,8 @@ export interface PairState {
     directLine: boolean | null;
     /** The master sees the router */
     router: boolean;
+    /** The slave sees the router. Older versions of js-controller do not say it */
+    partnerRouter: boolean;
     /** Number of changes the slave does not have yet, null if it needs a whole copy or is not connected */
     behind: number | null;
     /** Serial ports and sticks per address of the host */
@@ -96,6 +98,7 @@ export function parsePair(values: PairValues): PairState | null {
         mainNetwork: values.mainNetwork === true,
         directLine: typeof values.directLine === 'boolean' ? values.directLine : null,
         router: values.router === true,
+        partnerRouter: values.partnerRouter !== false,
         behind: typeof values.behind === 'number' ? values.behind : null,
         devices: parseObject<string[]>(values.devices),
         problems: parseObject<string>(values.problems),
@@ -162,7 +165,7 @@ function isProgramMissing(pair: PairState): boolean {
  * @param pair the state of the pair
  */
 export function canMove(pair: PairState): boolean {
-    return pair.synchronized || (pair.partner && (!pair.router || isProgramMissing(pair)));
+    return pair.synchronized || (pair.partner && (!pair.router || !pair.partnerRouter || isProgramMissing(pair)));
 }
 
 /**
@@ -178,8 +181,11 @@ export function getPairSummary(pair: PairState): { severity: PairSeverity; text:
     if (!pair.synchronized && !pair.router) {
         return {
             severity: 'error',
-            text: 'The router does not answer to ping. Without it the other host %s cannot take over.',
+            text: 'The router does not answer. Without it the other host %s cannot take over.',
         };
+    }
+    if (!pair.synchronized && !pair.partnerRouter) {
+        return { severity: 'error', text: 'The other host %s cannot take over, it does not see the router.' };
     }
     if (!pair.synchronized && isProgramMissing(pair)) {
         return { severity: 'error', text: 'The other host %s cannot take over, a program is missing there.' };

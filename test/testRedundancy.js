@@ -85,7 +85,8 @@ describe('Redundant pair', () => {
         assert.match(getSeverity({ mainNetwork: false, problems: '{"a":"b"}' }).text, /only answers on the direct/);
         assert.equal(getSeverity({ problems: '{"system.adapter.zigbee.0":"no stick"}' }).severity, 'warning');
         assert.match(getSeverity({ synchronized: false }).text, /does not have all data/);
-        assert.match(getSeverity({ synchronized: false, router: false }).text, /router does not answer to ping/);
+        assert.match(getSeverity({ synchronized: false, router: false }).text, /router does not answer/);
+        assert.match(getSeverity({ synchronized: false, partnerRouter: false }).text, /does not see the router/);
         assert.match(getSeverity({ synchronized: false, partner: false }).text, /does not answer/);
         const problems = '{"iputils-arping":"is not installed"}';
         assert.match(getSeverity({ synchronized: false, problems }).text, /a program is missing/);
@@ -96,6 +97,7 @@ describe('Redundant pair', () => {
         assert.equal(isPossible({}), true);
         assert.equal(isPossible({ synchronized: false }), false);
         assert.equal(isPossible({ synchronized: false, router: false }), true);
+        assert.equal(isPossible({ synchronized: false, partnerRouter: false }), true);
         assert.equal(isPossible({ synchronized: false, router: false, partner: false }), false);
         assert.equal(isPossible({ synchronized: false, problems: '{"iputils-ping":"is not installed"}' }), true);
     });
