@@ -39,6 +39,7 @@ import {
     type Translate,
     DialogConfirm,
     DialogSelectID,
+    Router,
     Utils,
 } from '@iobroker/gui-components';
 
@@ -53,10 +54,25 @@ import EnumAssignment from './EnumAssignment';
 import EnumWizard from './EnumWizard';
 import { sortTreeItems, type EnumTreeItem, type MemberChanges } from './types';
 import AdminUtils from '../../helpers/AdminUtils';
+import { setLocationHash } from '../../helpers/locationHash';
 import { lockedText, objectLockedText, OBJECT_DELETE, OBJECT_WRITE } from '../../helpers/permissions';
 
 /** Below this width the list and the details are shown one after another */
 const NARROW_WIDTH = 800;
+
+/** The tab of the enums in the address */
+const ENUMS_TAB = 'tab-enums';
+
+/**
+ * The routes of this tab, like the ones of the objects tab: `#tab-enums/select/<enum>`, `#tab-enums/edit/<enum>`,
+ * `#tab-enums/category/<category>` (only if no enum is shown) and `#tab-enums/assignment`.
+ */
+const ENUMS_ROUTES = ['', 'select', 'edit', 'category', 'assignment'];
+
+interface EnumsRoute {
+    dialog: string;
+    id: string;
+}
 
 /** How many objects are read with one request */
 const OBJECTS_CHUNK = 500;
@@ -343,6 +359,15 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
     /** The member changes are applied one after another, so that no write is based on outdated members */
     private memberChangesQueue: Promise<void> = Promise.resolve();
 
+    /** The address was read for the first time: before that, it may not be overwritten */
+    private routeReady = false;
+
+    /** The address that was read or written last. If there is another one, it is not read yet */
+    private lastHash = '';
+
+    /** The next change of the address comes from the user, so that "back" returns to the current one */
+    private pushRoute = false;
+
     constructor(props: EnumsListProps) {
         super(props);
 
@@ -378,12 +403,18 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
 
     async componentDidMount(): Promise<void> {
         window.addEventListener('resize', this.onResize);
+        window.addEventListener('hashchange', this.applyRoute);
         await this.updateData();
         await this.props.socket.subscribeObject('enum.*', this.onObjectChange);
     }
 
+    componentDidUpdate(): void {
+        this.writeRoute();
+    }
+
     componentWillUnmount(): void {
         window.removeEventListener('resize', this.onResize);
+        window.removeEventListener('hashchange', this.applyRoute);
         void this.props.socket.unsubscribeObject('enum.*', this.onObjectChange);
         if (this.updateTimeout) {
             clearTimeout(this.updateTimeout);
@@ -397,6 +428,106 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
             this.setState({ narrow });
         }
     };
+
+    /** The route of what is shown now */
+    getRoute(): EnumsRoute {
+        const dialog = this.state.enumEditDialog;
+        if (dialog?.originalItem && !dialog.isNew) {
+            return { dialog: 'edit', id: dialog.originalItem._id };
+        }
+        if (this.state.view === 'assignment') {
+            return { dialog: 'assignment', id: '' };
+        }
+        const selectedId = this.getSelectedId();
+        if (selectedId && (!this.state.narrow || this.state.showDetails)) {
+            return { dialog: 'select', id: selectedId };
+        }
+        return this.state.currentCategory
+            ? { dialog: 'category', id: `enum.${this.state.currentCategory}` }
+            : { dialog: '', id: '' };
+    }
+
+    /** Show what the address says: after the start, a link, "back" or "forward" */
+    applyRoute = (): void => {
+        const { tab, dialog, id } = Router.getLocation();
+        // a dialog of the App (e.g., the system settings) replaces the route: what is shown stays until it is closed
+        if (!this.routeReady || tab !== ENUMS_TAB || !ENUMS_ROUTES.includes(dialog)) {
+            return;
+        }
+        this.lastHash = window.location.hash;
+
+        const route = this.getRoute();
+        if (route.dialog === dialog && route.id === id) {
+            return;
+        }
+
+        const editDialog = this.state.enumEditDialog;
+        if (editDialog && !editDialog.isNew) {
+            if (editDialog.changed) {
+                // "back" must not throw away what was entered: the dialog and its route stay
+                this.pushRoute = true;
+                this.writeRoute();
+                return;
+            }
+            this.setState({ enumEditDialog: null });
+        }
+
+        const enumObj = this.state.enums?.[id];
+        const category = id.startsWith('enum.') ? id.split('.')[1] : '';
+        if (dialog === 'assignment') {
+            this.setView('assignment', true);
+        } else if (dialog === 'edit' && enumObj) {
+            this.setView('categories', true);
+            if (id.split('.').length > 2) {
+                this.selectEnum(id, true);
+            } else {
+                this.openCategory(category, true);
+            }
+            if (!this.getEnumLocked(enumObj)) {
+                this.showEnumEditDialog(enumObj, false, true);
+            }
+        } else if (dialog === 'select' && enumObj && id.split('.').length > 2) {
+            this.setView('categories', true);
+            this.selectEnum(id, true);
+        } else if (category && this.state.enumsTree?.children.enum?.children[category]) {
+            // the category itself, or an enum that does not exist anymore
+            this.setView('categories', true);
+            this.openCategory(category, true);
+        }
+
+        // nothing changes if the address has no route or an invalid one: then it gets the one of what is shown
+        this.forceUpdate();
+    };
+
+    /** Show in the address what is selected */
+    writeRoute(): void {
+        // the address was changed, but it is not read yet, or it belongs to another tab or to a dialog of the App
+        if (!this.routeReady || window.location.hash !== this.lastHash) {
+            return;
+        }
+        const push = this.pushRoute;
+        this.pushRoute = false;
+
+        const { dialog, id } = Router.getLocation();
+        const route = this.getRoute();
+        if (route.dialog === dialog && route.id === id) {
+            return;
+        }
+
+        const hash = `#${[ENUMS_TAB, route.dialog, route.id]
+            .filter(part => part)
+            .map(part => encodeURIComponent(part))
+            .join('/')}`;
+
+        // "back" should not lead to a renamed or deleted enum
+        const exists = !!dialog && (!id || !!this.state.enums?.[id] || dialog === 'category');
+        if (push && exists) {
+            setLocationHash(hash);
+        } else {
+            window.history.replaceState(window.history.state, '', hash);
+        }
+        this.lastHash = window.location.hash;
+    }
 
     getEnumTemplate = (prefix: string): ioBroker.EnumObject => {
         const enumTemplate: ioBroker.EnumObject = JSON.parse(JSON.stringify(ENUM_TEMPLATE));
@@ -556,6 +687,11 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
 
         this.setCurrentCategory(category, () =>
             this.setState({ enumsTree }, () => {
+                if (!this.routeReady) {
+                    this.routeReady = true;
+                    this.applyRoute();
+                }
+
                 // offer the wizard once, as long as there are no rooms at all
                 if (
                     !this.getLocked() &&
@@ -612,6 +748,18 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
         }
     };
 
+    /**
+     * Show a category. On narrow screens, this is the list of its enums
+     *
+     * @param currentCategory the category without `enum.`
+     * @param fromRoute the address says so already
+     */
+    openCategory = (currentCategory: string, fromRoute?: boolean): void => {
+        this.pushRoute = !fromRoute;
+        getStorage().setItem('enumCurrentCategory', currentCategory);
+        this.setState({ currentCategory, showDetails: false });
+    };
+
     findTreeItem(enumId: string): EnumTreeItem | null {
         let node: EnumTreeItem | null = this.state.enumsTree;
         for (const part of enumId.split('.')) {
@@ -646,7 +794,14 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
         return node ? this.findFirstEnum(node) : null;
     }
 
-    selectEnum = (enumId: string): void => {
+    /**
+     * Show an enum
+     *
+     * @param enumId the ID of the enum
+     * @param fromRoute the address says so already
+     */
+    selectEnum = (enumId: string, fromRoute?: boolean): void => {
+        this.pushRoute = !fromRoute;
         const category = enumId.split('.')[1];
         const selected = { ...this.state.selected, [category]: enumId };
         getStorage().setItem('enumsSelected', JSON.stringify(selected));
@@ -665,13 +820,9 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
             getStorage().setItem('enumsClosed', JSON.stringify(enumsClosed));
         }
 
-        this.setCurrentCategory(category, () =>
-            this.setState({ selected, enumsClosed, showDetails: true }, () =>
-                setTimeout(
-                    () => document.getElementById(`enum-row-${enumId}`)?.scrollIntoView({ block: 'nearest' }),
-                    50,
-                ),
-            ),
+        getStorage().setItem('enumCurrentCategory', category);
+        this.setState({ currentCategory: category, selected, enumsClosed, showDetails: true }, () =>
+            setTimeout(() => document.getElementById(`enum-row-${enumId}`)?.scrollIntoView({ block: 'nearest' }), 50),
         );
     };
 
@@ -777,7 +928,8 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
         }
     };
 
-    showEnumEditDialog = (enumItem: ioBroker.EnumObject, isNew?: boolean): void => {
+    showEnumEditDialog = (enumItem: ioBroker.EnumObject, isNew?: boolean, fromRoute?: boolean): void => {
+        this.pushRoute = !fromRoute;
         const enumEditDialog: EnumEditDialogProps = { changed: false };
         enumEditDialog.newItem = JSON.parse(JSON.stringify(enumItem));
         enumEditDialog.originalItem = JSON.parse(JSON.stringify(enumItem));
@@ -866,6 +1018,11 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
             }
         }
 
+        this.closeEnumEditDialog();
+    };
+
+    closeEnumEditDialog = (): void => {
+        this.pushRoute = true;
         this.setState({ enumEditDialog: null });
     };
 
@@ -946,7 +1103,7 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
     renderEditDialog(): JSX.Element | null {
         return this.state.enumEditDialog ? (
             <EnumEditDialog
-                onClose={() => this.setState({ enumEditDialog: null })}
+                onClose={this.closeEnumEditDialog}
                 enums={Object.values(this.state.enums || {})}
                 enum={this.state.enumEditDialog.newItem as ioBroker.EnumObject}
                 getName={this.getName}
@@ -1061,7 +1218,8 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
         );
     }
 
-    setView = (view: 'categories' | 'assignment'): void => {
+    setView = (view: 'categories' | 'assignment', fromRoute?: boolean): void => {
+        this.pushRoute = !fromRoute;
         this.setState({ view });
         getStorage().setItem('enumsView', view);
     };
@@ -1266,9 +1424,7 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
                                 variant="scrollable"
                                 scrollButtons="auto"
                                 sx={styles.tabs}
-                                onChange={(_e, category: string) =>
-                                    this.setCurrentCategory(category, () => this.setState({ showDetails: false }))
-                                }
+                                onChange={(_e, category: string) => this.openCategory(category)}
                             >
                                 {Object.keys(categories).map(category => {
                                     const child = categories[category];
@@ -1397,7 +1553,7 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
                     <EnumTreeList
                         items={items}
                         selectedId={selectedId}
-                        onSelect={this.selectEnum}
+                        onSelect={enumId => this.selectEnum(enumId)}
                         closed={this.state.enumsClosed}
                         onToggle={this.toggleEnum}
                         search={this.state.filter.trim().toLowerCase()}
@@ -1432,8 +1588,8 @@ export default class EnumsList extends Component<EnumsListProps, EnumsListState>
                 theme={this.props.theme}
                 getName={this.getName}
                 updating={this.state.updating.includes(selectedId)}
-                onBack={this.state.narrow ? () => this.setState({ showDetails: false }) : undefined}
-                onSelect={this.selectEnum}
+                onBack={this.state.narrow ? () => this.openCategory(this.state.currentCategory) : undefined}
+                onSelect={enumId => this.selectEnum(enumId)}
                 onEdit={() => this.showEnumEditDialog(enumItem, false)}
                 onClone={() => this.copyEnum(selectedId)}
                 onDelete={() => this.showEnumDeleteDialog(enumItem)}

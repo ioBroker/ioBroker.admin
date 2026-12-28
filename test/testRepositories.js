@@ -76,4 +76,12 @@ describe('repositories of js-controller 7 and 8', () => {
         assert.strictEqual(await readRepositoryContent(readFile, 'x'), null);
         await assert.rejects(readRepositoryContent(readFile, v8), /Not exists/);
     });
+
+    it('fails for a content that was stored as a text, because the downloaded JSON was damaged', async () => {
+        const damaged = '{"_repoInfo":{},"admin":{"version":"1';
+        const { readFile } = filesOf({ 'stable.json.gz': zlib.gzipSync(JSON.stringify(damaged)) });
+        await assert.rejects(readRepositoryContent(readFile, v8), /damaged/);
+        await assert.rejects(readRepositoryContent(readFile, { ...v7, json: damaged }), /damaged/);
+        await assert.rejects(readRepositoryContent(readFile, { ...v7, json: [] }), /damaged/);
+    });
 });
