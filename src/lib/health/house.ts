@@ -387,8 +387,8 @@ function roomsByAlias(
     return result;
 }
 
-/** The kinds of findings that are about one device */
-const DEVICE_FINDINGS: string[] = DEVICE_CHECKS;
+/** The kinds of findings that are about one device. A battery that lasts some more weeks is no problem of it now */
+const DEVICE_FINDINGS: string[] = DEVICE_CHECKS.filter(check => check !== 'batterySoon');
 
 /**
  * The house: the devices with a signal state (of enabled daemons that talk to devices), those of adapters with a known

@@ -1,6 +1,7 @@
 import type { Fix, Finding, Issue, Lens, Severity, UsageLocation, UsageReason } from './types';
 import { setLocationHash } from '../../helpers/locationHash';
 import { christmasNow } from '../Christmas/useChristmas';
+import { periodText } from './batteries';
 
 export type Translate = (key: string, ...args: string[]) => string;
 
@@ -153,6 +154,12 @@ export function sinceText(minutes: number, t: Translate): string {
     }
     const hours = Math.floor(minutes / 60);
     return hours < 48 ? t('%s hours', String(hours)) : t('%s days', String(Math.floor(hours / 24)));
+}
+
+/** The period from the value of `batterySoon`: level|from|to */
+export function batteryPeriod(value: string | undefined, t: Translate): string {
+    const [, from, to] = (value || '').split('|').map(Number);
+    return from && to ? periodText(from, to, t) : '';
 }
 
 /** How long the oldest command has waited, from the value of `unconfirmed` or `unreachable`, e.g. `360|off` */
@@ -377,6 +384,11 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
             return t('Instance %s should run on host "%s", which does not exist', finding.subject, value);
         case 'scriptUnknownEngine':
             return t('Script %s should run in %s, which does not exist', finding.subject, value);
+        case 'defaultHistoryMissing':
+            return t(
+                'The default history in the system settings is %s, which does not exist: charts that ask it stay empty',
+                finding.subject,
+            );
         case 'debugLog':
             return t('%s logs at level "%s": this fills the log and the disk', finding.subject, value);
         case 'portConflict':
@@ -393,6 +405,8 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
             return value
                 ? t('The battery of %s is almost empty (%s)', name, value)
                 : t('The battery of %s is almost empty', name);
+        case 'batterySoon':
+            return t('The battery of %s will probably be almost empty soon: %s', name, batteryPeriod(value, t));
         case 'unreachable':
             // with the oldest command that waits for the device
             return value
@@ -579,6 +593,9 @@ export function fixText(item: Item, t: Translate): string {
             if (common.loglevel) {
                 return t('Set the log level of %s to "%s"', id, common.loglevel);
             }
+            if (common.defaultHistory) {
+                return t('Set the default history to %s', common.defaultHistory);
+            }
             if (common.engine) {
                 return t('Run script %s in %s', id, common.engine.replace(/^system\.adapter\./, ''));
             }
@@ -679,6 +696,8 @@ export function checkQuip(check: string, t: Translate): string {
             return t('It wants to live in a house that does not exist.');
         case 'scriptUnknownEngine':
             return t('A script without an engine goes nowhere.');
+        case 'defaultHistoryMissing':
+            return t('Asking someone who moved out. I could wait at that door all day.');
         case 'portConflict':
             return t('Two want the same seat. Like me and the dog on the sofa.');
         case 'invalidIds':
@@ -689,6 +708,8 @@ export function checkQuip(check: string, t: Translate): string {
             return t('Out of reach, like the top shelf.');
         case 'lowBattery':
             return t('Hungry batteries. Feed them before they faint.');
+        case 'batterySoon':
+            return t('The bowl is getting empty. I notice such things early.');
         case 'silent':
             return t('Quiet as a mouse. Suspicious.');
         case 'unconfirmed':
@@ -779,11 +800,13 @@ export const CHECKS: { check: string; lens: Lens; title: string }[] = [
     { check: 'instanceNoAdapter', lens: 'config', title: 'Instances whose adapter is not installed' },
     { check: 'instanceUnknownHost', lens: 'config', title: 'Instances on a host that does not exist' },
     { check: 'scriptUnknownEngine', lens: 'config', title: 'Scripts in a javascript instance that does not exist' },
+    { check: 'defaultHistoryMissing', lens: 'config', title: 'Default history is an instance that does not exist' },
     { check: 'portConflict', lens: 'config', title: 'Servers on the same port' },
     { check: 'invalidIds', lens: 'config', title: 'IDs with characters that are not allowed' },
     { check: 'stateWithChildren', lens: 'config', title: 'Data points with objects below them' },
     { check: 'unreachable', lens: 'devices', title: 'Devices that cannot be reached' },
     { check: 'lowBattery', lens: 'devices', title: 'Almost empty batteries' },
+    { check: 'batterySoon', lens: 'devices', title: 'Batteries that will be almost empty soon' },
     { check: 'silent', lens: 'devices', title: 'Sensors that have not reported for more than a day' },
     { check: 'unconfirmed', lens: 'devices', title: 'Commands that the device has not confirmed' },
     { check: 'weakSignal', lens: 'devices', title: 'Devices with a weak radio signal' },

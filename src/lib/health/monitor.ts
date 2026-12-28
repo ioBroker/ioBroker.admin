@@ -8,6 +8,7 @@
  */
 import type { AdapterHealth } from './adapters';
 import { runAudit, WEAK_AFTER, type Audit, type BaseSettings, type Objects, type UsageSources } from './audit';
+import { BatteryDiary } from './batteryDiary';
 import { buildHouse, type House } from './house';
 import {
     checkHealth,
@@ -25,6 +26,7 @@ import {
     applyExceptions,
     buildReport,
     changeSettings,
+    exceptionTest,
     issuesWithoutExceptions,
     notificationText,
     readSettings,
@@ -95,6 +97,8 @@ export const HEALTH_CHANNEL = 'health';
 const REPORT = `${HEALTH_CHANNEL}.report`;
 const CHECK = `${HEALTH_CHANNEL}.check`;
 const RUNNING = `${HEALTH_CHANNEL}.running`;
+/** The levels of the batteries, one per day. No result: it is kept when the health is switched off for a while */
+const BATTERIES = `${HEALTH_CHANNEL}.batteries`;
 
 /** The states with what the monitor found */
 const RESULTS = [
@@ -199,12 +203,14 @@ export class HealthMonitor {
     private readonly notifiedFindings = new Set<string>();
     /** When the errors of the hosts and instances were seen first */
     private readonly firstSeen = new Map<string, number>();
+    private readonly diary: BatteryDiary;
 
     constructor(
         private readonly adapter: ioBroker.Adapter,
         private readonly options: MonitorOptions,
     ) {
         this.timing = { ...TIMING, ...options.timing };
+        this.diary = new BatteryDiary(adapter, BATTERIES);
     }
 
     /** Read the settings and the last report, then watch */
@@ -252,6 +258,7 @@ export class HealthMonitor {
 
     stop(): void {
         this.stopped = true;
+        this.diary.stop();
         if (this.timer) {
             this.adapter.clearInterval(this.timer);
             this.timer = undefined;
@@ -265,6 +272,7 @@ export class HealthMonitor {
     }
 
     details(canChange: boolean): HealthDetails {
+        const excepted = exceptionTest(this.settings.exceptions);
         return {
             settings: this.settings,
             canChange,
@@ -273,6 +281,7 @@ export class HealthMonitor {
             audit: this.audit && {
                 ...this.audit,
                 findings: applyExceptions(this.audit.findings, this.settings.exceptions),
+                batteries: this.audit.batteries?.filter(({ id, device }) => !excepted(id) && !excepted(device)),
             },
             running: !!this.auditing,
             report: this.report || buildReport(this.live, this.audit, this.settings, this.daemonHosts),
@@ -321,10 +330,16 @@ export class HealthMonitor {
                         const answer: unknown = await this.adapter.checkPasswordAsync(user, password);
                         return Array.isArray(answer) ? answer[0] === true : answer === true;
                     },
+                    getForecasts: (batteries, now) =>
+                        this.diary.update(batteries, now, this.settings.battery.level).catch((error: unknown) => {
+                            this.adapter.log.debug(`Cannot keep the battery levels: ${String(error)}`);
+                            throw error;
+                        }),
                 },
                 this.settings.checksOff,
                 Date.now,
                 this.audit?.weakSignals,
+                this.settings.battery,
             )
                 .then(
                     async audit => {

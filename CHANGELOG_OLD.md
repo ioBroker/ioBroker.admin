@@ -1,4 +1,35 @@
 # Older changes
+## 8.4.2 (2026-12-19)
+- (@GermanBluefox) Health: icon and widget sets are no longer adapters without an instance (#3837)
+- (@GermanBluefox) Switches of Mio and the Christmas decoration are kept in `system.config`
+- (@GermanBluefox) Health: a device of an instance is no longer counted again from `info.clients` (#3832)
+- (@GermanBluefox) Health: states without an object; Mio deletes those of deleted instances (#3824)
+- (@GermanBluefox) Updated gui-components to 10.4.18: the usage button in the object browser is as big as the other icons
+
+## 8.4.1 (2026-12-19)
+- (@GermanBluefox) Health: "Free up disk space" for old backups, logs, temporary files and caches
+- (@GermanBluefox) Christmas decoration from December 1 to January 5, can be switched off
+- (@GermanBluefox) Added a switch to turn off the pop-ups of the system status (#3822)
+- (@dodoshell) Admin no longer stops when the answer for a closed tab cannot be delivered (#3825)
+- (@GermanBluefox) Rating: a comment with a question points to the forum and the issues
+- (@GermanBluefox) Health: uninstall adapters that have no instance on a host
+- (@ofri-peretz) Adapter files: a directory under `/adapter/admin/` returns 404 instead of a crash
+- (@GermanBluefox) Assistant: MCP tools that change something need a confirmation (#3812)
+- (@GermanBluefox) Assistant: the prompt for external MCP clients lists no admin-only tools (#3812)
+- (@searchformyusername) Log search includes the last hour when the clocks go back (#3813)
+- (@GermanBluefox) Health: "Open" resolves placeholders like `%web_port%` in links
+- (@GermanBluefox) Health: instances can be hidden in "What Mio checks"
+- (@GermanBluefox) Health: the summary of Mio no longer triggers commands of the assistant
+- (@GermanBluefox) Health: scenes in `scene.0` are no longer deleted by a repair (#3817)
+- (@GermanBluefox) Health: missing members of scenes are found
+- (@GermanBluefox) Safari over plain HTTP no longer reloads the page on navigation (#3819)
+- (@GermanBluefox) Updated gui-components to 10.4.17 (#3807, #3809)
+- (@GermanBluefox) Hosts: update a Docker container to its newest image via [iob-docker-agent](https://github.com/ioBroker/iob-docker-agent)
+- (@GermanBluefox) Health: an offline Ping target or MQTT client is reported by itself (#3818)
+- (@GermanBluefox) Object browser: usage markers follow changes without reopening the tab
+- (@GermanBluefox) Health: reports misplaced objects, missing folders and objects of removed adapters (#3821)
+- (@GermanBluefox) Health: `STICKY_UNREACH` of hm-rpc no longer marks a device as unreachable
+
 ## 8.4.0 (2026-12-17)
 - (@GermanBluefox) Hosts: the updates of the operating system can be installed from admin, the listed packages or the whole system (`apt-get full-upgrade`), and admin shows when the system has to be restarted and restarts it after asking; also from the notifications of the host. Needs js-controller 8.1
 - (@GermanBluefox) Health: the admin adapter checks all hosts, also without an open browser, writes the result to `admin.0.health.*` and reports new errors as a notification; what Mio checks and what is not reported applies to the whole system and can be changed by administrators only. See [docs/systemHealth.md](docs/systemHealth.md)

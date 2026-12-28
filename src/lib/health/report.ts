@@ -3,7 +3,7 @@
  * texts of the notification. Pure functions, so they can be tested without a database.
  */
 import { ADAPTER_CHECK_PREFIX } from './adapters';
-import { score, type Audit, type Finding, type Lens } from './audit';
+import { DEFAULT_BATTERY, score, type Audit, type BatteryLimits, type Finding, type Lens } from './audit';
 import type { Issue } from './checks';
 
 /** The settings of the system health, for the whole system. In `native` of the object `admin.X.health` */
@@ -28,6 +28,8 @@ export interface HealthSettings {
     notify: boolean;
     /** How the user talks with Mio. Missing before admin 8.4.0 */
     voice: VoiceSettings;
+    /** When a battery is reported. Missing before admin 8.6.0 */
+    battery: BatteryLimits;
 }
 
 /** How the user talks with Mio */
@@ -66,6 +68,7 @@ export const DEFAULT_SETTINGS: HealthSettings = {
     exceptions: [],
     notify: true,
     voice: DEFAULT_VOICE,
+    battery: DEFAULT_BATTERY,
 };
 
 const BRAIN = /^(admin|assistant\.\d+|pi-agent\.\d+)$/;
@@ -81,6 +84,17 @@ function readVoice(saved: unknown): VoiceSettings {
         sttModel: typeof voice.sttModel === 'string' ? voice.sttModel.trim().slice(0, 100) : '',
         port: Number.isInteger(port) && port > 0 && port < 65536 ? port : DEFAULT_VOICE.port,
         summary: voice.summary !== false,
+    };
+}
+
+/** The limits of the batteries from `native`, with the defaults for what is missing or wrong */
+function readBattery(saved: unknown): BatteryLimits {
+    const battery = (saved && typeof saved === 'object' ? saved : {}) as Partial<Record<keyof BatteryLimits, unknown>>;
+    const read = (value: unknown, min: number, max: number, def: number): number =>
+        typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max ? value : def;
+    return {
+        level: read(battery.level, 1, 50, DEFAULT_BATTERY.level),
+        days: read(battery.days, 1, 365, DEFAULT_BATTERY.days),
     };
 }
 
@@ -114,6 +128,7 @@ export function readSettings(native: unknown): HealthSettings {
         ).slice(0, MAX_EXCEPTIONS),
         notify: saved.notify !== false,
         voice: readVoice(saved.voice),
+        battery: readBattery(saved.battery),
     };
 }
 
@@ -131,6 +146,7 @@ export interface SettingsChange {
     /** All exceptions, as they are to be */
     exceptions?: string[];
     voice?: Partial<VoiceSettings>;
+    battery?: Partial<BatteryLimits>;
 }
 
 export function changeSettings(settings: HealthSettings, change: SettingsChange): HealthSettings {
@@ -148,6 +164,10 @@ export function changeSettings(settings: HealthSettings, change: SettingsChange)
         untilBack: [...settings.untilBack.filter(id => !changed.includes(id)), ...untilBack],
         exceptions: change.exceptions ?? settings.exceptions,
         voice: { ...settings.voice, ...(change.voice && typeof change.voice === 'object' ? change.voice : {}) },
+        battery: {
+            ...settings.battery,
+            ...(change.battery && typeof change.battery === 'object' ? change.battery : {}),
+        },
     });
 }
 
@@ -472,11 +492,13 @@ export const CHECK_TITLES: Record<string, string> = {
     instanceNoAdapter: 'Instances whose adapter is not installed',
     instanceUnknownHost: 'Instances on a host that does not exist',
     scriptUnknownEngine: 'Scripts in a javascript instance that does not exist',
+    defaultHistoryMissing: 'Default history is an instance that does not exist',
     portConflict: 'Servers on the same port',
     invalidIds: 'IDs with characters that are not allowed',
     stateWithChildren: 'Data points with objects below them',
     unreachable: 'Devices that cannot be reached',
     lowBattery: 'Almost empty batteries',
+    batterySoon: 'Batteries that will be almost empty soon',
     silent: 'Sensors that have not reported for more than a day',
     unconfirmed: 'Commands that the device has not confirmed',
     weakSignal: 'Devices with a weak radio signal',

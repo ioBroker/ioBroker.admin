@@ -318,6 +318,10 @@ describe('Deep check of the system health', () => {
             },
         );
         const findings = audit.checkReferences(objects);
+        assert.equal(
+            findings.find(f => f.subject === 'enum.rooms.kitchen').link,
+            '#tab-enums/select/enum.rooms.kitchen',
+        );
         assert.deepEqual(findings.find(f => f.subject === 'enum.rooms.kitchen').fix, {
             type: 'enumMembers',
             id: 'enum.rooms.kitchen',
@@ -325,6 +329,23 @@ describe('Deep check of the system health', () => {
         });
         assert.deepEqual(findings.find(f => f.subject === 'scene.0.evening').fix.remove, ['hue.0.old']);
         assert.equal(findings.find(f => f.subject === 'scene.0.night').fix, undefined);
+    });
+
+    it('leads from an empty room or function directly to it in the categories', () => {
+        const getEnum = (id, members) => ({ _id: id, type: 'enum', common: { name: id, members }, native: {} });
+        const findings = audit.checkEmptyEnums({
+            'enum.rooms': getEnum('enum.rooms', []),
+            'enum.rooms.bath': getEnum('enum.rooms.bath', ['hue.0.lamp.on']),
+            'enum.rooms.büro/süd': getEnum('enum.rooms.büro/süd', []),
+            'enum.functions.light': getEnum('enum.functions.light', undefined),
+        });
+        assert.deepEqual(
+            findings.map(f => f.link),
+            [
+                `#tab-enums/select/${encodeURIComponent('enum.rooms.büro/süd')}`,
+                '#tab-enums/select/enum.functions.light',
+            ],
+        );
     });
 
     it('reports the IDs that active scripts use but that do not exist, one finding per script', () => {
@@ -425,6 +446,36 @@ describe('Deep check of the system health', () => {
         // with a second host Mio cannot know where the instance belongs
         objects['system.host.other'] = { _id: 'system.host.other', type: 'host', common: {}, native: {} };
         assert.equal(audit.checkInstances(objects).find(f => f.check === 'instanceUnknownHost').fix, undefined);
+    });
+
+    it('finds a default history that is a deleted instance and sets the only one that is left', () => {
+        const config = history => ({ _id: 'system.config', type: 'config', common: { defaultHistory: history } });
+        const found = () => audit.checkInstances(objects).filter(f => f.check === 'defaultHistoryMissing');
+        objects['system.adapter.sql.1'] = instance('sql.1', { getHistory: true });
+        objects['system.config'] = config('sql.1');
+        assert.deepEqual(found(), []);
+        // nothing is chosen: js-controller takes the first history instance itself
+        objects['system.config'] = config('');
+        assert.deepEqual(found(), []);
+        objects['system.config'] = config('influxdb.1');
+        assert.deepEqual(found(), [
+            {
+                id: 'defaultHistoryMissing/influxdb.1',
+                check: 'defaultHistoryMissing',
+                lens: 'config',
+                severity: 'warning',
+                subject: 'influxdb.1',
+                link: '#tab-health/system',
+                fix: { type: 'extend', id: 'system.config', patch: { common: { defaultHistory: 'sql.1' } } },
+            },
+        ]);
+        // with a second history instance Mio cannot know which one is meant, without any there is nothing to set
+        objects['system.adapter.history.0'] = instance('history.0', { getHistory: true });
+        assert.equal(found()[0].fix, undefined);
+        delete objects['system.adapter.history.0'];
+        delete objects['system.adapter.sql.1'];
+        assert.equal(found().length, 1);
+        assert.equal(found()[0].fix, undefined);
     });
 
     it('finds two servers on one port and an admin without password, but not the port of a device', () => {
