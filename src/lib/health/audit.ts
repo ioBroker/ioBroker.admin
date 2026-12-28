@@ -191,6 +191,9 @@ const OWNED_NAMESPACES: Record<string, string> = { scene: 'scenes' };
 
 /** Shows the object in the tree of the object browser, where the user sees it with its states (not as JSON) */
 const objectLink = (id: string): string => `#tab-objects/select/${encodeURIComponent(id)}`;
+
+/** The route to a room, a function or another enum in the categories */
+const enumLink = (id: string): string => `#tab-enums/select/${encodeURIComponent(id)}`;
 const instanceLink = (id: string): string => `#tab-instances/instance/${id}`;
 
 /** The states an alias points to: its ID, or its IDs to read and to write */
@@ -254,7 +257,7 @@ export function checkReferences(objects: Objects): Finding[] {
                     severity: 'warning',
                     subject: id,
                     ids: missing,
-                    link: '#tab-enums',
+                    link: enumLink(id),
                     fix: { type: 'enumMembers', id, remove: missing },
                 });
             }
@@ -313,7 +316,7 @@ export function checkEmptyEnums(objects: Objects): Finding[] {
             lens: 'tidy',
             severity: 'info',
             subject: id,
-            link: '#tab-enums',
+            link: enumLink(id),
             fix: { type: 'delete', ids: [id] },
         }));
 }

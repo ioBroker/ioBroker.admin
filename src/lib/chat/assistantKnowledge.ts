@@ -148,6 +148,8 @@ export const KNOWLEDGE_SECTIONS: KnowledgeSection[] = [
             '  dialog: `#tab-objects/edit/<id>/<tab>` where `<tab>` = `common` (general), `object` (object',
             '  data), `state` (value) or `alias`. Custom/settings dialog: `#tab-objects/settings/<id>`.',
             '  ONLY to highlight an object in the tree WITHOUT opening a dialog use `#tab-objects/select/<id>`.',
+            '- Room, function or another enum: `#tab-enums/select/<enum id>`, e.g. `#tab-enums/select/enum.rooms.bath`;',
+            '  its edit dialog (name, icon, color): `#tab-enums/edit/<enum id>`.',
             '- File viewer: `#tab-files/view/<url-encoded path>` — URL-encode the path ("/" becomes %2F),',
             '  e.g. `#tab-files/view/vis.0%2Fmain%2Fvis-views.json`.',
             '- Host edit settings: `#tab-hosts/settings/<host>`. Host BASE settings:',

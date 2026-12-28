@@ -110,6 +110,14 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- (@GermanBluefox) Categories: the selected category is in the address, so links and the back and forward buttons of the browser work
+- (@GermanBluefox) Health: Mio leads from an empty category, or one with missing objects, directly to it
+- (@GermanBluefox) Improved the rights for users without administrator rights
+- (@GermanBluefox) admin starts also if the stored content of a repository is damaged (#3900)
+- (@GermanBluefox) Users: dragging in the color picker no longer crashes the page (#3893)
+- (@GermanBluefox) Improved the display of SVG icons
+
 ### 8.5.1 (2026-12-27)
 - (@GermanBluefox) Health: a list of all batteries tells when each will probably be almost empty, and a battery that will be soon is reported (#3885)
 - (@GermanBluefox) First setup: the wizard proposes to enable the authentication
