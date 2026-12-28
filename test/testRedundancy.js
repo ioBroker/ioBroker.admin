@@ -23,6 +23,7 @@ const healthy = {
     mainNetwork: true,
     directLine: true,
     router: true,
+    partnerRouter: true,
     behind: 0,
     devices: JSON.stringify({ [A]: ['/dev/ttyUSB0'], [B]: [] }),
     problems: '{}',
