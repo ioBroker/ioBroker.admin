@@ -121,5 +121,6 @@
   "Where": "Where",
   "What is missing": "What is missing",
   "Devices without a room: %s": "Devices without a room: %s",
-  "These instances cannot tell which data points they use. If they use data points of other adapters, this is missing here:": "These instances cannot tell which data points they use. If they use data points of other adapters, this is missing here:"
+  "These instances cannot tell which data points they use. If they use data points of other adapters, this is missing here:": "These instances cannot tell which data points they use. If they use data points of other adapters, this is missing here:",
+    "Batteries that will be almost empty soon": "Batteries that will be almost empty soon"
 }

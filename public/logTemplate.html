@@ -47,13 +47,11 @@
                 className = 'silly';
                 line = line.replace(/\x1B\[35m/g, '<span class="type">');
             }
-            if (line.includes('<script')) {
-                line = line.replace(/</g, '&lt;');
-            }
             return '<tr class="' + className + '"><td>' + line + '</td></tr>';
         }
 
         document.addEventListener('DOMContentLoaded', function () {
+            // The log comes escaped from the server (decorateLogFile in web.ts), and innerHTML keeps it escaped
             let text = document.body.innerHTML;
             const lines = text.split("\n");
             text = '<table>';

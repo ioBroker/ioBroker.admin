@@ -28,11 +28,12 @@ import type { SocketACL } from '@iobroker/ws-server';
 import type { Store } from 'express-session';
 import { SocketIO } from '@iobroker/ws-server';
 import { getAdapterUpdateText, getNodeNotRecommendedText } from './lib/translations';
+import { compareNumber } from './lib/compareNumber';
 import Web from './lib/web';
 import { checkWellKnownPasswords, setLinuxPassword } from './lib/checkLinuxPass';
 import { DockerManager } from '@iobroker/plugin-docker';
 import { checkDockerForInstance, type DockerInfo } from './lib/checkDocker';
-import { getSocketSettings } from './lib/socketSettings';
+import { getAllowedOrigins, getSocketSettings } from './lib/socketSettings';
 import { isRepositoryRead, readRepositoryContent } from './lib/repositories';
 import {
     checkCommonObjects,
@@ -2549,11 +2550,16 @@ class Admin extends Adapter {
         socket = new SocketAdmin(getSocketSettings(this.config, this.secret), this, objects);
         // The session store only exists if authentication is enabled - the socket does not read it otherwise.
         // socket-classes declares its own, narrower `Store` shape, so the express-session store needs a cast.
-        socket.start(server, SocketIO, {
-            store: store as unknown as SocketStore,
-            oauth2Only: true,
-            noBasicAuth: this.config.noBasicAuth,
-        });
+        socket.start(
+            server,
+            SocketIO,
+            {
+                store: store as unknown as SocketStore,
+                oauth2Only: true,
+                noBasicAuth: this.config.noBasicAuth,
+            },
+            { checkOrigin: getAllowedOrigins(this.config) },
+        );
 
         // subscribe to all object changes
         socket.subscribe('objectChange', '*');
@@ -2864,7 +2870,7 @@ class Admin extends Adapter {
                     noObjects = Object.keys(objects).length;
                 }
 
-                showIt = eval(`${noObjects} ${message['number-of-objects']}`);
+                showIt = compareNumber(noObjects, message['number-of-objects']);
             }
 
             if (showIt) {

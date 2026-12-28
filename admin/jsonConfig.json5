@@ -538,6 +538,18 @@
                     lg: 12,
                     xl: 12,
                 },
+                allowedOrigins: {
+                    type: 'text',
+                    newLine: true,
+                    hidden: '!!data.auth',
+                    label: 'Allowed web pages',
+                    help: 'Only without authentication: admin refuses web pages of other hosts. If admin does not connect behind a reverse proxy, enter its address, e.g. https://iobroker.example.com. Several are divided by comma.',
+                    xs: 12,
+                    sm: 12,
+                    md: 12,
+                    lg: 8,
+                    xl: 8,
+                },
                 reverseProxy: {
                     xs: 12,
                     sm: 12,

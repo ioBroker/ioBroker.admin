@@ -2,6 +2,9 @@ import http, { type IncomingHttpHeaders, type IncomingMessage, type OutgoingHttp
 import https from 'node:https';
 import type { Duplex } from 'node:stream';
 import type { NextFunction, Request, Response } from 'express';
+import { isOriginAllowed } from '@iobroker/ws-server';
+
+import { getAllowedOrigins } from './socketSettings';
 
 /**
  * Proxy for the web servers of adapter instances: `/proxy/xterm.0/…` is passed on to the own port of `xterm.0`.
@@ -48,7 +51,7 @@ interface ProxyTarget {
 }
 
 type ProxyAdapter = Omit<ioBroker.Adapter, 'config'> & {
-    config: { auth: boolean; defaultUser: string; secure: boolean };
+    config: { auth: boolean; defaultUser: string; secure: boolean; allowedOrigins: string };
 };
 
 interface ParsedProxyUrl {
@@ -101,6 +104,8 @@ export class InstanceProxy {
     /** Public path of admin, `/` or `/admin/` */
     private readonly publicPath: string;
 
+    private readonly getSession: (accessToken: string) => Promise<ioBroker.Session | null>;
+
     private readonly targets = new Map<string, { ts: number; target: ProxyTarget | null }>();
 
     private administrators: { ts: number; members: string[] } | null = null;
@@ -110,10 +115,16 @@ export class InstanceProxy {
     /**
      * @param adapter admin adapter
      * @param publicPath public path of admin, `/` or `/admin/`
+     * @param getSession reads the session of an access token, or null if it is not valid (anymore)
      */
-    constructor(adapter: ProxyAdapter, publicPath: string) {
+    constructor(
+        adapter: ProxyAdapter,
+        publicPath: string,
+        getSession: (accessToken: string) => Promise<ioBroker.Session | null>,
+    ) {
         this.adapter = adapter;
         this.publicPath = publicPath;
+        this.getSession = getSession;
     }
 
     /**
@@ -172,9 +183,7 @@ export class InstanceProxy {
             return cached.aExp > now ? cached.user : null;
         }
 
-        const session = await new Promise<Record<string, any> | null>(resolve =>
-            this.adapter.getSession(`a:${token}`, obj => resolve((obj as Record<string, any>) || null)),
-        );
+        const session = await this.getSession(token);
         let user: string | null = null;
         if (session?.user && !session.aud && !session.clientId) {
             user = session.user.startsWith('system.user.') ? session.user : `system.user.${session.user}`;
@@ -189,7 +198,7 @@ export class InstanceProxy {
         }
         this.tokens.set(token, { ts: now, user, aExp: session?.aExp || 0 });
 
-        return session?.aExp > now ? user : null;
+        return session && session.aExp > now ? user : null;
     }
 
     /**
@@ -476,6 +485,15 @@ export class InstanceProxy {
 
         if (!parsed.path) {
             rejectUpgrade(socket, 404, 'Not Found');
+            return;
+        }
+
+        const allowedOrigins = getAllowedOrigins(this.adapter.config);
+        if (allowedOrigins && !isOriginAllowed(req, allowedOrigins)) {
+            this.adapter.log.debug(
+                `Web page ${JSON.stringify(req.headers.origin)} may not open a web socket to ${parsed.instance}`,
+            );
+            rejectUpgrade(socket, 403, 'Forbidden');
             return;
         }
 

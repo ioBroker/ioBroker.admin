@@ -3,6 +3,8 @@
     "Access to instances": "Доступ к экземплярам (Упрощенный режим)",
     "Admin adapter settings": "Настройки для адаптера admin",
     "Allow access only to specific instances": "Разрешить доступ только к определенным экземплярам",
+    "Allowed web pages": "Разрешённые веб-страницы",
+    "Only without authentication: admin refuses web pages of other hosts. If admin does not connect behind a reverse proxy, enter its address, e.g. https://iobroker.example.com. Several are divided by comma.": "Только без аутентификации: admin отклоняет веб-страницы с других хостов. Если admin не подключается за обратным прокси, укажите его адрес, например https://iobroker.example.com. Несколько адресов разделяются запятой.",
     "An existing ioBroker user can be connected with an account of an identity provider on the \"Users\" page. The sign-in then happens there instead of with the ioBroker password. Users are never created automatically.": "Существующего пользователя ioBroker можно связать с учётной записью поставщика идентификации на странице \"Пользователи\". Вход тогда выполняется там, а не по паролю ioBroker. Пользователи никогда не создаются автоматически.",
     "Answer ACME challenges": "Отвечать на ACME-запросы",
     "Apply access rights for selected instances": "Применить права доступа выбранных экземпляров для выбранных пользователей",

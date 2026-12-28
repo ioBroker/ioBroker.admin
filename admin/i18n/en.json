@@ -3,6 +3,8 @@
   "Access to instances": "Access to instances (Easy Mode)",
   "Admin adapter settings": "Admin instance settings",
   "Allow access only to specific instances": "Allow access only to specific instances",
+  "Allowed web pages": "Allowed web pages",
+  "Only without authentication: admin refuses web pages of other hosts. If admin does not connect behind a reverse proxy, enter its address, e.g. https://iobroker.example.com. Several are divided by comma.": "Only without authentication: admin refuses web pages of other hosts. If admin does not connect behind a reverse proxy, enter its address, e.g. https://iobroker.example.com. Several are divided by comma.",
   "An existing ioBroker user can be connected with an account of an identity provider on the \"Users\" page. The sign-in then happens there instead of with the ioBroker password. Users are never created automatically.": "An existing ioBroker user can be connected with an account of an identity provider on the \"Users\" page. The sign-in then happens there instead of with the ioBroker password. Users are never created automatically.",
   "Answer ACME challenges": "Answer ACME challenges",
   "Apply access rights for selected instances": "Apply access rights for selected instances to selected user",

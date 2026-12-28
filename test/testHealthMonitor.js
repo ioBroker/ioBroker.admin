@@ -125,6 +125,7 @@ describe('System health in the admin adapter', () => {
             exceptions: [],
             notify: true,
             voice: { brain: 'admin', stt: 'browser', sttModel: '', port: 8444, summary: true },
+            battery: { level: 15, days: 30 },
         });
         assert.equal(report().problems, before - 2);
         assert.deepEqual(report().issues, []);
@@ -410,6 +411,7 @@ describe('System health in the admin adapter', () => {
             exceptions: [],
             notify: true,
             voice: { brain: 'admin', stt: 'browser', sttModel: '', port: 8444, summary: true },
+            battery: { level: 15, days: 30 },
         });
         assert.deepEqual(readSettings({ every: 7, checksOff: 'x', ignored: ['a', 'a', 3], notify: 0 }), {
             every: 60,
@@ -419,6 +421,7 @@ describe('System health in the admin adapter', () => {
             exceptions: [],
             notify: true,
             voice: { brain: 'admin', stt: 'browser', sttModel: '', port: 8444, summary: true },
+            battery: { level: 15, days: 30 },
         });
         const settings = readSettings({ every: 0, ignored: ['a', 'b'] });
         assert.equal(settings.every, 0);
@@ -431,6 +434,7 @@ describe('System health in the admin adapter', () => {
             exceptions: [],
             notify: false,
             voice: { brain: 'admin', stt: 'browser', sttModel: '', port: 8444, summary: true },
+            battery: { level: 15, days: 30 },
         });
     });
 

@@ -134,12 +134,12 @@ export default class WizardDialog extends Component<WizardDialogProps, WizardDia
 
             // If the license was confirmed already, do not ask for it again
             const systemConfig = await this.props.socket.getCompactSystemConfig(true);
-            const steps: WizardStep[] = ALL_STEPS.filter(
-                step => step !== 'license' || !systemConfig?.common?.licenseConfirmed,
-            );
+            const firstSetup = !systemConfig?.common?.licenseConfirmed;
+            const steps: WizardStep[] = ALL_STEPS.filter(step => step !== 'license' || firstSetup);
 
             this.setState(state => ({
-                auth: !!obj?.native.auth,
+                // A new installation has no authentication. The password was set one step before, so propose to use it
+                auth: firstSetup || !!obj?.native.auth,
                 secure: !!obj?.native.secure,
                 steps,
                 // the list of steps could become shorter
