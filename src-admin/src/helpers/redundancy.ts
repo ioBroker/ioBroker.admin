@@ -238,6 +238,19 @@ export function getMode(instance: RedundantInstance): RedundancyMode {
 }
 
 /**
+ * Get a setting of an instance. A dot in the name leads into an object: `params.comName`
+ *
+ * @param instance the instance
+ * @param name name of the setting
+ */
+export function getSetting(instance: RedundantInstance, name: string): unknown {
+    const native = instance.native ?? {};
+    return name in native
+        ? native[name]
+        : name.split('.').reduce<unknown>((value, key) => (value as Record<string, unknown> | undefined)?.[key], native);
+}
+
+/**
  * Get the names of the settings that can be different on both hosts: what the developer says, and every device
  *
  * @param instance the instance
@@ -245,8 +258,13 @@ export function getMode(instance: RedundantInstance): RedundancyMode {
 export function getHostSettings(instance: RedundantInstance): string[] {
     const { hostSpecific = [], hosts = {} } = getRedundancy(instance);
     const native = instance.native ?? {};
-    const isText = (name: string): boolean => ['string', 'number'].includes(typeof (native[name] ?? ''));
-    const devices = Object.keys(native).filter(name => /^\/dev\/\S+$/.test(String(native[name])));
+    const isText = (name: string): boolean => ['string', 'number'].includes(typeof (getSetting(instance, name) ?? ''));
+    const names = Object.entries(native).flatMap(([name, value]) =>
+        value && typeof value === 'object' && !Array.isArray(value)
+            ? Object.keys(value).map(key => `${name}.${key}`)
+            : [name],
+    );
+    const devices = names.filter(name => /^\/dev\/\S+$/.test(String(getSetting(instance, name))));
     const changed = Object.values(hosts).flatMap(settings => Object.keys(settings));
     return [...new Set([...hostSpecific, ...devices, ...changed])].filter(isText);
 }
@@ -260,7 +278,7 @@ export function getHostSettings(instance: RedundantInstance): string[] {
  */
 export function getHostSetting(instance: RedundantInstance, address: string, name: string): string {
     const own = getRedundancy(instance).hosts?.[address];
-    return String(((own && name in own ? own[name] : instance.native?.[name]) as SettingValue) ?? '');
+    return String(((own && name in own ? own[name] : getSetting(instance, name)) as SettingValue) ?? '');
 }
 
 /**
@@ -280,7 +298,7 @@ export function changeHostSetting(
     value: string,
 ): InstanceRedundancy {
     const { hosts = {}, ...others } = getRedundancy(instance);
-    const normal = instance.native?.[name] as SettingValue;
+    const normal = getSetting(instance, name) as SettingValue;
     const settings = { ...hosts[address] };
     if (value === String(normal ?? '')) {
         delete settings[name];

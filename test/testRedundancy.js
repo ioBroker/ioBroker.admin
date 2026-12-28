@@ -150,6 +150,22 @@ describe('Redundant pair', () => {
             assert.deepEqual(getHostSettings(create({ hosts: { [B]: { name: 'y' } } }, native)), ['port', 'name']);
         });
 
+        it('can be in an object', () => {
+            const nested = { params: { comName: '/dev/ttyUSB0', baudRate: 9600 }, 'a.b': 'x' };
+            const instance = create({ hostSpecific: ['params.baudRate', 'a.b', 'missing.name'] }, nested);
+            assert.deepEqual(getHostSettings(instance), [
+                'params.baudRate',
+                'a.b',
+                'missing.name',
+                'params.comName',
+            ]);
+            assert.equal(getHostSetting(instance, A, 'params.comName'), '/dev/ttyUSB0');
+            assert.equal(getHostSetting(instance, A, 'missing.name'), '');
+            const { hosts } = changeHostSetting(instance, B, 'params.baudRate', '19200');
+            assert.deepEqual(hosts, { [B]: { 'params.baudRate': 19200 } });
+            assert.equal(getHostSetting(create({ hosts }, nested), B, 'params.baudRate'), '19200');
+        });
+
         it('replace the normal ones only where they are different', () => {
             const instance = create({ mode: 'warm' }, native);
             const redundancy = changeHostSetting(instance, B, 'port', '/dev/serial/by-id/usb-b');

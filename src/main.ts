@@ -452,6 +452,8 @@ class Admin extends Adapter {
                 'CI system detected: requests to hosts that are not running will be answered immediately with a timeout error',
             );
         }
+        // On the slave of a redundant pair everything is loaded, but nothing starts until its host is the master
+        await (this as { redundancy?: { whenActive?: () => Promise<void> } }).redundancy?.whenActive?.();
         const systemConfig = await this.getForeignObjectAsync('system.config');
         if (systemConfig) {
             systemConfig.native = systemConfig.native || {};

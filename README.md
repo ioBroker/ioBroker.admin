@@ -112,6 +112,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 -->
 ### **WORK IN PROGRESS**
 - (@GermanBluefox) Hosts: a redundant pair shows both hosts, their connections and what the instances do on the slave; the role of the master can be moved with a button. It needs js-controller from the branch `feature/redundancy`
+- (@GermanBluefox) Redundant pair: admin supports the mode `warm`, so it is reachable within a few seconds after the other host has taken over
 
 ### 8.5.1 (2026-12-27)
 - (@GermanBluefox) Health: a list of all batteries tells when each will probably be almost empty, and a battery that will be soon is reported (#3885)

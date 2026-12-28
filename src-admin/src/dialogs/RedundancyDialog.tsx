@@ -47,6 +47,7 @@ import {
     changeMode,
     getHostSetting,
     getHostSettings,
+    getSetting,
     getMode,
     getPairSummary,
     getRedundancy,
@@ -389,7 +390,7 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
                                 void this.save(instance, changeHostSetting(instance, address, name, newValue));
                             }
                         };
-                        const isDevice = String(instance.native?.[name] ?? value).startsWith('/dev/');
+                        const isDevice = String(getSetting(instance, name) ?? value).startsWith('/dev/');
                         return (
                             <Autocomplete
                                 // shows what is stored if it was changed
