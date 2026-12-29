@@ -3073,5 +3073,6 @@
     "It has ended with %s": "Is beëindigd met %s",
     "%s is not in the data directory": "%s staat niet in de datamap",
     "%s is a link": "%s is een link",
-    "The other host %s can take over, but does not have everything yet.": "De andere host %s kan het overnemen, maar heeft nog niet alles."
+    "The other host %s can take over, but does not have everything yet.": "De andere host %s kan het overnemen, maar heeft nog niet alles.",
+    "Show synchronization": "Synchronisatie tonen"
 }

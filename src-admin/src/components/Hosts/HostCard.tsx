@@ -266,6 +266,7 @@ class HostCard extends HostGeneric<HostCardProps, HostCardState> {
                                 </IconButton>
                             </div>
                             {description}
+                            {this.renderPairSection()}
                             <HostUsedResources
                                 socket={this.props.socket}
                                 hostId={this.props.hostId}

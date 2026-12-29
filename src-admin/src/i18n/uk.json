@@ -3073,5 +3073,6 @@
     "It has ended with %s": "Завершився: %s",
     "%s is not in the data directory": "%s поза папкою з даними",
     "%s is a link": "%s є посиланням",
-    "The other host %s can take over, but does not have everything yet.": "Другий хост %s може перебрати керування, але на ньому ще не все скопійовано."
+    "The other host %s can take over, but does not have everything yet.": "Другий хост %s може перебрати керування, але на ньому ще не все скопійовано.",
+    "Show synchronization": "Показати синхронізацію"
 }

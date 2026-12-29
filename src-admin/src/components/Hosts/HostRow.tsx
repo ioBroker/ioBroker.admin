@@ -427,6 +427,7 @@ class HostRow extends HostGeneric<HostRowProps, HostRowState> {
                                 </Typography>
                             )}
                         </CardContent>
+                        {this.renderPairSection()}
                         <HostUsedResources
                             socket={this.props.socket}
                             hostId={this.props.hostId}

@@ -3073,5 +3073,6 @@
     "It has ended with %s": "It has ended with %s",
     "%s is not in the data directory": "%s is not in the data directory",
     "%s is a link": "%s is a link",
-    "The other host %s can take over, but does not have everything yet.": "The other host %s can take over, but does not have everything yet."
+    "The other host %s can take over, but does not have everything yet.": "The other host %s can take over, but does not have everything yet.",
+    "Show synchronization": "Show synchronization"
 }

@@ -3073,5 +3073,6 @@
     "It has ended with %s": "È terminato con %s",
     "%s is not in the data directory": "%s non è nella directory dei dati",
     "%s is a link": "%s è un collegamento",
-    "The other host %s can take over, but does not have everything yet.": "L'altro host %s può subentrare, ma non ha ancora tutto."
+    "The other host %s can take over, but does not have everything yet.": "L'altro host %s può subentrare, ma non ha ancora tutto.",
+    "Show synchronization": "Mostra sincronizzazione"
 }

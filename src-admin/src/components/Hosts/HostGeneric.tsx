@@ -54,6 +54,7 @@ import OsUpdateDialog from '@/dialogs/OsUpdateDialog';
 import SystemRebootDialog from '@/dialogs/SystemRebootDialog';
 import DockerUpdateDialog from '@/dialogs/DockerUpdateDialog';
 import RedundancyDialog from '@/dialogs/RedundancyDialog';
+import PairSection from '@/components/Redundancy/PairSection';
 import { isDockerUpdateRunning, parseDockerAgent, parseDockerUpdateStatus } from '@/helpers/dockerUpdate';
 import {
     FEATURE_OS_REBOOT,
@@ -990,6 +991,19 @@ export default abstract class HostGeneric<
                 </IconButton>
             </Tooltip>
         );
+    }
+
+    /** The redundant pair in the data of the host, null if the host does not belong to one */
+    // eslint-disable-next-line react/no-unused-class-component-methods
+    renderPairSection(): React.JSX.Element | null {
+        const pair = parsePair(this.state.pairValues);
+        return pair ? (
+            <PairSection
+                pair={pair}
+                t={this.props.t}
+                onOpen={() => this.setState({ redundancyDialog: true })}
+            />
+        ) : null;
     }
 
     renderRedundancyDialog(): React.JSX.Element | null {

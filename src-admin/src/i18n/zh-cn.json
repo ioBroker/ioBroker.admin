@@ -3073,5 +3073,6 @@
     "It has ended with %s": "已结束：%s",
     "%s is not in the data directory": "%s 不在数据目录中",
     "%s is a link": "%s 是一个链接",
-    "The other host %s can take over, but does not have everything yet.": "另一台主机 %s 可以接管，但尚未拥有全部内容。"
+    "The other host %s can take over, but does not have everything yet.": "另一台主机 %s 可以接管，但尚未拥有全部内容。",
+    "Show synchronization": "显示同步"
 }
