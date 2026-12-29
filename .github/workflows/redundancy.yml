@@ -1,0 +1,41 @@
+# Offers admin of the branch for redundant pairs as one file to install on real hosts, see doc/redundancy.md of js-controller
+name: Redundancy
+on:
+  push:
+    branches:
+      - feature/redundancy
+  workflow_dispatch:
+
+concurrency:
+  group: redundancy-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    name: Pack admin
+    if: github.repository == 'ioBroker/ioBroker.admin'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.x
+
+      - name: Install dependencies
+        run: npm i -f && cd src-admin && npm i -f
+
+      - name: Build
+        run: npm run build
+
+      - name: Pack
+        run: npm pack --ignore-scripts
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: admin
+          path: iobroker.admin-*.tgz
+          retention-days: 30
