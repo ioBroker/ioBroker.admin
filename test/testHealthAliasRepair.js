@@ -103,6 +103,35 @@ describe('Health: explicit alias repair and safe deletion', () => {
         assert.deepEqual(f.calls, [['set', aliasId]]);
     });
 
+    it('keeps an intentionally empty disabled direction when repairing a one-sided alias', async () => {
+        for (const direction of ['read', 'write']) {
+            const other = direction === 'read' ? 'write' : 'read';
+            const alias = state(aliasId, { [other]: false, alias: { id: { [direction]: missing, [other]: '' } } });
+            const f = socketFixture(alias);
+            const targets = { [direction]: good, [other]: '' };
+            await helper.repairAlias(f.socket, copy(alias), targets, t);
+            assert.deepEqual(f.objects[aliasId].common.alias.id, targets);
+            const before = copy(f.objects[aliasId]);
+            const review = await helper.reviewAliasDeletion(f.socket, before, 'en');
+            await assert.rejects(() => helper.deleteAlias(f.socket, before, review, 'en', t), /valid target again/);
+            assert.deepEqual(f.calls, [['set', aliasId]]);
+        }
+    });
+
+    it('requires a target in an enabled direction and does not erase an existing mapping', async () => {
+        const alias = state(aliasId, { write: false, alias: { id: { read: missing, write: good } } });
+        const f = socketFixture(alias);
+        await assert.rejects(
+            () => helper.repairAlias(f.socket, copy(alias), { read: good, write: '' }, t),
+            /Select an existing state/,
+        );
+        await assert.rejects(
+            () => helper.repairAlias(f.socket, copy(alias), { read: '', write: good }, t),
+            /Select an existing state/,
+        );
+        assert.deepEqual(f.calls, []);
+    });
+
     it('refuses channels, missing targets and other aliases', async () => {
         const f = socketFixture();
         for (const id of ['hue.0.light', missing, 'alias.0.other', '']) {

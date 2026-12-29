@@ -36,9 +36,27 @@ async function validTarget(socket: AdminConnection, id: string): Promise<boolean
     return object?._id === id && object.type === 'state';
 }
 
+/** Preserve an originally empty direction if the alias explicitly disables that operation. */
+export function targetIds(alias: ioBroker.StateObject, targets: AliasTargets): string[] {
+    if (typeof targets === 'string') {
+        return [targets];
+    }
+    const original = currentTargets(alias);
+    const ids = (['read', 'write'] as const)
+        .filter(
+            direction =>
+                targets[direction] ||
+                alias.common[direction] !== false ||
+                typeof original === 'string' ||
+                original[direction],
+        )
+        .map(direction => targets[direction]);
+    // No target at all is still broken (and must not be saved as a repair).
+    return ids.length ? ids : [''];
+}
+
 async function ensureBroken(socket: AdminConnection, alias: ioBroker.StateObject, t: Translate): Promise<void> {
-    const targets = currentTargets(alias);
-    const ids = typeof targets === 'string' ? [targets] : [targets.read, targets.write];
+    const ids = targetIds(alias, currentTargets(alias));
     if ((await Promise.all(ids.map(id => validTarget(socket, id)))).every(Boolean)) {
         throw new Error(t('The alias has a valid target again. Check again.'));
     }
@@ -61,7 +79,7 @@ export async function repairAlias(
     if ((typeof currentTargets(before) === 'string') !== (typeof targets === 'string')) {
         throw new Error(t('The alias has changed. Close this dialog and check again.'));
     }
-    const ids = typeof targets === 'string' ? [targets] : [targets.read, targets.write];
+    const ids = targetIds(before, targets);
     for (const id of new Set(ids)) {
         if (!(await validTarget(socket, id))) {
             throw new Error(t('Select an existing state outside alias.0: %s', id));

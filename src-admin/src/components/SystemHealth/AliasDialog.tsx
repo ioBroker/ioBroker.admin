@@ -23,6 +23,7 @@ import {
     readAlias,
     repairAlias,
     reviewAliasDeletion,
+    targetIds,
     type AliasDeletionReview,
     type AliasTargets,
 } from './aliasRepair';
@@ -108,9 +109,10 @@ export default function AliasDialog({ socket, id, lang, t, onClose }: Props): Re
             </Button>
         </Stack>
     );
-    const targetIds = typeof targets === 'string' ? [targets] : [targets.read, targets.write];
     const canSave =
-        alias && targetIds.every(Boolean) && JSON.stringify(targets) !== JSON.stringify(currentTargets(alias));
+        alias &&
+        targetIds(alias, targets).every(Boolean) &&
+        JSON.stringify(targets) !== JSON.stringify(currentTargets(alias));
     const canDelete = review && !review.references.length && !review.incomplete.length && backedUp && backupConfirmed;
     const download = (): void => {
         if (!alias) {
