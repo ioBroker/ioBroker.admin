@@ -2948,5 +2948,18 @@
     "They are no longer reported until a newer version is available. A later upgrade installs them too.": "在有更新的版本之前不再提示。以后升级时也会安装它们。",
     "They are shown and counted again.": "它们会重新显示并计数。",
     "The updates of the operating system are ignored": "操作系统更新已被忽略",
-    "ignored": "已忽略"
+    "ignored": "已忽略",
+    "Repair alias": "修复别名",
+    "Delete alias": "删除别名",
+    "The alias has changed. Close this dialog and check again.": "别名已更改。请关闭此对话框并重新检查。",
+    "Select an existing state outside alias.0: %s": "请选择 alias.0 以外的现有状态：%s",
+    "Alias references have changed. Close this dialog and check again.": "别名引用已更改。请关闭此对话框并重新检查。",
+    "Cannot safely delete this alias.": "无法安全删除此别名。",
+    "Deleting removes only this alias. Unknown dynamic references may remain.": "仅删除此别名。未知的动态引用可能仍然存在。",
+    "No known references found. Download a backup before deleting.": "未发现已知引用。请在删除前下载备份。",
+    "Download backup": "下载备份",
+    "Backup download started": "已开始下载备份",
+    "The alias has a valid target again. Check again.": "别名已有有效目标。请重新检查。",
+    "Read": "读取",
+    "I have saved the alias backup": "我已保存别名备份"
 }

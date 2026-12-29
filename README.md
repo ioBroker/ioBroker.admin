@@ -110,6 +110,9 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- (@Voodoo2man) Health: broken aliases can be repaired directly, or safely reviewed and backed up before deletion.
+
 ### 8.5.4 (2026-12-29)
 - (@GermanBluefox) Health: missing folders in `scriptEnabled` and `scriptProblem` of the JavaScript adapter are listed as "Adapter diagnostics" (#3910)
 - (@GermanBluefox) Health: states that an adapter writes without an object are listed under "Adapter diagnostics" and do not count in the score, old values of `iobroker update` can be deleted (#3911)

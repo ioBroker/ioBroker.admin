@@ -73,6 +73,9 @@ export function createBackend({ objects, states, usages }) {
                 backend.diskSent.push(copy(message));
                 return copy(backend.disk ? await backend.disk(message) : { error: 'No disk in this test' });
             }
+            if (instance === 'admin.0' && command === 'admin:getStateUsages') {
+                return copy(usages?.() || { asked: [], sources: {} });
+            }
             if (instance !== 'admin.0' || command !== 'admin:health') {
                 return null;
             }
@@ -101,6 +104,9 @@ export function createBackend({ objects, states, usages }) {
             return Object.values(objects)
                 .filter(obj => obj.type === 'host')
                 .map(obj => ({ _id: obj._id, common: { name: obj.common.name } }));
+        },
+        async getObjects() {
+            return copy(objects);
         },
         async getObject(id) {
             return objects[id] ? copy(objects[id]) : null;
@@ -170,6 +176,11 @@ export function createBackend({ objects, states, usages }) {
         /** The rights of the user, as the socket knows them after the login */
         hasPermission() {
             return backend.canChange;
+        },
+        async delObject(id) {
+            delete objects[id];
+            emitObject(id);
+            changed();
         },
         async delObjects(id) {
             Object.keys(objects)

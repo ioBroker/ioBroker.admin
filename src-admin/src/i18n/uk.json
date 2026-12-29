@@ -2948,5 +2948,18 @@
     "They are no longer reported until a newer version is available. A later upgrade installs them too.": "Про них не повідомлятиметься, доки не з’явиться новіша версія. Подальше оновлення теж їх установить.",
     "They are shown and counted again.": "Вони знову показуються та враховуються.",
     "The updates of the operating system are ignored": "Оновлення операційної системи ігноруються",
-    "ignored": "ігнорується"
+    "ignored": "ігнорується",
+    "Repair alias": "Виправити псевдонім",
+    "Delete alias": "Видалити псевдонім",
+    "The alias has changed. Close this dialog and check again.": "Псевдонім змінився. Закрийте діалог і перевірте знову.",
+    "Select an existing state outside alias.0: %s": "Виберіть наявний стан за межами alias.0: %s",
+    "Alias references have changed. Close this dialog and check again.": "Посилання на псевдонім змінилися. Закрийте діалог і перевірте знову.",
+    "Cannot safely delete this alias.": "Не можна безпечно видалити цей псевдонім.",
+    "Deleting removes only this alias. Unknown dynamic references may remain.": "Буде видалено лише цей псевдонім. Невідомі динамічні посилання можуть залишитися.",
+    "No known references found. Download a backup before deleting.": "Відомих посилань не знайдено. Завантажте резервну копію перед видаленням.",
+    "Download backup": "Завантажити резервну копію",
+    "Backup download started": "Завантаження резервної копії розпочато",
+    "The alias has a valid target again. Check again.": "Псевдонім знову має дійсну ціль. Перевірте знову.",
+    "Read": "Читання",
+    "I have saved the alias backup": "Я зберіг резервну копію псевдоніма"
 }

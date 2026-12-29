@@ -2948,5 +2948,18 @@
     "They are no longer reported until a newer version is available. A later upgrade installs them too.": "О них не будет сообщаться, пока не появится более новая версия. При последующем обновлении они тоже будут установлены.",
     "They are shown and counted again.": "Они снова отображаются и учитываются.",
     "The updates of the operating system are ignored": "Обновления операционной системы игнорируются",
-    "ignored": "игнорируется"
+    "ignored": "игнорируется",
+    "Repair alias": "Исправить псевдоним",
+    "Delete alias": "Удалить псевдоним",
+    "The alias has changed. Close this dialog and check again.": "Псевдоним изменился. Закройте диалог и проверьте снова.",
+    "Select an existing state outside alias.0: %s": "Выберите существующее состояние вне alias.0: %s",
+    "Alias references have changed. Close this dialog and check again.": "Ссылки на псевдоним изменились. Закройте диалог и проверьте снова.",
+    "Cannot safely delete this alias.": "Невозможно безопасно удалить этот псевдоним.",
+    "Deleting removes only this alias. Unknown dynamic references may remain.": "Будет удалён только этот псевдоним. Неизвестные динамические ссылки могут остаться.",
+    "No known references found. Download a backup before deleting.": "Известные ссылки не найдены. Загрузите резервную копию перед удалением.",
+    "Download backup": "Загрузить резервную копию",
+    "Backup download started": "Загрузка резервной копии началась",
+    "The alias has a valid target again. Check again.": "У псевдонима снова есть действительная цель. Проверьте снова.",
+    "Read": "Чтение",
+    "I have saved the alias backup": "Я сохранил резервную копию псевдонима"
 }

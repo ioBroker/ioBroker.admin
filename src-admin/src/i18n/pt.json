@@ -2948,5 +2948,18 @@
     "They are no longer reported until a newer version is available. A later upgrade installs them too.": "Não voltam a ser comunicadas até haver uma versão mais recente. Uma atualização posterior também as instala.",
     "They are shown and counted again.": "Voltam a ser mostradas e contadas.",
     "The updates of the operating system are ignored": "As atualizações do sistema operativo são ignoradas",
-    "ignored": "ignorado"
+    "ignored": "ignorado",
+    "Repair alias": "Reparar alias",
+    "Delete alias": "Eliminar alias",
+    "The alias has changed. Close this dialog and check again.": "O alias foi alterado. Feche este diálogo e verifique novamente.",
+    "Select an existing state outside alias.0: %s": "Selecione um estado existente fora de alias.0: %s",
+    "Alias references have changed. Close this dialog and check again.": "As referências ao alias foram alteradas. Feche este diálogo e verifique novamente.",
+    "Cannot safely delete this alias.": "Não é possível eliminar este alias em segurança.",
+    "Deleting removes only this alias. Unknown dynamic references may remain.": "Apenas este alias será eliminado. Podem permanecer referências dinâmicas desconhecidas.",
+    "No known references found. Download a backup before deleting.": "Não foram encontradas referências conhecidas. Descarregue uma cópia de segurança antes de eliminar.",
+    "Download backup": "Descarregar cópia de segurança",
+    "Backup download started": "Transferência da cópia iniciada",
+    "The alias has a valid target again. Check again.": "O alias voltou a ter um destino válido. Verifique novamente.",
+    "Read": "Ler",
+    "I have saved the alias backup": "Guardei a cópia de segurança do alias"
 }

@@ -1164,4 +1164,97 @@ describe('Health page with Mio (isolated browser)', function () {
             });
         }
     });
+    it('repairs and safely deletes aliases directly from Health', async () => {
+        await page.evaluate(async () => {
+            window.usages = {
+                asked: ['javascript.0', 'vis.0', 'iot.0'],
+                sources: { 'javascript.0': { usages: [] }, 'vis.0': { usages: [] }, 'iot.0': { usages: [] } },
+            };
+            window.objects['alias.0.light'] = {
+                _id: 'alias.0.light',
+                type: 'state',
+                common: { alias: { id: 'hue.0.lamp.old', read: '!val' } },
+                native: {},
+            };
+            await window.backend.monitor.handle({ cmd: 'check' }, true);
+        });
+        const openAlias = async () => {
+            await page.waitForFunction(() =>
+                [...document.querySelectorAll('button')].some(
+                    button =>
+                        button.getAttribute('aria-label') === 'Alias reparieren' ||
+                        button.textContent === 'Alias reparieren',
+                ),
+            );
+            // The action belongs to the actual alias finding, not the general Mio bulk repair.
+            await page.evaluate(() =>
+                [...document.querySelectorAll('button')]
+                    .find(
+                        button =>
+                            (button.getAttribute('aria-label') === 'Alias reparieren' ||
+                                button.textContent === 'Alias reparieren') &&
+                            button.parentElement.parentElement.textContent.includes('alias.0.light'),
+                    )
+                    .click(),
+            );
+            await page.waitForSelector('[aria-labelledby="health-alias-title"] input');
+        };
+        await openAlias();
+        const field = '[aria-labelledby="health-alias-title"] input';
+        await page.$eval(field, el => el.focus());
+        await page.$eval(field, el => el.select());
+        await page.type(field, 'hue.0.lamp');
+        await click('Speichern');
+        await page.waitForFunction(() =>
+            document
+                .querySelector('[aria-labelledby="health-alias-title"]')
+                .textContent.includes('Wähle einen vorhandenen Datenpunkt'),
+        );
+        assert.equal(await page.evaluate(() => window.objects['alias.0.light'].common.alias.id), 'hue.0.lamp.old');
+        await page.$eval(field, el => el.select());
+        await page.type(field, 'hue.0.lamp.on');
+        await click('Speichern');
+        await page.waitForFunction(() => !document.querySelector('[aria-labelledby="health-alias-title"]'));
+        assert.deepEqual(await page.evaluate(() => window.objects['alias.0.light'].common.alias), {
+            id: 'hue.0.lamp.on',
+            read: '!val',
+        });
+
+        // Break it again to exercise the other explicitly chosen action. Capture the backup in memory, not on disk.
+        await page.evaluate(async () => {
+            window.objects['alias.0.light'].common.alias.id = 'hue.0.lamp.old';
+            URL.createObjectURL = blob => {
+                void blob.text().then(text => {
+                    window.aliasBackup = JSON.parse(text);
+                });
+                return 'blob:alias-test';
+            };
+            HTMLAnchorElement.prototype.click = function () {};
+            await window.backend.monitor.handle({ cmd: 'check' }, true);
+        });
+        await openAlias();
+        await click('Alias löschen');
+        await page.waitForFunction(() =>
+            document
+                .querySelector('[aria-labelledby="health-alias-title"]')
+                .textContent.includes('Keine bekannten Referenzen'),
+        );
+        const deleteButton = async () =>
+            (
+                await page.$$(
+                    'xpath/.//div[@aria-labelledby="health-alias-title"]//button[normalize-space(.)="Löschen"]',
+                )
+            )[0];
+        assert.equal(await (await deleteButton()).evaluate(el => el.disabled), true);
+        await click('Sicherung herunterladen');
+        await page.waitForFunction(() => !!window.aliasBackup);
+        assert.equal(await page.evaluate(() => window.aliasBackup['alias.0.light'].common.alias.id), 'hue.0.lamp.old');
+        assert.equal(await (await deleteButton()).evaluate(el => el.disabled), true);
+        await page.$eval('[aria-labelledby="health-alias-title"] input[type="checkbox"]', el => el.click());
+        assert.equal(await (await deleteButton()).evaluate(el => el.disabled), false);
+        await (await deleteButton()).click();
+        await page.waitForFunction(() => !document.querySelector('[aria-labelledby="health-alias-title"]'));
+        assert.equal(await page.evaluate(() => !!window.objects['alias.0.light']), false);
+        assert.equal(await page.evaluate(() => !!window.objects['hue.0.lamp.on']), true);
+    });
 });

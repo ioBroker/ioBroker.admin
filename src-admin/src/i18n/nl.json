@@ -2948,5 +2948,18 @@
     "They are no longer reported until a newer version is available. A later upgrade installs them too.": "Ze worden pas weer gemeld als er een nieuwere versie beschikbaar is. Een latere upgrade installeert ze ook.",
     "They are shown and counted again.": "Ze worden weer getoond en geteld.",
     "The updates of the operating system are ignored": "De updates van het besturingssysteem worden genegeerd",
-    "ignored": "genegeerd"
+    "ignored": "genegeerd",
+    "Repair alias": "Alias herstellen",
+    "Delete alias": "Alias verwijderen",
+    "The alias has changed. Close this dialog and check again.": "De alias is gewijzigd. Sluit dit venster en controleer opnieuw.",
+    "Select an existing state outside alias.0: %s": "Selecteer een bestaande status buiten alias.0: %s",
+    "Alias references have changed. Close this dialog and check again.": "De aliasverwijzingen zijn gewijzigd. Sluit dit venster en controleer opnieuw.",
+    "Cannot safely delete this alias.": "Deze alias kan niet veilig worden verwijderd.",
+    "Deleting removes only this alias. Unknown dynamic references may remain.": "Alleen deze alias wordt verwijderd. Onbekende dynamische verwijzingen kunnen achterblijven.",
+    "No known references found. Download a backup before deleting.": "Geen bekende verwijzingen gevonden. Download een back-up vóór het verwijderen.",
+    "Download backup": "Back-up downloaden",
+    "Backup download started": "Download van back-up gestart",
+    "The alias has a valid target again. Check again.": "De alias heeft weer een geldig doel. Controleer opnieuw.",
+    "Read": "Lezen",
+    "I have saved the alias backup": "Ik heb de back-up van de alias opgeslagen"
 }
