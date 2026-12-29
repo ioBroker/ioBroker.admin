@@ -44,6 +44,7 @@ describe('stateUsages: getSystemUsages', () => {
             {
                 id: 'hm-rpc.0.ABC.1.STATE',
                 access: ['read', 'write'],
+                expectedTypes: ['state'],
                 where: ['[Alias]', 'Licht (alias.0.light)'],
                 objectId: 'alias.0.light',
             },
@@ -54,7 +55,13 @@ describe('stateUsages: getSystemUsages', () => {
     it('splits an alias with separate read and write IDs', () => {
         const result = getSystemUsages(OBJECTS, ['hm-rpc.0.T.1.SET'], 'en', translate);
         assert.deepStrictEqual(result[SYSTEM_SOURCE], [
-            { id: 'hm-rpc.0.T.1.SET', access: ['write'], where: ['[Alias]', 'alias.0.temp'], objectId: 'alias.0.temp' },
+            {
+                id: 'hm-rpc.0.T.1.SET',
+                access: ['write'],
+                expectedTypes: ['state'],
+                where: ['[Alias]', 'alias.0.temp'],
+                objectId: 'alias.0.temp',
+            },
         ]);
     });
 
@@ -79,6 +86,22 @@ describe('stateUsages: getSystemUsages', () => {
 });
 
 describe('stateUsages: normalizeStateUsagesAnswer', () => {
+    it('preserves explicitly declared supported types without narrowing unknown alternatives', () => {
+        const { usages } = normalizeStateUsagesAnswer({
+            usages: [
+                { id: 'a.0.x', expectedTypes: ['state', 'channel', 'state'] },
+                { id: 'a.0.y', expectedTypes: ['state', 'unknown'] },
+                { id: 'a.0.z', expectedTypes: [] },
+                { id: 'a.0.w', expectedTypes: 'state' },
+                { id: 'a.0.v', access: ['read'] },
+            ],
+        });
+        assert.deepEqual(
+            usages.map(u => u.expectedTypes),
+            [['state', 'channel'], undefined, undefined, undefined, undefined],
+        );
+    });
+
     it('keeps the documented fields only', () => {
         const result = normalizeStateUsagesAnswer({
             version: 1,

@@ -725,13 +725,15 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                     >
                         {renderObjectIcon(item)}
                         {item.message}
-                        {item.check === 'missingUsage' && item.ids && item.ids.length > 1
+                        {(item.check === 'missingUsage' || item.check === 'wrongUsageType') &&
+                        item.ids &&
+                        item.ids.length > 1
                             ? renderCopyIds(item.ids)
                             : null}
                     </Typography>
                     {renderSubject(item)}
                     {renderUntilBack(item)}
-                    {item.check === 'missingUsage' && item.ids?.length ? (
+                    {(item.check === 'missingUsage' || item.check === 'wrongUsageType') && item.ids?.length ? (
                         renderUsageDetails(item)
                     ) : item.ids?.length ? (
                         <Typography
@@ -1187,7 +1189,9 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                 {renderObjectIcon(item)}
                                 {item.message}
                             </Typography>
-                            {item.check === 'missingUsage' && item.ids && item.ids.length > 1
+                            {(item.check === 'missingUsage' || item.check === 'wrongUsageType') &&
+                            item.ids &&
+                            item.ids.length > 1
                                 ? renderCopyIds(item.ids)
                                 : null}
                             {isIgnored || item.diagnostic ? null : renderGain(item.check)}
@@ -1195,7 +1199,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         {renderSubject(item)}
                         {renderUntilBack(item)}
                         {renderQuip(item)}
-                        {item.check === 'missingUsage' && item.ids?.length ? (
+                        {(item.check === 'missingUsage' || item.check === 'wrongUsageType') && item.ids?.length ? (
                             renderUsageDetails(item)
                         ) : item.ids?.length === 1 ? (
                             <Typography

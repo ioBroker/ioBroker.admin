@@ -40,6 +40,7 @@ export type CheckId =
     | 'aliasNoTarget'
     | 'aliasMissingTarget'
     | 'missingUsage'
+    | 'wrongUsageType'
     | 'sceneMissingMember'
     | 'enumMissingMember'
     | 'enumEmpty'
@@ -85,6 +86,9 @@ export interface UsageLocation {
     id: string;
     where: string[];
     link?: string;
+    /** Object types accepted by the usage and the type actually present at the ID. */
+    expectedTypes?: ioBroker.ObjectType[];
+    actualType?: ioBroker.ObjectType;
 }
 
 /** One finding of the deep check */
@@ -151,6 +155,7 @@ export interface UsageSources {
             usages: {
                 id: string;
                 pattern?: boolean;
+                expectedTypes?: ioBroker.ObjectType[];
                 where: string[];
                 objectId?: string;
                 link?: string;
@@ -328,22 +333,28 @@ export function checkUsages(objects: Objects, usages: UsageSources | null): Find
     const byPlace = new Map<string, Finding>();
     const locationsByPlace = new Map<string, Set<string>>();
     for (const [source, data] of Object.entries(usages?.sources || {})) {
-        if (source === SYSTEM_SOURCE) {
-            continue;
-        }
         for (const usage of data.usages) {
             // a disabled script may create its states when it runs; a pattern stands for many IDs
-            if (usage.pattern || usage.active === false || usage.runtime || objects[usage.id]) {
+            if (usage.pattern || usage.active === false || usage.runtime) {
                 continue;
             }
+            const object = objects[usage.id];
+            const expectedTypes = usage.expectedTypes;
+            // Do not infer the expected type from access flags. An existing object is only wrong if the
+            // producer explicitly tells us which object types it accepts.
+            const wrong = !!object && !!expectedTypes?.length && !expectedTypes.includes(object.type);
+            if ((object && !wrong) || (!object && source === SYSTEM_SOURCE)) {
+                continue;
+            }
+            const check = wrong ? 'wrongUsageType' : 'missingUsage';
             // one finding per script or view: the place of a usage ends with its lines
             const place = usage.objectId || usage.where.slice(0, 2).join(' › ');
-            const key = `${source}/${place}`;
+            const key = `${check}/${source}/${place}`;
             let finding = byPlace.get(key);
             if (!finding) {
                 finding = {
-                    id: `missingUsage/${key}`,
-                    check: 'missingUsage',
+                    id: key,
+                    check,
                     lens: 'config',
                     severity: 'warning',
                     subject: usage.objectId?.startsWith('script.js.') ? usage.objectId.slice(10) : place,
@@ -358,9 +369,19 @@ export function checkUsages(objects: Objects, usages: UsageSources | null): Find
             }
             // Keep the full adapter-provided path, not just the project and view used for grouping.
             // A repeated read/write of one ID in one place is one location, but separate widgets are not.
-            if (usage.where.length || usage.link) {
-                const location: UsageLocation = { id: usage.id, where: [...usage.where], link: usage.link };
-                const locationKey = JSON.stringify([location.id, location.where, location.link]);
+            if (usage.where.length || usage.link || wrong) {
+                const location: UsageLocation = {
+                    id: usage.id,
+                    where: [...usage.where],
+                    link: usage.link,
+                    ...(wrong ? { expectedTypes, actualType: object.type } : {}),
+                };
+                const locationKey = JSON.stringify([
+                    location.id,
+                    location.where,
+                    location.link,
+                    location.expectedTypes,
+                ]);
                 let seen = locationsByPlace.get(key);
                 if (!seen) {
                     seen = new Set();
@@ -2829,6 +2850,7 @@ function enumIcon(objects: Objects, id: string): string | null {
 /** Checks that need data of their own: switched off, it is not read */
 export const COSTLY_CHECKS = [
     'missingUsage',
+    'wrongUsageType',
     'lowBattery',
     'batterySoon',
     'unreachable',
@@ -2895,7 +2917,7 @@ export async function runAudit(
     ];
     let usagesError: string | undefined;
     const [usages, states, adapters, isDefaultPassword] = await Promise.all([
-        off.includes('missingUsage') && off.includes('unusedState')
+        off.includes('missingUsage') && off.includes('wrongUsageType') && off.includes('unusedState')
             ? null
             : source.getUsages().catch((error: unknown): null => {
                   usagesError = error instanceof Error ? error.message : String(error);
@@ -2944,7 +2966,18 @@ export async function runAudit(
         deviceFindings.filter(finding => finding.check === 'lowBattery').map(finding => finding.subject),
     );
     const findings = [
-        ...auditObjects(objects, off.includes('missingUsage') ? null : usages, checkedAt, states),
+        ...auditObjects(
+            objects,
+            off.includes('missingUsage') && off.includes('wrongUsageType') ? null : usages,
+            checkedAt,
+            states,
+        ).filter(
+            finding =>
+                !(
+                    (finding.check === 'missingUsage' || finding.check === 'wrongUsageType') &&
+                    off.includes(finding.check)
+                ),
+        ),
         ...deviceFindings,
         // a battery that is almost empty is reported as such
         ...checkBatteryForecasts(

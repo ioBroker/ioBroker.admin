@@ -362,6 +362,8 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
             return t('Alias %s points to an object that does not exist', finding.subject);
         case 'missingUsage':
             return t('%s (%s) uses objects that do not exist', name, value);
+        case 'wrongUsageType':
+            return t('%s uses objects of the wrong type', name);
         case 'sceneMissingMember':
             return t('Scene %s contains objects that do not exist', name);
         case 'enumMissingMember':
@@ -565,7 +567,7 @@ export function findingItem(
         objectIcon: icons[finding.subject],
         link: finding.link,
         // a script or view that uses missing objects: the link comes from the instance that reported the usage
-        source: finding.check === 'missingUsage' ? finding.value : undefined,
+        source: finding.check === 'missingUsage' || finding.check === 'wrongUsageType' ? finding.value : undefined,
         fix: finding.fix,
         diagnostic: finding.diagnostic,
         written: finding.written,
@@ -829,6 +831,7 @@ export const CHECKS: { check: string; lens: Lens; title: string }[] = [
     { check: 'aliasNoTarget', lens: 'config', title: 'Aliases without a target' },
     { check: 'aliasMissingTarget', lens: 'config', title: 'Aliases that point to objects that do not exist' },
     { check: 'missingUsage', lens: 'config', title: 'Scripts and views that use objects that do not exist' },
+    { check: 'wrongUsageType', lens: 'config', title: 'References to objects of the wrong type' },
     { check: 'sceneMissingMember', lens: 'config', title: 'Scenes with objects that do not exist' },
     { check: 'instanceNoAdapter', lens: 'config', title: 'Instances whose adapter is not installed' },
     { check: 'instanceUnknownHost', lens: 'config', title: 'Instances on a host that does not exist' },
