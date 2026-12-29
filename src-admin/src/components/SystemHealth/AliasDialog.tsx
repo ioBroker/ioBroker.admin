@@ -87,12 +87,13 @@ export default function AliasDialog({ socket, id, lang, t, onClose }: Props): Re
     };
     const field = (kind: 'single' | 'read' | 'write', label: string, value: string): React.JSX.Element => (
         <Stack
-            direction="row"
+            direction={{ xs: 'column', sm: 'row' }}
             spacing={1}
-            sx={{ alignItems: 'center' }}
+            sx={{ alignItems: { xs: 'stretch', sm: 'center' } }}
         >
             <TextField
                 fullWidth
+                sx={{ minWidth: 0 }}
                 size="small"
                 label={label}
                 value={value}
@@ -103,6 +104,7 @@ export default function AliasDialog({ socket, id, lang, t, onClose }: Props): Re
             />
             <Button
                 disabled={busy}
+                sx={{ whiteSpace: 'nowrap', flexShrink: 0, alignSelf: { xs: 'flex-end', sm: 'auto' } }}
                 onClick={() => setPicker(kind)}
             >
                 {t('Select ID')}

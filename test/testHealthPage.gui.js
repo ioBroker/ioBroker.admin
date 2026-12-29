@@ -1200,6 +1200,33 @@ describe('Health page with Mio (isolated browser)', function () {
             await page.waitForSelector('[aria-labelledby="health-alias-title"] input');
         };
         await openAlias();
+        const originalViewport = page.viewport();
+        try {
+            for (const width of [1280, 390, 320]) {
+                await page.setViewport({ ...originalViewport, width });
+                await page.waitForFunction(() => {
+                    const dialog = document.querySelector('[aria-labelledby="health-alias-title"]');
+                    const button = [...dialog.querySelectorAll('button')].find(
+                        el => el.textContent.trim() === 'ID auswählen',
+                    );
+                    if (!button) {
+                        return false;
+                    }
+                    const range = document.createRange();
+                    range.selectNodeContents(button);
+                    const text = range.getBoundingClientRect();
+                    const bounds = button.getBoundingClientRect();
+                    const dialogBounds = dialog.getBoundingClientRect();
+                    return (
+                        getComputedStyle(button).whiteSpace === 'nowrap' &&
+                        text.width <= bounds.width &&
+                        bounds.right <= dialogBounds.right + 1
+                    );
+                });
+            }
+        } finally {
+            await page.setViewport(originalViewport);
+        }
         const field = '[aria-labelledby="health-alias-title"] input';
         await page.$eval(field, el => el.focus());
         await page.$eval(field, el => el.select());
