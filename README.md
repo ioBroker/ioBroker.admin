@@ -110,7 +110,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 8.5.3 (2026-12-29)
 - (@GermanBluefox) Users can change their own password without the right to write users. Without the login, the password of the default user can be changed only with this right
 - (@ticaki) Health: a default history in the system settings that is a deleted instance is reported, with one history instance left it can be set by a click
 - (@handcraftedbygod) Intro: a new or changed link is no longer lost when the shown instances were changed too (#3899)
@@ -184,16 +184,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) The new state roles `sensor.presence`, `level.mode.custom`, `value.mode.custom`, `value.power.active` and those of cameras can be selected when editing an object or an alias
 - (@GermanBluefox) Assignment to rooms and functions: presence sensors are suggested for a function named presence ("Anwesenheit") or security
 - (@searchformyusername) The dialog of the Node.js update says that Node.js stays in the installed major version and links to the description of a major upgrade (#2553)
-
-### 8.4.3 (2026-12-21)
-- (@GermanBluefox) The prompt for external MCP clients no longer mentions admin-local tools in the knowledge part (#3812)
-- (@GermanBluefox) Health: buttons and remote controls are no silent sensors (#3834)
-- (@GermanBluefox) Health: a presence (`sensor.presence`) is no silent sensor (#3833)
-- (@GermanBluefox) Health: unreachable devices and silent sensors can be hidden until they are reachable again (#3844)
-- (@GermanBluefox) Health with Mio can be switched off completely in the settings of admin
-- (@GermanBluefox) States can be selected by room and function
-- (@GermanBluefox) News condition `number-of-objects` counts the objects in memory instead of loading them all from the database (#3850)
-- (@GermanBluefox) System health: missing parents are also checked in 0_userdata.0, alias objects are no longer checked for data points with children (#3821)
 
 ## License
 

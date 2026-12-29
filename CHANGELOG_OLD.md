@@ -1,4 +1,14 @@
 # Older changes
+## 8.4.3 (2026-12-21)
+- (@GermanBluefox) The prompt for external MCP clients no longer mentions admin-local tools in the knowledge part (#3812)
+- (@GermanBluefox) Health: buttons and remote controls are no silent sensors (#3834)
+- (@GermanBluefox) Health: a presence (`sensor.presence`) is no silent sensor (#3833)
+- (@GermanBluefox) Health: unreachable devices and silent sensors can be hidden until they are reachable again (#3844)
+- (@GermanBluefox) Health with Mio can be switched off completely in the settings of admin
+- (@GermanBluefox) States can be selected by room and function
+- (@GermanBluefox) News condition `number-of-objects` counts the objects in memory instead of loading them all from the database (#3850)
+- (@GermanBluefox) System health: missing parents are also checked in 0_userdata.0, alias objects are no longer checked for data points with children (#3821)
+
 ## 8.4.2 (2026-12-19)
 - (@GermanBluefox) Health: icon and widget sets are no longer adapters without an instance (#3837)
 - (@GermanBluefox) Switches of Mio and the Christmas decoration are kept in `system.config`
