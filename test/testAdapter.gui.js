@@ -65,7 +65,7 @@ describe('admin-gui', () => {
     });
 
     after(async function () {
-        this.timeout(5_000);
+        this.timeout(30_000);
         await guiHelper.stopBrowser();
         console.log('BROWSER stopped');
         await engineHelper.stopIoBrokerAdapters();

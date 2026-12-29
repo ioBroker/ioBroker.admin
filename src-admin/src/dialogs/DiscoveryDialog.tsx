@@ -300,6 +300,24 @@ function EnhancedTableHead(props: EnhancedTableHeadProps): JSX.Element {
     );
 }
 
+/**
+ * Copies the values of the inputs dialog into the native part of an instance. Nested values like
+ * `native.devices.0.pin` must not replace the whole `devices` array, so objects are merged and not replaced.
+ *
+ * @param target native part of the instance
+ * @param source values of the inputs dialog
+ */
+function mergeInputs(target: Record<string, any>, source: Record<string, any>): void {
+    for (const key of Object.keys(source)) {
+        const value = source[key];
+        if (value && typeof value === 'object' && target[key] && typeof target[key] === 'object') {
+            mergeInputs(target[key], value);
+        } else {
+            target[key] = value;
+        }
+    }
+}
+
 function buildComment(comment: DiscoveryInstanceComment): string {
     if (!comment) {
         return 'new';
@@ -1053,7 +1071,7 @@ function DiscoveryDialog({
                                                         instancesInputsParams.native &&
                                                         Object.keys(instancesInputsParams.native).length
                                                     ) {
-                                                        Object.assign(data.native, instancesInputsParams.native);
+                                                        mergeInputs(data.native, instancesInputsParams.native);
                                                         setInstancesInputsParams({ native: {} });
                                                     }
                                                     if (checkSelectHosts && hostInstances[data._id]) {
