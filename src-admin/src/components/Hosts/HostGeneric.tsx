@@ -58,12 +58,15 @@ import { isDockerUpdateRunning, parseDockerAgent, parseDockerUpdateStatus } from
 import {
     FEATURE_OS_REBOOT,
     FEATURE_OS_UPGRADE,
+    notIgnoredOsUpdates,
+    type OsPackageUpdate,
     parseOsPackageUpdates,
     parseOsUpgradeStatus,
     parseStringList,
 } from '@/helpers/osUpdates';
 import { type PairState, type PairValues, getPairSummary, parsePair, watchPair } from '@/helpers/redundancy';
 import { AREA_NAMES, type AreaName } from '@/helpers/redundancyDetails';
+import { adminSettingsNow, subscribeAdminSettings } from '@/helpers/adminSettings';
 import { CONTROLLER_CHANGELOG_URL } from '@/helpers/utils';
 import type { RepoAdapterObject } from '@/components/Adapters/Utils';
 import type { NotificationsCount } from '@/types';
@@ -326,8 +329,10 @@ export interface HostGenericState {
     baseSettingsDialog: boolean;
     editDialog: boolean;
     changeLog: string | null;
-    /** Number of OS packages with updates (`osPackageUpdates`) */
+    /** Number of OS packages with updates (`osPackageUpdates`), without the ignored ones */
     osUpdatesCount: number;
+    /** There are only updates that the user ignores */
+    osUpdatesIgnored: boolean;
     /** An upgrade of the OS runs (`osUpgradeStatus`) */
     osUpgradeRunning: boolean;
     /** The system has to be restarted (`rebootRequired`) */
@@ -394,6 +399,10 @@ export default abstract class HostGeneric<
     private osFeaturesCheckedAlive: boolean | null = null;
 
     private stopWatchingPair: (() => void) | null = null;
+    /** The OS packages with updates, also the ignored ones */
+    private osPackages: OsPackageUpdate[] = [];
+
+    private unsubscribeSettings: (() => void) | undefined;
 
     constructor(props: TProps) {
         super(props);
@@ -410,6 +419,7 @@ export default abstract class HostGeneric<
             editDialog: false,
             changeLog: null,
             osUpdatesCount: 0,
+            osUpdatesIgnored: false,
             osUpgradeRunning: false,
             rebootRequired: false,
             rebootRequiredPackages: [] as string[],
@@ -500,6 +510,7 @@ export default abstract class HostGeneric<
 
         void this.props.socket.subscribeState(`${this.props.hostId}.logLevel`, this.logLevelFunc);
 
+        this.unsubscribeSettings = subscribeAdminSettings(this.countOsUpdates);
         void this.props.socket.subscribeState(`${this.props.hostId}.osPackageUpdates`, this.osStateFunc);
         void this.props.socket.subscribeState(`${this.props.hostId}.osUpgradeStatus`, this.osStateFunc);
         void this.props.socket.subscribeState(`${this.props.hostId}.rebootRequired`, this.osStateFunc);
@@ -526,6 +537,7 @@ export default abstract class HostGeneric<
 
         this.props.socket.unsubscribeState(`${this.props.hostId}.logLevel`, this.logLevelFunc);
 
+        this.unsubscribeSettings?.();
         this.props.socket.unsubscribeState(`${this.props.hostId}.osPackageUpdates`, this.osStateFunc);
         this.props.socket.unsubscribeState(`${this.props.hostId}.osUpgradeStatus`, this.osStateFunc);
         this.props.socket.unsubscribeState(`${this.props.hostId}.rebootRequired`, this.osStateFunc);
@@ -543,10 +555,21 @@ export default abstract class HostGeneric<
         }
     };
 
+    /** Counts the updates of the operating system anew: the host reported others, or the ignored ones changed */
+    countOsUpdates = (): void => {
+        const ignored = adminSettingsNow().ignoredOsUpdates?.[this.props.hostId.replace(/^system\.host\./, '')];
+        const osUpdatesCount = notIgnoredOsUpdates(this.osPackages, ignored).length;
+        const osUpdatesIgnored = !osUpdatesCount && !!this.osPackages.length;
+        if (osUpdatesCount !== this.state.osUpdatesCount || osUpdatesIgnored !== this.state.osUpdatesIgnored) {
+            this.setState({ osUpdatesCount, osUpdatesIgnored }, this.checkOsFeatures);
+        }
+    };
+
     osStateFunc = (id: string, state: ioBroker.State | null | undefined): void => {
         const name = id.substring(this.props.hostId.length + 1);
         if (name === 'osPackageUpdates') {
-            this.setState({ osUpdatesCount: parseOsPackageUpdates(state?.val).length }, this.checkOsFeatures);
+            this.osPackages = parseOsPackageUpdates(state?.val);
+            this.countOsUpdates();
         } else if (name === 'osUpgradeStatus') {
             this.setState(
                 { osUpgradeRunning: parseOsUpgradeStatus(state?.val)?.status === 'running' },
@@ -564,7 +587,12 @@ export default abstract class HostGeneric<
      * and again when it was not alive before: it may have been upgraded meanwhile
      */
     checkOsFeatures = (): void => {
-        if (!this.state.osUpdatesCount && !this.state.osUpgradeRunning && !this.state.rebootRequired) {
+        if (
+            !this.state.osUpdatesCount &&
+            !this.state.osUpdatesIgnored &&
+            !this.state.osUpgradeRunning &&
+            !this.state.rebootRequired
+        ) {
             return;
         }
         if (this.osFeaturesCheckedAlive === true || this.osFeaturesCheckedAlive === this.props.alive) {
@@ -803,7 +831,8 @@ export default abstract class HostGeneric<
     // eslint-disable-next-line react/no-unused-class-component-methods
     renderOsIndicators(): React.JSX.Element | null {
         const showUpdates =
-            this.state.osUpgradeSupported && (this.state.osUpdatesCount > 0 || this.state.osUpgradeRunning);
+            this.state.osUpgradeSupported &&
+            (this.state.osUpdatesCount > 0 || this.state.osUpdatesIgnored || this.state.osUpgradeRunning);
         // The states exist from js-controller 8.1, which can restart the system: if it may, it says when asked
         const showReboot = this.state.rebootRequired;
         // js-controller 8.1 writes the state only while an agent serves the container, so it can update it
@@ -832,7 +861,9 @@ export default abstract class HostGeneric<
                         title={
                             this.state.osUpgradeRunning
                                 ? this.props.t('The operating system is being upgraded')
-                                : this.props.t('%s updates of the operating system', this.state.osUpdatesCount)
+                                : this.state.osUpdatesIgnored
+                                  ? this.props.t('The updates of the operating system are ignored')
+                                  : this.props.t('%s updates of the operating system', this.state.osUpdatesCount)
                         }
                         slotProps={{ popper: { sx: genericStyles.tooltip } }}
                     >
@@ -851,7 +882,10 @@ export default abstract class HostGeneric<
                                     max={999}
                                     color="primary"
                                 >
-                                    <SystemUpdateAltIcon />
+                                    {/* pale without a number: it only leads back to the ignored updates */}
+                                    <SystemUpdateAltIcon
+                                        sx={this.state.osUpdatesIgnored ? { opacity: 0.4 } : undefined}
+                                    />
                                 </Badge>
                             )}
                         </IconButton>

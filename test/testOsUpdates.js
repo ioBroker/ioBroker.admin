@@ -7,6 +7,8 @@ const {
     parseStringList,
     sendToHostAsync,
     hostSupportsFeature,
+    ignoreOsUpdates,
+    notIgnoredOsUpdates,
 } = requireTs('../src-admin/src/helpers/osUpdates.ts', __filename);
 
 describe('Updates of the operating system', () => {
@@ -98,6 +100,28 @@ describe('Updates of the operating system', () => {
             assert.equal(parseOsUpgradeStatus('{'), null);
             assert.equal(parseOsUpgradeStatus('{"status":"unknown"}'), null);
             assert.equal(parseOsUpgradeStatus('null'), null);
+        });
+    });
+
+    describe('ignored updates', () => {
+        const pack = (name, version) => ({ name, version, from: '1' });
+        const names = list => list.map(({ name }) => name);
+
+        it('hides the ignored versions and shows a newer one again', () => {
+            const ignored = ignoreOsUpdates([pack('chromium', '149:1~deb13u1'), pack('curl', '8')]);
+            assert.equal(ignored, 'chromium=149:1~deb13u1 curl=8');
+            assert.deepEqual(notIgnoredOsUpdates([pack('chromium', '149:1~deb13u1'), pack('curl', '8')], ignored), []);
+            assert.deepEqual(
+                names(notIgnoredOsUpdates([pack('chromium', '150'), pack('curl', '8'), pack('libcurl', '8')], ignored)),
+                ['chromium', 'libcurl'],
+            );
+        });
+
+        it('shows all without ignored ones, and never ignores an update without a version', () => {
+            const list = [pack('curl', '8'), pack('kernel', '')];
+            assert.deepEqual(notIgnoredOsUpdates(list, undefined), list);
+            assert.deepEqual(notIgnoredOsUpdates(list, ''), list);
+            assert.deepEqual(names(notIgnoredOsUpdates(list, ignoreOsUpdates(list))), ['kernel']);
         });
     });
 

@@ -112,6 +112,30 @@ export function parseOsPackageUpdates(val: unknown): OsPackageUpdate[] {
 }
 
 /**
+ * The text that stands for updates the user does not want to see: `<package>=<version> <package>=<version>`. Neither a
+ * name nor a version of a package holds a space.
+ *
+ * @param packages the updates to ignore. An update without a version is left out: a newer one could not be told from it
+ */
+export function ignoreOsUpdates(packages: OsPackageUpdate[]): string {
+    return packages
+        .filter(({ version }) => version)
+        .map(({ name, version }) => `${name}=${version}`)
+        .join(' ');
+}
+
+/**
+ * The updates that are not ignored. A newer version of an ignored package is shown again.
+ *
+ * @param packages all updates
+ * @param ignored text of `ignoreOsUpdates`
+ */
+export function notIgnoredOsUpdates(packages: OsPackageUpdate[], ignored: string | undefined): OsPackageUpdate[] {
+    const list = new Set((ignored || '').split(' '));
+    return packages.filter(({ name, version }) => !version || !list.has(`${name}=${version}`));
+}
+
+/**
  * A list of texts from the value of a state of type `array`, which ioBroker keeps as JSON
  *
  * @param val value of the state

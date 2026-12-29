@@ -111,6 +111,14 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (@GermanBluefox) Users can change their own password without the right to write users. Without the login, the password of the default user can be changed only with this right
+- (@ticaki) Health: a default history in the system settings that is a deleted instance is reported, with one history instance left it can be set by a click
+- (@handcraftedbygod) Intro: a new or changed link is no longer lost when the shown instances were changed too (#3899)
+- (@Voodoo2man) Fixed vertical scrolling in legacy adapter settings on narrow screens (#3897)
+- (@Garfonso) Discovery: the inputs dialog (e.g. for a PIN or password) works again, nested inputs like `native.devices.0.pin` no longer replace the whole array
+- (@GermanBluefox) Update of admin: with the option "Reload after update" the page is reloaded by itself 5 seconds after the update
+- (@GermanBluefox) Intro: a new card shows a QR code with the local address and the iobroker.pro account for the app "ioBroker Visu"
+- (@GermanBluefox) Hosts: updates of the operating system can be ignored until a newer version is available
 - (@GermanBluefox) Hosts: a redundant pair shows both hosts, their connections and what the instances do on the slave; the role of the master can be moved with a button. It needs js-controller from the branch `feature/redundancy`
 - (@GermanBluefox) Redundant pair: shows for objects, states, files, directories and adapters whether both hosts have the same, and what is being copied with progress, speed and rest of time. Load, memory and disk of both hosts, the instances that already run on the slave, and the last events of the pair are shown too
 - (@GermanBluefox) Redundant pair: admin supports the mode `warm`, so it is reachable within a few seconds after the other host has taken over

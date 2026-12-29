@@ -2,7 +2,9 @@ import React, { Component, type JSX } from 'react';
 
 import {
     Button,
+    Checkbox,
     CircularProgress,
+    FormControlLabel,
     LinearProgress,
     Dialog,
     DialogActions,
@@ -13,6 +15,11 @@ import {
 import { Close as CloseIcon, Refresh as ReloadIcon } from '@mui/icons-material';
 
 import { I18n, type AdminConnection, type ThemeType } from '@iobroker/gui-components';
+
+/** With this key the browser remembers that the page should be reloaded after the update */
+const AUTO_RELOAD_KEY = 'App.reloadAfterUpdate';
+/** Time to read the result or to switch the option off before the page is reloaded */
+const AUTO_RELOAD_SECONDS = 5;
 
 interface WebserverParameters {
     useHttps: boolean;
@@ -46,6 +53,10 @@ interface AdminUpdaterState {
     error: string | null;
     starting: boolean;
     upAgain: boolean;
+    /** Reload the page by itself after a successful update */
+    autoReload: boolean;
+    /** Seconds until the page is reloaded, null if no countdown is running */
+    reloadIn: number | null;
 }
 
 class AdminUpdater extends Component<AdminUpdaterProps, AdminUpdaterState> {
@@ -54,6 +65,8 @@ class AdminUpdater extends Component<AdminUpdaterProps, AdminUpdaterState> {
     private interval: ReturnType<typeof setInterval> | null = null;
 
     private startTimeout: ReturnType<typeof setTimeout> | null = null;
+
+    private reloadInterval: ReturnType<typeof setInterval> | null = null;
 
     private readonly textareaRef: React.RefObject<HTMLTextAreaElement | null>;
 
@@ -71,6 +84,8 @@ class AdminUpdater extends Component<AdminUpdaterProps, AdminUpdaterState> {
             starting: true,
             /** if admin is up again after upgrade */
             upAgain: false,
+            autoReload: (window._localStorage || window.localStorage).getItem(AUTO_RELOAD_KEY) === 'true',
+            reloadIn: null,
         };
 
         this.updating = false;
@@ -138,7 +153,19 @@ class AdminUpdater extends Component<AdminUpdaterProps, AdminUpdaterState> {
         }, 10_000); // give 10 seconds to controller to start update
     }
 
+    componentDidUpdate(): void {
+        const reload = this.state.autoReload && this.state.upAgain && !!this.state.response?.success;
+        if (reload && !this.reloadInterval) {
+            this.startCountdown();
+        } else if (!reload && this.reloadInterval) {
+            this.stopCountdown();
+            this.setState({ reloadIn: null });
+        }
+    }
+
     componentWillUnmount(): void {
+        this.stopCountdown();
+
         if (this.interval) {
             clearInterval(this.interval);
             this.interval = null;
@@ -147,6 +174,27 @@ class AdminUpdater extends Component<AdminUpdaterProps, AdminUpdaterState> {
         if (this.startTimeout) {
             clearTimeout(this.startTimeout);
             this.startTimeout = null;
+        }
+    }
+
+    startCountdown(): void {
+        // by the clock, because browsers slow down the timers of hidden tabs
+        const end = Date.now() + AUTO_RELOAD_SECONDS * 1_000;
+        this.setState({ reloadIn: AUTO_RELOAD_SECONDS });
+        this.reloadInterval = setInterval(() => {
+            const reloadIn = Math.max(0, Math.round((end - Date.now()) / 1_000));
+            this.setState({ reloadIn });
+            if (!reloadIn) {
+                this.stopCountdown();
+                window.location.reload();
+            }
+        }, 1_000);
+    }
+
+    stopCountdown(): void {
+        if (this.reloadInterval) {
+            clearInterval(this.reloadInterval);
+            this.reloadInterval = null;
         }
     }
 
@@ -253,7 +301,12 @@ class AdminUpdater extends Component<AdminUpdaterProps, AdminUpdaterState> {
     waitForAdapterStart(): void {
         this.interval = setInterval(async () => {
             try {
-                await fetch(this.link);
+                const res = await fetch(this.link);
+                const body = await res.text();
+                if (res.status >= 500 || (body.startsWith('{') && body.endsWith('}'))) {
+                    // a proxy without admin behind it, or still the web server that shows the progress of the update
+                    return;
+                }
                 if (this.interval) {
                     clearInterval(this.interval);
                 }
@@ -315,6 +368,22 @@ class AdminUpdater extends Component<AdminUpdaterProps, AdminUpdaterState> {
                     ) : null}
                 </DialogContent>
                 <DialogActions>
+                    <FormControlLabel
+                        style={{ marginLeft: 0, marginRight: 'auto' }}
+                        control={
+                            <Checkbox
+                                checked={this.state.autoReload}
+                                onChange={(_e, autoReload) => {
+                                    (window._localStorage || window.localStorage).setItem(
+                                        AUTO_RELOAD_KEY,
+                                        autoReload ? 'true' : 'false',
+                                    );
+                                    this.setState({ autoReload });
+                                }}
+                            />
+                        }
+                        label={I18n.t('Reload after update')}
+                    />
                     <Button
                         // loading={this.state.response?.success && !this.state.upAgain}
                         variant="contained"
@@ -331,7 +400,7 @@ class AdminUpdater extends Component<AdminUpdaterProps, AdminUpdaterState> {
                         {this.state.response?.success && !this.state.upAgain ? (
                             <CircularProgress />
                         ) : this.state.response?.success ? (
-                            I18n.t('Reload')
+                            `${I18n.t('Reload')}${this.state.reloadIn === null ? '' : ` (${this.state.reloadIn})`}`
                         ) : (
                             I18n.t('Close')
                         )}
