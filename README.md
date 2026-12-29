@@ -110,6 +110,9 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- (@GermanBluefox) Health: missing folders in `scriptEnabled` and `scriptProblem` of the JavaScript adapter are listed as "Adapter diagnostics" (#3910)
+
 ### 8.5.3 (2026-12-29)
 - (@GermanBluefox) Users can change their own password without the right to write users. Without the login, the password of the default user can be changed only with this right
 - (@ticaki) Health: a default history in the system settings that is a deleted instance is reported, with one history instance left it can be set by a click
