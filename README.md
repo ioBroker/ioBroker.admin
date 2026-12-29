@@ -112,6 +112,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 -->
 ### **WORK IN PROGRESS**
 - (@GermanBluefox) Hosts: a redundant pair shows both hosts, their connections and what the instances do on the slave; the role of the master can be moved with a button. It needs js-controller from the branch `feature/redundancy`
+- (@GermanBluefox) Redundant pair: shows for objects, states, files, directories and adapters whether both hosts have the same, and what is being copied with progress, speed and rest of time. Load, memory and disk of both hosts, the instances that already run on the slave, and the last events of the pair are shown too
 - (@GermanBluefox) Redundant pair: admin supports the mode `warm`, so it is reachable within a few seconds after the other host has taken over
 
 ### 8.5.2 (2026-12-28)

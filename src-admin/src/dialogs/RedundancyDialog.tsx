@@ -15,28 +15,30 @@ import {
     Link,
     ListItemText,
     MenuItem,
-    Paper,
     Select,
+    Tab,
     Table,
     TableBody,
     TableCell,
     TableHead,
     TableRow,
+    Tabs,
     TextField,
     Tooltip,
     Typography,
 } from '@mui/material';
 import {
-    CheckCircle as OkIcon,
     Close as CloseIcon,
-    Dns as HostIcon,
-    ErrorOutlined as ErrorIcon,
+    PlayArrow as RunningIcon,
     SwapHoriz as MoveIcon,
     Tune as SettingsIcon,
 } from '@mui/icons-material';
 
-import { Icon, type AdminConnection, type Translate } from '@iobroker/gui-components';
+import { I18n, Icon, type AdminConnection, type Translate } from '@iobroker/gui-components';
 
+import PairEvents from '@/components/Redundancy/PairEvents';
+import PairPicture from '@/components/Redundancy/PairPicture';
+import PairSync from '@/components/Redundancy/PairSync';
 import {
     type InstanceRedundancy,
     type PairState,
@@ -55,10 +57,29 @@ import {
     parsePair,
     watchPair,
 } from '@/helpers/redundancy';
+import {
+    AREA_NAMES,
+    addSample,
+    describeReason,
+    getMainArea,
+    getSpeed,
+    getSyncAreas,
+    parseEvents,
+    type PairDetails,
+    type SpeedSample,
+} from '@/helpers/redundancyDetails';
 import { sendToHostAsync } from '@/helpers/osUpdates';
 
 /** How long admin waits for the answer of `redundancyMove` */
 const MOVE_ANSWER_TIMEOUT_MS = 10_000;
+/** How often admin asks js-controller for the details while the dialog is open */
+const DETAILS_INTERVAL_MS = 1_000;
+/** How long admin waits for the details */
+const DETAILS_TIMEOUT_MS = 5_000;
+/** After so many questions without an answer the user has to know it */
+const MAX_FAILURES = 5;
+
+type PairTab = 'sync' | 'instances' | 'events';
 
 /** What the modes mean for the instance on the slave */
 const MODE_DESCRIPTIONS: Record<RedundancyMode, string> = {
@@ -69,42 +90,6 @@ const MODE_DESCRIPTIONS: Record<RedundancyMode, string> = {
 };
 
 const styles: Record<string, any> = {
-    picture: {
-        display: 'grid',
-        gridTemplateColumns: { xs: '1fr', md: '1fr minmax(220px, 0.8fr) 1fr' },
-        alignItems: 'stretch',
-        gap: 1,
-        my: 2,
-    },
-    host: {
-        p: 2,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 0.5,
-    },
-    hostTitle: {
-        display: 'flex',
-        alignItems: 'center',
-        gap: 1,
-    },
-    connections: {
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
-        gap: 1.5,
-    },
-    connection: {
-        borderBottomWidth: 2,
-        borderBottomStyle: 'solid',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 0.5,
-        pb: 0.25,
-    },
-    broken: {
-        borderBottomStyle: 'dashed',
-    },
     instance: {
         display: 'flex',
         alignItems: 'center',
@@ -155,6 +140,13 @@ interface RedundancyDialogState {
     /** Address of the host that is to become the master */
     movingTo: string;
     error: string;
+    tab: PairTab;
+    /** What js-controller says about the copy, null as long as it has not answered */
+    details: PairDetails | null;
+    /** How much was sent the last times */
+    samples: SpeedSample[];
+    /** Why there are no details */
+    detailsError: string;
 }
 
 /** Shows how a redundant pair is, moves the role of the master and sets what the instances do on the slave */
@@ -163,9 +155,25 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
 
     private stopWatching: (() => void) | null = null;
 
+    private detailsTimer: ReturnType<typeof setTimeout> | null = null;
+
+    /** Questions for details without an answer, one after another */
+    private failures = 0;
+
     constructor(props: RedundancyDialogProps) {
         super(props);
-        this.state = { values: {}, instances: null, openInstance: '', confirmMove: false, movingTo: '', error: '' };
+        this.state = {
+            values: {},
+            instances: null,
+            openInstance: '',
+            confirmMove: false,
+            movingTo: '',
+            error: '',
+            tab: 'sync',
+            details: null,
+            samples: [],
+            detailsError: '',
+        };
     }
 
     componentDidMount(): void {
@@ -176,6 +184,7 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
                 movingTo: values.master === movingTo ? '' : movingTo,
             })),
         );
+        void this.readDetails();
         this.props.socket
             .getAdapterInstances(true)
             .then(instances => {
@@ -192,6 +201,47 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
     componentWillUnmount(): void {
         this.mounted = false;
         this.stopWatching?.();
+        if (this.detailsTimer) {
+            clearTimeout(this.detailsTimer);
+        }
+    }
+
+    /** Get everything about the copy, again and again */
+    async readDetails(): Promise<void> {
+        let details: PairDetails | null = null;
+        let error = '';
+        try {
+            const answer = await sendToHostAsync<PairDetails | { error: string } | null>(
+                this.props.socket,
+                this.props.hostId,
+                'redundancyDetails',
+                null,
+                DETAILS_TIMEOUT_MS,
+            );
+            if (answer && 'databases' in answer) {
+                details = answer;
+            } else {
+                error = answer?.error ?? '';
+            }
+        } catch (e) {
+            error = (e as Error).message;
+        }
+        if (!this.mounted) {
+            return;
+        }
+        if (details) {
+            const { time, bytesSent } = details;
+            this.failures = 0;
+            this.setState(({ samples }) => ({
+                details,
+                samples: addSample(samples, { time, bytesSent }),
+                detailsError: '',
+            }));
+        } else if (++this.failures >= MAX_FAILURES) {
+            // while the role moves nobody answers for some seconds
+            this.setState({ details: null, samples: [], detailsError: error });
+        }
+        this.detailsTimer = setTimeout(() => void this.readDetails(), DETAILS_INTERVAL_MS);
     }
 
     showError(e: unknown): void {
@@ -246,82 +296,45 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
         }
     }
 
-    renderHost(pair: PairState, address: string): JSX.Element {
+    /** How the slave is, in a few words */
+    getSlaveInfo(pair: PairState): string {
         const { t } = this.props;
-        const isMaster = address === pair.master;
-        let info = '';
-        if (isMaster) {
-            info = t('All devices use the address %s', pair.sharedAddress);
-        } else if (!pair.partner) {
-            info = t('Does not answer');
-        } else if (pair.behind === null) {
-            info = t('Gets a copy of all data');
-        } else if (pair.behind) {
-            info = t('%s changes still to copy', pair.behind);
-        } else {
-            info = t('Has all data');
+        if (!pair.partner) {
+            return t('Does not answer');
         }
-        return (
-            <Paper
-                variant="outlined"
-                sx={{ ...styles.host, ...(isMaster && { borderColor: 'primary.main', borderWidth: 2 }) }}
-            >
-                <Box sx={styles.hostTitle}>
-                    <HostIcon color={!isMaster && !pair.partner ? 'disabled' : 'inherit'} />
-                    <Typography variant="h6">{address}</Typography>
-                    <Chip
-                        size="small"
-                        sx={{ ml: 'auto' }}
-                        color={isMaster ? 'primary' : 'default'}
-                        label={t(isMaster ? 'Master' : 'Slave')}
-                    />
-                </Box>
-                <Typography
-                    variant="body2"
-                    color="textSecondary"
-                >
-                    {info}
-                </Typography>
-            </Paper>
-        );
+        const area = this.state.details && getMainArea(getSyncAreas(this.state.details));
+        if (area?.state === 'copying') {
+            const percent = area.percent === null ? '' : `, ${area.percent} %`;
+            return `${t('Is being copied')}: ${t(AREA_NAMES[area.name])}${percent}`;
+        }
+        if (pair.behind === null) {
+            return t('Gets a copy of all data');
+        }
+        return pair.behind ? t('%s changes still to copy', pair.behind) : t('Has all data');
     }
 
-    renderConnection(title: string, works: boolean): JSX.Element {
-        const color = works ? 'success' : 'error';
-        return (
-            <Box sx={{ ...styles.connection, borderColor: `${color}.main`, ...(!works && styles.broken) }}>
-                {works ? (
-                    <OkIcon
-                        color={color}
-                        fontSize="small"
-                        titleAccess={this.props.t('Works')}
-                    />
-                ) : (
-                    <ErrorIcon
-                        color={color}
-                        fontSize="small"
-                        titleAccess={this.props.t('Does not work')}
-                    />
-                )}
-                <Typography variant="body2">{title}</Typography>
-            </Box>
-        );
-    }
-
-    renderPicture(pair: PairState): JSX.Element {
+    /** What an instance does on the slave right now */
+    renderInstanceState(instance: ioBroker.InstanceObject): JSX.Element | null {
         const { t } = this.props;
-        // every host keeps its place if the role moves
-        const [first, second] = [pair.master, pair.slave].sort();
-        return (
-            <Box sx={styles.picture}>
-                {this.renderHost(pair, first)}
-                <Box sx={styles.connections}>
-                    {this.renderConnection(t('Main network'), pair.mainNetwork)}
-                    {pair.directLine === null ? null : this.renderConnection(t('Direct line'), pair.directLine)}
-                    {pair.router ? null : <Alert severity="warning">{t('The master does not see the router')}</Alert>}
-                </Box>
-                {this.renderHost(pair, second)}
-            </Box>
+        const { details } = this.state;
+        if (!instance.common.enabled || !details || getMode(instance) === 'none') {
+            return null;
+        }
+        return details.running.includes(instance._id) ? (
+            <Chip
+                size="small"
+                variant="outlined"
+                color="success"
+                icon={<RunningIcon />}
+                label={t('Runs already')}
+            />
+        ) : (
+            <Typography
+                variant="body2"
+                color="textSecondary"
+            >
+                {t('Starts with its host')}
+            </Typography>
         );
     }
 
@@ -390,7 +403,8 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
                                 void this.save(instance, changeHostSetting(instance, address, name, newValue));
                             }
                         };
-                        const isDevice = String(getSetting(instance, name) ?? value).startsWith('/dev/');
+                        const setting = getSetting(instance, name) ?? value;
+                        const isDevice = typeof setting === 'string' && setting.startsWith('/dev/');
                         return (
                             <Autocomplete
                                 // shows what is stored if it was changed
@@ -441,6 +455,7 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
                         </Box>
                     </TableCell>
                     <TableCell>{this.renderMode(pair, instance)}</TableCell>
+                    <TableCell>{this.renderInstanceState(instance)}</TableCell>
                     <TableCell>
                         {names.length ? (
                             <Tooltip title={t('Settings that are different on both hosts')}>
@@ -465,14 +480,14 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
                                 variant="body2"
                                 color="error"
                             >
-                                {problem}
+                                {t(...describeReason(problem))}
                             </Typography>
                         ) : null}
                     </TableCell>
                 </TableRow>
                 {isOpen ? (
                     <TableRow>
-                        <TableCell colSpan={4}>{this.renderHostSettings(pair, instance, names)}</TableCell>
+                        <TableCell colSpan={5}>{this.renderHostSettings(pair, instance, names)}</TableCell>
                     </TableRow>
                 ) : null}
             </React.Fragment>
@@ -499,6 +514,7 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
                         <TableHead>
                             <TableRow>
                                 <TableCell>{t('Instance')}</TableCell>
+                                <TableCell>{t('Mode')}</TableCell>
                                 <TableCell>{t('On the slave')}</TableCell>
                                 <TableCell>{t('Settings per host')}</TableCell>
                                 <TableCell>{t('Problem on the slave')}</TableCell>
@@ -601,14 +617,72 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
                     <Alert severity={severity}>
                         {t(text, pair.slave)}
                         {others.map(([id, reason]) => (
-                            <div key={id}>{`${id}: ${reason}`}</div>
+                            <div key={id}>{`${id}: ${t(...describeReason(reason))}`}</div>
                         ))}
                     </Alert>
                 )}
                 {this.renderAddressHint(pair)}
-                {this.renderPicture(pair)}
-                {this.renderInstances(pair)}
+                <PairPicture
+                    pair={pair}
+                    details={this.state.details}
+                    speed={getSpeed(this.state.samples)}
+                    slaveInfo={this.getSlaveInfo(pair)}
+                    t={t}
+                />
+                <Tabs
+                    variant="scrollable"
+                    allowScrollButtonsMobile
+                    value={this.state.tab}
+                    onChange={(_e, tab: PairTab) => this.setState({ tab })}
+                    sx={{ mb: 1 }}
+                >
+                    <Tab
+                        value="sync"
+                        label={t('Synchronization')}
+                    />
+                    <Tab
+                        value="instances"
+                        label={t('Instances')}
+                    />
+                    <Tab
+                        value="events"
+                        label={t('Events')}
+                    />
+                </Tabs>
+                {this.renderTab(pair)}
             </>
+        );
+    }
+
+    renderTab(pair: PairState): JSX.Element {
+        const { t } = this.props;
+        const { tab, details, detailsError, samples, instances, values } = this.state;
+        if (tab === 'instances') {
+            return this.renderInstances(pair);
+        }
+        if (tab === 'events') {
+            return (
+                <PairEvents
+                    events={parseEvents(values.events)}
+                    lang={I18n.getLanguage()}
+                    t={t}
+                />
+            );
+        }
+        if (details) {
+            return (
+                <PairSync
+                    details={details}
+                    speed={getSpeed(samples)}
+                    instances={instances}
+                    t={t}
+                />
+            );
+        }
+        return detailsError ? (
+            <Alert severity="warning">{t('js-controller does not say what it is copying: %s', detailsError)}</Alert>
+        ) : (
+            <CircularProgress size={28} />
         );
     }
 
@@ -618,7 +692,7 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
         return (
             <Dialog
                 open={!0}
-                maxWidth="md"
+                maxWidth="lg"
                 fullWidth
                 onClose={() => this.props.onClose()}
             >

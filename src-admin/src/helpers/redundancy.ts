@@ -53,6 +53,10 @@ export interface PairState {
     partnerRouter: boolean;
     /** Number of changes the slave does not have yet, null if it needs a whole copy or is not connected */
     behind: number | null;
+    /** What the slave is copying: `objects`, `states`, `files`, `folders`, `adapters` or empty */
+    copying: string;
+    /** How much of it is copied in percent, null if it is not known */
+    progress: number | null;
     /** Serial ports and sticks per address of the host */
     devices: Record<string, string[]>;
     /** What does not work on the slave or because of it, per ID of the instance or name of the adapter */
@@ -63,7 +67,7 @@ export interface PairState {
 export type PairValues = Record<string, ioBroker.StateValue | undefined>;
 
 /** How urgent it is to repair the pair */
-export type PairSeverity = 'success' | 'warning' | 'error';
+export type PairSeverity = 'success' | 'info' | 'warning' | 'error';
 
 /** Value of a setting that can be changed here */
 type SettingValue = string | number | undefined;
@@ -100,6 +104,8 @@ export function parsePair(values: PairValues): PairState | null {
         router: values.router === true,
         partnerRouter: values.partnerRouter !== false,
         behind: typeof values.behind === 'number' ? values.behind : null,
+        copying: typeof values.copying === 'string' ? values.copying : '',
+        progress: typeof values.progress === 'number' ? values.progress : null,
         devices: parseObject<string[]>(values.devices),
         problems: parseObject<string>(values.problems),
     };
@@ -202,6 +208,9 @@ export function getPairSummary(pair: PairState): { severity: PairSeverity; text:
     if (Object.keys(pair.problems).length) {
         return { severity: 'warning', text: 'The other host %s can take over, but not everything works there.' };
     }
+    if (pair.copying) {
+        return { severity: 'info', text: 'The other host %s can take over, but does not have everything yet.' };
+    }
     return { severity: 'success', text: 'The other host %s can take over at any time.' };
 }
 
@@ -247,7 +256,9 @@ export function getSetting(instance: RedundantInstance, name: string): unknown {
     const native = instance.native ?? {};
     return name in native
         ? native[name]
-        : name.split('.').reduce<unknown>((value, key) => (value as Record<string, unknown> | undefined)?.[key], native);
+        : name
+              .split('.')
+              .reduce<unknown>((value, key) => (value as Record<string, unknown> | undefined)?.[key], native);
 }
 
 /**

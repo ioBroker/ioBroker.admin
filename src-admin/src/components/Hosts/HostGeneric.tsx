@@ -63,6 +63,7 @@ import {
     parseStringList,
 } from '@/helpers/osUpdates';
 import { type PairState, type PairValues, getPairSummary, parsePair, watchPair } from '@/helpers/redundancy';
+import { AREA_NAMES, type AreaName } from '@/helpers/redundancyDetails';
 import { CONTROLLER_CHANGELOG_URL } from '@/helpers/utils';
 import type { RepoAdapterObject } from '@/components/Adapters/Utils';
 import type { NotificationsCount } from '@/types';
@@ -918,20 +919,40 @@ export default abstract class HostGeneric<
      */
     renderPairIndicator(pair: PairState): React.JSX.Element {
         const { severity, text } = getPairSummary(pair);
+        const { copying, progress, slave } = pair;
+        const copyText = copying
+            ? `${this.props.t('Is being copied')}: ${this.props.t(AREA_NAMES[copying as AreaName] ?? copying)}${progress === null ? '' : `, ${progress} %`}`
+            : '';
         return (
             <Tooltip
-                title={`${this.props.t('Redundant pair')}: ${this.props.t(text, pair.slave)}`}
+                title={
+                    <>
+                        <div>{`${this.props.t('Redundant pair')}: ${this.props.t(text, slave)}`}</div>
+                        {copyText ? <div>{copyText}</div> : null}
+                    </>
+                }
                 slotProps={{ popper: { sx: genericStyles.tooltip } }}
             >
                 <IconButton
                     size="small"
                     color={severity}
+                    aria-label={this.props.t('Redundant pair')}
                     onClick={event => {
                         event.stopPropagation();
                         this.setState({ redundancyDialog: true });
                     }}
                 >
                     <PairIcon />
+                    {copying ? (
+                        <CircularProgress
+                            size={30}
+                            color="info"
+                            variant={progress === null ? 'indeterminate' : 'determinate'}
+                            value={progress ?? undefined}
+                            aria-label={copyText}
+                            sx={{ position: 'absolute' }}
+                        />
+                    ) : null}
                 </IconButton>
             </Tooltip>
         );
