@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "admin",
-    "version": "8.3.27",
+    "version": "8.3.31",
     "titleLang": {
       "en": "Admin",
       "de": "Admin",
@@ -18,6 +18,19 @@
     "connectionType": "local",
     "dataSource": "push",
     "news": {
+      "8.3.31": {
+        "en": "Sentry no longer sends a session on every page load of the settings, only errors are reported",
+        "de": "Sentry sendet nicht mehr bei jedem Laden der Einstellungen eine Sitzung, es werden nur noch Fehler gemeldet",
+        "ru": "Sentry больше не отправляет сессию при каждой загрузке страницы настроек, сообщается только об ошибках",
+        "pt": "O Sentry já não envia uma sessão a cada carregamento da página de configurações, apenas os erros são comunicados",
+        "nl": "Sentry stuurt niet meer bij elke keer laden van de instellingen een sessie, alleen fouten worden gemeld",
+        "fr": "Sentry n'envoie plus de session à chaque chargement de la page des paramètres, seules les erreurs sont signalées",
+        "it": "Sentry non invia più una sessione a ogni caricamento della pagina delle impostazioni, vengono segnalati solo gli errori",
+        "es": "Sentry ya no envía una sesión en cada carga de la página de configuración, solo se notifican los errores",
+        "pl": "Sentry nie wysyła już sesji przy każdym wczytaniu strony ustawień, zgłaszane są tylko błędy",
+        "uk": "Sentry більше не надсилає сесію під час кожного завантаження сторінки налаштувань, повідомляється лише про помилки",
+        "zh-cn": "Sentry 不再在每次加载设置页面时发送会话，仅报告错误"
+      },
       "8.3.27": {
         "en": "Symbol in the menu while an AI client accesses ioBroker over MCP (#3783)\nNo backup hint in Docker if BackItUp is not installed\nWarn and require confirmation when installing a listed adapter from a different GitHub repository (fork) (#3774)\nBooleans show the texts of `common.states` with the keys \"0\"/\"1\" in the objects tab and in the value editor (#3771, #3772)\nFixed German translation of \"Create a copy\" (#3788)\nLog search: a compressed log file that disappears while it is read no longer crashes the adapter\nRole `indicator.maintenance.unreach` in the object editor (#3792)",
         "de": "Symbol im Menü, wenn ein KI-Client ioBroker über MCP nutzt (#3783)\nKein Backup-Tipp in Docker ohne BackItUp\nWarnung und Bestätigung bei Installation eines Adapters aus einem anderen GitHub-Repository (Fork) einholen (#3774)\nBoolesche Werte zeigen die Texte von „common.states“ mit den Tasten „0\"/\"1\" im Objekt- und Werteditor (#3771, #3772)\nDeutsche Übersetzung von „Kopie erstellen“ (#3788)\nLogsuche: Eine komprimierte Logdatei, die beim Lesen verschwindet, stürzt den Adapter nicht mehr ab\nRolle `indicator.maintenance.unreach` im Objekteditor (#3792)",
