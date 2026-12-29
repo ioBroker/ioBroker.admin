@@ -2928,5 +2928,16 @@
     "Report before": "Сообщать заранее",
     "The battery of %s will probably be almost empty soon: %s": "Батарея %s, вероятно, скоро почти разрядится: %s",
     "The bowl is getting empty. I notice such things early.": "Миска пустеет. Такое я замечаю заранее.",
-    "Batteries that will be almost empty soon": "Батареи, которые скоро почти разрядятся"
+    "Batteries that will be almost empty soon": "Батареи, которые скоро почти разрядятся",
+    "visu_app_card": "Подключить приложение по QR-коду",
+    "visu_app_title": "Подключить приложение «ioBroker Visu»",
+    "visu_app_show": "Показать QR-код",
+    "visu_app_scan": "Отсканируйте этот код в настройках приложения на вкладке «Локально».",
+    "visu_app_login": "%s требует входа. Введите пользователя и пароль, которые должно использовать приложение.",
+    "visu_app_hides_in": "Код содержит пароли и исчезнет через %s с",
+    "visu_app_local": "Локальная сеть",
+    "visu_app_remote": "Извне",
+    "visu_app_no_local": "Приложение не может подключиться к экземпляру web в локальной сети.",
+    "visu_app_no_account": "В iot или cloud не найдена учётная запись iobroker.pro: приложение работает только в локальной сети.",
+    "visu_app_unreadable": "Не удалось прочитать пароль %s: приложение работает только в локальной сети."
 }

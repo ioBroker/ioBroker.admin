@@ -64,6 +64,8 @@ import {
 } from '@/helpers/utils';
 import IntroCard from '@/components/Intro/IntroCard';
 import EditIntroLinkDialog from '@/components/Intro/EditIntroLinkDialog';
+import VisuAppDialog from '@/components/Intro/VisuAppDialog';
+import { hasVisuAppData, VISU_APP_CARD_ID } from '@/helpers/visuApp';
 
 import NodeUpdateDialog from '@/dialogs/NodeUpdateDialog';
 import IntroCardCamera from '@/components/Intro/IntroCardCamera';
@@ -470,6 +472,8 @@ interface IntroState {
     nodeUpdateSupported: boolean;
     /** If node update dialog should be shown */
     nodeUpdateDialog: null | NodeUpdateDialogInfo;
+    /** The dialog with the QR code for the app is open */
+    visuAppDialog: boolean;
     /** Quick filter: only the cards that contain every word of it are shown */
     filter: string;
 }
@@ -492,6 +496,9 @@ class Intro extends React.Component<IntroProps, IntroState> {
 
     /** Set if this admin was opened through the remote access of ioBroker Cloud/Pro */
     private remoteAccess: RemoteAccessInfo | null = null;
+
+    /** There is an address or an account that the app "ioBroker Visu" can use */
+    private visuApp = false;
 
     private readonly t: Translate;
 
@@ -520,6 +527,7 @@ class Intro extends React.Component<IntroProps, IntroState> {
             hostDataTimestampMap: new Map(),
             nodeUpdateSupported: false,
             nodeUpdateDialog: null,
+            visuAppDialog: false,
             filter: window.sessionStorage.getItem(FILTER_STORAGE_KEY) || '',
         };
 
@@ -698,7 +706,7 @@ class Intro extends React.Component<IntroProps, IntroState> {
     }
 
     toggleCard(id: string, linkName: string): void {
-        if (!this.state.instances || !this.state.instances.length) {
+        if (!this.state.instances) {
             return;
         }
 
@@ -813,6 +821,35 @@ class Intro extends React.Component<IntroProps, IntroState> {
             }
             return null;
         });
+    }
+
+    /** The card that shows the QR code with the connection for the app "ioBroker Visu" */
+    getVisuAppCard(): JSX.Element | null {
+        const enabled = !this.state.deactivated?.includes(`${VISU_APP_CARD_ID}_`);
+        const title = 'ioBroker Visu';
+        const description = this.t('visu_app_card');
+        if (!this.visuApp || (!enabled && !this.state.edit) || !this.matchesFilter([title, description, 'App', 'QR'])) {
+            return null;
+        }
+
+        return (
+            <IntroCard
+                key={VISU_APP_CARD_ID}
+                image="img/visu-app.png"
+                title={title}
+                action={{ link: '', text: 'iOS, Android' }}
+                t={this.props.t}
+                lang={this.props.lang}
+                color="#ffffff"
+                edit={this.state.edit}
+                enabled={enabled}
+                onOpen={() => this.setState({ visuAppDialog: true })}
+                toggleActivation={() => this.toggleCard(VISU_APP_CARD_ID, '')}
+                theme={this.props.theme}
+            >
+                {description}
+            </IntroCard>
+        );
     }
 
     toggleLinkCard(i: number): void {
@@ -1517,6 +1554,7 @@ class Intro extends React.Component<IntroProps, IntroState> {
             objects.forEach(obj => (instances[obj._id] = obj));
 
             this.remoteAccess = detectRemoteAccess(instances, window.location);
+            this.visuApp = hasVisuAppData(objects);
 
             objects.forEach(obj => {
                 if (!obj) {
@@ -1612,7 +1650,10 @@ class Intro extends React.Component<IntroProps, IntroState> {
 
             const _deactivated: string[] = [];
             deactivated.forEach(id => {
-                if (introInstances.find(instance => id === `${instance.id}_${instance.linkName}`)) {
+                if (
+                    id === `${VISU_APP_CARD_ID}_` ||
+                    introInstances.find(instance => id === `${instance.id}_${instance.linkName}`)
+                ) {
                     _deactivated.push(id);
                 }
             });
@@ -1963,8 +2004,10 @@ class Intro extends React.Component<IntroProps, IntroState> {
         }
 
         const instanceCards = this.getInstancesCards();
+        const visuAppCard = this.getVisuAppCard();
         const linkCards = this.getLinkCards();
-        const nothingFound = !!this.state.filter.trim() && !instanceCards.some(Boolean) && !linkCards.some(Boolean);
+        const nothingFound =
+            !!this.state.filter.trim() && !visuAppCard && !instanceCards.some(Boolean) && !linkCards.some(Boolean);
 
         return (
             <TabContainer elevation={0}>
@@ -1974,6 +2017,14 @@ class Intro extends React.Component<IntroProps, IntroState> {
                         onClose={() => this.setState({ nodeUpdateDialog: null })}
                         socket={this.props.socket}
                         {...this.state.nodeUpdateDialog}
+                    />
+                ) : null}
+                {this.state.visuAppDialog ? (
+                    <VisuAppDialog
+                        socket={this.props.socket}
+                        t={this.props.t}
+                        adminInstance={this.props.adminInstance}
+                        onClose={() => this.setState({ visuAppDialog: false })}
                     />
                 ) : null}
                 {this.renderFilter()}
@@ -1987,6 +2038,7 @@ class Intro extends React.Component<IntroProps, IntroState> {
                         sx={styles.cards}
                     >
                         {instanceCards}
+                        {visuAppCard}
                         {linkCards}
                     </Grid>
                 </Box>

@@ -2928,5 +2928,16 @@
     "Report before": "Avisar antes",
     "The battery of %s will probably be almost empty soon: %s": "La batería de %s probablemente estará casi agotada pronto: %s",
     "The bowl is getting empty. I notice such things early.": "El cuenco se está vaciando. Yo noto esas cosas pronto.",
-    "Batteries that will be almost empty soon": "Baterías que pronto estarán casi agotadas"
+    "Batteries that will be almost empty soon": "Baterías que pronto estarán casi agotadas",
+    "visu_app_card": "Conectar la aplicación con un código QR",
+    "visu_app_title": "Conectar la aplicación \"ioBroker Visu\"",
+    "visu_app_show": "Mostrar código QR",
+    "visu_app_scan": "Escanee este código en los ajustes de la aplicación, pestaña \"Local\".",
+    "visu_app_login": "%s exige iniciar sesión. Introduzca el usuario y la contraseña que debe usar la aplicación.",
+    "visu_app_hides_in": "El código contiene contraseñas y desaparece en %s s",
+    "visu_app_local": "Red local",
+    "visu_app_remote": "Desde fuera",
+    "visu_app_no_local": "La aplicación no puede acceder a ninguna instancia web en la red local.",
+    "visu_app_no_account": "No se encontró ninguna cuenta de iobroker.pro en iot o cloud: la aplicación solo funciona en la red local.",
+    "visu_app_unreadable": "No se pudo leer la contraseña de %s: la aplicación solo funciona en la red local."
 }

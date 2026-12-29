@@ -2928,5 +2928,16 @@
     "Report before": "提前报告",
     "The battery of %s will probably be almost empty soon: %s": "%s 的电池可能很快就会耗尽：%s",
     "The bowl is getting empty. I notice such things early.": "碗快空了。这种事我很早就会注意到。",
-    "Batteries that will be almost empty soon": "即将耗尽的电池"
+    "Batteries that will be almost empty soon": "即将耗尽的电池",
+    "visu_app_card": "使用二维码连接应用",
+    "visu_app_title": "连接应用“ioBroker Visu”",
+    "visu_app_show": "显示二维码",
+    "visu_app_scan": "请在应用设置的“本地”选项卡中扫描此二维码。",
+    "visu_app_login": "%s 需要登录。请输入应用应使用的用户名和密码。",
+    "visu_app_hides_in": "此二维码包含密码，将在 %s 秒后消失",
+    "visu_app_local": "本地网络",
+    "visu_app_remote": "外部访问",
+    "visu_app_no_local": "应用无法在本地网络中访问 web 实例。",
+    "visu_app_no_account": "在 iot 或 cloud 中未找到 iobroker.pro 帐户：应用只能在本地网络中使用。",
+    "visu_app_unreadable": "无法读取 %s 的密码：应用只能在本地网络中使用。"
 }

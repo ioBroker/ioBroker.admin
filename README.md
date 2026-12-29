@@ -117,6 +117,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@Voodoo2man) Fixed vertical scrolling in legacy adapter settings on narrow screens (#3897)
 - (@Garfonso) Discovery: the inputs dialog (e.g. for a PIN or password) works again, nested inputs like `native.devices.0.pin` no longer replace the whole array
 - (@GermanBluefox) Update of admin: with the option "Reload after update" the page is reloaded by itself 5 seconds after the update
+- (@GermanBluefox) Intro: a new card shows a QR code with the local address and the iobroker.pro account for the app "ioBroker Visu"
 
 ### 8.5.2 (2026-12-28)
 - (@GermanBluefox) Categories: the selected category is in the address, so links and the back and forward buttons of the browser work

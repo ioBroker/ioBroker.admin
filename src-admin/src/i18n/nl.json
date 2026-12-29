@@ -2928,5 +2928,16 @@
     "Report before": "Vooraf melden",
     "The battery of %s will probably be almost empty soon: %s": "De batterij van %s is waarschijnlijk binnenkort bijna leeg: %s",
     "The bowl is getting empty. I notice such things early.": "Het bakje raakt leeg. Zoiets merk ik vroeg.",
-    "Batteries that will be almost empty soon": "Batterijen die binnenkort bijna leeg zijn"
+    "Batteries that will be almost empty soon": "Batterijen die binnenkort bijna leeg zijn",
+    "visu_app_card": "Verbind de app met een QR-code",
+    "visu_app_title": "App \"ioBroker Visu\" verbinden",
+    "visu_app_show": "QR-code tonen",
+    "visu_app_scan": "Scan deze code in de instellingen van de app, tabblad \"Lokaal\".",
+    "visu_app_login": "%s vraagt om een aanmelding. Voer de gebruiker en het wachtwoord in die de app moet gebruiken.",
+    "visu_app_hides_in": "De code bevat wachtwoorden en verdwijnt over %s s",
+    "visu_app_local": "Lokaal netwerk",
+    "visu_app_remote": "Van buitenaf",
+    "visu_app_no_local": "De app kan geen web-instantie bereiken in het lokale netwerk.",
+    "visu_app_no_account": "Geen account van iobroker.pro gevonden in iot of cloud: de app werkt alleen in het lokale netwerk.",
+    "visu_app_unreadable": "Het wachtwoord van %s kon niet worden gelezen: de app werkt alleen in het lokale netwerk."
 }
