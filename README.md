@@ -112,6 +112,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 -->
 ### **WORK IN PROGRESS**
 - (@GermanBluefox) Health: missing folders in `scriptEnabled` and `scriptProblem` of the JavaScript adapter are listed as "Adapter diagnostics" (#3910)
+- (@GermanBluefox) Health: states that an adapter writes without an object are listed under "Adapter diagnostics" and do not count in the score, old values of `iobroker update` can be deleted (#3911)
 
 ### 8.5.3 (2026-12-29)
 - (@GermanBluefox) Users can change their own password without the right to write users. Without the login, the password of the default user can be changed only with this right

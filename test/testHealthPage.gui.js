@@ -954,7 +954,7 @@ describe('Health page with Mio (isolated browser)', function () {
         assert.equal(await shows(missing), false, 'not in the list of findings');
         await press(button);
         await waitShown(missing);
-        assert.ok(await shows(/Diese Objekte legt der Adapter an: Normalerweise ist nichts zu tun/));
+        assert.ok(await shows(/Um diese Objekte und Zustände kümmert sich der Adapter: Normalerweise ist nichts zu tun/));
         assert.ok(await shows(/Sie zählen nicht für die Punktzahl/));
 
         await page.evaluate(id => Reflect.deleteProperty(window.objects, id), extra);
