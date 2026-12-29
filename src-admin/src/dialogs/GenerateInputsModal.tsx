@@ -152,7 +152,7 @@ export interface DiscoveryObject {
 }
 
 function _setValueInObj(obj: Record<string, any>, path: string[], value: string | number | boolean): void {
-    const attr = path.unshift();
+    const attr = path.shift() as string;
     if (!path.length) {
         obj[attr] = value;
     } else {
