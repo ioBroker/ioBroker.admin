@@ -445,6 +445,7 @@ class AdaptersUpdaterDialog extends Component<AdaptersUpdaterDialogProps, Adapte
                                     updated={this.state.updated}
                                     failed={this.state.failed}
                                     lang={this.props.lang}
+                                    socket={this.props.socket}
                                     installed={this.props.installed}
                                     repository={this.props.repository}
                                     noTranslation={!!this.props.noTranslation}

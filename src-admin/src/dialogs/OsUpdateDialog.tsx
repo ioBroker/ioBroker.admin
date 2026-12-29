@@ -47,6 +47,7 @@ import {
     subscribeAdminSettings,
 } from '@/helpers/adminSettings';
 import SystemRebootDialog from './SystemRebootDialog';
+import { HostIcon } from '@/components/EntityIcon';
 
 interface OsUpdateDialogProps {
     socket: AdminConnection;
@@ -474,7 +475,14 @@ export default class OsUpdateDialog extends Component<OsUpdateDialogProps, OsUpd
                 fullWidth
                 onClose={() => this.props.onClose()}
             >
-                <DialogTitle>{t('Operating system updates on %s', this.props.hostName)}</DialogTitle>
+                <DialogTitle>
+                    <HostIcon
+                        socket={this.props.socket}
+                        host={this.props.hostId}
+                        size={28}
+                    />
+                    {t('Operating system updates on %s', this.props.hostName)}
+                </DialogTitle>
                 <DialogContent>
                     {running ? null : this.renderPackages()}
                     {running ? null : this.renderMode(false)}

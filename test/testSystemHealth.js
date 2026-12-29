@@ -1753,6 +1753,24 @@ describe('Deep check of the system health', () => {
         assert.deepEqual(result.icons, { 'hue.0.door': 'adapter/hue/icons/door.png' });
     });
 
+    it('sends the picture of a reported category, but no file name', async () => {
+        const picture = 'data:image/svg+xml;base64,AAAA';
+        const room = (id, icon) =>
+            (objects[id] = { _id: id, type: 'enum', common: { name: 'Room', members: ['hue.9.gone'], icon } });
+        room('enum.rooms.withPicture', picture);
+        room('enum.rooms.withFile', 'room.png');
+        const result = await audit.runAudit(
+            { getObjects: async () => objects, getStates: async () => ({}), getUsages: async () => ({ sources: {} }) },
+            [],
+            () => now,
+        );
+        for (const id of ['enum.rooms.withPicture', 'enum.rooms.withFile']) {
+            assert.ok(result.findings.some(finding => finding.subject === id));
+        }
+        assert.equal(result.icons['enum.rooms.withPicture'], picture);
+        assert.equal(result.icons['enum.rooms.withFile'], undefined);
+    });
+
     it('takes the connection of an instance for the instance, never for a device', () => {
         const device = (id, name) => (objects[id] = { _id: id, type: 'device', common: { name } });
         const info = instanceId =>

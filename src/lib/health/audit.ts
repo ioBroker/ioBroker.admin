@@ -2818,6 +2818,14 @@ export function objectIcon(objects: Objects, id: string): string | null {
     return null;
 }
 
+/** The own icon of a category, e.g. a room. The icon of a file would belong to no adapter, so only a picture or a URL */
+function enumIcon(objects: Objects, id: string): string | null {
+    const icon: unknown = objects[id]?.common?.icon;
+    return typeof icon === 'string' && icon.length <= MAX_ICON_LENGTH && /^(data:image\/|https?:\/\/)/.test(icon)
+        ? icon
+        : null;
+}
+
 /** Checks that need data of their own: switched off, it is not read */
 export const COSTLY_CHECKS = [
     'missingUsage',
@@ -2960,7 +2968,11 @@ export async function runAudit(
         if (name) {
             names[finding.subject] = name;
         }
-        const icon = DEVICE_CHECKS.includes(finding.check) ? objectIcon(objects, finding.subject) : null;
+        const icon = DEVICE_CHECKS.includes(finding.check)
+            ? objectIcon(objects, finding.subject)
+            : finding.subject.startsWith('enum.')
+              ? enumIcon(objects, finding.subject)
+              : null;
         if (icon) {
             icons[finding.subject] = icon;
         }

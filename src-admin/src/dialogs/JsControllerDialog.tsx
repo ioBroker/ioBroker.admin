@@ -19,6 +19,7 @@ import { ExpandMore as ExpandMoreIcon, Description as DescriptionIcon, Close as 
 
 import { I18n, Utils, IconCopy, type IobTheme } from '@iobroker/gui-components';
 import { CONTROLLER_CHANGELOG_URL } from '@/helpers/utils';
+import { HostIcon } from '@/components/EntityIcon';
 
 const styles: Record<string, any> = {
     root: {
@@ -630,7 +631,14 @@ sudo -u iobroker -H npm install iobroker.js-controller`,
             open={!0}
             sx={{ '& .MuiDialog-paper': styles.paper }}
         >
-            <DialogTitle>{I18n.t('js-controller upgrade instructions')}</DialogTitle>
+            <DialogTitle>
+                <HostIcon
+                    socket={socket}
+                    host={hostId}
+                    size={28}
+                />
+                {I18n.t('js-controller upgrade instructions')}
+            </DialogTitle>
             <DialogContent
                 style={readme ? null : styles.overflowHidden}
                 dividers

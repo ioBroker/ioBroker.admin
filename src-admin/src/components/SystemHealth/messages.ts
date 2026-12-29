@@ -32,7 +32,7 @@ export interface Item {
     title?: string;
     /** The icon of the adapter that reported it, a path below admin */
     icon?: string;
-    /** The icon of the device it is about, as the object browser shows it */
+    /** The icon of the device or category it is about, as the object browser shows it */
     objectIcon?: string;
     /** About the objects that an adapter maintains: shown apart, not counted in the score */
     diagnostic?: boolean;

@@ -6,6 +6,7 @@ import { LinearProgress, Button, Dialog, DialogActions, DialogContent, DialogTit
 import { Close as CloseIcon, Refresh as ReloadIcon } from '@mui/icons-material';
 
 import { type AdminConnection, I18n, type ThemeType } from '@iobroker/gui-components';
+import { HostIcon } from '@/components/EntityIcon';
 
 const MAX_TRANSIENT_STATUS_FAILURES = 30;
 const STATUS_REQUEST_TIMEOUT_MS = 5_000;
@@ -431,7 +432,14 @@ export default class JsControllerUpdater extends Component<JsControllerUpdaterPr
                 maxWidth="lg"
                 fullWidth
             >
-                <DialogTitle>{I18n.t('Updating %s...', 'js-controller')}</DialogTitle>
+                <DialogTitle>
+                    <HostIcon
+                        socket={this.props.socket}
+                        host={this.props.hostId}
+                        size={28}
+                    />
+                    {I18n.t('Updating %s...', 'js-controller')}
+                </DialogTitle>
                 <DialogContent style={{ height: 400, padding: '0 20px', overflow: 'hidden' }}>
                     {(!this.state.response || this.state.response.running) && !this.state.error ? (
                         <LinearProgress />

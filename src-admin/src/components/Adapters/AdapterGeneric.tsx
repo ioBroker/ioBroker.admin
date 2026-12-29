@@ -63,6 +63,7 @@ import IsVisible from '../IsVisible';
 import { extractLicenseTextUrl, extractUrlLink, getOfficialGitHubRepo, type RepoInfo } from './Utils';
 import { issuesUrl } from '@/helpers/ratingQuestion';
 import sentryIcon from '../../assets/sentry.svg';
+import { HostList } from '@/components/EntityIcon';
 
 export const genericStyles: Record<string, any> = {
     hidden: {
@@ -525,7 +526,7 @@ export default abstract class AdapterGeneric<
         if (!dependencies) {
             return null;
         }
-        const array: string[] = [];
+        const array: React.ReactNode[] = [];
         for (const adapter of dependencies) {
             if (!adapter.installedVersion) {
                 array.push(this.props.context.t('No version of %s', adapter.name, adapter.name));
@@ -533,11 +534,17 @@ export default abstract class AdapterGeneric<
                 // Global dependency of a multihost system: name the hosts that still run a too old version,
                 // because the version shown for the adapter itself may well fulfill the requirement.
                 array.push(
-                    `${this.props.context.t(
-                        'The following hosts do not fulfill the required version %s of %s:',
-                        adapter.version || 'unknown',
-                        adapter.name,
-                    )} ${adapter.wrongHosts.map(h => `${h.host} (${h.installedVersion})`).join(', ')}`,
+                    <>
+                        {this.props.context.t(
+                            'The following hosts do not fulfill the required version %s of %s:',
+                            adapter.version || 'unknown',
+                            adapter.name,
+                        )}{' '}
+                        <HostList
+                            socket={this.props.context.socket}
+                            hosts={adapter.wrongHosts.map(h => ({ host: h.host, note: h.installedVersion }))}
+                        />
+                    </>,
                 );
             } else if (!adapter.rightVersion) {
                 array.push(
@@ -550,7 +557,7 @@ export default abstract class AdapterGeneric<
             array.unshift(this.props.context.t('Wrong dependencies'));
             return array.map((el, i) => (
                 <div
-                    key={el}
+                    key={i}
                     style={!i ? { fontWeight: 'bold', fontSize: 'larger' } : undefined}
                 >
                     {el}

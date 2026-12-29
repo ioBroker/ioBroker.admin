@@ -40,6 +40,7 @@ import {
 import type { Translate } from './messages';
 import Figure from './Figure';
 import { HelpFigure } from './plain';
+import { HostIcon } from '@/components/EntityIcon';
 
 interface Props {
     socket: AdminConnection;
@@ -480,6 +481,10 @@ export default function DiskDialog({ socket, host, t, lang, plain, onClose }: Pr
                                     key={name}
                                     value={name}
                                 >
+                                    <HostIcon
+                                        socket={socket}
+                                        host={name}
+                                    />
                                     {name}
                                 </MenuItem>
                             ))}

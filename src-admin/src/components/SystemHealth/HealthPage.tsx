@@ -92,6 +92,7 @@ import { useMioBackend } from './voiceMode/adminBackend';
 import { useVoiceRelay } from './voiceMode/relay';
 import { voiceTexts } from './voiceMode/texts';
 import VoiceCall from './voiceMode/VoiceCall';
+import EntityIcon, { HostIcon } from '@/components/EntityIcon';
 
 interface Props {
     socket: AdminConnection;
@@ -683,6 +684,24 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         );
     }
 
+    /** The own picture of the host or the category that a finding is about, in front of its message */
+    function renderObjectIcon(item: Item): React.JSX.Element | null {
+        if (item.subject.startsWith('enum.')) {
+            return (
+                <EntityIcon
+                    type="enum"
+                    src={item.objectIcon}
+                />
+            );
+        }
+        return item.host && (item.check === 'offline' || item.notification) ? (
+            <HostIcon
+                socket={socket}
+                host={item.host}
+            />
+        ) : null;
+    }
+
     /** A finding in the list of its group: one line with small buttons */
     function renderMember(item: Item): React.JSX.Element {
         const isIgnored = ignored.includes(item.id);
@@ -704,6 +723,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         variant="body2"
                         sx={{ overflowWrap: 'anywhere' }}
                     >
+                        {renderObjectIcon(item)}
                         {item.message}
                         {item.check === 'missingUsage' && item.ids && item.ids.length > 1
                             ? renderCopyIds(item.ids)
@@ -1164,6 +1184,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                 variant="body2"
                                 sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}
                             >
+                                {renderObjectIcon(item)}
                                 {item.message}
                             </Typography>
                             {item.check === 'missingUsage' && item.ids && item.ids.length > 1
