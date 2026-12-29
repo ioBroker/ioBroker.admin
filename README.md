@@ -109,13 +109,13 @@ The icons may not be reused in other projects without the proper flaticon licens
 <!--
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
-- (@Garfonso) Discovery: the inputs dialog (e.g. for a PIN or password) works again, nested inputs like `native.devices.0.pin` no longer replace the whole array
 -->
 ### **WORK IN PROGRESS**
 - (@GermanBluefox) Users can change their own password without the right to write users. Without the login, the password of the default user can be changed only with this right
 - (@ticaki) Health: a default history in the system settings that is a deleted instance is reported, with one history instance left it can be set by a click
 - (@handcraftedbygod) Intro: a new or changed link is no longer lost when the shown instances were changed too (#3899)
 - (@Voodoo2man) Fixed vertical scrolling in legacy adapter settings on narrow screens (#3897)
+- (@Garfonso) Discovery: the inputs dialog (e.g. for a PIN or password) works again, nested inputs like `native.devices.0.pin` no longer replace the whole array
 
 ### 8.5.2 (2026-12-28)
 - (@GermanBluefox) Categories: the selected category is in the address, so links and the back and forward buttons of the browser work
