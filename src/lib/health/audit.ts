@@ -941,21 +941,39 @@ export function checkStructure(objects: Objects): Finding[] {
             ...(isAdapterNamespace(namespace) ? { diagnostic: true } : {}),
         });
     }
+    const addMissing = (id: string, namespace: string, ids: string[], diagnostic: boolean): void => {
+        if (ids.length) {
+            findings.push({
+                id,
+                check: 'missingParents',
+                lens: 'tidy',
+                severity: 'info',
+                subject: namespace,
+                value: String(ids.length),
+                ids,
+                link: objectLink(namespace),
+                ...(diagnostic ? { diagnostic: true } : {}),
+            });
+        }
+    };
     for (const [namespace, parents] of missing) {
         const ids = [...parents].sort();
-        findings.push({
-            id: `missingParents/${namespace}`,
-            check: 'missingParents',
-            lens: 'tidy',
-            severity: 'info',
-            subject: namespace,
-            value: String(ids.length),
-            ids,
-            link: objectLink(namespace),
-            ...(isAdapterNamespace(namespace) ? { diagnostic: true } : {}),
-        });
+        const id = `missingParents/${namespace}`;
+        // in `javascript.X` the adapter makes only some of the objects: they get a finding of their own (#3910)
+        const own = ids.filter(parentId => !isScriptStatusId(parentId));
+        const maintained = ids.filter(isScriptStatusId);
+        addMissing(id, namespace, own, isAdapterNamespace(namespace));
+        addMissing(`${id}/adapter`, namespace, maintained, true);
     }
     return findings;
+}
+
+/** `javascript.X.scriptEnabled` and `javascript.X.scriptProblem` with everything below them */
+const SCRIPT_STATUS = /^javascript\.\d+\.(scriptEnabled|scriptProblem)(\.|$)/;
+
+/** Whether the JavaScript adapter itself makes the object, not a script of the user */
+function isScriptStatusId(id: string): boolean {
+    return SCRIPT_STATUS.test(id);
 }
 
 /** Namespaces `<name>.<number>` whose objects the user or scripts make, not an adapter */

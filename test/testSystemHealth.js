@@ -256,7 +256,10 @@ describe('Deep check of the system health', () => {
         __filename,
     );
     const { applyFix } = requireTs('../src-admin/src/components/SystemHealth/fixes.ts', __filename);
-    const { activeFindings, applyExceptions, readSettings } = requireTs('../src/lib/health/report.ts', __filename);
+    const { activeFindings, applyExceptions, buildReport, readSettings } = requireTs(
+        '../src/lib/health/report.ts',
+        __filename,
+    );
     const host = 'system.host.local';
     const now = Date.UTC(2026, 11, 14);
     const instance = (id, common = {}, native = {}) => ({
@@ -683,6 +686,73 @@ describe('Deep check of the system health', () => {
         objects['hue.0.rooms.kitchen.scene'] = { _id: 'hue.0.rooms.kitchen.scene', type: 'channel', common: {} };
         objects['0_userdata.0.x'] = { _id: '0_userdata.0.x', type: 'folder', common: {} };
         assert.deepEqual(audit.checkStructure(objects), []);
+    });
+
+    describe('missing folders in javascript.X (#3910)', () => {
+        const add = (...ids) => ids.forEach(id => (objects[id] = state(id)));
+        const missing = () => audit.checkStructure(objects).filter(f => f.subject.startsWith('javascript.'));
+        const brief = findings => findings.map(f => [f.id, f.subject, f.value, f.ids, !!f.diagnostic]);
+        const score = findings =>
+            buildReport(
+                { issues: [], incomplete: false, pending: false, startingUntil: 0 },
+                { findings, checkedAt: now, names: {}, skipped: [] },
+                readSettings(null),
+                new Set(),
+            ).score;
+
+        it('lists those in scriptEnabled and scriptProblem as adapter diagnostics, not counted in the score', () => {
+            add('javascript.0.scriptEnabled.Heating.main', 'javascript.0.scriptProblem.Heating.main');
+            const findings = missing();
+            assert.deepEqual(brief(findings), [
+                [
+                    'missingParents/javascript.0/adapter',
+                    'javascript.0',
+                    '4',
+                    [
+                        'javascript.0.scriptEnabled',
+                        'javascript.0.scriptEnabled.Heating',
+                        'javascript.0.scriptProblem',
+                        'javascript.0.scriptProblem.Heating',
+                    ],
+                    true,
+                ],
+            ]);
+            assert.equal(score(findings), 100);
+        });
+
+        it('keeps those above the states of the user as a regular finding with the same ID', () => {
+            add('javascript.0.my.folder.state', 'javascript.0.scriptEnabledFoo.x');
+            const findings = missing();
+            assert.deepEqual(brief(findings), [
+                [
+                    'missingParents/javascript.0',
+                    'javascript.0',
+                    '3',
+                    ['javascript.0.my', 'javascript.0.my.folder', 'javascript.0.scriptEnabledFoo'],
+                    false,
+                ],
+            ]);
+            assert.ok(score(findings) < 100);
+        });
+
+        it('makes two findings of both, in every instance, and hides each on its own', () => {
+            objects['system.adapter.javascript.1'] = instance('javascript.1');
+            add('javascript.1.my.state', 'javascript.1.scriptEnabled.main');
+            const findings = missing();
+            const own = ['missingParents/javascript.1', 'javascript.1', '1', ['javascript.1.my'], false];
+            const maintained = [
+                'missingParents/javascript.1/adapter',
+                'javascript.1',
+                '1',
+                ['javascript.1.scriptEnabled'],
+                true,
+            ];
+            assert.deepEqual(brief(findings), [own, maintained]);
+            const without = id => brief(activeFindings(findings, readSettings({ ignored: [id] }), false));
+            assert.deepEqual(without(own[0]), [maintained]);
+            assert.deepEqual(without(maintained[0]), [own]);
+            assert.deepEqual(applyExceptions(findings, ['javascript.1']), []);
+        });
     });
 
     it('reports states without an object by namespace, and deletes all of deleted instances, else the old ones', () => {
