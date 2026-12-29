@@ -2939,5 +2939,11 @@
     "visu_app_remote": "Z zewnątrz",
     "visu_app_no_local": "Aplikacja nie może połączyć się z żadną instancją web w sieci lokalnej.",
     "visu_app_no_account": "Nie znaleziono konta iobroker.pro w iot ani cloud: aplikacja działa tylko w sieci lokalnej.",
-    "visu_app_unreadable": "Nie udało się odczytać hasła %s: aplikacja działa tylko w sieci lokalnej."
+    "visu_app_unreadable": "Nie udało się odczytać hasła %s: aplikacja działa tylko w sieci lokalnej.",
+    "Ignore these updates": "Ignoruj te aktualizacje",
+    "No longer ignore these updates": "Nie ignoruj już tych aktualizacji",
+    "They are no longer reported until a newer version is available. A later upgrade installs them too.": "Nie będą zgłaszane, dopóki nie pojawi się nowsza wersja. Późniejsza aktualizacja również je zainstaluje.",
+    "They are shown and counted again.": "Są znowu wyświetlane i liczone.",
+    "The updates of the operating system are ignored": "Aktualizacje systemu operacyjnego są ignorowane",
+    "ignored": "ignorowane"
 }

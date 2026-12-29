@@ -2939,5 +2939,11 @@
     "visu_app_remote": "外部访问",
     "visu_app_no_local": "应用无法在本地网络中访问 web 实例。",
     "visu_app_no_account": "在 iot 或 cloud 中未找到 iobroker.pro 帐户：应用只能在本地网络中使用。",
-    "visu_app_unreadable": "无法读取 %s 的密码：应用只能在本地网络中使用。"
+    "visu_app_unreadable": "无法读取 %s 的密码：应用只能在本地网络中使用。",
+    "Ignore these updates": "忽略这些更新",
+    "No longer ignore these updates": "不再忽略这些更新",
+    "They are no longer reported until a newer version is available. A later upgrade installs them too.": "在有更新的版本之前不再提示。以后升级时也会安装它们。",
+    "They are shown and counted again.": "它们会重新显示并计数。",
+    "The updates of the operating system are ignored": "操作系统更新已被忽略",
+    "ignored": "已忽略"
 }

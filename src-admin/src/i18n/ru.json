@@ -2939,5 +2939,11 @@
     "visu_app_remote": "Извне",
     "visu_app_no_local": "Приложение не может подключиться к экземпляру web в локальной сети.",
     "visu_app_no_account": "В iot или cloud не найдена учётная запись iobroker.pro: приложение работает только в локальной сети.",
-    "visu_app_unreadable": "Не удалось прочитать пароль %s: приложение работает только в локальной сети."
+    "visu_app_unreadable": "Не удалось прочитать пароль %s: приложение работает только в локальной сети.",
+    "Ignore these updates": "Игнорировать эти обновления",
+    "No longer ignore these updates": "Больше не игнорировать эти обновления",
+    "They are no longer reported until a newer version is available. A later upgrade installs them too.": "О них не будет сообщаться, пока не появится более новая версия. При последующем обновлении они тоже будут установлены.",
+    "They are shown and counted again.": "Они снова отображаются и учитываются.",
+    "The updates of the operating system are ignored": "Обновления операционной системы игнорируются",
+    "ignored": "игнорируется"
 }

@@ -2939,5 +2939,11 @@
     "visu_app_remote": "De fora",
     "visu_app_no_local": "A aplicação não consegue aceder a uma instância web na rede local.",
     "visu_app_no_account": "Nenhuma conta iobroker.pro encontrada em iot ou cloud: a aplicação funciona apenas na rede local.",
-    "visu_app_unreadable": "Não foi possível ler a palavra-passe de %s: a aplicação funciona apenas na rede local."
+    "visu_app_unreadable": "Não foi possível ler a palavra-passe de %s: a aplicação funciona apenas na rede local.",
+    "Ignore these updates": "Ignorar estas atualizações",
+    "No longer ignore these updates": "Deixar de ignorar estas atualizações",
+    "They are no longer reported until a newer version is available. A later upgrade installs them too.": "Não voltam a ser comunicadas até haver uma versão mais recente. Uma atualização posterior também as instala.",
+    "They are shown and counted again.": "Voltam a ser mostradas e contadas.",
+    "The updates of the operating system are ignored": "As atualizações do sistema operativo são ignoradas",
+    "ignored": "ignorado"
 }

@@ -2939,5 +2939,11 @@
     "visu_app_remote": "Van buitenaf",
     "visu_app_no_local": "De app kan geen web-instantie bereiken in het lokale netwerk.",
     "visu_app_no_account": "Geen account van iobroker.pro gevonden in iot of cloud: de app werkt alleen in het lokale netwerk.",
-    "visu_app_unreadable": "Het wachtwoord van %s kon niet worden gelezen: de app werkt alleen in het lokale netwerk."
+    "visu_app_unreadable": "Het wachtwoord van %s kon niet worden gelezen: de app werkt alleen in het lokale netwerk.",
+    "Ignore these updates": "Deze updates negeren",
+    "No longer ignore these updates": "Deze updates niet meer negeren",
+    "They are no longer reported until a newer version is available. A later upgrade installs them too.": "Ze worden pas weer gemeld als er een nieuwere versie beschikbaar is. Een latere upgrade installeert ze ook.",
+    "They are shown and counted again.": "Ze worden weer getoond en geteld.",
+    "The updates of the operating system are ignored": "De updates van het besturingssysteem worden genegeerd",
+    "ignored": "genegeerd"
 }
