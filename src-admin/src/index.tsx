@@ -73,7 +73,9 @@ if (
     Sentry.init({
         dsn: 'https://43643152dab3481db69950ba866ee9d6@sentry.iobroker.net/58',
         release: `iobroker.${window.adapterName}@${version.version}`,
-        integrations: [Sentry.dedupeIntegration()],
+        // Only the errors: without this filter Sentry adds its default integrations (dedupe is one of them)
+        // including the session tracking, which sends a request on every page load.
+        integrations: integrations => integrations.filter(integration => integration.name !== 'BrowserSession'),
         beforeSend(event: Sentry.ErrorEvent) {
             const text = event?.exception?.values?.map(e => e.value).join(' ');
             const message = event?.message;

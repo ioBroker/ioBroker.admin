@@ -2,6 +2,9 @@
   "name": "iobroker.admin",
   "description": "The adapter opens a webserver for the ioBroker admin UI.",
   "version": "8.3.27",
+  "publishConfig": {
+    "tag": "stable-8.3"
+  },
   "contributors": [
     "bluefox <dogafox@gmail.com>",
     "apollon77",
