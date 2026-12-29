@@ -125,7 +125,7 @@ export interface PairSocket {
  *
  * @param socket the connection
  * @param hostId ID of the host
- * @param onChange called with all values after every change
+ * @param onChange called with all values after every change, and once without any if there are none
  * @returns ends it
  */
 export function watchPair(socket: PairSocket, hostId: string, onChange: (values: PairValues) => void): () => void {
@@ -136,9 +136,14 @@ export function watchPair(socket: PairSocket, hostId: string, onChange: (values:
         onChange(values);
     };
     const read = (): Promise<void> =>
-        socket
-            .getForeignStates(`${prefix}*`)
-            .then(states => Object.entries(states).forEach(([id, state]) => onState(id, state)));
+        socket.getForeignStates(`${prefix}*`).then(states => {
+            const entries = Object.entries(states);
+            entries.forEach(([id, state]) => onState(id, state));
+            if (!entries.length) {
+                // now it is known that the host works alone
+                onChange(values);
+            }
+        });
     // If the role moves, the new master writes them before the browser is connected again
     const onConnection = (connected: boolean): void => {
         if (connected) {
@@ -147,6 +152,8 @@ export function watchPair(socket: PairSocket, hostId: string, onChange: (values:
     };
     socket
         .subscribeState(`${prefix}*`, onState)
+        // it gives the states that exist, so nothing comes if there are none
+        .then(() => (Object.keys(values).length ? undefined : read()))
         .catch((e: unknown) => console.warn(`Cannot read the state of the pair: ${String(e)}`));
     socket.registerConnectionHandler(onConnection);
     return () => {

@@ -13,10 +13,8 @@ const {
     watchPair,
 } = requireTs('../src-admin/src/helpers/redundancy.ts', __filename);
 
-const { addSample, describeEvent, describeReason, getMainArea, getPercent, getSpeed, getSyncAreas, parseEvents } = requireTs(
-    '../src-admin/src/helpers/redundancyDetails.ts',
-    __filename,
-);
+const { addSample, describeEvent, describeReason, getMainArea, getPercent, getSpeed, getSyncAreas, parseEvents } =
+    requireTs('../src-admin/src/helpers/redundancyDetails.ts', __filename);
 
 const [A, B] = ['192.168.1.11', '192.168.1.12'];
 const healthy = {
@@ -80,6 +78,17 @@ describe('Redundant pair', () => {
         onConnection(true);
         await new Promise(resolve => setImmediate(resolve));
         assert.deepEqual(values, { master: B, slave: A });
+
+        // a host that works alone has no states, this has to be known too
+        states = {};
+        let count = 0;
+        const stopSecond = watchPair(socket, 'system.host.alone', newValues => {
+            count++;
+            assert.deepEqual(newValues, {});
+        });
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(count, 1);
+        stopSecond();
 
         stop();
         assert.deepEqual([subscriber, onConnection], [null, null]);
@@ -160,12 +169,7 @@ describe('Redundant pair', () => {
         it('can be in an object', () => {
             const nested = { params: { comName: '/dev/ttyUSB0', baudRate: 9600 }, 'a.b': 'x' };
             const instance = create({ hostSpecific: ['params.baudRate', 'a.b', 'missing.name'] }, nested);
-            assert.deepEqual(getHostSettings(instance), [
-                'params.baudRate',
-                'a.b',
-                'missing.name',
-                'params.comName',
-            ]);
+            assert.deepEqual(getHostSettings(instance), ['params.baudRate', 'a.b', 'missing.name', 'params.comName']);
             assert.equal(getHostSetting(instance, A, 'params.comName'), '/dev/ttyUSB0');
             assert.equal(getHostSetting(instance, A, 'missing.name'), '');
             const { hosts } = changeHostSetting(instance, B, 'params.baudRate', '19200');
@@ -193,9 +197,7 @@ describe('Redundant pair', () => {
 });
 
 describe('Copy of a redundant pair', () => {
-    const same = { type: 'jsonl', state: 'same', count: 10, behind: 0,
-            copying: '',
-            progress: null, sentAt: 1 };
+    const same = { type: 'jsonl', state: 'same', count: 10, behind: 0, copying: '', progress: null, sentAt: 1 };
     const create = (change = {}) => ({
         time: 1_000,
         master: A,
@@ -230,7 +232,10 @@ describe('Copy of a redundant pair', () => {
     it('says how far something is, and tells the most important one first', () => {
         const copy = { done: 30, total: 40, unit: 'files', current: 'vis.0/main/a.png' };
         const details = create({
-            databases: { objects: { ...same, state: 'behind', behind: 200 }, files: { ...same, state: 'copying', copy } },
+            databases: {
+                objects: { ...same, state: 'behind', behind: 200 },
+                files: { ...same, state: 'copying', copy },
+            },
         });
         const main = getMainArea(getSyncAreas(details));
         assert.deepEqual(main, {
@@ -321,5 +326,231 @@ describe('Copy of a redundant pair', () => {
         assert.deepEqual(parseEvents('[{"ts":1}]'), [{ ts: 1 }]);
         assert.deepEqual(parseEvents(undefined), []);
         assert.deepEqual(parseEvents('{}'), []);
+    });
+});
+
+const {
+    checkLine,
+    checkMain,
+    getAddressCommands,
+    getAddressesToCheck,
+    getChecks,
+    getDirectCards,
+    getInitialValues,
+    getSetupMessage,
+    isInNetwork,
+    parseJoinCommand,
+    updateValues,
+} = requireTs('../src-admin/src/helpers/redundancySetup.ts', __filename);
+
+describe('Setup of a redundant pair', () => {
+    const card = (name, change = {}) => ({
+        name,
+        kind: 'ethernet',
+        isConnected: true,
+        speed: 1000,
+        addresses: [],
+        isDefault: false,
+        ...change,
+    });
+    const main = card('eth0', {
+        addresses: [{ address: A, prefixLength: 24, isDynamic: false }],
+        isDefault: true,
+    });
+    const info = {
+        hostname: 'raspi',
+        problems: [],
+        cards: [card('wlan0', { kind: 'wifi' }), main, card('eth1', { kind: 'usb', isConnected: null })],
+        router: '192.168.1.1',
+        networkManager: 'NetworkManager',
+        service: 'missing',
+        pair: null,
+        serialPorts: [
+            {
+                port: '/dev/serial/by-id/usb-a',
+                device: 'ttyUSB0',
+                isConsole: false,
+                isOnPins: false,
+                usedBy: ['zigbee.0'],
+            },
+            { port: '/dev/serial0', device: 'ttyS0', isConsole: false, isOnPins: true, usedBy: [] },
+        ],
+    };
+    const values = { ...getInitialValues(info), shared: '192.168.1.10', partner: B };
+    const KEY = '0123456789abcdef'.repeat(4);
+    const command = `iobroker redundancy setup --join --shared 192.168.1.10/24 --address ${B} --partner ${A} --router 192.168.1.1 --direct 10.10.10.2 --direct-partner 10.10.10.1 --hostname raspi --key ${KEY}`;
+
+    it('proposes what it knows', () => {
+        assert.deepEqual(getInitialValues(info), {
+            join: false,
+            shared: '',
+            address: A,
+            partner: '',
+            router: '192.168.1.1',
+            line: 'network',
+            directCard: 'eth1',
+            direct: '10.10.10.1',
+            directPartner: '10.10.10.2',
+            serial: '',
+            hostname: '',
+            key: '',
+        });
+        // the main network is the one that is proposed otherwise
+        const inside = card('eth0', { addresses: [{ address: '10.10.10.5', prefixLength: 8 }], isDefault: true });
+        assert.equal(getInitialValues({ ...info, cards: [inside] }).direct, '172.31.255.1');
+        // the second card has an address already
+        const ready = card('eth1', { addresses: [{ address: '10.0.0.7', prefixLength: 24 }] });
+        const proposed = getInitialValues({ ...info, cards: [main, ready] });
+        assert.deepEqual([proposed.direct, proposed.directPartner], ['10.0.0.7', '10.0.0.1']);
+        assert.equal(getInitialValues({ ...info, cards: [] }).address, '');
+        assert.deepEqual(
+            getDirectCards(info, values).map(({ name }) => name),
+            ['wlan0', 'eth1'],
+        );
+    });
+
+    it('chooses what was plugged in after it was opened', () => {
+        const alone = { ...info, cards: [main], serialPorts: [] };
+        const before = { ...getInitialValues(alone), direct: '10.9.9.1' };
+        assert.equal(before.directCard, '');
+        const after = updateValues(info, before);
+        // what the user has entered stays
+        assert.deepEqual([after.directCard, after.direct], ['eth1', '10.9.9.1']);
+        assert.equal(updateValues(info, { ...after, directCard: 'wlan0' }).directCard, 'wlan0');
+        assert.equal(updateValues(alone, after).directCard, '');
+        // an address it has already is a better one
+        const ready = card('eth1', { addresses: [{ address: '10.0.0.7', prefixLength: 24 }] });
+        const { direct, directPartner } = updateValues({ ...info, cards: [main, ready] }, before);
+        assert.deepEqual([direct, directPartner], ['10.0.0.7', '10.0.0.1']);
+        const second = { ...before, join: true };
+        assert.equal(updateValues({ ...info, cards: [main, ready] }, second).direct, '10.9.9.1');
+
+        assert.equal(updateValues(info, { ...before, line: 'serial' }).serial, '/dev/serial0');
+        assert.equal(updateValues(info, { ...before, line: 'serial', serial: '/dev/x' }).serial, '/dev/x');
+    });
+
+    it('shows the settings of an existing pair', () => {
+        const shared = { address: '192.168.1.10', prefixLength: 24, isDynamic: true };
+        const pair = {
+            sharedAddress: '192.168.1.10/24',
+            router: '192.168.1.1',
+            main: { address: A, partner: B },
+            serial: { port: '/dev/serial0' },
+        };
+        const paired = { ...info, pair, cards: [{ ...main, addresses: [shared, ...main.addresses] }] };
+        const current = getInitialValues(paired);
+        assert.equal(current.address, A);
+        assert.deepEqual([current.line, current.serial, current.shared], ['serial', '/dev/serial0', '192.168.1.10']);
+        assert.deepEqual(checkMain(paired, current), {});
+        // its own address is not a problem
+        assert.ok(!getChecks(paired, current, { '192.168.1.10': true }).some(({ text }) => /shared/.test(text[0])));
+    });
+
+    it('finds wrong addresses', () => {
+        const check = change => {
+            const errors = checkMain(info, { ...values, ...change });
+            return Object.fromEntries(Object.entries(errors).map(([name, [text]]) => [name, text]));
+        };
+        assert.deepEqual(check({}), {});
+        assert.deepEqual(check({ shared: '' }), { shared: 'Please enter an address' });
+        assert.deepEqual(check({ shared: '192.168.1.300' }), { shared: 'This is not an IPv4 address' });
+        assert.deepEqual(check({ shared: '192.168.2.10' }), { shared: 'It has to be in the network of %s' });
+        assert.deepEqual(check({ partner: A }), { partner: 'This host has this address already' });
+        assert.deepEqual(check({ shared: B }), { shared: 'It has to be another address than the ones of the hosts' });
+        assert.deepEqual(check({ router: B }), { router: 'It has to be another address than the ones of the hosts' });
+        assert.deepEqual(check({ address: '192.168.1.99' }), { address: 'This host does not have the address %s' });
+        assert.equal(isInNetwork('192.168.3.4', '192.168.1.1', 22), true);
+        assert.equal(isInNetwork('192.168.4.4', '192.168.1.1', 22), false);
+
+        const checkDirect = change => Object.keys(checkLine(info, { ...values, ...change }));
+        assert.deepEqual(checkDirect({}), []);
+        assert.deepEqual(checkDirect({ direct: '192.168.1.50' }), ['direct']);
+        assert.deepEqual(checkDirect({ directPartner: '10.10.11.2' }), ['directPartner']);
+        assert.deepEqual(checkDirect({ directPartner: '10.10.10.1' }), ['directPartner']);
+        assert.deepEqual(checkDirect({ line: 'none', direct: '' }), []);
+        assert.deepEqual(checkDirect({ line: 'serial' }), ['serial']);
+    });
+
+    it('reads the command of the first host', () => {
+        const other = {
+            ...info,
+            cards: [card('end0', { addresses: [{ address: B, prefixLength: 24 }] }), info.cards[2]],
+        };
+        const joining = parseJoinCommand(`  ${command}\n`, other);
+        assert.deepEqual(joining, {
+            join: true,
+            shared: '192.168.1.10/24',
+            address: B,
+            partner: A,
+            router: '192.168.1.1',
+            line: 'network',
+            directCard: 'eth1',
+            direct: '10.10.10.2',
+            directPartner: '10.10.10.1',
+            serial: '',
+            hostname: 'raspi',
+            key: KEY,
+        });
+        assert.deepEqual(checkMain(other, joining), {});
+        assert.deepEqual(getSetupMessage(joining), {
+            shared: '192.168.1.10/24',
+            address: B,
+            partner: A,
+            router: '192.168.1.1',
+            direct: '10.10.10.2',
+            directPartner: '10.10.10.1',
+            join: true,
+            hostname: 'raspi',
+            key: KEY,
+        });
+        // the port has another name here
+        const serial = command.replace(/--direct .* --hostname/, '--serial /dev/ttyAMA0 --hostname');
+        assert.equal(parseJoinCommand(serial, other).serial, '/dev/serial0');
+        assert.equal(parseJoinCommand('iobroker redundancy setup --shared 192.168.1.10', other), null);
+        assert.equal(parseJoinCommand('', other), null);
+    });
+
+    it('only sends what is used', () => {
+        const base = { shared: '192.168.1.10', address: A, partner: B, router: '192.168.1.1' };
+        assert.deepEqual(getSetupMessage({ ...values, line: 'none' }), base);
+        const serial = { ...values, line: 'serial', serial: '/dev/serial0' };
+        assert.deepEqual(getSetupMessage(serial), { ...base, serial: '/dev/serial0' });
+        assert.equal(getAddressesToCheck(serial).length, 3);
+        assert.equal(getAddressesToCheck(values).length, 4);
+    });
+
+    it('says what does not fit', () => {
+        const getSeverities = (change, answers) =>
+            getChecks(info, { ...values, ...change }, answers).map(({ severity }) => severity);
+        const good = { '192.168.1.1': true, [B]: true };
+        assert.deepEqual(getSeverities({}, good), ['success', 'success', 'success', 'warning']);
+        assert.deepEqual(getSeverities({}, { '192.168.1.10': true }), ['error', 'warning', 'error', 'warning']);
+        assert.deepEqual(getSeverities({ line: 'none' }, good), ['success', 'success', 'success', 'warning']);
+        const serial = { line: 'serial', serial: '/dev/serial0' };
+        assert.deepEqual(getSeverities(serial, good), ['success', 'success', 'success', 'success']);
+        assert.deepEqual(getSeverities({ ...serial, serial: '/dev/x' }, good).at(-1), 'warning');
+        const used = { line: 'serial', serial: '/dev/serial/by-id/usb-a' };
+        assert.deepEqual(getChecks(info, { ...values, ...used }, good).at(-1).text[1], 'zigbee.0');
+        const console = { ...info, serialPorts: [{ ...info.serialPorts[1], isConsole: true }] };
+        assert.equal(getChecks(console, { ...values, ...serial }, good).at(-1).severity, 'error');
+        // the host that joins expects that the first one uses it already
+        assert.deepEqual(getSeverities({ join: true }, { ...good, '192.168.1.10': true }).slice(0, 3), [
+            'success',
+            'success',
+            'success',
+        ]);
+    });
+
+    it('knows how to give a card an address', () => {
+        for (const manager of ['NetworkManager', 'netplan', 'systemd-networkd', 'dhcpcd', 'ifupdown', null]) {
+            const commands = getAddressCommands(manager, 'eth1', '10.10.10.1');
+            assert.ok(commands.length >= 2, `${manager}`);
+            assert.ok(commands.join('\n').includes('10.10.10.1/24'));
+            assert.ok(commands.every(line => !line.includes('\n')));
+        }
+        assert.equal(
+            getAddressCommands('netplan', 'eth1', '10.10.10.1')[0],
+            "printf 'network:\\n  version: 2\\n  ethernets:\\n    eth1:\\n      optional: true\\n      addresses: [10.10.10.1/24]\\n' | sudo tee /etc/netplan/90-iobroker-direct.yaml",
+        );
     });
 });

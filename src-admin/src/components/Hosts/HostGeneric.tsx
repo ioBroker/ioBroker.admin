@@ -54,7 +54,9 @@ import OsUpdateDialog from '@/dialogs/OsUpdateDialog';
 import SystemRebootDialog from '@/dialogs/SystemRebootDialog';
 import DockerUpdateDialog from '@/dialogs/DockerUpdateDialog';
 import RedundancyDialog from '@/dialogs/RedundancyDialog';
+import RedundancySetupDialog from '@/dialogs/RedundancySetupDialog';
 import PairSection from '@/components/Redundancy/PairSection';
+import PairSetupSection from '@/components/Redundancy/PairSetupSection';
 import { isDockerUpdateRunning, parseDockerAgent, parseDockerUpdateStatus } from '@/helpers/dockerUpdate';
 import {
     FEATURE_OS_REBOOT,
@@ -353,7 +355,11 @@ export interface HostGenericState {
     dockerUpdateDialog: boolean;
     /** The states of the redundant pair the host belongs to */
     pairValues: PairValues;
+    /** Whether these states were read, so it is known whether there is a pair */
+    isPairKnown: boolean;
     redundancyDialog: boolean;
+    /** The dialog that sets up a redundant pair */
+    redundancySetupDialog: boolean;
 }
 
 export default abstract class HostGeneric<
@@ -432,7 +438,9 @@ export default abstract class HostGeneric<
             dockerUpdateRunning: false,
             dockerUpdateDialog: false,
             pairValues: {},
+            isPairKnown: false,
             redundancyDialog: false,
+            redundancySetupDialog: false,
         } as TState;
     }
 
@@ -519,7 +527,7 @@ export default abstract class HostGeneric<
         void this.props.socket.subscribeState(`${this.props.hostId}.dockerAgent`, this.dockerStateFunc);
         void this.props.socket.subscribeState(`${this.props.hostId}.dockerUpdateStatus`, this.dockerStateFunc);
         this.stopWatchingPair = watchPair(this.props.socket, this.props.hostId, pairValues =>
-            this.setState({ pairValues }),
+            this.setState({ pairValues, isPairKnown: true }),
         );
     }
 
@@ -993,7 +1001,7 @@ export default abstract class HostGeneric<
         );
     }
 
-    /** The redundant pair in the data of the host, null if the host does not belong to one */
+    /** The redundant pair in the data of the host, or the offer to set up one */
     // eslint-disable-next-line react/no-unused-class-component-methods
     renderPairSection(): React.JSX.Element | null {
         const pair = parsePair(this.state.pairValues);
@@ -1003,16 +1011,36 @@ export default abstract class HostGeneric<
                 t={this.props.t}
                 onOpen={() => this.setState({ redundancyDialog: true })}
             />
+        ) : this.props.alive && this.state.isPairKnown ? (
+            <PairSetupSection
+                socket={this.props.socket}
+                hostId={this.props.hostId}
+                t={this.props.t}
+                onOpen={() => this.setState({ redundancySetupDialog: true })}
+            />
         ) : null;
     }
 
     renderRedundancyDialog(): React.JSX.Element | null {
+        if (this.state.redundancySetupDialog) {
+            return (
+                <RedundancySetupDialog
+                    socket={this.props.socket}
+                    hostId={this.props.hostId}
+                    hostName={this.props.host.common.name}
+                    pair={parsePair(this.state.pairValues)}
+                    t={this.props.t}
+                    onClose={() => this.setState({ redundancySetupDialog: false })}
+                />
+            );
+        }
         return this.state.redundancyDialog ? (
             <RedundancyDialog
                 socket={this.props.socket}
                 hostId={this.props.hostId}
                 hostName={this.props.host.common.name}
                 t={this.props.t}
+                onSetup={() => this.setState({ redundancyDialog: false, redundancySetupDialog: true })}
                 onClose={() => this.setState({ redundancyDialog: false })}
             />
         ) : null;

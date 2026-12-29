@@ -125,6 +125,8 @@ interface RedundancyDialogProps {
     /** Its name to show */
     hostName: string;
     t: Translate;
+    /** The user wants to change the addresses or the second connection */
+    onSetup: () => void;
     onClose: () => void;
 }
 
@@ -709,7 +711,15 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
                     ) : null}
                     {pair ? this.renderConfirmDialog(pair) : null}
                 </DialogContent>
-                <DialogActions>
+                <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+                    <Button
+                        sx={{ mr: 'auto' }}
+                        startIcon={<SettingsIcon />}
+                        disabled={!pair}
+                        onClick={() => this.props.onSetup()}
+                    >
+                        {t('Change setup')}
+                    </Button>
                     <Button
                         variant="contained"
                         disabled={!pair || !canMove(pair) || !!this.state.movingTo}
