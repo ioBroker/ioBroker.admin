@@ -3183,5 +3183,7 @@
     "These instances only worked on the other host so far, now they start here: %s": "Te instancje działały dotąd tylko na drugim hoście, teraz uruchomią się tutaj: %s",
     "The pair has ended. ioBroker restarts now, which takes about a minute.": "Para została rozwiązana. ioBroker uruchamia się teraz ponownie, potrwa to około minuty.",
     "The other host %s knows it and does not start anymore.": "Drugi host %s wie o tym i już się nie uruchomi.",
-    "The pair with %s has ended. This host works alone and keeps the address %s.": "Para z %s została rozwiązana. Ten host działa sam i zachowuje adres %s."
+    "The pair with %s has ended. This host works alone and keeps the address %s.": "Para z %s została rozwiązana. Ten host działa sam i zachowuje adres %s.",
+    "This host is the slave of the redundant pair now. Admin runs on the other host.": "Ten host jest teraz slavem pary redundantnej. Admin działa na drugim hoście.",
+    "Open admin there": "Otwórz tam admin"
 }

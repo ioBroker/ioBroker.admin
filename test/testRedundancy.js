@@ -14,6 +14,7 @@ const {
     watchPair,
 } = requireTs('../src-admin/src/helpers/redundancy.ts', __filename);
 
+const { findMovedAdmin } = requireTs('../src-admin/src/helpers/slavePage.ts', __filename);
 const { addSample, describeEvent, describeReason, getMainArea, getPercent, getSpeed, getSyncAreas, parseEvents } =
     requireTs('../src-admin/src/helpers/redundancyDetails.ts', __filename);
 
@@ -585,5 +586,28 @@ describe('Setup of a redundant pair', () => {
             getAddressCommands('netplan', 'eth1', '10.10.10.1')[0],
             "printf 'network:\\n  version: 2\\n  ethernets:\\n    eth1:\\n      optional: true\\n      addresses: [10.10.10.1/24]\\n' | sudo tee /etc/netplan/90-iobroker-direct.yaml",
         );
+    });
+});
+
+describe('Admin that was open when the role has moved', () => {
+    const find = (headers, address = `http://${A}:8081/?x=1#tab-hosts`) => {
+        const asked = [];
+        const get = url => {
+            asked.push(url);
+            return headers ? Promise.resolve({ headers: new Headers(headers) }) : Promise.reject(new Error('refused'));
+        };
+        return findMovedAdmin(address, get).then(url => ({ url, asked }));
+    };
+
+    it('finds the one of the master', async () => {
+        const { url, asked } = await find({ 'x-iobroker-redundancy-url': 'http://192.168.1.10:8081/' });
+        assert.equal(url, 'http://192.168.1.10:8081/#tab-hosts');
+        assert.deepEqual(asked, [`http://${A}:8081/`]);
+    });
+
+    it('waits if nobody answers, or someone else', async () => {
+        assert.equal((await find(null)).url, null);
+        assert.equal((await find({})).url, null);
+        assert.equal((await find({ 'x-iobroker-redundancy-url': 'javascript:alert(1)' })).url, null);
     });
 });
