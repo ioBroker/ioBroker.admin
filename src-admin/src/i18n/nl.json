@@ -1102,6 +1102,7 @@
     "Region": "Region",
     "Relative": "Familielid",
     "Reload": "Herlaad",
+    "Reload after update": "Herladen na de update",
     "Reload from database": "Opnieuw laden uit de database",
     "Remote URI of the HTTP logging endpoint": "Externe URI van het HTTP-logboekregistratie-eindpunt",
     "Remote host of the HTTP logging endpoint": "Externe host van het HTTP-logboekregistratie-eindpunt",

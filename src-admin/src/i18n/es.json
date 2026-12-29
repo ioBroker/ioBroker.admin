@@ -1102,6 +1102,7 @@
     "Region": "Region",
     "Relative": "Relativo",
     "Reload": "Recargar",
+    "Reload after update": "Recargar después de la actualización",
     "Reload from database": "Recargar desde la base de datos",
     "Remote URI of the HTTP logging endpoint": "URI remoto del punto final de registro HTTP",
     "Remote host of the HTTP logging endpoint": "Host remoto del punto final de registro HTTP",

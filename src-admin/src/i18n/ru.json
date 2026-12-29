@@ -1102,6 +1102,7 @@
     "Region": "Region",
     "Relative": "Относительный",
     "Reload": "Перезагрузить",
+    "Reload after update": "Перезагрузить после обновления",
     "Reload from database": "Перезагрузить из базы данных",
     "Remote URI of the HTTP logging endpoint": "Удаленный URI конечной точки ведения журнала HTTP",
     "Remote host of the HTTP logging endpoint": "Удаленный хост конечной точки ведения журнала HTTP",

@@ -1102,6 +1102,7 @@
     "Region": "Region",
     "Relative": "相对的",
     "Reload": "重装",
+    "Reload after update": "更新后重新加载",
     "Reload from database": "从数据库重新加载",
     "Remote URI of the HTTP logging endpoint": "HTTP日志记录端点的远程URI",
     "Remote host of the HTTP logging endpoint": "HTTP日志记录端点的远程主机",
