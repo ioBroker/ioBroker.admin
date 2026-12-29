@@ -15,16 +15,25 @@ interface PairSetupSectionProps {
     onOpen: () => void;
 }
 
-/** Offers to set up a redundant pair, in the data of a host that works alone. Nothing if js-controller cannot do it */
+/**
+ * Offers to set up a redundant pair, in the data of a host that works alone. Nothing if js-controller cannot do it, or
+ * if there is a pair already
+ */
 export default function PairSetupSection({ socket, hostId, t, onOpen }: PairSetupSectionProps): JSX.Element | null {
     const [isSupported, setIsSupported] = useState(false);
 
     useEffect(() => {
         let isMounted = true;
-        socket
-            .checkFeatureSupportedByHost(hostId, FEATURE_REDUNDANCY)
-            .then((answer: unknown) => isMounted && setIsSupported(answer === true))
-            .catch(() => {});
+        const check = async (): Promise<void> => {
+            const answer: unknown = await socket.checkFeatureSupportedByHost(hostId, FEATURE_REDUNDANCY);
+            // an ordinary host next to a pair uses its databases, so it cannot belong to another one
+            const masters = await socket.getForeignStates('system.host.*.redundancy.master');
+            const isPairThere = Object.values(masters).some(state => state?.val);
+            if (isMounted) {
+                setIsSupported(answer === true && !isPairThere);
+            }
+        };
+        check().catch(() => {});
         return () => {
             isMounted = false;
         };
