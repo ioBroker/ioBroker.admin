@@ -29,6 +29,7 @@ import {
 } from '@mui/material';
 import {
     Close as CloseIcon,
+    LinkOff as EndIcon,
     PlayArrow as RunningIcon,
     SwapHoriz as MoveIcon,
     Tune as SettingsIcon,
@@ -47,6 +48,7 @@ import {
     canMove,
     changeHostSetting,
     changeMode,
+    getBoundInstances,
     getHostSetting,
     getHostSettings,
     getSetting,
@@ -127,6 +129,8 @@ interface RedundancyDialogProps {
     t: Translate;
     /** The user wants to change the addresses or the second connection */
     onSetup: () => void;
+    /** The user wants to let the master work alone again */
+    onEnd: (pair: PairState) => void;
     onClose: () => void;
 }
 
@@ -532,9 +536,7 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
     renderConfirmDialog(pair: PairState): JSX.Element | null {
         const { t } = this.props;
         const close = (): void => this.setState({ confirmMove: false });
-        const bound = (this.state.instances ?? []).filter(
-            instance => instance.common.enabled && getRedundancy(instance).host === pair.master,
-        );
+        const bound = getBoundInstances(this.state.instances ?? [], pair.master);
         return this.state.confirmMove ? (
             <Dialog
                 open={!0}
@@ -556,7 +558,7 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
                         >
                             {t(
                                 'These instances do not run afterwards, they only work on the current master: %s',
-                                bound.map(({ _id }) => _id.replace(/^system\.adapter\./, '')).join(', '),
+                                bound.join(', '),
                             )}
                         </Alert>
                     ) : null}
@@ -713,12 +715,19 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
                 </DialogContent>
                 <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
                     <Button
-                        sx={{ mr: 'auto' }}
                         startIcon={<SettingsIcon />}
                         disabled={!pair}
                         onClick={() => this.props.onSetup()}
                     >
                         {t('Change setup')}
+                    </Button>
+                    <Button
+                        sx={{ mr: 'auto' }}
+                        startIcon={<EndIcon />}
+                        disabled={!pair || !!this.state.movingTo}
+                        onClick={() => pair && this.props.onEnd(pair)}
+                    >
+                        {t('End the pair')}
                     </Button>
                     <Button
                         variant="contained"

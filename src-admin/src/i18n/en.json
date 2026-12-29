@@ -3173,5 +3173,15 @@
     "Other host": "Other host",
     "This host is the slave after the restart, and its own admin does not run then. Open the shared address to see how the pair is.": "This host is the slave after the restart, and its own admin does not run then. Open the shared address to see how the pair is.",
     "%s already uses the serial port %s": "%s already uses the serial port %s",
-    "Pins 8 and 10": "Pins 8 and 10"
+    "Pins 8 and 10": "Pins 8 and 10",
+    "End the pair": "End the pair",
+    "End the redundant pair?": "End the redundant pair?",
+    "The host %s goes on alone with all instances. It keeps the address %s, so nothing changes for devices and apps.": "The host %s goes on alone with all instances. It keeps the address %s, so nothing changes for devices and apps.",
+    "ioBroker does not start on %s anymore, so only one host controls the devices. It can join again later.": "ioBroker does not start on %s anymore, so only one host controls the devices. It can join again later.",
+    "ioBroker restarts for this, which takes about a minute.": "ioBroker restarts for this, which takes about a minute.",
+    "The other host %s does not answer. It gets to know it as soon as it is on again.": "The other host %s does not answer. It gets to know it as soon as it is on again.",
+    "These instances only worked on the other host so far, now they start here: %s": "These instances only worked on the other host so far, now they start here: %s",
+    "The pair has ended. ioBroker restarts now, which takes about a minute.": "The pair has ended. ioBroker restarts now, which takes about a minute.",
+    "The other host %s knows it and does not start anymore.": "The other host %s knows it and does not start anymore.",
+    "The pair with %s has ended. This host works alone and keeps the address %s.": "The pair with %s has ended. This host works alone and keeps the address %s."
 }

@@ -4,7 +4,11 @@ import { SyncAlt as PairIcon } from '@mui/icons-material';
 
 import type { AdminConnection, Translate } from '@iobroker/gui-components';
 
-import { FEATURE_REDUNDANCY } from '@/helpers/redundancySetup';
+import { sendToHostAsync } from '@/helpers/osUpdates';
+import { FEATURE_REDUNDANCY, type PairSettings, type SetupInfo } from '@/helpers/redundancySetup';
+
+/** How long admin waits until the host says whether it has belonged to a pair */
+const ANSWER_TIMEOUT_MS = 10_000;
 
 interface PairSetupSectionProps {
     socket: AdminConnection;
@@ -21,6 +25,7 @@ interface PairSetupSectionProps {
  */
 export default function PairSetupSection({ socket, hostId, t, onOpen }: PairSetupSectionProps): JSX.Element | null {
     const [isSupported, setIsSupported] = useState(false);
+    const [endedPair, setEndedPair] = useState<PairSettings | null>(null);
 
     useEffect(() => {
         let isMounted = true;
@@ -31,6 +36,18 @@ export default function PairSetupSection({ socket, hostId, t, onOpen }: PairSetu
             const isPairThere = Object.values(masters).some(state => state?.val);
             if (isMounted) {
                 setIsSupported(answer === true && !isPairThere);
+            }
+            if (answer === true && !isPairThere) {
+                const info = await sendToHostAsync<SetupInfo | null>(
+                    socket,
+                    hostId,
+                    'redundancySetupInfo',
+                    null,
+                    ANSWER_TIMEOUT_MS,
+                );
+                if (isMounted) {
+                    setEndedPair(info?.endedPair ?? null);
+                }
             }
         };
         check().catch(() => {});
@@ -57,7 +74,13 @@ export default function PairSetupSection({ socket, hostId, t, onOpen }: PairSetu
                     variant="body2"
                     color="textSecondary"
                 >
-                    {t('This host works alone. A second one can take over within seconds if it fails.')}
+                    {endedPair
+                        ? t(
+                              'The pair with %s has ended. This host works alone and keeps the address %s.',
+                              endedPair.main.partner,
+                              endedPair.sharedAddress.split('/')[0],
+                          )
+                        : t('This host works alone. A second one can take over within seconds if it fails.')}
                 </Typography>
             </Box>
             <Button

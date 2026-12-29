@@ -3173,5 +3173,15 @@
     "Other host": "Второй хост",
     "This host is the slave after the restart, and its own admin does not run then. Open the shared address to see how the pair is.": "После перезапуска этот хост станет резервом, и его собственная админка работать не будет. Состояние пары видно по общему адресу.",
     "%s already uses the serial port %s": "%s уже использует последовательный порт %s",
-    "Pins 8 and 10": "контакты 8 и 10"
+    "Pins 8 and 10": "контакты 8 и 10",
+    "End the pair": "Разъединить пару",
+    "End the redundant pair?": "Разъединить резервированную пару?",
+    "The host %s goes on alone with all instances. It keeps the address %s, so nothing changes for devices and apps.": "Хост %s продолжит работать один со всеми экземплярами. Он сохранит адрес %s, поэтому для устройств и приложений ничего не изменится.",
+    "ioBroker does not start on %s anymore, so only one host controls the devices. It can join again later.": "На %s ioBroker больше не запустится, чтобы устройствами управлял только один хост. Позже его можно снова присоединить.",
+    "ioBroker restarts for this, which takes about a minute.": "Для этого ioBroker перезапустится, это займёт около минуты.",
+    "The other host %s does not answer. It gets to know it as soon as it is on again.": "Другой хост %s не отвечает. Он узнает об этом, как только снова включится.",
+    "These instances only worked on the other host so far, now they start here: %s": "Эти экземпляры до сих пор работали только на другом хосте, теперь они запустятся здесь: %s",
+    "The pair has ended. ioBroker restarts now, which takes about a minute.": "Пара разъединена. ioBroker сейчас перезапускается, это займёт около минуты.",
+    "The other host %s knows it and does not start anymore.": "Другой хост %s знает об этом и больше не запустится.",
+    "The pair with %s has ended. This host works alone and keeps the address %s.": "Пара с %s разъединена. Этот хост работает один и сохраняет адрес %s."
 }

@@ -3173,5 +3173,15 @@
     "Other host": "Otro host",
     "This host is the slave after the restart, and its own admin does not run then. Open the shared address to see how the pair is.": "Tras el reinicio este host es el esclavo y su propio admin no funciona. Abra la dirección compartida para ver el estado del par.",
     "%s already uses the serial port %s": "%s ya usa el puerto serie %s",
-    "Pins 8 and 10": "pines 8 y 10"
+    "Pins 8 and 10": "pines 8 y 10",
+    "End the pair": "Disolver la pareja",
+    "End the redundant pair?": "¿Disolver la pareja redundante?",
+    "The host %s goes on alone with all instances. It keeps the address %s, so nothing changes for devices and apps.": "El host %s sigue trabajando solo con todas las instancias. Conserva la dirección %s, así que nada cambia para los dispositivos y las aplicaciones.",
+    "ioBroker does not start on %s anymore, so only one host controls the devices. It can join again later.": "ioBroker ya no se inicia en %s, para que solo un host controle los dispositivos. Más adelante puede volver a unirse.",
+    "ioBroker restarts for this, which takes about a minute.": "Para ello ioBroker se reinicia, lo que tarda alrededor de un minuto.",
+    "The other host %s does not answer. It gets to know it as soon as it is on again.": "El otro host %s no responde. Lo sabrá en cuanto vuelva a estar encendido.",
+    "These instances only worked on the other host so far, now they start here: %s": "Estas instancias solo funcionaban en el otro host, ahora se inician aquí: %s",
+    "The pair has ended. ioBroker restarts now, which takes about a minute.": "La pareja se ha disuelto. ioBroker se reinicia ahora, lo que tarda alrededor de un minuto.",
+    "The other host %s knows it and does not start anymore.": "El otro host %s lo sabe y ya no se inicia.",
+    "The pair with %s has ended. This host works alone and keeps the address %s.": "La pareja con %s se ha disuelto. Este host trabaja solo y conserva la dirección %s."
 }

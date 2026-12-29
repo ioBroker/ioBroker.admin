@@ -123,6 +123,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Redundant pair: shows for objects, states, files, directories and adapters whether both hosts have the same, and what is being copied with progress, speed and rest of time. Load, memory and disk of both hosts, the instances that already run on the slave, and the last events of the pair are shown too
 - (@GermanBluefox) Hosts: the data of a host shows its redundant pair with a button to all details, not only a small symbol in the row
 - (@GermanBluefox) Hosts: an assistant sets up a redundant pair. It shows the network cards and the serial ports, proposes the addresses, checks the router and the other host, and gives the commands for both hosts. Two Raspberry Pi can also be connected with three wires instead of a second network cable
+- (@GermanBluefox) Hosts: a redundant pair can be ended with a button: the master goes on alone with the shared address, and the other host does not start anymore
 - (@GermanBluefox) Redundant pair: admin supports the mode `warm`, so it is reachable within a few seconds after the other host has taken over
 - (@GermanBluefox) Objects: a broken object no longer crashes the page, and the import skips such objects (#3871)
 - (@GermanBluefox) Objects: the filter by name shows everything below a found object (#3906)

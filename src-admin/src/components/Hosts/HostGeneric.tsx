@@ -54,6 +54,7 @@ import OsUpdateDialog from '@/dialogs/OsUpdateDialog';
 import SystemRebootDialog from '@/dialogs/SystemRebootDialog';
 import DockerUpdateDialog from '@/dialogs/DockerUpdateDialog';
 import RedundancyDialog from '@/dialogs/RedundancyDialog';
+import RedundancyEndDialog from '@/dialogs/RedundancyEndDialog';
 import RedundancySetupDialog from '@/dialogs/RedundancySetupDialog';
 import PairSection from '@/components/Redundancy/PairSection';
 import PairSetupSection from '@/components/Redundancy/PairSetupSection';
@@ -360,6 +361,8 @@ export interface HostGenericState {
     redundancyDialog: boolean;
     /** The dialog that sets up a redundant pair */
     redundancySetupDialog: boolean;
+    /** The pair the user wants to end */
+    redundancyEndDialog: PairState | null;
 }
 
 export default abstract class HostGeneric<
@@ -441,6 +444,7 @@ export default abstract class HostGeneric<
             isPairKnown: false,
             redundancyDialog: false,
             redundancySetupDialog: false,
+            redundancyEndDialog: null,
         } as TState;
     }
 
@@ -1034,6 +1038,18 @@ export default abstract class HostGeneric<
                 />
             );
         }
+        if (this.state.redundancyEndDialog) {
+            return (
+                <RedundancyEndDialog
+                    socket={this.props.socket}
+                    hostId={this.props.hostId}
+                    hostName={this.props.host.common.name}
+                    pair={this.state.redundancyEndDialog}
+                    t={this.props.t}
+                    onClose={() => this.setState({ redundancyEndDialog: null })}
+                />
+            );
+        }
         return this.state.redundancyDialog ? (
             <RedundancyDialog
                 socket={this.props.socket}
@@ -1041,6 +1057,7 @@ export default abstract class HostGeneric<
                 hostName={this.props.host.common.name}
                 t={this.props.t}
                 onSetup={() => this.setState({ redundancyDialog: false, redundancySetupDialog: true })}
+                onEnd={pair => this.setState({ redundancyDialog: false, redundancyEndDialog: pair })}
                 onClose={() => this.setState({ redundancyDialog: false })}
             />
         ) : null;

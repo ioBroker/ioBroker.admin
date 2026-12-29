@@ -3173,5 +3173,15 @@
     "Other host": "Andere host",
     "This host is the slave after the restart, and its own admin does not run then. Open the shared address to see how the pair is.": "Na de herstart is deze host de slave en draait zijn eigen admin niet. Open het gedeelde adres om te zien hoe het met het paar gaat.",
     "%s already uses the serial port %s": "%s gebruikt de seriële poort %s al",
-    "Pins 8 and 10": "pinnen 8 en 10"
+    "Pins 8 and 10": "pinnen 8 en 10",
+    "End the pair": "Paar opheffen",
+    "End the redundant pair?": "Redundant paar opheffen?",
+    "The host %s goes on alone with all instances. It keeps the address %s, so nothing changes for devices and apps.": "De host %s gaat alleen verder met alle instanties. Hij houdt het adres %s, dus voor apparaten en apps verandert er niets.",
+    "ioBroker does not start on %s anymore, so only one host controls the devices. It can join again later.": "Op %s start ioBroker niet meer, zodat maar één host de apparaten bestuurt. Hij kan later weer deelnemen.",
+    "ioBroker restarts for this, which takes about a minute.": "ioBroker start hiervoor opnieuw, dat duurt ongeveer een minuut.",
+    "The other host %s does not answer. It gets to know it as soon as it is on again.": "De andere host %s antwoordt niet. Hij hoort het zodra hij weer aan staat.",
+    "These instances only worked on the other host so far, now they start here: %s": "Deze instanties werkten tot nu toe alleen op de andere host en starten nu hier: %s",
+    "The pair has ended. ioBroker restarts now, which takes about a minute.": "Het paar is opgeheven. ioBroker start nu opnieuw, dat duurt ongeveer een minuut.",
+    "The other host %s knows it and does not start anymore.": "De andere host %s weet het en start niet meer.",
+    "The pair with %s has ended. This host works alone and keeps the address %s.": "Het paar met %s is opgeheven. Deze host werkt alleen en houdt het adres %s."
 }

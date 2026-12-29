@@ -37,6 +37,15 @@ export interface SerialPort {
     usedBy: string[];
 }
 
+/** Settings of a pair on one of its hosts */
+export interface PairSettings {
+    sharedAddress: string;
+    router: string;
+    main: { address: string; partner: string };
+    direct?: { address: string; partner: string };
+    serial?: { port: string };
+}
+
 /** Answer of `redundancySetupInfo` */
 export interface SetupInfo {
     hostname: string;
@@ -49,13 +58,9 @@ export interface SetupInfo {
     /** Whether the service is installed */
     service: 'missing' | 'outdated' | 'installed';
     /** The pair the host belongs to */
-    pair: {
-        sharedAddress: string;
-        router: string;
-        main: { address: string; partner: string };
-        direct?: { address: string; partner: string };
-        serial?: { port: string };
-    } | null;
+    pair: PairSettings | null;
+    /** The pair the host has belonged to, if the user has ended it and this host goes on with the shared address */
+    endedPair?: PairSettings | null;
     serialPorts: SerialPort[];
 }
 
@@ -139,11 +144,20 @@ export function isInNetwork(address: string, network: string, prefixLength: numb
     return !!own && !!other && own.slice(0, prefixLength) === other.slice(0, prefixLength);
 }
 
+/**
+ * Get the shared address this host has already. It can also be from a pair that has ended
+ *
+ * @param info what the host has
+ */
+function getHeldAddress(info: SetupInfo): string | undefined {
+    return (info.pair ?? info.endedPair)?.sharedAddress.split('/')[0];
+}
+
 /** All addresses this host can use in the main network, with the card they belong to */
 export function getMainAddresses(
     info: SetupInfo,
 ): { card: NetworkCard; address: string; prefixLength: number; isDynamic: boolean }[] {
-    const shared = info.pair?.sharedAddress.split('/')[0];
+    const shared = getHeldAddress(info);
     return info.cards.flatMap(card =>
         card.addresses.filter(({ address }) => address !== shared).map(entry => ({ card, ...entry })),
     );
@@ -193,7 +207,7 @@ export function proposeDirect(
  * @param info what the host has
  */
 export function getInitialValues(info: SetupInfo): SetupValues {
-    const { pair } = info;
+    const pair = info.pair ?? info.endedPair;
     const addresses = getMainAddresses(info);
     const values: SetupValues = {
         join: false,
@@ -509,7 +523,7 @@ export function getChecks(info: SetupInfo, values: SetupValues, answers: Record<
             ? { severity: 'success', text: ['The other host %s answers', partner] }
             : { severity: 'warning', text: ['The other host %s does not answer yet', partner] },
     ];
-    const isOwnPair = info.pair?.sharedAddress.split('/')[0] === shared;
+    const isOwnPair = getHeldAddress(info) === shared;
     if (values.join) {
         // the first host may work with it already
         checks.push(

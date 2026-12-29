@@ -137,12 +137,10 @@ export function watchPair(socket: PairSocket, hostId: string, onChange: (values:
     };
     const read = (): Promise<void> =>
         socket.getForeignStates(`${prefix}*`).then(states => {
-            const entries = Object.entries(states);
-            entries.forEach(([id, state]) => onState(id, state));
-            if (!entries.length) {
-                // now it is known that the host works alone
-                onChange(values);
-            }
+            // what is not there anymore belongs to a pair that has ended. Without any values the host works alone
+            const entries = Object.entries(states).map(([id, state]) => [id.substring(prefix.length), state?.val]);
+            values = Object.fromEntries(entries);
+            onChange(values);
         });
     // If the role moves, the new master writes them before the browser is connected again
     const onConnection = (connected: boolean): void => {
@@ -179,6 +177,19 @@ function isProgramMissing(pair: PairState): boolean {
  */
 export function canMove(pair: PairState): boolean {
     return pair.synchronized || (pair.partner && (!pair.router || !pair.partnerRouter || isProgramMissing(pair)));
+}
+
+/**
+ * Get the instances that only work on one host of the pair
+ *
+ * @param instances the instances of the pair
+ * @param address address of the host
+ * @returns their names, e.g. `zigbee.0`
+ */
+export function getBoundInstances(instances: ioBroker.InstanceObject[], address: string): string[] {
+    return instances
+        .filter(instance => instance.common.enabled && getRedundancy(instance).host === address)
+        .map(({ _id }) => _id.replace(/^system\.adapter\./, ''));
 }
 
 /**

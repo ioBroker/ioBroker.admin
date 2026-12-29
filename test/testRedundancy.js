@@ -3,6 +3,7 @@ const { require: requireTs } = require('tsx/cjs/api');
 const {
     parsePair,
     canMove,
+    getBoundInstances,
     getPairSummary,
     getSelectableModes,
     getMode,
@@ -79,6 +80,12 @@ describe('Redundant pair', () => {
         await new Promise(resolve => setImmediate(resolve));
         assert.deepEqual(values, { master: B, slave: A });
 
+        // the pair has ended, and js-controller has deleted the states before admin started
+        states = {};
+        onConnection(true);
+        await new Promise(resolve => setImmediate(resolve));
+        assert.deepEqual(values, {});
+
         // a host that works alone has no states, this has to be known too
         states = {};
         let count = 0;
@@ -117,6 +124,16 @@ describe('Redundant pair', () => {
         assert.equal(isPossible({ synchronized: false, partnerRouter: false }), true);
         assert.equal(isPossible({ synchronized: false, router: false, partner: false }), false);
         assert.equal(isPossible({ synchronized: false, problems: '{"iputils-ping":"is not installed"}' }), true);
+    });
+
+    it('knows the instances that only work on one host', () => {
+        const instances = [
+            { _id: 'system.adapter.zigbee.0', ...create({ mode: 'none', host: B }, {}, { enabled: true }) },
+            { _id: 'system.adapter.zigbee.1', ...create({ mode: 'none', host: B }, {}, { enabled: false }) },
+            { _id: 'system.adapter.ble.0', ...create({ mode: 'none', host: A }, {}, { enabled: true }) },
+            { _id: 'system.adapter.admin.0', ...create(undefined, {}, { enabled: true }) },
+        ];
+        assert.deepEqual(getBoundInstances(instances, B), ['zigbee.0']);
     });
 
     describe('modes of an instance', () => {
@@ -444,6 +461,22 @@ describe('Setup of a redundant pair', () => {
         assert.deepEqual(checkMain(paired, current), {});
         // its own address is not a problem
         assert.ok(!getChecks(paired, current, { '192.168.1.10': true }).some(({ text }) => /shared/.test(text[0])));
+    });
+
+    it('starts with the settings of a pair that has ended', () => {
+        const endedPair = {
+            sharedAddress: '192.168.1.10/24',
+            router: '192.168.1.1',
+            main: { address: A, partner: B },
+        };
+        const shared = { address: '192.168.1.10', prefixLength: 24, isDynamic: true };
+        const alone = { ...info, endedPair, cards: [{ ...main, addresses: [shared, ...main.addresses] }] };
+        const proposed = getInitialValues(alone);
+        assert.deepEqual([proposed.address, proposed.partner, proposed.shared], [A, B, '192.168.1.10']);
+        // this host still has the address, so it answers
+        assert.ok(!getChecks(alone, proposed, { '192.168.1.10': true }).some(({ text }) => /shared/.test(text[0])));
+        const other = { ...proposed, shared: '192.168.1.9' };
+        assert.ok(getChecks(alone, other, { '192.168.1.9': true }).some(({ text }) => /already uses/.test(text[0])));
     });
 
     it('finds wrong addresses', () => {
