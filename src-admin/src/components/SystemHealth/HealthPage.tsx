@@ -998,7 +998,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                 size="small"
                                 label={group.length}
                             />
-                            {isIgnored ? null : renderGain(first.check)}
+                            {isIgnored || first.diagnostic ? null : renderGain(first.check)}
                         </Stack>
                         {renderQuip(first)}
                         {tiles ? (
@@ -1169,7 +1169,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                             {item.check === 'missingUsage' && item.ids && item.ids.length > 1
                                 ? renderCopyIds(item.ids)
                                 : null}
-                            {isIgnored ? null : renderGain(item.check)}
+                            {isIgnored || item.diagnostic ? null : renderGain(item.check)}
                         </Stack>
                         {renderSubject(item)}
                         {renderUntilBack(item)}
@@ -2097,7 +2097,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                                 color="text.secondary"
                                             >
                                                 {t(
-                                                    'These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.',
+                                                    'The adapter maintains these objects and states: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.',
                                                 )}{' '}
                                                 {t('They do not count in the score.')}
                                             </Typography>

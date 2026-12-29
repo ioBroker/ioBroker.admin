@@ -243,9 +243,13 @@ function secretMessage(finding: Finding, t: Translate): string {
     return madeBy ? `${text} (${t('made by %s', madeBy)})` : text;
 }
 
+/** Old values of `iobroker update` at the wrong place (js-controller#3566), as `UPDATE_STATE` of the deep check */
+export const UPDATE_STATE = /^system\.adapter\.admin\.\d+\.info\.(updatesNumber|updatesList)$/;
+
 /**
  * States without an object: the value is `count|deleted|from`, `deleted` when their instance is deleted. For another
- * one, it tells also why Mio does not offer to delete some of them: `count||from|recent,root,system,used`
+ * one, it tells also why Mio does not offer to delete some of them: `count||from|recent,root,system,used`. Those that
+ * the adapter itself writes are a finding of their own (`diagnostic`): there is nothing to delete
  */
 function stateNoObjectMessage(finding: Finding, t: Translate): string {
     const [count, deleted, from, reasons = ''] = (finding.value || '').split('|');
@@ -258,6 +262,26 @@ function stateNoObjectMessage(finding: Finding, t: Translate): string {
         count === '1'
             ? t('One state in %s has no object', finding.subject)
             : t('%s states in %s have no object', count, finding.subject);
+    // a report restored after a restart has no IDs
+    const ids = finding.ids || [];
+    const updates = ids.filter(id => UPDATE_STATE.test(id));
+    const updateHint = updates.length
+        ? t(
+              'Old values of "iobroker update" (%s): fixed in js-controller, no issue is needed. They can be deleted when nobody has written them for 30 days',
+              updates.join(', '),
+          )
+        : '';
+    if (finding.diagnostic) {
+        return [
+            text,
+            ids.length > updates.length
+                ? t('The adapter itself writes values here without creating an object for them')
+                : '',
+            updateHint,
+        ]
+            .filter(Boolean)
+            .join('. ');
+    }
     // a host runs no scripts or views
     const writer = from?.startsWith('system.host.')
         ? t('last written by %s', from)
@@ -269,10 +293,10 @@ function stateNoObjectMessage(finding: Finding, t: Translate): string {
             ? ` (${writer})`
             : '';
     // the exceptions of the user are taken out of both
-    const all = finding.ids?.length || 0;
+    const all = ids.length;
     const kept = all - (finding.fix?.type === 'deleteStates' ? finding.fix.ids.length : 0);
     if (!reasons || kept <= 0) {
-        return `${text}${by}`;
+        return [`${text}${by}`, updateHint].filter(Boolean).join('. ');
     }
     const why = [
         reasons.includes('recent') ? t('written in the last 30 days (would come back)') : '',
@@ -282,11 +306,20 @@ function stateNoObjectMessage(finding: Finding, t: Translate): string {
     ]
         .filter(Boolean)
         .join(', ');
-    return `${text}${by}. ${
+    return [
+        `${text}${by}`,
         kept === all
             ? t('Not offered for deletion: %s', why)
-            : t('%s of them not offered for deletion: %s', String(kept), why)
-    }`;
+            : t('%s of them not offered for deletion: %s', String(kept), why),
+        reasons.includes('used')
+            ? t(
+                  'Check the place where a state is named, and remove the reference if the state is not needed there any more: after the next check it can be offered for deletion',
+              )
+            : '',
+        updateHint,
+    ]
+        .filter(Boolean)
+        .join('. ');
 }
 
 /**

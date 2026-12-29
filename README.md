@@ -121,6 +121,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Hosts: updates of the operating system can be ignored until a newer version is available
 - (@GermanBluefox) Objects: a broken object no longer crashes the page, and the import skips such objects (#3871)
 - (@GermanBluefox) Objects: the filter by name shows everything below a found object (#3906)
+* (GermanBluefox) Health: states that an adapter writes without an object are listed under "Adapter diagnostics" and do not count in the score, old values of `iobroker update` can be deleted (#3911)
 
 ### 8.5.2 (2026-12-28)
 - (@GermanBluefox) Categories: the selected category is in the address, so links and the back and forward buttons of the browser work

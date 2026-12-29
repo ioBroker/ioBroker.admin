@@ -4,7 +4,7 @@
  */
 import type { AdminConnection } from '@iobroker/gui-components';
 import { askAdapterUsage } from '../../helpers/adapterCleanup';
-import type { Translate } from './messages';
+import { UPDATE_STATE, type Translate } from './messages';
 import type { Fix } from './types';
 
 /** How many objects are deleted or written at the same time */
@@ -137,7 +137,8 @@ function delState(socket: AdminConnection, id: string): Promise<void> {
 /**
  * Delete states that have no object. The report may be some minutes old, so Mio looks again first: an instance that
  * was created again keeps all of them, and a state that has an object again keeps it. With `before`, a state that was
- * written since then stays too. With `legacy`, only the old value of js-controller on an instance itself is deleted,
+ * written since then stays too, and of the states of the system only those of `iobroker update` are deleted
+ * ({@link UPDATE_STATE}, #3911). With `legacy`, only the old value of js-controller on an instance itself is deleted,
  * and only while it still looks like one: `false`, confirmed, from a host (#3860).
  */
 async function deleteStates(
@@ -152,6 +153,9 @@ async function deleteStates(
     await inSlices(fix.ids, async id => {
         // never anything below the instance or in `system.adapter.*`
         if (legacy && (!before || !/^[^.]+\.\d+$/.test(id) || id.startsWith('system.'))) {
+            return;
+        }
+        if (before && id.startsWith('system.') && !UPDATE_STATE.test(id)) {
             return;
         }
         if (await socket.getObject(id)) {

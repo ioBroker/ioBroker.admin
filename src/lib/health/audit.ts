@@ -113,8 +113,9 @@ export interface Finding {
     /** The icon of the adapter, a path below admin */
     icon?: string;
     /**
-     * A finding about the structure of the objects that an adapter maintains, e.g. missing parents: the user cannot
-     * repair it, the adapter has to. Shown apart as "Adapter diagnostics" and not counted in the score (#3854).
+     * A finding about the structure of the objects that an adapter maintains, e.g. missing parents, or about states that
+     * it writes without an object (#3911): the user cannot repair it, the adapter has to. Shown apart as "Adapter
+     * diagnostics" and not counted in the score (#3854).
      */
     diagnostic?: boolean;
     /** When each of the IDs was written last (`ts`), for the states without an object */
@@ -970,6 +971,12 @@ export function isAdapterNamespace(namespace: string): boolean {
 /** `system.adapter.<adapter>.upload` has no object on purpose: js-controller shows there how far an upload is */
 const UPLOAD_STATE = /^system\.adapter\.[^.]+\.upload$/;
 
+/**
+ * What `iobroker update` of an older js-controller wrote below `system.adapter.admin.<n>` instead of `admin.<n>`
+ * (js-controller#3566): nothing reads it. The only states below `system.` that are deleted for an existing instance
+ */
+const UPDATE_STATE = /^system\.adapter\.admin\.\d+\.info\.(updatesNumber|updatesList)$/;
+
 /** A state without an object is reported only when it was not written for this long: an adapter may write it first */
 export const STATE_NO_OBJECT_AFTER = 60 * 60_000;
 
@@ -1026,12 +1033,40 @@ export function isLegacyInstanceState(
 }
 
 /**
+ * Whether a state without an object is a matter of the adapter (#3911): its existing instance wrote it itself in the
+ * last {@link STATE_NO_OBJECT_OLD}, or it is a value of `iobroker update` that is still written ({@link UPDATE_STATE})
+ *
+ * @param objects all objects
+ * @param id the ID of a state without an object
+ * @param state its time and writer
+ * @param before written since then counts as lately
+ */
+function isWrittenByAdapter(
+    objects: Objects,
+    id: string,
+    state: { ts?: number; from?: string },
+    before: number,
+): boolean {
+    const { namespace, instance } = stateNamespace(id);
+    if (!instance || !objects[`system.adapter.${instance}`] || !state.ts || state.ts < before) {
+        return false;
+    }
+    return (
+        UPDATE_STATE.test(id) ||
+        (isAdapterNamespace(namespace) && id.startsWith(`${instance}.`) && state.from === `system.adapter.${instance}`)
+    );
+}
+
+/**
  * States without an object (#3824): the object browser does not show them, so nobody notices them. One note per
  * namespace, with the instance that wrote the newest of them. Left out are the states written in the last hour (an
  * adapter may write a state before it creates the object) and `system.adapter.<adapter>.upload`. All states of a
  * deleted instance are deleted. Of the others only those that nobody wrote for {@link STATE_NO_OBJECT_OLD}: a newer one
- * would come back while a script or view still writes it. Those of the system (`system.*`) and those that a script or
- * the settings of an instance name are never deleted then.
+ * would come back while a script or view still writes it. Those of the system (`system.*`, except
+ * {@link UPDATE_STATE}) and those that a script or the settings of an instance name are never deleted then.
+ *
+ * What the instance itself wrote lately ({@link isWrittenByAdapter}) is a note of its own, `stateNoObject/hue.0/adapter`:
+ * only the adapter can create the objects, so it belongs to the adapter diagnostics and is not deleted (#3911).
  *
  * The value is `count|deleted|from`; for an existing instance also why some are not deleted: `count||from|reasons`,
  * the reasons with commas: `recent`, `root` (the instance itself), `system`, `used`.
@@ -1058,7 +1093,10 @@ export function checkStatesWithoutObject(
     const used = usedNamespaces(objects);
     const before = now - STATE_NO_OBJECT_OLD;
     let reasonOf: ((id: string) => UsageReason | null) | undefined;
-    const groups = new Map<string, { instance: string | null; ids: string[]; ts: number; from: string }>();
+    const groups = new Map<
+        string,
+        { namespace: string; instance: string | null; diagnostic: boolean; ids: string[]; ts: number; from: string }
+    >();
     const legacy: { id: string; ts: number; from?: string }[] = [];
     for (const id of stateWithoutObjectIds(objects, stateIds)) {
         const state = states[id];
@@ -1071,10 +1109,12 @@ export function checkStatesWithoutObject(
             continue;
         }
         const { namespace, instance } = stateNamespace(id);
-        let group = groups.get(namespace);
+        const diagnostic = isWrittenByAdapter(objects, id, state, before);
+        const key = diagnostic ? `${namespace}/adapter` : namespace;
+        let group = groups.get(key);
         if (!group) {
-            group = { instance, ids: [], ts: -1, from: '' };
-            groups.set(namespace, group);
+            group = { namespace, instance, diagnostic, ids: [], ts: -1, from: '' };
+            groups.set(key, group);
         }
         group.ids.push(id);
         if ((state.ts || 0) > group.ts) {
@@ -1082,8 +1122,8 @@ export function checkStatesWithoutObject(
             group.from = (state.from || '').replace(/^system\.(adapter|user)\./, '');
         }
     }
-    const findings = [...groups].map(([namespace, group]): Finding => {
-        const instance = group.instance;
+    const findings = [...groups].map(([key, group]): Finding => {
+        const { namespace, instance } = group;
         const deleted = !!instance && !objects[`system.adapter.${instance}`] && !used.has(instance);
         const ids = group.ids.sort();
         const written: Record<string, number> = {};
@@ -1093,7 +1133,7 @@ export function checkStatesWithoutObject(
             }
         }
         const finding: Finding = {
-            id: `stateNoObject/${namespace}`,
+            id: `stateNoObject/${key}`,
             check: 'stateNoObject',
             lens: 'tidy',
             severity: 'info',
@@ -1101,6 +1141,7 @@ export function checkStatesWithoutObject(
             value: `${ids.length}|deleted|${group.from}`,
             ids,
             written,
+            ...(group.diagnostic ? { diagnostic: true } : {}),
         };
         if (deleted) {
             finding.fix = { type: 'deleteStates', instance, ids };
@@ -1115,7 +1156,7 @@ export function checkStatesWithoutObject(
                 kept.add('recent');
                 return false;
             }
-            if (id.startsWith('system.')) {
+            if (id.startsWith('system.') && !UPDATE_STATE.test(id)) {
                 kept.add('system');
                 return false;
             }

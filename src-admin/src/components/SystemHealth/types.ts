@@ -64,7 +64,7 @@ export interface Finding {
     message?: ioBroker.StringOrTranslated;
     /** The icon of the adapter, a path below admin */
     icon?: string;
-    /** About the objects that an adapter maintains: shown apart as "Adapter diagnostics", not counted in the score */
+    /** About the objects and states that an adapter maintains: shown apart as "Adapter diagnostics", not counted in the score */
     diagnostic?: boolean;
     /** When each of the IDs was written last (`ts`), for the states without an object */
     written?: Record<string, number>;

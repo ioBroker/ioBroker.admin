@@ -256,7 +256,10 @@ describe('Deep check of the system health', () => {
         __filename,
     );
     const { applyFix } = requireTs('../src-admin/src/components/SystemHealth/fixes.ts', __filename);
-    const { activeFindings, applyExceptions, readSettings } = requireTs('../src/lib/health/report.ts', __filename);
+    const { activeFindings, applyExceptions, buildReport, readSettings } = requireTs(
+        '../src/lib/health/report.ts',
+        __filename,
+    );
     const host = 'system.host.local';
     const now = Date.UTC(2026, 11, 14);
     const instance = (id, common = {}, native = {}) => ({
@@ -822,7 +825,9 @@ describe('Deep check of the system health', () => {
             findingMessage(admin, {}, t),
             '8 states in admin.0 have no object (last written by javascript.0: probably a script or view still uses it). ' +
                 '6 of them not offered for deletion: written in the last 30 days (would come back), ' +
-                'belongs to the system, named in a script or a setting',
+                'belongs to the system, named in a script or a setting. ' +
+                'Check the place where a state is named, and remove the reference if the state is not needed there ' +
+                'any more: after the next check it can be offered for deletion',
         );
         // without the usages, what the scripts and the settings name still counts
         const [blind] = audit.checkStatesWithoutObject(objects, Object.keys(states), states, now, null);
@@ -933,6 +938,180 @@ describe('Deep check of the system health', () => {
         await assert.rejects(applyFix(socket, fix, t), /Instance admin\.0 exists again/);
         await applyFix(socket, { ...fix, before }, t);
         assert.deepEqual(Object.keys(store), ['admin.0.written', 'admin.0.hasObject']);
+    });
+
+    it('lists the states that an instance itself writes without an object as adapter diagnostics (#3911)', () => {
+        const day = 86_400_000;
+        const own = { val: 1, ts: now - 2 * 3_600_000, from: 'system.adapter.hue.0' };
+        const states = {
+            'hue.0.own.a': own,
+            'hue.0.own.b': { ...own, ts: now - 30 * day },
+            // a script or a plugin wrote it
+            'hue.0.byScript': { ...own, from: 'system.adapter.javascript.0' },
+            'hue.0.byPlugin': { ...own, from: 'system.adapter.hue.0.plugins.docker' },
+            // the adapter does not write them any more
+            'hue.0.old': { ...own, ts: now - 400 * day },
+            'hue.0.named.value': { ...own, ts: now - 400 * day },
+            'system.adapter.hue.0.own': own,
+            // of a deleted instance
+            'hue.1.own': { ...own, from: 'system.adapter.hue.1' },
+            // scripts make these
+            'javascript.0.own': { ...own, from: 'system.adapter.javascript.0' },
+        };
+        objects['script.js.a'] = {
+            _id: 'script.js.a',
+            type: 'script',
+            common: { source: "getState('hue.0.named.value').val" },
+        };
+        const findings = audit.checkStatesWithoutObject(objects, Object.keys(states), states, now);
+        const before = now - 30 * day;
+        assert.deepEqual(
+            findings.map(f => [f.id, f.subject, f.diagnostic, f.value, f.ids, f.fix]),
+            [
+                [
+                    'stateNoObject/hue.0/adapter',
+                    'hue.0',
+                    true,
+                    '2||hue.0|recent',
+                    ['hue.0.own.a', 'hue.0.own.b'],
+                    undefined,
+                ],
+                [
+                    'stateNoObject/hue.0',
+                    'hue.0',
+                    undefined,
+                    '5||javascript.0|recent,used',
+                    ['hue.0.byPlugin', 'hue.0.byScript', 'hue.0.named.value', 'hue.0.old', 'system.adapter.hue.0.own'],
+                    { type: 'deleteStates', instance: 'hue.0', ids: ['hue.0.old'], before },
+                ],
+                [
+                    'stateNoObject/hue.1',
+                    'hue.1',
+                    undefined,
+                    '1|deleted|hue.1',
+                    ['hue.1.own'],
+                    { type: 'deleteStates', instance: 'hue.1', ids: ['hue.1.own'] },
+                ],
+                [
+                    'stateNoObject/javascript.0',
+                    'javascript.0',
+                    undefined,
+                    '1||javascript.0|recent',
+                    ['javascript.0.own'],
+                    undefined,
+                ],
+            ],
+        );
+        const [adapterOwn, others] = findings;
+        assert.ok(findings.every(f => f.check === 'stateNoObject'));
+        assert.deepEqual(Object.keys(adapterOwn.written), adapterOwn.ids);
+        assert.equal(adapterOwn.usedBy, undefined);
+        assert.deepEqual(Object.keys(others.written), others.ids);
+        assert.deepEqual(Object.keys(others.usedBy), ['hue.0.named.value']);
+
+        const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
+        assert.equal(
+            findingMessage(adapterOwn, {}, t),
+            '2 states in hue.0 have no object. The adapter itself writes values here without creating an object for them',
+        );
+
+        // only the others count in the score, and "don't report again" for them does not hide those of the adapter
+        const live = { issues: [], incomplete: false, pending: false, startingUntil: 0 };
+        const report = list =>
+            buildReport(
+                live,
+                { findings: list, checkedAt: now, names: {}, skipped: [] },
+                readSettings(null),
+                new Set(),
+            );
+        assert.equal(report([adapterOwn]).score, 100);
+        assert.deepEqual(report([adapterOwn]).gains, {});
+        assert.ok(report([adapterOwn, others]).score < 100);
+        const settings = readSettings({ ignored: ['stateNoObject/hue.0'] });
+        assert.deepEqual(activeFindings([adapterOwn, others], settings, false), [adapterOwn]);
+    });
+
+    it('deletes the old values of "iobroker update", but no other state of the system (#3911)', async () => {
+        const day = 86_400_000;
+        const number = 'system.adapter.admin.0.info.updatesNumber';
+        const list = 'system.adapter.admin.0.info.updatesList';
+        const other = 'system.adapter.admin.0.info.other';
+        const recent = { val: 1, ts: now - day, from: 'system.host.local.cli' };
+        const old = { ...recent, ts: now - 31 * day };
+        const before = now - 30 * day;
+        objects['system.adapter.admin.0'] = instance('admin.0');
+        const run = states => audit.checkStatesWithoutObject(objects, Object.keys(states), states, now);
+        const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
+        const hint = ids =>
+            `Old values of "iobroker update" (${ids}): fixed in js-controller, no issue is needed. ` +
+            'They can be deleted when nobody has written them for 30 days';
+
+        // still written: nothing to do for the user
+        const [written, ...none] = run({ [number]: recent, [list]: recent });
+        assert.deepEqual(none, []);
+        assert.equal(written.id, 'stateNoObject/admin.0/adapter');
+        assert.equal(written.diagnostic, true);
+        assert.equal(written.fix, undefined);
+        assert.equal(
+            findingMessage(written, {}, t),
+            `2 states in admin.0 have no object. ${hint(`${list}, ${number}`)}`,
+        );
+
+        // not written any more: offered, the other state of the system is not
+        const [offered, ...rest] = run({ [number]: old, [list]: old, [other]: old });
+        assert.deepEqual(rest, []);
+        assert.equal(offered.id, 'stateNoObject/admin.0');
+        assert.equal(offered.diagnostic, undefined);
+        assert.match(offered.value, /^3\|\|.*\|system$/);
+        assert.deepEqual(offered.fix, { type: 'deleteStates', instance: 'admin.0', ids: [list, number], before });
+        assert.equal(
+            findingMessage(offered, {}, t),
+            '3 states in admin.0 have no object. 1 of them not offered for deletion: belongs to the system. ' +
+                hint(`${list}, ${number}`),
+        );
+
+        // one of each: two findings
+        assert.deepEqual(
+            run({ [number]: recent, [list]: old }).map(f => [f.id, f.ids, f.fix?.ids]),
+            [
+                ['stateNoObject/admin.0/adapter', [number], undefined],
+                ['stateNoObject/admin.0', [list], [list]],
+            ],
+        );
+
+        // the same name at another adapter is no value of `iobroker update`, neither old nor new
+        const foreign = 'system.adapter.hue.0.info.updatesList';
+        for (const state of [recent, old]) {
+            const [finding] = run({ [foreign]: state });
+            assert.equal(finding.id, 'stateNoObject/hue.0');
+            assert.equal(finding.diagnostic, undefined);
+            assert.equal(finding.fix, undefined);
+        }
+
+        // named in a script: kept
+        objects['script.js.a'] = { _id: 'script.js.a', type: 'script', common: { source: `getState('${list}').val` } };
+        const [named] = run({ [list]: old });
+        assert.equal(named.fix, undefined);
+        assert.deepEqual(named.usedBy, { [list]: { kind: 'mention', id: list, objectId: 'script.js.a' } });
+
+        // before deleting, Mio looks again: no other state of the system, none written meanwhile
+        const store = { [number]: recent, [list]: old, [other]: old, [foreign]: old };
+        const socket = {
+            getObject: async () => null,
+            getState: async id => store[id] || null,
+            getRawSocket: () => ({
+                emit: (command, id, cb) => {
+                    assert.equal(command, 'delState');
+                    delete store[id];
+                    cb(null);
+                },
+            }),
+        };
+        await applyFix(socket, { type: 'deleteStates', instance: 'admin.0', ids: Object.keys(store), before }, t);
+        assert.deepEqual(Object.keys(store), [number, other, foreign]);
+        // of a deleted instance, all of it is deleted as before
+        await applyFix(socket, { type: 'deleteStates', instance: 'hue.0', ids: [foreign] }, t);
+        assert.deepEqual(Object.keys(store), [number, other]);
     });
 
     it('reports old values of js-controller on an instance by themselves, and deletes only them', async () => {
