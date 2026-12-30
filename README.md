@@ -110,6 +110,9 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- (@krobipd) Fixed: when the custom settings of an object were enabled, the columns of a table in them were saved as additional settings named `0`, `1`, ..., e.g. with the custom tags of influxdb 5.6
+
 ### 8.5.4 (2026-12-29)
 - (@GermanBluefox) Health: missing folders in `scriptEnabled` and `scriptProblem` of the JavaScript adapter are listed as "Adapter diagnostics" (#3910)
 - (@GermanBluefox) Health: states that an adapter writes without an object are listed under "Adapter diagnostics" and do not count in the score, old values of `iobroker update` can be deleted (#3911)
