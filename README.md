@@ -112,6 +112,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 -->
 ### **WORK IN PROGRESS**
 - (@GermanBluefox) Health: the paw at the ring of the score is no longer cut off and stands upright
+- (@krobipd) Custom settings: the columns of a table are no longer saved as settings named `0`, `1`, ...
 
 ### 8.5.4 (2026-12-29)
 - (@GermanBluefox) Health: missing folders in `scriptEnabled` and `scriptProblem` of the JavaScript adapter are listed as "Adapter diagnostics" (#3910)

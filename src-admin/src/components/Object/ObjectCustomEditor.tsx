@@ -480,6 +480,10 @@ export default class ObjectCustomEditor extends Component<ObjectCustomEditorProp
     ): Record<string, any> {
         if (items) {
             Object.keys(items).forEach(attr => {
+                if (Array.isArray(items[attr].items)) {
+                    // The items of a table or an accordion describe the columns of its rows and are no settings of their own
+                    return;
+                }
                 if (items[attr].items) {
                     ObjectCustomEditor.flattenItems(items[attr].items, _result);
                 } else {
