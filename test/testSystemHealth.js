@@ -423,6 +423,58 @@ describe('Deep check of the system health', () => {
         assert.equal(noLocations[0].usageLocations, undefined);
     });
 
+    it('reports existing objects of explicitly incompatible types without confusing unknown or inactive references', () => {
+        const target = 'radar2.0.phone';
+        const withTarget = { ...objects, [target]: { type: 'channel', common: {}, native: {} } };
+        const usage = {
+            id: target,
+            expectedTypes: ['state'],
+            where: ['Phone', 'Line 2'],
+            objectId: 'script.js.Phone',
+            link: '#script/2',
+        };
+        const findings = audit.checkUsages(withTarget, {
+            sources: {
+                'javascript.0': {
+                    usages: [
+                        usage,
+                        { ...usage, expectedTypes: ['state', 'channel'] },
+                        { ...usage, expectedTypes: undefined },
+                        { ...usage, pattern: true },
+                        { ...usage, active: false },
+                        { ...usage, runtime: true },
+                        { ...usage, id: 'radar2.0.missing' },
+                    ],
+                },
+                system: { usages: [{ ...usage, objectId: 'alias.0.phone', where: ['Alias'] }] },
+            },
+        });
+        const wrong = findings.filter(f => f.check === 'wrongUsageType');
+        assert.equal(wrong.length, 2);
+        assert.equal(wrong[0].id, 'wrongUsageType/javascript.0/script.js.Phone');
+        assert.deepEqual(wrong[0].ids, [target]);
+        assert.deepEqual(wrong[0].usageLocations, [
+            {
+                id: target,
+                where: ['Phone', 'Line 2'],
+                link: '#script/2',
+                expectedTypes: ['state'],
+                actualType: 'channel',
+            },
+        ]);
+        assert.equal(wrong[0].fix, undefined);
+        assert.deepEqual(findings.find(f => f.check === 'missingUsage').ids, ['radar2.0.missing']);
+        assert.deepEqual(
+            audit.checkUsages(
+                { ...withTarget, [target]: { type: 'state' } },
+                {
+                    sources: { 'javascript.0': { usages: [usage] } },
+                },
+            ),
+            [],
+        );
+    });
+
     it('finds broken instances and offers the fixes only where they are unambiguous', () => {
         objects['system.adapter.zigbee.0'] = instance('zigbee.0');
         objects['system.adapter.hue.1'] = instance('hue.1', { host: 'old-pi' });
@@ -2654,7 +2706,11 @@ describe('Deep check of the system health', () => {
         assert.equal(asked, 1);
         assert.ok(!result.findings.some(f => f.check === 'missingUsage'));
         asked = 0;
-        await audit.runAudit(source, ['missingUsage', 'unusedState'], () => now);
+        result = await audit.runAudit(source, ['missingUsage', 'unusedState'], () => now);
+        assert.equal(asked, 1, 'type check still needs usages');
+        assert.ok(!result.findings.some(f => f.check === 'missingUsage'));
+        asked = 0;
+        await audit.runAudit(source, ['missingUsage', 'wrongUsageType', 'unusedState'], () => now);
         assert.equal(asked, 0);
     });
 
@@ -2920,6 +2976,47 @@ describe('Links of the findings', () => {
             usageLocationsById({ ...usage, usageLocations: undefined }),
             usage.ids.map(id => ({ id, locations: [] })),
         );
+    });
+
+    it('renders incompatible object types and the exact source location in Health', function () {
+        this.timeout(180000);
+        const { createRequire } = require('node:module');
+        const frontendRequire = createRequire(require('node:path').join(__dirname, '../src-admin/package.json'));
+        const React = frontendRequire('react');
+        const { renderToStaticMarkup } = frontendRequire('react-dom/server');
+        const { default: UsageLocationList } = requireTs(
+            '../src-admin/src/components/SystemHealth/UsageLocationList.tsx',
+            __filename,
+        );
+        const item = findingItem(
+            {
+                id: 'wrongUsageType/javascript.0/script.js.Phone',
+                check: 'wrongUsageType',
+                lens: 'config',
+                severity: 'warning',
+                subject: 'Phone',
+                value: 'javascript.0',
+                ids: ['radar2.0.phone'],
+                usageLocations: [
+                    {
+                        id: 'radar2.0.phone',
+                        where: ['Phone', 'Line 2'],
+                        link: '#script/2',
+                        expectedTypes: ['state'],
+                        actualType: 'channel',
+                    },
+                ],
+            },
+            {},
+            t,
+        );
+        assert.equal(item.message, 'Phone uses objects of the wrong type');
+        assert.equal(item.source, 'javascript.0');
+        const html = renderToStaticMarkup(React.createElement(UsageLocationList, { item, t, onOpen: () => {} }));
+        assert.match(html, /radar2\.0\.phone/);
+        assert.match(html, /Line 2/);
+        assert.match(html, /Expected object type: state; actual: channel/);
+        assert.match(html, /aria-label="Open: radar2\.0\.phone/);
     });
 
     it('renders small findings directly with exact widget links and no expansion control', function () {

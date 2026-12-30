@@ -33,6 +33,7 @@
     "System notifications of the host": "Системные уведомления хоста",
     "Aliases without a target": "Псевдонимы без цели",
     "Aliases that point to objects that do not exist": "Псевдонимы, указывающие на несуществующие объекты",
+    "References to objects of the wrong type": "Ссылки на объекты неверного типа",
     "Scripts and views that use objects that do not exist": "Скрипты и страницы визуализации, использующие несуществующие объекты",
     "Scenes with objects that do not exist": "Сцены с несуществующими объектами",
     "Instances whose adapter is not installed": "Экземпляры, адаптер которых не установлен",

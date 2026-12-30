@@ -38,6 +38,7 @@ The menu item "Health" (`#tab-health`) opens the page "System health" with Mio, 
 | Instance logs at level `debug` or `silly`                                                                                                                                | Operation     | sets `info`                                                |
 | Alias without a target, or with a target that does not exist                                                                                                             | Configuration | no: the right target is unknown                            |
 | Script, view, ... uses IDs that do not exist (the usages that the instances report, see the objects tab)                                                                 | Configuration | no                                                         |
+| Script, view, alias, ... uses an existing object whose type is not accepted by the reference (only if the source declares the expected types) | Configuration | no |
 | Scene with members or triggers that do not exist                                                                                                                         | Configuration | removes the members; a missing trigger stays               |
 | Instance of an adapter that is not installed                                                                                                                             | Configuration | no                                                         |
 | Instance assigned to a host that does not exist                                                                                                                          | Configuration | moves it to the host, if there is only one                 |
@@ -268,6 +269,8 @@ this.on('message', obj => {
 A finding is a condition, not an event: it is reported as long as it is true, and it is gone when the adapter no longer reports it. The adapter does not have to remember what it reported. The answer has to be quick: a check that takes long (e.g. a request to a server) is done by the adapter on its own schedule, and `getHealth` answers from what it found then.
 
 Admin takes at most 20 findings of an instance and cuts texts that are too long. The texts are shown as they are, in the language of the user if the adapter gave it, else in English. A finding counts in the score like the findings of Mio, can be hidden ("Don't report again") and is reported as a notification if it is an error. In "What Mio checks", every adapter that reports findings has a switch, with one switch per kind of finding that it reported: an adapter that is switched off is not asked. The card shows the icon of the adapter and a link to the page it gave; its placeholders are resolved for the instance as on the intro page, and a link that cannot be resolved is not opened.
+
+The optional `expectedTypes` array on a reported state usage lists the accepted ioBroker object types (e.g. `["state"]` for a literal `getState` reference). Health checks only exact active non-runtime references; it never infers a type from read/write/trigger access. A producer omitting this field works unchanged. The finding shows the expected and actual type and its source location.
 
 ## Development
 

@@ -369,7 +369,9 @@ export function applyExceptions<T extends Finding>(findings: T[], exceptions: st
             excepted(finding.subject) ||
             (finding.instance && excepted(finding.instance)) ||
             // the instance that runs the script or shows the view
-            (finding.check === 'missingUsage' && finding.value && excepted(finding.value))
+            ((finding.check === 'missingUsage' || finding.check === 'wrongUsageType') &&
+                finding.value &&
+                excepted(finding.value))
         ) {
             continue;
         }
@@ -488,6 +490,7 @@ export const CHECK_TITLES: Record<string, string> = {
     aliasNoTarget: 'Aliases without a target',
     aliasMissingTarget: 'Aliases that point to objects that do not exist',
     missingUsage: 'Scripts and views that use objects that do not exist',
+    wrongUsageType: 'References to objects of the wrong type',
     sceneMissingMember: 'Scenes with objects that do not exist',
     instanceNoAdapter: 'Instances whose adapter is not installed',
     instanceUnknownHost: 'Instances on a host that does not exist',

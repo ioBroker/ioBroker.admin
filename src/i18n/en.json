@@ -33,6 +33,7 @@
   "System notifications of the host": "System notifications of the host",
   "Aliases without a target": "Aliases without a target",
   "Aliases that point to objects that do not exist": "Aliases that point to objects that do not exist",
+  "References to objects of the wrong type": "References to objects of the wrong type",
   "Scripts and views that use objects that do not exist": "Scripts and views that use objects that do not exist",
   "Scenes with objects that do not exist": "Scenes with objects that do not exist",
   "Instances whose adapter is not installed": "Instances whose adapter is not installed",

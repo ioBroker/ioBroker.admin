@@ -33,6 +33,7 @@
     "System notifications of the host": "主机的系统通知",
     "Aliases without a target": "没有目标的别名",
     "Aliases that point to objects that do not exist": "指向不存在对象的别名",
+    "References to objects of the wrong type": "对错误类型对象的引用",
     "Scripts and views that use objects that do not exist": "使用不存在对象的脚本和视图",
     "Scenes with objects that do not exist": "包含不存在对象的场景",
     "Instances whose adapter is not installed": "适配器未安装的实例",

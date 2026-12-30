@@ -115,6 +115,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@krobipd) Custom settings: the columns of a table are no longer saved as settings named `0`, `1`, ...
 - (@disaster123) Objects can be read again after a failed read, without reloading the page
 - (@disaster123) A tab without a link shows an error instead of a second admin
+- (@Voodoo2man) Health: references to objects of the wrong type are reported
 
 ### 8.5.4 (2026-12-29)
 - (@GermanBluefox) Health: missing folders in `scriptEnabled` and `scriptProblem` of the JavaScript adapter are listed as "Adapter diagnostics" (#3910)
@@ -161,9 +162,9 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: the house counts the too weak signals apart, "Load the mesh" explains what it does
 - (@GermanBluefox) Health: the object IDs in the findings are links to the object browser (#3842)
 - (@Schimi1983) Health: a host that crashed or lost its power is reported as offline. If the first admin instance ran on it, another admin instance sends the notification
-- (Voodoo2man) Health: improved missing object diagnostics with exact widget IDs and direct links to each affected widget or script location
+- (@Voodoo2man) Health: improved missing object diagnostics with exact widget IDs and direct links to each affected widget or script location
 - (@GermanBluefox) Health: the IDs of states without an object are labelled, and a click on one shows its value, who wrote it and when (#3866)
-- (Voodoo2man) Displayed the package and installed adapter versions before TGZ installations, checked file transfer support per host, and allowed explicit confirmation if version verification was unavailable.
+- (@Voodoo2man) Displayed the package and installed adapter versions before TGZ installations, checked file transfer support per host, and allowed explicit confirmation if version verification was unavailable.
 - (@Brainbug01) The page is reloaded after admin was updated from npm or a URL in the install dialog; the window with the command stayed open
 - (@GermanBluefox) Custom settings of not installed adapters are shown in the object custom dialog and can be deleted (#3843)
 - (@GermanBluefox) Instances: an adapter with a web extension and a process of its own (`info.extension` false) is red when its process does not run (#3838)

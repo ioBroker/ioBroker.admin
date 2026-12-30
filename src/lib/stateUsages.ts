@@ -20,6 +20,8 @@ export interface StateUsage {
     pattern?: boolean;
     /** How the ID is used here */
     access?: StateUsageAccess[];
+    /** The object types explicitly accepted by the source at this usage, if known. */
+    expectedTypes?: ioBroker.ObjectType[];
     /** The place, from coarse to fine, in the requested language */
     where: string[];
     /** ID of the object that holds the usage, e.g. `script.js.Heating` */
@@ -66,6 +68,24 @@ const FEATURE_CHECK_TIMEOUT_MS = 5_000;
 export const STATE_USAGES_FEATURE = 'CONTROLLER_STATE_USAGES';
 
 const ACCESS: StateUsageAccess[] = ['read', 'write', 'trigger'];
+const OBJECT_TYPES: ioBroker.ObjectType[] = [
+    'state',
+    'channel',
+    'device',
+    'folder',
+    'enum',
+    'adapter',
+    'config',
+    'group',
+    'host',
+    'instance',
+    'meta',
+    'script',
+    'user',
+    'chart',
+    'schedule',
+    'design',
+];
 
 /** The objects admin reads the usages of the system from */
 export interface SystemObjects {
@@ -134,7 +154,7 @@ export function getSystemUsages(
                     ];
         for (const { id, access } of targets) {
             if (typeof id === 'string' && isWanted(id)) {
-                add(SYSTEM_SOURCE, { id, access, where, objectId: alias._id });
+                add(SYSTEM_SOURCE, { id, access, expectedTypes: ['state'], where, objectId: alias._id });
             }
         }
     }
@@ -216,6 +236,14 @@ export function normalizeStateUsagesAnswer(answer: unknown): StateUsagesSource {
             if (access.length) {
                 usage.access = access;
             }
+        }
+        // An unknown/invalid alternative means the complete contract is unknown: do not narrow it.
+        if (
+            Array.isArray(item.expectedTypes) &&
+            item.expectedTypes.length &&
+            item.expectedTypes.every((type: unknown) => OBJECT_TYPES.includes(type as ioBroker.ObjectType))
+        ) {
+            usage.expectedTypes = [...new Set<ioBroker.ObjectType>(item.expectedTypes)];
         }
         if (typeof item.objectId === 'string' && item.objectId) {
             usage.objectId = item.objectId;

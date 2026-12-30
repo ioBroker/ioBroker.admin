@@ -37,6 +37,8 @@ export interface UsageLocation {
     id: string;
     where: string[];
     link?: string;
+    expectedTypes?: ioBroker.ObjectType[];
+    actualType?: ioBroker.ObjectType;
 }
 
 /** One finding of the deep check */

@@ -33,6 +33,7 @@
     "System notifications of the host": "Notificaciones del sistema del host",
     "Aliases without a target": "Alias sin destino",
     "Aliases that point to objects that do not exist": "Alias que apuntan a objetos que no existen",
+    "References to objects of the wrong type": "Referencias a objetos de tipo incorrecto",
     "Scripts and views that use objects that do not exist": "Scripts y vistas que usan objetos que no existen",
     "Scenes with objects that do not exist": "Escenas con objetos que no existen",
     "Instances whose adapter is not installed": "Instancias cuyo adaptador no está instalado",
