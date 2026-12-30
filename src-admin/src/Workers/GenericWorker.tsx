@@ -183,11 +183,12 @@ export class GenericWorker<T extends ioBroker.ObjectType> {
             })
             .catch((e: unknown): null => {
                 const text = `Cannot get objects of type ${this.objectType}, with root "${this.root}": ${e as Error}`;
+                // Allow the next read to retry, without discarding a newer request.
+                if (this.promise === promise) {
+                    this.promise = null;
+                }
                 if (silent) {
                     console.warn(text);
-                    if (this.promise === promise) {
-                        this.promise = null;
-                    }
                 } else {
                     window.alert(text);
                 }
