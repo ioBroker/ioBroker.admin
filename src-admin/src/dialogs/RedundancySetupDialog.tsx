@@ -60,6 +60,7 @@ import {
     type LineType,
     type NetworkCard,
     type SetupError,
+    type AddressCheck,
     type SetupInfo,
     type SetupResult,
     type SetupValues,
@@ -130,7 +131,7 @@ export default function RedundancySetupDialog(props: RedundancySetupDialogProps)
     const [joinCommand, setJoinCommand] = useState('');
     /** Errors are only shown after the user has tried to go on */
     const [areErrorsShown, setAreErrorsShown] = useState(false);
-    const [answers, setAnswers] = useState<Record<string, boolean> | null>(null);
+    const [found, setFound] = useState<AddressCheck | null>(null);
     const [isReplaceConfirmed, setIsReplaceConfirmed] = useState(false);
     const [isBusy, setIsBusy] = useState(false);
     const [error, setError] = useState('');
@@ -173,10 +174,10 @@ export default function RedundancySetupDialog(props: RedundancySetupDialogProps)
     useEffect(() => void readInfo(), [readInfo]);
 
     const checkAddresses = async (current: SetupValues): Promise<void> => {
-        setAnswers(null);
+        setFound(null);
         const message = { addresses: getAddressesToCheck(current) };
         const [answer] = await Promise.all([
-            ask<{ answers: Record<string, boolean> }>('redundancyCheckAddresses', message),
+            ask<AddressCheck>('redundancyCheckAddresses', message),
             // the address of the second card can be new
             sendToHostAsync<SetupInfo & { error?: string }>(
                 socket,
@@ -188,7 +189,7 @@ export default function RedundancySetupDialog(props: RedundancySetupDialogProps)
                 .then(next => !next.error && setInfo(next))
                 .catch(() => {}),
         ]);
-        setAnswers(answer?.answers ?? null);
+        setFound(answer?.answers ? answer : null);
     };
 
     const change = (part: Partial<SetupValues>): void => setValues(former => former && { ...former, ...part });
@@ -618,7 +619,7 @@ export default function RedundancySetupDialog(props: RedundancySetupDialogProps)
         );
     };
 
-    const checks = info && values && answers ? getChecks(info, values, answers) : null;
+    const checks = info && values && found ? getChecks(info, values, found) : null;
 
     const renderCheck = (current: SetupValues): JSX.Element => {
         const icons = {

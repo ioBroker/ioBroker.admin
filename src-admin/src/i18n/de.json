@@ -3185,5 +3185,10 @@
     "The other host %s knows it and does not start anymore.": "Der andere Host %s weiß es und startet nicht mehr.",
     "The pair with %s has ended. This host works alone and keeps the address %s.": "Das Paar mit %s ist aufgelöst. Dieser Host arbeitet allein und behält die Adresse %s.",
     "This host is the slave of the redundant pair now. Admin runs on the other host.": "Dieser Host ist jetzt der Slave des redundanten Paars. Admin läuft auf dem anderen Host.",
-    "Open admin there": "Admin dort öffnen"
+    "Open admin there": "Admin dort öffnen",
+    "Another device uses the address %s of this host too: %s. Give that device another address, otherwise the hosts do not find each other reliably.": "Ein anderes Gerät verwendet die Adresse %s dieses Hosts auch: %s. Gib diesem Gerät eine andere Adresse, sonst finden sich die Hosts nicht zuverlässig.",
+    "Two devices use the address %s of the other host: %s. Give the wrong one another address, otherwise the hosts do not find each other reliably.": "Zwei Geräte verwenden die Adresse %s des anderen Hosts: %s. Gib dem falschen eine andere Adresse, sonst finden sich die Hosts nicht zuverlässig.",
+    "No other device uses the address %s of this host": "Kein anderes Gerät verwendet die Adresse %s dieses Hosts",
+    "Another device with the hardware address %s uses this address too. Give that device another address.": "Ein anderes Gerät mit der Hardware-Adresse %s verwendet diese Adresse auch. Gib diesem Gerät eine andere Adresse.",
+    "An address is used twice, so the hosts do not find each other reliably.": "Eine Adresse wird doppelt verwendet, deshalb finden sich die Hosts nicht zuverlässig."
 }

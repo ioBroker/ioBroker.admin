@@ -125,6 +125,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Hosts: an assistant sets up a redundant pair. It shows the network cards and the serial ports, proposes the addresses, checks the router and the other host, and gives the commands for both hosts. Two Raspberry Pi can also be connected with three wires instead of a second network cable
 - (@GermanBluefox) Hosts: a redundant pair can be ended with a button: the master goes on alone with the shared address, and the other host does not start anymore
 - (@GermanBluefox) If the role of the master moves while admin is open at the address of one host, admin shows a button to the other host instead of waiting forever
+- (@GermanBluefox) Hosts: the assistant and the view of a redundant pair say if another device uses the address of a host too
 - (@GermanBluefox) Redundant pair: admin supports the mode `warm`, so it is reachable within a few seconds after the other host has taken over
 - (@GermanBluefox) Objects: a broken object no longer crashes the page, and the import skips such objects (#3871)
 - (@GermanBluefox) Objects: the filter by name shows everything below a found object (#3906)

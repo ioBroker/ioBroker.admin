@@ -342,6 +342,10 @@ describe('Copy of a redundant pair', () => {
             'x64',
         ]);
         assert.deepEqual(parseEvents('[{"ts":1}]'), [{ ts: 1 }]);
+        assert.deepEqual(
+            describeReason('another device with the hardware address 24:24:b7:2f:5a:f0 uses this address too').slice(1),
+            ['24:24:b7:2f:5a:f0'],
+        );
         assert.deepEqual(parseEvents(undefined), []);
         assert.deepEqual(parseEvents('{}'), []);
     });
@@ -461,7 +465,11 @@ describe('Setup of a redundant pair', () => {
         assert.deepEqual([current.line, current.serial, current.shared], ['serial', '/dev/serial0', '192.168.1.10']);
         assert.deepEqual(checkMain(paired, current), {});
         // its own address is not a problem
-        assert.ok(!getChecks(paired, current, { '192.168.1.10': true }).some(({ text }) => /shared/.test(text[0])));
+        assert.ok(
+            !getChecks(paired, current, { answers: { '192.168.1.10': true } }).some(({ text }) =>
+                /shared/.test(text[0]),
+            ),
+        );
     });
 
     it('starts with the settings of a pair that has ended', () => {
@@ -475,9 +483,17 @@ describe('Setup of a redundant pair', () => {
         const proposed = getInitialValues(alone);
         assert.deepEqual([proposed.address, proposed.partner, proposed.shared], [A, B, '192.168.1.10']);
         // this host still has the address, so it answers
-        assert.ok(!getChecks(alone, proposed, { '192.168.1.10': true }).some(({ text }) => /shared/.test(text[0])));
+        assert.ok(
+            !getChecks(alone, proposed, { answers: { '192.168.1.10': true } }).some(({ text }) =>
+                /shared/.test(text[0]),
+            ),
+        );
         const other = { ...proposed, shared: '192.168.1.9' };
-        assert.ok(getChecks(alone, other, { '192.168.1.9': true }).some(({ text }) => /already uses/.test(text[0])));
+        assert.ok(
+            getChecks(alone, other, { answers: { '192.168.1.9': true } }).some(({ text }) =>
+                /already uses/.test(text[0]),
+            ),
+        );
     });
 
     it('finds wrong addresses', () => {
@@ -549,13 +565,28 @@ describe('Setup of a redundant pair', () => {
         assert.deepEqual(getSetupMessage({ ...values, line: 'none' }), base);
         const serial = { ...values, line: 'serial', serial: '/dev/serial0' };
         assert.deepEqual(getSetupMessage(serial), { ...base, serial: '/dev/serial0' });
-        assert.equal(getAddressesToCheck(serial).length, 3);
-        assert.equal(getAddressesToCheck(values).length, 4);
+        assert.equal(getAddressesToCheck(serial).length, 4);
+        assert.equal(getAddressesToCheck(values).length, 5);
+    });
+
+    it('finds another device with the address of a host', () => {
+        const answers = { '192.168.1.1': true, [B]: true };
+        const find = conflicts =>
+            getChecks(info, values, { answers, conflicts })
+                .filter(({ text }) => /device/.test(text[0]) && !/shared/.test(text[0]))
+                .map(({ severity, text }) => [severity, ...text.slice(1)]);
+        const mac = '24:24:b7:2f:5a:f0';
+        assert.deepEqual(find({ [A]: [], [B]: [] }), [['success', A]]);
+        assert.deepEqual(find({ [A]: [mac], [B]: [] }), [['warning', A, mac]]);
+        assert.deepEqual(find({ [B]: [mac, '02:11:32:27:65:18'] }), [['warning', B, `${mac}, 02:11:32:27:65:18`]]);
+        // js-controller is older, or must not ask
+        assert.deepEqual(find(undefined), []);
+        assert.deepEqual(find({}), []);
     });
 
     it('says what does not fit', () => {
         const getSeverities = (change, answers) =>
-            getChecks(info, { ...values, ...change }, answers).map(({ severity }) => severity);
+            getChecks(info, { ...values, ...change }, { answers }).map(({ severity }) => severity);
         const good = { '192.168.1.1': true, [B]: true };
         assert.deepEqual(getSeverities({}, good), ['success', 'success', 'success', 'warning']);
         assert.deepEqual(getSeverities({}, { '192.168.1.10': true }), ['error', 'warning', 'error', 'warning']);
@@ -564,9 +595,9 @@ describe('Setup of a redundant pair', () => {
         assert.deepEqual(getSeverities(serial, good), ['success', 'success', 'success', 'success']);
         assert.deepEqual(getSeverities({ ...serial, serial: '/dev/x' }, good).at(-1), 'warning');
         const used = { line: 'serial', serial: '/dev/serial/by-id/usb-a' };
-        assert.deepEqual(getChecks(info, { ...values, ...used }, good).at(-1).text[1], 'zigbee.0');
+        assert.deepEqual(getChecks(info, { ...values, ...used }, { answers: good }).at(-1).text[1], 'zigbee.0');
         const console = { ...info, serialPorts: [{ ...info.serialPorts[1], isConsole: true }] };
-        assert.equal(getChecks(console, { ...values, ...serial }, good).at(-1).severity, 'error');
+        assert.equal(getChecks(console, { ...values, ...serial }, { answers: good }).at(-1).severity, 'error');
         // the host that joins expects that the first one uses it already
         assert.deepEqual(getSeverities({ join: true }, { ...good, '192.168.1.10': true }).slice(0, 3), [
             'success',

@@ -217,6 +217,10 @@ export function getPairSummary(pair: PairState): { severity: PairSeverity; text:
     if (!pair.synchronized) {
         return { severity: 'error', text: 'The other host %s cannot take over yet, it does not have all data.' };
     }
+    if ([pair.master, pair.slave, pair.sharedAddress].some(address => address in pair.problems)) {
+        // this is most likely the reason for everything else
+        return { severity: 'warning', text: 'An address is used twice, so the hosts do not find each other reliably.' };
+    }
     if (!pair.mainNetwork) {
         return { severity: 'warning', text: 'The other host %s only answers on the direct line.' };
     }

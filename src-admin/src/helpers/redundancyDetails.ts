@@ -298,6 +298,10 @@ const REASONS: [pattern: RegExp, text: string][] = [
     ],
     [/^The packages cannot be copied: (.+)$/s, 'The packages cannot be copied: %s'],
     [
+        /^another device with the hardware address (.+) uses this address too$/,
+        'Another device with the hardware address %s uses this address too. Give that device another address.',
+    ],
+    [
         /^not the same processor: (.+) here, (.+) on the master$/,
         'Not the same processor: %s on the slave, %s on the master',
     ],

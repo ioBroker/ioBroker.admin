@@ -3185,5 +3185,10 @@
     "The other host %s knows it and does not start anymore.": "Інший хост %s знає про це й більше не запуститься.",
     "The pair with %s has ended. This host works alone and keeps the address %s.": "Пару з %s роз’єднано. Цей хост працює сам і зберігає адресу %s.",
     "This host is the slave of the redundant pair now. Admin runs on the other host.": "Цей хост тепер резерв резервованої пари. Admin працює на іншому хості.",
-    "Open admin there": "Відкрити admin там"
+    "Open admin there": "Відкрити admin там",
+    "Another device uses the address %s of this host too: %s. Give that device another address, otherwise the hosts do not find each other reliably.": "Інший пристрій теж використовує адресу %s цього хоста: %s. Дайте йому іншу адресу, інакше хости не зможуть надійно знаходити один одного.",
+    "Two devices use the address %s of the other host: %s. Give the wrong one another address, otherwise the hosts do not find each other reliably.": "Два пристрої використовують адресу %s іншого хоста: %s. Дайте зайвому іншу адресу, інакше хости не зможуть надійно знаходити один одного.",
+    "No other device uses the address %s of this host": "Жоден інший пристрій не використовує адресу %s цього хоста",
+    "Another device with the hardware address %s uses this address too. Give that device another address.": "Інший пристрій з апаратною адресою %s теж використовує цю адресу. Дайте йому іншу адресу.",
+    "An address is used twice, so the hosts do not find each other reliably.": "Одна адреса використовується двічі, тому хости не можуть надійно знаходити один одного."
 }

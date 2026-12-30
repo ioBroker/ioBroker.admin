@@ -492,10 +492,22 @@ export function getAddressCommands(manager: SetupInfo['networkManager'], card: s
 export function getAddressesToCheck(values: SetupValues): string[] {
     return [
         values.router,
+        values.address,
         values.partner,
         values.shared.split('/')[0],
         ...(values.line === 'network' ? [values.directPartner] : []),
     ];
+}
+
+/** Answer of `redundancyCheckAddresses` */
+export interface AddressCheck {
+    /** Which addresses answer */
+    answers: Record<string, boolean>;
+    /**
+     * Hardware addresses of the devices that share an address: the other ones for an address of this host, otherwise all.
+     * Empty without a conflict, and missing if this host could not find it out or js-controller is older
+     */
+    conflicts?: Record<string, string[]>;
 }
 
 /** Result of a check: `error` has to be repaired first */
@@ -510,10 +522,11 @@ export interface SetupCheck {
  *
  * @param info what the host has
  * @param values what the user has entered
- * @param answers which addresses answer
+ * @param found what js-controller has found out about the addresses
  */
-export function getChecks(info: SetupInfo, values: SetupValues, answers: Record<string, boolean>): SetupCheck[] {
-    const { partner, router, line, directPartner, serial } = values;
+export function getChecks(info: SetupInfo, values: SetupValues, found: AddressCheck): SetupCheck[] {
+    const { address, partner, router, line, directPartner, serial } = values;
+    const { answers, conflicts = {} } = found;
     const [shared] = values.shared.split('/');
     const checks: SetupCheck[] = [
         answers[router]
@@ -523,6 +536,31 @@ export function getChecks(info: SetupInfo, values: SetupValues, answers: Record<
             ? { severity: 'success', text: ['The other host %s answers', partner] }
             : { severity: 'warning', text: ['The other host %s does not answer yet', partner] },
     ];
+    // missing if this host could not find it out
+    if (conflicts[address]) {
+        checks.push(
+            conflicts[address].length
+                ? {
+                      severity: 'warning',
+                      text: [
+                          'Another device uses the address %s of this host too: %s. Give that device another address, otherwise the hosts do not find each other reliably.',
+                          address,
+                          conflicts[address].join(', '),
+                      ],
+                  }
+                : { severity: 'success', text: ['No other device uses the address %s of this host', address] },
+        );
+    }
+    if (conflicts[partner]?.length) {
+        checks.push({
+            severity: 'warning',
+            text: [
+                'Two devices use the address %s of the other host: %s. Give the wrong one another address, otherwise the hosts do not find each other reliably.',
+                partner,
+                conflicts[partner].join(', '),
+            ],
+        });
+    }
     const isOwnPair = getHeldAddress(info) === shared;
     if (values.join) {
         // the first host may work with it already
