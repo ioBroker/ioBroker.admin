@@ -1,4 +1,5 @@
 const assert = require('node:assert');
+const en = require('../src/i18n/en.json');
 
 const { buildDocumentation, codeCell, escapeText } = require('../build/lib/documentation');
 
@@ -113,6 +114,13 @@ describe('documentation: buildDocumentation', () => {
         const text = section(await build(createObjects(), usages), 'Other used data points');
         assert.match(text, /\| `0_userdata\.0\.night` \| Night \| `javascript\.0` \| Alarm \| reads, writes \|/);
         assert.match(text, /\| `old\.0\.x` \| does not exist \|/);
+    });
+
+    it('uses the ioBroker term state in the English export', async () => {
+        const text = await build(createObjects(), createUsages(), { translate: source => en[source] || source });
+        assert.match(text, /Other used states/);
+        assert.match(text, /\| State \| Name \|/);
+        assert.doesNotMatch(text, /data point/i);
     });
 
     it('lists what a script uses', async () => {
