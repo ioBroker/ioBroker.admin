@@ -109,6 +109,10 @@ describe('Redundant pair', () => {
         assert.match(getSeverity({ directLine: false }).text, /direct line/);
         assert.match(getSeverity({ mainNetwork: false, problems: '{"a":"b"}' }).text, /only answers on the direct/);
         assert.equal(getSeverity({ problems: '{"system.adapter.zigbee.0":"no stick"}' }).severity, 'warning');
+        const clock = 'the clock of the slave is 26 s behind the one of the master';
+        assert.match(getSeverity({ problems: JSON.stringify({ clock }) }).text, /clocks of both hosts/);
+        const others = JSON.stringify({ clock, 'system.adapter.zigbee.0': 'no stick' });
+        assert.match(getSeverity({ problems: others }).text, /not everything works there/);
         assert.match(getSeverity({ synchronized: false }).text, /does not have all data/);
         assert.match(getSeverity({ synchronized: false, router: false }).text, /router does not answer/);
         assert.match(getSeverity({ synchronized: false, partnerRouter: false }).text, /does not see the router/);
@@ -346,6 +350,18 @@ describe('Copy of a redundant pair', () => {
             describeReason('another device with the hardware address 24:24:b7:2f:5a:f0 uses this address too').slice(1),
             ['24:24:b7:2f:5a:f0'],
         );
+        const text = 'the clock of the slave is 26 s ahead of the one of the master';
+        assert.deepEqual(describeEvent({ ...event, type: 'problem', ok: false, name: 'clock', text }), [
+            ['The clocks of both hosts show a different time'],
+            [
+                'The clock of the slave is %s ahead of the one of the master. Check the time synchronization (NTP) of both hosts.',
+                '26 s',
+            ],
+        ]);
+        assert.deepEqual(describeEvent({ ...event, type: 'problem', ok: true, name: 'clock', text }), [
+            ['The clocks of both hosts show the same time again'],
+        ]);
+        assert.deepEqual(describeReason(text.replace('ahead of', 'behind')).slice(1), ['26 s']);
         assert.deepEqual(parseEvents(undefined), []);
         assert.deepEqual(parseEvents('{}'), []);
     });

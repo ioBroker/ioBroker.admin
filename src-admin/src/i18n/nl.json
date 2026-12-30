@@ -3190,5 +3190,10 @@
     "Two devices use the address %s of the other host: %s. Give the wrong one another address, otherwise the hosts do not find each other reliably.": "Twee apparaten gebruiken het adres %s van de andere host: %s. Geef het verkeerde een ander adres, anders vinden de hosts elkaar niet betrouwbaar.",
     "No other device uses the address %s of this host": "Geen ander apparaat gebruikt het adres %s van deze host",
     "Another device with the hardware address %s uses this address too. Give that device another address.": "Een ander apparaat met het hardwareadres %s gebruikt dit adres ook. Geef dat apparaat een ander adres.",
-    "An address is used twice, so the hosts do not find each other reliably.": "Een adres wordt dubbel gebruikt, daarom vinden de hosts elkaar niet betrouwbaar."
+    "An address is used twice, so the hosts do not find each other reliably.": "Een adres wordt dubbel gebruikt, daarom vinden de hosts elkaar niet betrouwbaar.",
+    "The clocks of both hosts show a different time. If the role moves, the time of all new values jumps.": "De klokken van beide hosts geven een verschillende tijd aan. Als de rol wisselt, verspringt de tijd van alle nieuwe waarden.",
+    "The clock of the slave is %s behind the one of the master. Check the time synchronization (NTP) of both hosts.": "De klok van de slave loopt %s achter op die van de master. Controleer de tijdsynchronisatie (NTP) van beide hosts.",
+    "The clock of the slave is %s ahead of the one of the master. Check the time synchronization (NTP) of both hosts.": "De klok van de slave loopt %s voor op die van de master. Controleer de tijdsynchronisatie (NTP) van beide hosts.",
+    "The clocks of both hosts show a different time": "De klokken van beide hosts geven een verschillende tijd aan",
+    "The clocks of both hosts show the same time again": "De klokken van beide hosts geven weer dezelfde tijd aan"
 }

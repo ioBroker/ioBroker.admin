@@ -2,6 +2,7 @@
  * Everything js-controller knows about the copy of a redundant pair, see the host message `redundancyDetails`, and what
  * the user sees of it
  */
+import { CLOCK_PROBLEM } from './redundancy';
 
 /** How much of something the slave has already */
 export interface CopyProgress {
@@ -302,6 +303,14 @@ const REASONS: [pattern: RegExp, text: string][] = [
         'Another device with the hardware address %s uses this address too. Give that device another address.',
     ],
     [
+        /^the clock of the slave is (.+) behind the one of the master$/,
+        'The clock of the slave is %s behind the one of the master. Check the time synchronization (NTP) of both hosts.',
+    ],
+    [
+        /^the clock of the slave is (.+) ahead of the one of the master$/,
+        'The clock of the slave is %s ahead of the one of the master. Check the time synchronization (NTP) of both hosts.',
+    ],
+    [
         /^not the same processor: (.+) here, (.+) on the master$/,
         'Not the same processor: %s on the slave, %s on the master',
     ],
@@ -371,6 +380,11 @@ export function describeEvent(event: PairEvent): Text[] {
         case 'adapter':
             return [['%s has the adapter %s in version %s', host, name, text]];
         case 'problem':
+            if (name === CLOCK_PROBLEM) {
+                return ok
+                    ? [['The clocks of both hosts show the same time again']]
+                    : [['The clocks of both hosts show a different time'], describeReason(text)];
+            }
             return [[ok ? 'Works again on %s: %s' : 'Problem on %s: %s', host, name], describeReason(text)];
         default: {
             const reason = type === 'master' && text ? [describeReason(text)] : [];

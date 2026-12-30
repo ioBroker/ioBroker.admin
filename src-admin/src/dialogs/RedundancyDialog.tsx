@@ -46,6 +46,7 @@ import {
     type PairValues,
     type RedundancyMode,
     canMove,
+    CLOCK_PROBLEM,
     changeHostSetting,
     changeMode,
     getBoundInstances,
@@ -621,7 +622,10 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
                     <Alert severity={severity}>
                         {t(text, pair.slave)}
                         {others.map(([id, reason]) => (
-                            <div key={id}>{`${id}: ${t(...describeReason(reason))}`}</div>
+                            <div key={id}>
+                                {id === CLOCK_PROBLEM ? '' : `${id}: `}
+                                {t(...describeReason(reason))}
+                            </div>
                         ))}
                     </Alert>
                 )}

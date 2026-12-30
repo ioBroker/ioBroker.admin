@@ -3190,5 +3190,10 @@
     "Two devices use the address %s of the other host: %s. Give the wrong one another address, otherwise the hosts do not find each other reliably.": "有两台设备在使用另一台主机的地址 %s：%s。请为错误的那台分配其他地址，否则两台主机无法可靠地找到对方。",
     "No other device uses the address %s of this host": "没有其他设备使用此主机的地址 %s",
     "Another device with the hardware address %s uses this address too. Give that device another address.": "硬件地址为 %s 的另一台设备也在使用此地址。请为该设备分配其他地址。",
-    "An address is used twice, so the hosts do not find each other reliably.": "有一个地址被重复使用，因此两台主机无法可靠地找到对方。"
+    "An address is used twice, so the hosts do not find each other reliably.": "有一个地址被重复使用，因此两台主机无法可靠地找到对方。",
+    "The clocks of both hosts show a different time. If the role moves, the time of all new values jumps.": "两台主机的时钟显示的时间不同。如果角色切换，所有新值的时间会发生跳变。",
+    "The clock of the slave is %s behind the one of the master. Check the time synchronization (NTP) of both hosts.": "从机的时钟比主机慢 %s。请检查两台主机的时间同步（NTP）。",
+    "The clock of the slave is %s ahead of the one of the master. Check the time synchronization (NTP) of both hosts.": "从机的时钟比主机快 %s。请检查两台主机的时间同步（NTP）。",
+    "The clocks of both hosts show a different time": "两台主机的时钟显示的时间不同",
+    "The clocks of both hosts show the same time again": "两台主机的时钟再次显示相同的时间"
 }

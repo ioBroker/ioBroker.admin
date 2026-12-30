@@ -3190,5 +3190,10 @@
     "Two devices use the address %s of the other host: %s. Give the wrong one another address, otherwise the hosts do not find each other reliably.": "Два устройства используют адрес %s другого хоста: %s. Дайте лишнему другой адрес, иначе хосты не смогут надёжно находить друг друга.",
     "No other device uses the address %s of this host": "Никакое другое устройство не использует адрес %s этого хоста",
     "Another device with the hardware address %s uses this address too. Give that device another address.": "Другое устройство с аппаратным адресом %s тоже использует этот адрес. Дайте ему другой адрес.",
-    "An address is used twice, so the hosts do not find each other reliably.": "Один адрес используется дважды, поэтому хосты не могут надёжно находить друг друга."
+    "An address is used twice, so the hosts do not find each other reliably.": "Один адрес используется дважды, поэтому хосты не могут надёжно находить друг друга.",
+    "The clocks of both hosts show a different time. If the role moves, the time of all new values jumps.": "Часы двух хостов показывают разное время. При смене роли время всех новых значений изменится скачком.",
+    "The clock of the slave is %s behind the one of the master. Check the time synchronization (NTP) of both hosts.": "Часы резервного хоста отстают от часов мастера на %s. Проверьте синхронизацию времени (NTP) на обоих хостах.",
+    "The clock of the slave is %s ahead of the one of the master. Check the time synchronization (NTP) of both hosts.": "Часы резервного хоста спешат относительно часов мастера на %s. Проверьте синхронизацию времени (NTP) на обоих хостах.",
+    "The clocks of both hosts show a different time": "Часы двух хостов показывают разное время",
+    "The clocks of both hosts show the same time again": "Часы двух хостов снова показывают одинаковое время"
 }

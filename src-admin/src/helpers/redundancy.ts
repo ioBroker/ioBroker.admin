@@ -11,6 +11,9 @@ export type RedundancyMode = 'cold' | 'warm' | 'hot' | 'none';
 /** All modes in the order to show them */
 export const REDUNDANCY_MODES: RedundancyMode[] = ['cold', 'warm', 'hot', 'none'];
 
+/** The only problem that is not about one of the hosts: their clocks differ. The others have the name of what does not work */
+export const CLOCK_PROBLEM = 'clock';
+
 /** `common.redundancy` of an instance */
 export interface InstanceRedundancy {
     /** What the adapter can do besides `cold` and `none`, set by its developer */
@@ -227,8 +230,14 @@ export function getPairSummary(pair: PairState): { severity: PairSeverity; text:
     if (pair.directLine === false) {
         return { severity: 'warning', text: 'The direct line to the other host %s does not work.' };
     }
-    if (Object.keys(pair.problems).length) {
+    if (Object.keys(pair.problems).some(id => id !== CLOCK_PROBLEM)) {
         return { severity: 'warning', text: 'The other host %s can take over, but not everything works there.' };
+    }
+    if (CLOCK_PROBLEM in pair.problems) {
+        return {
+            severity: 'warning',
+            text: 'The clocks of both hosts show a different time. If the role moves, the time of all new values jumps.',
+        };
     }
     if (pair.copying) {
         return { severity: 'info', text: 'The other host %s can take over, but does not have everything yet.' };

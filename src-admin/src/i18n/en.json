@@ -3190,5 +3190,10 @@
     "Two devices use the address %s of the other host: %s. Give the wrong one another address, otherwise the hosts do not find each other reliably.": "Two devices use the address %s of the other host: %s. Give the wrong one another address, otherwise the hosts do not find each other reliably.",
     "No other device uses the address %s of this host": "No other device uses the address %s of this host",
     "Another device with the hardware address %s uses this address too. Give that device another address.": "Another device with the hardware address %s uses this address too. Give that device another address.",
-    "An address is used twice, so the hosts do not find each other reliably.": "An address is used twice, so the hosts do not find each other reliably."
+    "An address is used twice, so the hosts do not find each other reliably.": "An address is used twice, so the hosts do not find each other reliably.",
+    "The clocks of both hosts show a different time. If the role moves, the time of all new values jumps.": "The clocks of both hosts show a different time. If the role moves, the time of all new values jumps.",
+    "The clock of the slave is %s behind the one of the master. Check the time synchronization (NTP) of both hosts.": "The clock of the slave is %s behind the one of the master. Check the time synchronization (NTP) of both hosts.",
+    "The clock of the slave is %s ahead of the one of the master. Check the time synchronization (NTP) of both hosts.": "The clock of the slave is %s ahead of the one of the master. Check the time synchronization (NTP) of both hosts.",
+    "The clocks of both hosts show a different time": "The clocks of both hosts show a different time",
+    "The clocks of both hosts show the same time again": "The clocks of both hosts show the same time again"
 }

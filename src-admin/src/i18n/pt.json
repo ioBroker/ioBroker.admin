@@ -3190,5 +3190,10 @@
     "Two devices use the address %s of the other host: %s. Give the wrong one another address, otherwise the hosts do not find each other reliably.": "Dois dispositivos usam o endereço %s do outro host: %s. Dê outro endereço ao dispositivo errado, caso contrário os hosts não se encontram de forma fiável.",
     "No other device uses the address %s of this host": "Nenhum outro dispositivo usa o endereço %s deste host",
     "Another device with the hardware address %s uses this address too. Give that device another address.": "Outro dispositivo com o endereço de hardware %s também usa este endereço. Dê outro endereço a esse dispositivo.",
-    "An address is used twice, so the hosts do not find each other reliably.": "Um endereço é usado duas vezes, por isso os hosts não se encontram de forma fiável."
+    "An address is used twice, so the hosts do not find each other reliably.": "Um endereço é usado duas vezes, por isso os hosts não se encontram de forma fiável.",
+    "The clocks of both hosts show a different time. If the role moves, the time of all new values jumps.": "Os relógios dos dois hosts mostram horas diferentes. Se a função mudar, a hora de todos os novos valores dá um salto.",
+    "The clock of the slave is %s behind the one of the master. Check the time synchronization (NTP) of both hosts.": "O relógio do escravo está %s atrasado em relação ao do mestre. Verifique a sincronização da hora (NTP) dos dois hosts.",
+    "The clock of the slave is %s ahead of the one of the master. Check the time synchronization (NTP) of both hosts.": "O relógio do escravo está %s adiantado em relação ao do mestre. Verifique a sincronização da hora (NTP) dos dois hosts.",
+    "The clocks of both hosts show a different time": "Os relógios dos dois hosts mostram horas diferentes",
+    "The clocks of both hosts show the same time again": "Os relógios dos dois hosts voltaram a mostrar a mesma hora"
 }

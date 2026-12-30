@@ -3190,5 +3190,10 @@
     "Two devices use the address %s of the other host: %s. Give the wrong one another address, otherwise the hosts do not find each other reliably.": "Два пристрої використовують адресу %s іншого хоста: %s. Дайте зайвому іншу адресу, інакше хости не зможуть надійно знаходити один одного.",
     "No other device uses the address %s of this host": "Жоден інший пристрій не використовує адресу %s цього хоста",
     "Another device with the hardware address %s uses this address too. Give that device another address.": "Інший пристрій з апаратною адресою %s теж використовує цю адресу. Дайте йому іншу адресу.",
-    "An address is used twice, so the hosts do not find each other reliably.": "Одна адреса використовується двічі, тому хости не можуть надійно знаходити один одного."
+    "An address is used twice, so the hosts do not find each other reliably.": "Одна адреса використовується двічі, тому хости не можуть надійно знаходити один одного.",
+    "The clocks of both hosts show a different time. If the role moves, the time of all new values jumps.": "Годинники двох хостів показують різний час. Під час зміни ролі час усіх нових значень зміниться стрибком.",
+    "The clock of the slave is %s behind the one of the master. Check the time synchronization (NTP) of both hosts.": "Годинник резервного хоста відстає від годинника майстра на %s. Перевірте синхронізацію часу (NTP) на обох хостах.",
+    "The clock of the slave is %s ahead of the one of the master. Check the time synchronization (NTP) of both hosts.": "Годинник резервного хоста поспішає відносно годинника майстра на %s. Перевірте синхронізацію часу (NTP) на обох хостах.",
+    "The clocks of both hosts show a different time": "Годинники двох хостів показують різний час",
+    "The clocks of both hosts show the same time again": "Годинники двох хостів знову показують однаковий час"
 }
