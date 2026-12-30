@@ -52,6 +52,7 @@ import { useHealthFigure } from '../../helpers/adminSettings';
 import { resolveLink } from '../../helpers/resolveLink';
 import { useHealthDetails } from './api';
 import type { Pose } from './Cat';
+import AliasDialog from './AliasDialog';
 import BatteriesDialog from './BatteriesDialog';
 import CheckIcon, { Battery, LensIcon, Yarn } from './CheckIcon';
 import ChecksDialog from './ChecksDialog';
@@ -299,6 +300,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
     const [fixing, setFixing] = useState<Item[]>([]);
     // the state without an object whose dialog is open, '' when it is closed
     const [stateId, setStateId] = useState('');
+    const [aliasId, setAliasId] = useState('');
     const [result, setResult] = useState<{ fixed: number; errors: string[] } | null>(null);
     const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
     // the instances that Mio woke up: the button waits until the instance runs or the issue is gone
@@ -762,11 +764,45 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         );
     }
 
+    /** An alias repair needs an explicitly chosen target, not a bulk or automatic fix. */
+    function renderAliasAction(item: Item, compact: boolean): React.JSX.Element | null {
+        if (
+            !canFix ||
+            ignored.includes(item.id) ||
+            !item.subject.startsWith('alias.0.') ||
+            !['aliasNoTarget', 'aliasMissingTarget', 'wrongUsageType'].includes(item.check) ||
+            (item.check === 'wrongUsageType' && item.value !== 'system')
+        ) {
+            return null;
+        }
+        return compact ? (
+            <IconButton
+                size="small"
+                color="primary"
+                title={t('Repair alias')}
+                aria-label={t('Repair alias')}
+                onClick={() => setAliasId(item.subject)}
+            >
+                <AutoFixHigh fontSize="small" />
+            </IconButton>
+        ) : (
+            <Button
+                size="small"
+                variant="outlined"
+                startIcon={<AutoFixHigh />}
+                onClick={() => setAliasId(item.subject)}
+            >
+                {t('Repair alias')}
+            </Button>
+        );
+    }
+
     /** The small buttons of a finding in a group */
     function renderActions(item: Item, isIgnored: boolean): React.JSX.Element {
         return (
             <>
                 {renderWake(item, true)}
+                {renderAliasAction(item, true)}
                 {!isIgnored && item.fix && canFix ? (
                     <IconButton
                         size="small"
@@ -1257,6 +1293,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                             sx={{ mt: 1, flexWrap: 'wrap' }}
                         >
                             {renderWake(item, false)}
+                            {renderAliasAction(item, false)}
                             {!isIgnored && item.fix && canFix ? (
                                 <Button
                                     size="small"
@@ -2220,6 +2257,20 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                     t={t}
                     lang={lang}
                     onClose={() => setStateId('')}
+                />
+            ) : null}
+            {aliasId ? (
+                <AliasDialog
+                    socket={socket}
+                    id={aliasId}
+                    lang={lang}
+                    t={t}
+                    onClose={changed => {
+                        setAliasId('');
+                        if (changed) {
+                            refresh();
+                        }
+                    }}
                 />
             ) : null}
             {fixing.length ? (

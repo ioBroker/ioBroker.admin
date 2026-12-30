@@ -1164,4 +1164,84 @@ describe('Health page with Mio (isolated browser)', function () {
             });
         }
     });
+
+    it('repairs aliases directly from Health', async () => {
+        await page.evaluate(async () => {
+            window.objects['alias.0.light'] = {
+                _id: 'alias.0.light',
+                type: 'state',
+                common: { alias: { id: 'hue.0.lamp.old', read: '!val' } },
+                native: {},
+            };
+            await window.backend.monitor.handle({ cmd: 'check' }, true);
+        });
+        const openAlias = async () => {
+            await page.waitForFunction(() =>
+                [...document.querySelectorAll('button')].some(
+                    button =>
+                        button.getAttribute('aria-label') === 'Alias reparieren' ||
+                        button.textContent === 'Alias reparieren',
+                ),
+            );
+            // The action belongs to the actual alias finding, not the general Mio bulk repair.
+            await page.evaluate(() =>
+                [...document.querySelectorAll('button')]
+                    .find(
+                        button =>
+                            (button.getAttribute('aria-label') === 'Alias reparieren' ||
+                                button.textContent === 'Alias reparieren') &&
+                            button.parentElement.parentElement.textContent.includes('alias.0.light'),
+                    )
+                    .click(),
+            );
+            await page.waitForSelector('[aria-labelledby="health-alias-title"] input');
+        };
+        await openAlias();
+        const originalViewport = page.viewport();
+        try {
+            for (const width of [1280, 390, 320]) {
+                await page.setViewport({ ...originalViewport, width });
+                await page.waitForFunction(() => {
+                    const dialog = document.querySelector('[aria-labelledby="health-alias-title"]');
+                    const button = [...dialog.querySelectorAll('button')].find(
+                        el => el.textContent.trim() === 'ID auswählen',
+                    );
+                    if (!button) {
+                        return false;
+                    }
+                    const range = document.createRange();
+                    range.selectNodeContents(button);
+                    const text = range.getBoundingClientRect();
+                    const bounds = button.getBoundingClientRect();
+                    const dialogBounds = dialog.getBoundingClientRect();
+                    return (
+                        getComputedStyle(button).whiteSpace === 'nowrap' &&
+                        text.width <= bounds.width &&
+                        bounds.right <= dialogBounds.right + 1
+                    );
+                });
+            }
+        } finally {
+            await page.setViewport(originalViewport);
+        }
+        const field = '[aria-labelledby="health-alias-title"] input';
+        await page.$eval(field, el => el.focus());
+        await page.$eval(field, el => el.select());
+        await page.type(field, 'hue.0.lamp');
+        await click('Speichern');
+        await page.waitForFunction(() =>
+            document
+                .querySelector('[aria-labelledby="health-alias-title"]')
+                .textContent.includes('Wähle einen vorhandenen Datenpunkt'),
+        );
+        assert.equal(await page.evaluate(() => window.objects['alias.0.light'].common.alias.id), 'hue.0.lamp.old');
+        await page.$eval(field, el => el.select());
+        await page.type(field, 'hue.0.lamp.on');
+        await click('Speichern');
+        await page.waitForFunction(() => !document.querySelector('[aria-labelledby="health-alias-title"]'));
+        assert.deepEqual(await page.evaluate(() => window.objects['alias.0.light'].common.alias), {
+            id: 'hue.0.lamp.on',
+            read: '!val',
+        });
+    });
 });

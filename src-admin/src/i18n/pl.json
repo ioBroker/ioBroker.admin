@@ -2951,5 +2951,10 @@
     "They are no longer reported until a newer version is available. A later upgrade installs them too.": "Nie będą zgłaszane, dopóki nie pojawi się nowsza wersja. Późniejsza aktualizacja również je zainstaluje.",
     "They are shown and counted again.": "Są znowu wyświetlane i liczone.",
     "The updates of the operating system are ignored": "Aktualizacje systemu operacyjnego są ignorowane",
-    "ignored": "ignorowane"
+    "ignored": "ignorowane",
+    "Repair alias": "Napraw alias",
+    "The alias has changed. Close this dialog and check again.": "Alias się zmienił. Zamknij to okno i sprawdź ponownie.",
+    "Select an existing state outside alias.0: %s": "Wybierz istniejący stan poza alias.0: %s",
+    "The alias has a valid target again. Check again.": "Alias ma ponownie prawidłowy cel. Sprawdź ponownie.",
+    "Read": "Odczyt"
 }
