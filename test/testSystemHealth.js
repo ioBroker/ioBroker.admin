@@ -972,8 +972,10 @@ describe('Deep check of the system health', () => {
             'hm-rpc.0.ABC.20.OTHER': old,
             // a view uses the device
             'hm-rpc.0.DEF.1.STATE': old,
+            // the settings of an instance name the state
+            'hm-rpc.0.GHI.1.STATE': old,
         };
-        objects['system.adapter.hm-rpc.0'] = instance('hm-rpc.0', {});
+        objects['system.adapter.hm-rpc.0'] = instance('hm-rpc.0', {}, { watched: 'hm-rpc.0.GHI.1.STATE' });
         objects['script.js.Heizung'] = {
             _id: 'script.js.Heizung',
             type: 'script',
@@ -987,7 +989,15 @@ describe('Deep check of the system health', () => {
                         { id: 'hm-rpc.0.ABC.1.NAMED', where: ['Rooms', 'Kitchen'], objectId: 'enum.rooms.kitchen' },
                     ],
                 },
-                'vis-2.0': { usages: [{ id: 'hm-rpc.0.DEF', where: ['main', 'w000001'] }] },
+                'vis-2.0': {
+                    usages: [
+                        {
+                            id: 'hm-rpc.0.DEF',
+                            where: ['main', 'w000001'],
+                            link: '%web_protocol%://%ip%:%web_port%/vis-2/edit.html#main/w000001',
+                        },
+                    ],
+                },
             },
         };
         const [finding, ...rest] = audit.checkStatesWithoutObject(objects, Object.keys(states), states, now, usages);
@@ -1000,19 +1010,33 @@ describe('Deep check of the system health', () => {
                 source: 'system',
                 where: ['Rooms', 'Kitchen'],
                 objectId: 'enum.rooms.kitchen',
+                link: '#tab-enums/select/enum.rooms.kitchen',
             },
-            'hm-rpc.0.ABC.2.BUILT': { kind: 'mention', id: 'hm-rpc.0.ABC.2', objectId: 'script.js.Heizung' },
+            'hm-rpc.0.ABC.2.BUILT': {
+                kind: 'mention',
+                id: 'hm-rpc.0.ABC.2',
+                objectId: 'script.js.Heizung',
+                link: '#tab-javascript/script/script.js.Heizung',
+            },
             'hm-rpc.0.DEF.1.STATE': {
                 kind: 'usage',
                 id: 'hm-rpc.0.DEF',
                 source: 'vis-2.0',
                 where: ['main', 'w000001'],
                 objectId: undefined,
+                link: '%web_protocol%://%ip%:%web_port%/vis-2/edit.html#main/w000001',
+            },
+            // named in the settings of an instance: they are opened (#3911)
+            'hm-rpc.0.GHI.1.STATE': {
+                kind: 'mention',
+                id: 'hm-rpc.0.GHI.1.STATE',
+                objectId: 'system.adapter.hm-rpc.0',
+                link: '#tab-instances/config/system.adapter.hm-rpc.0',
             },
         });
         // when each was written last, for the list
         assert.equal(finding.written['hm-rpc.0.ABC.1.NAMED'], now - 500 * day);
-        assert.equal(Object.keys(finding.written).length, 5);
+        assert.equal(Object.keys(finding.written).length, 6);
 
         const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
         assert.equal(
@@ -1211,7 +1235,14 @@ describe('Deep check of the system health', () => {
         objects['script.js.a'] = { _id: 'script.js.a', type: 'script', common: { source: `getState('${list}').val` } };
         const [named] = run({ [list]: old });
         assert.equal(named.fix, undefined);
-        assert.deepEqual(named.usedBy, { [list]: { kind: 'mention', id: list, objectId: 'script.js.a' } });
+        assert.deepEqual(named.usedBy, {
+            [list]: {
+                kind: 'mention',
+                id: list,
+                objectId: 'script.js.a',
+                link: '#tab-javascript/script/script.js.a',
+            },
+        });
 
         // before deleting, Mio looks again: no other state of the system, none written meanwhile
         const store = { [number]: recent, [list]: old, [other]: old, [foreign]: old };

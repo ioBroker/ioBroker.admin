@@ -145,6 +145,8 @@ export interface UsageReason {
     where?: string[];
     /** The object of the place: a script, an enum, an alias, a chart, or the instance whose settings name it */
     objectId?: string;
+    /** Where the place is opened: a route inside admin (`#...`), or a URL from the instance of `source` */
+    link?: string;
 }
 
 /** The answer of `admin:getStateUsages`, as far as it is read here */
@@ -202,6 +204,17 @@ const objectLink = (id: string): string => `#tab-objects/select/${encodeURICompo
 /** The route to a room, a function or another enum in the categories */
 const enumLink = (id: string): string => `#tab-enums/select/${encodeURIComponent(id)}`;
 const instanceLink = (id: string): string => `#tab-instances/instance/${id}`;
+
+/** The route to the object that names a state: a script in its editor, an instance with its settings, an enum */
+function placeLink(objectId: string): string {
+    if (objectId.startsWith('script.js.')) {
+        return `#tab-javascript/script/${encodeURIComponent(objectId)}`;
+    }
+    if (/^system\.adapter\.[^.]+\.\d+$/.test(objectId)) {
+        return `#tab-instances/config/${objectId}`;
+    }
+    return objectId.startsWith('enum.') ? enumLink(objectId) : objectLink(objectId);
+}
 
 /** The states an alias points to: its ID, or its IDs to read and to write */
 export function aliasTargets(obj: ioBroker.Object): string[] {
@@ -2266,7 +2279,7 @@ function mentionTest(text: string): (id: string) => boolean {
 }
 
 /** A usage as {@link usageReason} reports it */
-type UsagePlace = Pick<UsageReason, 'source' | 'where' | 'objectId'>;
+type UsagePlace = Pick<UsageReason, 'source' | 'where' | 'objectId' | 'link'>;
 
 /** A room or a function that holds the ID: says nothing about the states below a folder that have no object */
 function isEnumPlace(place: UsagePlace): boolean {
@@ -2292,6 +2305,10 @@ function usageReason(
     for (const [source, data] of Object.entries(usages.sources)) {
         for (const usage of data.usages) {
             const place: UsagePlace = { source, where: usage.where, objectId: usage.objectId };
+            const link = usage.link || (usage.objectId ? placeLink(usage.objectId) : '');
+            if (link) {
+                place.link = link;
+            }
             if (usage.pattern) {
                 patterns.push({ pattern: usagePattern(usage.id), id: usage.id, place });
             } else {
@@ -2338,7 +2355,8 @@ function usageReason(
         const parent = parts.slice(0, -1).join('.');
         const mentioned = isMentioned(id) ? id : parts.length > 3 && isMentioned(parent) ? parent : '';
         if (mentioned) {
-            return { kind: 'mention', id: mentioned, objectId: placeOfMention(mentioned) };
+            const objectId = placeOfMention(mentioned);
+            return { kind: 'mention', id: mentioned, objectId, ...(objectId ? { link: placeLink(objectId) } : {}) };
         }
         const common = objects[id]?.common as Partial<ioBroker.StateCommon> | undefined;
         if (common?.smartName) {

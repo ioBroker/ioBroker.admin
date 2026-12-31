@@ -84,7 +84,7 @@ import { figureTranslate, HelpFigure } from './plain';
 import { FigureContext } from './plainContext';
 import ScoreRing from './ScoreRing';
 import StateDialog from './StateDialog';
-import { DEFAULT_VOICE, LENSES, type Lens, type Severity } from './types';
+import { DEFAULT_VOICE, LENSES, type Lens, type Severity, type UsageReason } from './types';
 import { speechLang, useMio, useMioSummary, type MioPhase } from './useMio';
 import { canListenHere } from './voice';
 import VoiceDialog from './VoiceDialog';
@@ -299,7 +299,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
     const [showDiagnostics, setShowDiagnostics] = useState(false);
     const [fixing, setFixing] = useState<Item[]>([]);
     // the state without an object whose dialog is open, '' when it is closed
-    const [stateId, setStateId] = useState('');
+    const [shownState, setShownState] = useState<{ id: string; reason?: UsageReason } | null>(null);
     const [aliasId, setAliasId] = useState('');
     const [result, setResult] = useState<{ fixed: number; errors: string[] } | null>(null);
     const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
@@ -530,7 +530,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
     }
 
     /** Opens the link of a finding, with its placeholders (`%web_port%`, ...) resolved as on the intro page */
-    function openItem(item: Item, link = item.link): void {
+    function openItem(item: Pick<Item, 'link' | 'source'>, link = item.link): void {
         if (!link) {
             return;
         }
@@ -636,14 +636,14 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
     }
 
     /** The ID of a state without an object: a click shows what is in it */
-    function renderStateId(id: string): React.JSX.Element {
+    function renderStateId(item: Item, id: string): React.JSX.Element {
         return (
             <Link
                 component="button"
                 type="button"
                 variant="inherit"
                 sx={{ textAlign: 'left', verticalAlign: 'baseline', overflowWrap: 'anywhere' }}
-                onClick={() => setStateId(id)}
+                onClick={() => setShownState({ id, reason: item.usedBy?.[id] })}
             >
                 {id}
             </Link>
@@ -667,7 +667,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
      */
     function renderId(item: Item, id: string): React.ReactNode {
         if (STATE_CHECKS.includes(item.check)) {
-            return renderStateId(id);
+            return renderStateId(item, id);
         }
         if (!hasExistingObjects(item.check)) {
             return id;
@@ -737,6 +737,26 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                     {renderUntilBack(item)}
                     {(item.check === 'missingUsage' || item.check === 'wrongUsageType') && item.ids?.length ? (
                         renderUsageDetails(item)
+                    ) : item.ids?.length && (item.written || item.usedBy) ? (
+                        // states without an object: when each was written, and where it is named (#3911)
+                        <>
+                            <Typography
+                                variant="caption"
+                                color="text.secondary"
+                            >
+                                {`${item.ids.length === 1 ? t('State ID') : t('State IDs')}:`}
+                                {item.ids.length > 1 ? renderCopyIds(item.ids) : null}
+                            </Typography>
+                            <IdList
+                                ids={item.ids}
+                                finding={item}
+                                shown={MEMBER_IDS}
+                                t={t}
+                                sx={{ pl: 2.5, color: 'text.secondary' }}
+                                renderId={id => renderId(item, id)}
+                                onOpenPlace={openItem}
+                            />
+                        </>
                     ) : item.ids?.length ? (
                         <Typography
                             variant="caption"
@@ -1250,6 +1270,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                     finding={item}
                                     id={item.ids[0]}
                                     t={t}
+                                    onOpenPlace={openItem}
                                 />
                             </Typography>
                         ) : item.ids?.length ? (
@@ -1282,6 +1303,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                         t={t}
                                         sx={{ mt: 0.5, pl: 2.5 }}
                                         renderId={id => renderId(item, id)}
+                                        onOpenPlace={openItem}
                                     />
                                 </Collapse>
                             </>
@@ -2250,13 +2272,18 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                     onClose={() => setDiskHost(null)}
                 />
             ) : null}
-            {stateId ? (
+            {shownState ? (
                 <StateDialog
                     socket={socket}
-                    id={stateId}
+                    id={shownState.id}
                     t={t}
                     lang={lang}
-                    onClose={() => setStateId('')}
+                    reason={shownState.reason}
+                    onOpenPlace={reason => {
+                        setShownState(null);
+                        openItem(reason);
+                    }}
+                    onClose={() => setShownState(null)}
                 />
             ) : null}
             {aliasId ? (

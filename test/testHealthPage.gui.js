@@ -901,6 +901,86 @@ describe('Health page with Mio (isolated browser)', function () {
         });
     });
 
+    it('tells where a kept state without an object is named, also in a group and in its dialog (#3911)', async () => {
+        const ids = ['admin.0.devices.phone', 'hue.0.devices.phone'];
+        const script = 'script.js.common.Presence';
+        await page.evaluate(
+            (orphans, scriptId) => {
+                for (const id of orphans) {
+                    window.states[id] = {
+                        val: true,
+                        ts: Date.now() - 400 * 86_400_000,
+                        from: 'system.adapter.javascript.0',
+                    };
+                }
+                // the script names the folder of one state and the other state itself
+                window.objects[scriptId] = {
+                    _id: scriptId,
+                    type: 'script',
+                    common: {
+                        name: 'Presence',
+                        engine: 'system.adapter.javascript.0',
+                        source: "const folder = 'hue.0.devices'; getState('admin.0.devices.phone');",
+                    },
+                    native: {},
+                };
+                const adapter = window.backend.adapter;
+                window.readStates = adapter.getForeignStatesAsync;
+                adapter.getForeignStatesAsync = async pattern =>
+                    typeof pattern === 'string'
+                        ? Object.fromEntries(
+                              orphans.filter(id => id.startsWith(pattern[0])).map(id => [id, window.states[id]]),
+                          )
+                        : window.readStates.call(adapter, pattern);
+            },
+            ids,
+            script,
+        );
+        const [again] = await page.$$('xpath/.//button[contains(., "Erneut prüfen")]');
+        await again.evaluate(button => button.click());
+        await page.waitForFunction(() => document.querySelectorAll('[data-id-note]').length === 2);
+        // two instances: one card with a line for each
+        const notes = await page.$$eval('li li [data-id-note]', items => items.map(item => item.textContent));
+        assert.equal(notes.length, 2);
+        assert.ok(
+            notes.some(note => note.endsWith(`geschützt: genannt in ${script}`)),
+            notes.join('\n'),
+        );
+        assert.ok(
+            notes.some(note => note.endsWith(`geschützt: sein Ordner hue.0.devices wird in ${script} genannt`)),
+            notes.join('\n'),
+        );
+        // the place opens from the list
+        const route = `#tab-javascript/script/${script}`;
+        await page.$eval('li li [data-id-note] button', button => button.click());
+        await page.waitForFunction(hash => window.location.hash === hash, {}, route);
+        await page.evaluate(() => (window.location.hash = ''));
+
+        // and from the dialog of the state
+        const [stateId] = await page.$$('xpath/.//li//button[. = "hue.0.devices.phone"]');
+        await stateId.evaluate(button => button.click());
+        const place = '[aria-labelledby="mio-state-title"] [data-used-by]';
+        await page.waitForSelector(place);
+        assert.match(
+            await page.$eval(place, element => element.textContent),
+            /sein Ordner hue\.0\.devices wird in script\.js\.common\.Presence genannt/,
+        );
+        await page.$eval(`${place} button`, button => button.click());
+        await page.waitForSelector('[aria-labelledby="mio-state-title"]', { hidden: true });
+        await page.waitForFunction(hash => window.location.hash === hash, {}, route);
+
+        await page.evaluate(
+            (orphans, scriptId) => {
+                window.location.hash = '';
+                window.backend.adapter.getForeignStatesAsync = window.readStates;
+                orphans.forEach(id => delete window.states[id]);
+                delete window.objects[scriptId];
+            },
+            ids,
+            script,
+        );
+    });
+
     it('shows what an adapter has to repair in its own objects apart, without counting it (#3854)', async () => {
         // a click by script: a closing dialog of the test before may still lie over the page
         const press = async label => {

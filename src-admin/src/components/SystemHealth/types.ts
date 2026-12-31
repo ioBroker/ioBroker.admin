@@ -85,6 +85,8 @@ export interface UsageReason {
     where?: string[];
     /** The object of the place: a script, an enum, an alias, a chart, or the instance whose settings name it */
     objectId?: string;
+    /** Where the place is opened: a route inside admin (`#...`), or a URL from the instance of `source` */
+    link?: string;
 }
 
 /** An instance that reports its own findings (`common.supportedMessages.health`), and what it answered */
