@@ -217,7 +217,7 @@ describe('Talking with Mio when admin runs over HTTP (isolated browser)', functi
         assert.equal(await tab.evaluate(() => document.documentElement.lang), 'de');
         // admin tells that Mio talks there
         await page.waitForFunction(
-            () => document.body.textContent.includes('Mio spricht mit dir auf seiner eigenen Seite.'),
+            () => document.body.textContent.includes('Das Gespräch mit Mio findet auf seiner eigenen Seite statt.'),
             { polling: 100 },
         );
 
@@ -265,7 +265,7 @@ describe('Talking with Mio when admin runs over HTTP (isolated browser)', functi
         // back in admin: ending the conversation there closes the tab
         await page.bringToFront();
         await click(page, 'Gespräch beenden');
-        await page.waitForFunction(() => !document.body.textContent.includes('Mio spricht mit dir'), { polling: 100 });
+        await page.waitForFunction(() => !document.body.textContent.includes('Das Gespräch mit Mio'), { polling: 100 });
         await new Promise(resolve => setTimeout(resolve, 300));
         assert.equal(tab.isClosed(), true);
     });

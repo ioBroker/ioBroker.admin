@@ -118,7 +118,7 @@ describe('Health page with Mio (isolated browser)', function () {
         );
         assert.match(question, /Modus von vis\.0 auf „none“ setzen/);
         assert.match(question, /Log-Stufe von hue\.0 auf „info“ setzen/);
-        assert.match(question, /Gelöschte Objekte lassen sich nur aus einem Backup wiederherstellen/);
+        assert.match(question, /Gelöschte Objekte lassen sich nur aus einer Sicherung wiederherstellen/);
         // what is deleted or changed, by ID
         const listed = await page.$$eval('[aria-labelledby="mio-fix-title"] li', items =>
             items.map(li => li.textContent),
@@ -382,7 +382,7 @@ describe('Health page with Mio (isolated browser)', function () {
                 };
             };
         });
-        await page.click('button[aria-label="Mio schreiben"]');
+        await page.click('button[aria-label="An Mio schreiben"]');
         await page.type('input[aria-label="Frag Mio..."]', 'Was soll ich tun?');
         await page.keyboard.press('Enter');
         await page.waitForFunction(() => document.body.textContent.includes('Das kann ich **reparieren**. Soll ich?'));
@@ -605,7 +605,7 @@ describe('Health page with Mio (isolated browser)', function () {
         });
         // the page reads the settings with the next report
         await page.evaluate(() => window.backend.monitor.handle({ cmd: 'check' }, true));
-        await page.click('button[aria-label="Mio schreiben"]');
+        await page.click('button[aria-label="An Mio schreiben"]');
         await page.click('button[aria-label="Wie Mio spricht"]');
         await page.waitForFunction(() => document.body.textContent.includes('Port für das Mikrofon (HTTPS)'));
         await page.waitForFunction(() =>
@@ -654,7 +654,7 @@ describe('Health page with Mio (isolated browser)', function () {
             summary: false,
         });
         await page.click('button[aria-label="Gespräch beenden"]');
-        await page.waitForSelector('button[aria-label="Mio schreiben"]');
+        await page.waitForSelector('button[aria-label="An Mio schreiben"]');
         assert.ok(!(await text()).includes('Zwei Dinge sind wichtig'), 'no summary when it is switched off');
         await page.evaluate(() => {
             for (const n of [0, 1]) {
@@ -751,8 +751,8 @@ describe('Health page with Mio (isolated browser)', function () {
             window.backend.mioSent.length = 0;
             window.backend.mio = async () => ({ answer: 'Hier spricht Iobix.', fixes: [] });
         });
-        await page.click('button[aria-label="Iobix schreiben"]');
-        await page.type('input[aria-label="Frag Iobix..."]', 'Wer bist du?');
+        await page.click('button[aria-label="An Iobix schreiben"]');
+        await page.type('input[aria-label="Iobix fragen..."]', 'Wer bist du?');
         await page.keyboard.press('Enter');
         await page.waitForFunction(() => document.body.textContent.includes('Hier spricht Iobix.'));
         const [question] = await page.evaluate(() => window.backend.mioSent);
@@ -864,7 +864,7 @@ describe('Health page with Mio (isolated browser)', function () {
         await close.click();
         await page.waitForSelector(dialog, { hidden: true });
 
-        const [fix] = await page.$$(`${card}//button[contains(., "Mio behebt das")]`);
+        const [fix] = await page.$$(`${card}//button[contains(., "Mio beheben lassen")]`);
         await fix.evaluate(button => button.click());
         await page.waitForSelector('[aria-labelledby="mio-fix-title"]');
         await click('Alle anzeigen (25)');
@@ -1035,7 +1035,7 @@ describe('Health page with Mio (isolated browser)', function () {
         await press(button);
         await waitShown(missing);
         assert.ok(await shows(/Um diese Objekte und Zustände kümmert sich der Adapter: Normalerweise ist nichts zu tun/));
-        assert.ok(await shows(/Sie zählen nicht für die Punktzahl/));
+        assert.ok(await shows(/Diese zählen nicht zur Punktzahl/));
 
         // the text for an issue of the adapter (#3896)
         await page.evaluate(() => (window.objects['system.adapter.hue.0'].common.version = '3.17.0'));
@@ -1340,7 +1340,7 @@ describe('Health page with Mio (isolated browser)', function () {
         await page.waitForFunction(() =>
             document
                 .querySelector('[aria-labelledby="health-alias-title"]')
-                .textContent.includes('Wähle einen vorhandenen Datenpunkt'),
+                .textContent.includes('Bitte einen vorhandenen Zustand'),
         );
         assert.equal(await page.evaluate(() => window.objects['alias.0.light'].common.alias.id), 'hue.0.lamp.old');
         await page.$eval(field, el => el.select());
