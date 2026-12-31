@@ -2633,13 +2633,13 @@ class Admin extends Adapter {
                 len += await this.applyRightsToObjects('alias', ['state', 'channel']);
             } else if (id.startsWith('javascript.')) {
                 // change rights of all script.js.*
-                len += await this.applyRightsToObjects('javascript', ['script', 'channel']);
+                len += await this.applyRightsToObjects('script.js', ['script', 'channel']);
             } else if (id.startsWith('fullcalendar.')) {
                 // change rights of all fullcalendar.*
                 len += await this.applyRightsToObjects('fullcalendar', ['schedule']);
             } else if (id.startsWith('scenes.')) {
-                // change rights of all scenes.*
-                len += await this.applyRightsToObjects('scenes', ['state', 'channel']);
+                // change rights of all scene.*
+                len += await this.applyRightsToObjects('scene', ['state', 'channel']);
             }
         }
 
