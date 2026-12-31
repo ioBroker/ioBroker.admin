@@ -2972,5 +2972,18 @@
     "Open the issues of the adapter": "Open the issues of the adapter",
     "Format": "Format",
     "HTML: opens in every browser, which can also print it or save it as PDF": "HTML: opens in every browser, which can also print it or save it as PDF",
-    "Markdown: for a wiki or a text editor": "Markdown: for a wiki or a text editor"
+    "Markdown: for a wiki or a text editor": "Markdown: for a wiki or a text editor",
+    "Lookup services - %s": "Lookup services - %s",
+    "Lookup devices - %s": "Lookup devices - %s",
+    "%s service(s) found": "%s service(s) found",
+    "%s device(s) found": "%s device(s) found",
+    "Cannot delete group: %s": "Cannot delete group: %s",
+    "Cannot add user to group: %s": "Cannot add user to group: %s",
+    "latest": "latest",
+    "Cannot set log level: %s": "Cannot set log level: %s",
+    "Cannot save system configuration: %s": "Cannot save system configuration: %s",
+    "Cannot read hosts: %s": "Cannot read hosts: %s",
+    "Cannot read ratings: %s": "Cannot read ratings: %s",
+    "Cannot read instances: %s": "Cannot read instances: %s",
+    "Cannot read repositories: %s": "Cannot read repositories: %s"
 }

@@ -2972,5 +2972,18 @@
     "Open the issues of the adapter": "Issues van de adapter openen",
     "Format": "Formaat",
     "HTML: opens in every browser, which can also print it or save it as PDF": "HTML: opent in elke browser, die het ook kan afdrukken of als PDF opslaan",
-    "Markdown: for a wiki or a text editor": "Markdown: voor een wiki of een teksteditor"
+    "Markdown: for a wiki or a text editor": "Markdown: voor een wiki of een teksteditor",
+    "Lookup services - %s": "Zoeken naar diensten - %s",
+    "Lookup devices - %s": "Zoeken naar apparaten - %s",
+    "%s service(s) found": "%s dienst(en) gevonden",
+    "%s device(s) found": "%s apparaat/apparaten gevonden",
+    "Cannot delete group: %s": "Kan groep niet verwijderen: %s",
+    "Cannot add user to group: %s": "Kan gebruiker niet aan groep toevoegen: %s",
+    "latest": "nieuwste",
+    "Cannot set log level: %s": "Kan logniveau niet instellen: %s",
+    "Cannot save system configuration: %s": "Kan systeemconfiguratie niet opslaan: %s",
+    "Cannot read hosts: %s": "Kan hosts niet lezen: %s",
+    "Cannot read ratings: %s": "Kan beoordelingen niet lezen: %s",
+    "Cannot read instances: %s": "Kan instanties niet lezen: %s",
+    "Cannot read repositories: %s": "Kan repositories niet lezen: %s"
 }

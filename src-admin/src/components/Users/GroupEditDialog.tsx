@@ -300,7 +300,7 @@ class GroupEditDialog extends Component<GroupEditDialogProps, GroupEditDialogSta
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }}>
                     <IconPicker
-                        label="Icon"
+                        label={this.props.t('Icon')}
                         icons={GROUPS_ICONS}
                         // t={this.props.t}
                         // lang={this.props.lang}

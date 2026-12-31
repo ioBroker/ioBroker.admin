@@ -2972,5 +2972,18 @@
     "Open the issues of the adapter": "Abrir as issues do adaptador",
     "Format": "Formato",
     "HTML: opens in every browser, which can also print it or save it as PDF": "HTML: abre em qualquer navegador, que também o pode imprimir ou guardar como PDF",
-    "Markdown: for a wiki or a text editor": "Markdown: para uma wiki ou um editor de texto"
+    "Markdown: for a wiki or a text editor": "Markdown: para uma wiki ou um editor de texto",
+    "Lookup services - %s": "Procurando serviços - %s",
+    "Lookup devices - %s": "Procurando dispositivos - %s",
+    "%s service(s) found": "%s serviço(s) encontrado(s)",
+    "%s device(s) found": "%s dispositivo(s) encontrado(s)",
+    "Cannot delete group: %s": "Não é possível excluir o grupo: %s",
+    "Cannot add user to group: %s": "Não é possível adicionar o usuário ao grupo: %s",
+    "latest": "mais recente",
+    "Cannot set log level: %s": "Não é possível definir o nível de log: %s",
+    "Cannot save system configuration: %s": "Não é possível salvar a configuração do sistema: %s",
+    "Cannot read hosts: %s": "Não é possível ler os hosts: %s",
+    "Cannot read ratings: %s": "Não é possível ler as avaliações: %s",
+    "Cannot read instances: %s": "Não é possível ler as instâncias: %s",
+    "Cannot read repositories: %s": "Não é possível ler os repositórios: %s"
 }
