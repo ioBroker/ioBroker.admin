@@ -15,6 +15,7 @@ import {
 import { Close as IconClose, Check as IconCheck, Add as IconAdd, Close as CloseIcon } from '@mui/icons-material';
 
 import { UploadImage, type Translate } from '@iobroker/gui-components';
+import EntityIcon from '@/components/EntityIcon';
 
 const styles: Record<string, any> = {
     error: {
@@ -299,6 +300,11 @@ class HostEdit extends Component<HostEditProps, HostEditState> {
                 aria-describedby="edit-value-dialog-description"
             >
                 <DialogTitle id="edit-value-dialog-title">
+                    <EntityIcon
+                        type="host"
+                        src={this.props.obj.common.icon}
+                        size={28}
+                    />
                     {this.props.t('Edit host settings')}:<span style={styles.id}>{this.props.obj._id}</span>
                 </DialogTitle>
                 <DialogContent>{this.renderCommonEdit()}</DialogContent>

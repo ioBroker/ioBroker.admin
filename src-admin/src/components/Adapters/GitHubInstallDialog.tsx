@@ -62,6 +62,7 @@ import {
 
 import npmIcon from '../../assets/npm.svg';
 import { adminHref } from '@/helpers/utils';
+import { HostIcon } from '@/components/EntityIcon';
 
 /** Reads a File as a base64 string (without the data-URL prefix) */
 function fileToBase64(file: File): Promise<string> {
@@ -1493,6 +1494,14 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                                         >
                                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
                                                 {selected ? <CheckIcon fontSize="small" /> : null}
+                                                <Box sx={{ display: 'flex', opacity: selectable ? 1 : 0.5 }}>
+                                                    <HostIcon
+                                                        socket={this.props.socket}
+                                                        host={host.id}
+                                                        size={32}
+                                                        gap={4}
+                                                    />
+                                                </Box>
                                                 <Box>
                                                     <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
                                                         {host.name}

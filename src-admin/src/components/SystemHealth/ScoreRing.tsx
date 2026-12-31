@@ -28,6 +28,8 @@ export default function ScoreRing({ value, loading, color, children }: Props): R
                 width="140"
                 height="140"
                 className={loading ? 'mio-ring-loading' : undefined}
+                // the sign at the end of the arc is wider than the ring and would be cut off at the edges
+                style={{ overflow: 'visible' }}
                 aria-hidden="true"
             >
                 <circle
@@ -67,38 +69,42 @@ export default function ScoreRing({ value, loading, color, children }: Props): R
                             stroke={stroke}
                             strokeWidth="3"
                         />
-                        {figure === 'iobi' ? (
-                            <path
-                                // upright, wherever it stands on the ring
-                                className="mio-ring-paw"
-                                style={{ transform: `rotate(${shown * -3.6}deg)`, transformOrigin: '70px 10px' }}
-                                d="M73.4 5.4A5.6 5.6 0 1 1 66.6 5.4M70 3V9"
-                                fill="none"
-                                stroke={stroke}
-                                strokeWidth="2.4"
-                                strokeLinecap="round"
-                            />
-                        ) : null}
+                        {/* upright, wherever it stands on the ring */}
                         <g
-                            transform="translate(60.9 .6) scale(.37)"
-                            fill={stroke}
-                            display={figure === 'mio' ? undefined : 'none'}
+                            className="mio-ring-paw"
+                            style={{ transform: `rotate(${shown * -3.6}deg)`, transformOrigin: '70px 10px' }}
                         >
-                            <path d="M24 25c6 0 11 6 11 11 0 4-3 6-6 6-2 0-3-1-5-1s-3 1-5 1c-3 0-6-2-6-6 0-5 5-11 11-11z" />
-                            {[
-                                [11, 21],
-                                [18.5, 12.5],
-                                [29.5, 12.5],
-                                [37, 21],
-                            ].map(([cx, cy]) => (
-                                <ellipse
-                                    key={cx}
-                                    cx={cx}
-                                    cy={cy}
-                                    rx="3.8"
-                                    ry="4.6"
+                            {figure === 'iobi' ? (
+                                <path
+                                    d="M73.4 5.4A5.6 5.6 0 1 1 66.6 5.4M70 3V9"
+                                    fill="none"
+                                    stroke={stroke}
+                                    strokeWidth="2.4"
+                                    strokeLinecap="round"
                                 />
-                            ))}
+                            ) : null}
+                            {figure === 'mio' ? (
+                                <g
+                                    transform="translate(60.9 .6) scale(.37)"
+                                    fill={stroke}
+                                >
+                                    <path d="M24 25c6 0 11 6 11 11 0 4-3 6-6 6-2 0-3-1-5-1s-3 1-5 1c-3 0-6-2-6-6 0-5 5-11 11-11z" />
+                                    {[
+                                        [11, 21],
+                                        [18.5, 12.5],
+                                        [29.5, 12.5],
+                                        [37, 21],
+                                    ].map(([cx, cy]) => (
+                                        <ellipse
+                                            key={cx}
+                                            cx={cx}
+                                            cy={cy}
+                                            rx="3.8"
+                                            ry="4.6"
+                                        />
+                                    ))}
+                                </g>
+                            ) : null}
                         </g>
                     </g>
                 ) : null}

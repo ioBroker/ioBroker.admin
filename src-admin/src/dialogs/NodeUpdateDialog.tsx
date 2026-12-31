@@ -14,6 +14,7 @@ import {
 import { Close as CloseIcon, Refresh as RefreshIcon } from '@mui/icons-material';
 
 import { type AdminConnection, I18n } from '@iobroker/gui-components';
+import { HostIcon } from '@/components/EntityIcon';
 
 /** Describes the upgrade to a new major version, which this dialog does not do */
 const NODE_UPDATE_DOCS_URL = 'https://www.iobroker.com/docs/install/updatenode.md';
@@ -64,7 +65,14 @@ export default class NodeUpdateDialog extends React.Component<NodeUpdateDialogPr
                 maxWidth="lg"
                 fullWidth
             >
-                <DialogTitle>{I18n.t('Node.js upgrade')}</DialogTitle>
+                <DialogTitle>
+                    <HostIcon
+                        socket={this.props.socket}
+                        host={this.props.hostId}
+                        size={28}
+                    />
+                    {I18n.t('Node.js upgrade')}
+                </DialogTitle>
                 <DialogContent style={{ minHeight: 100, padding: '0 24px' }}>
                     {!this.state.finished ? (
                         <>

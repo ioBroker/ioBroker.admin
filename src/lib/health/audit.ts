@@ -34,12 +34,15 @@ export type Fix =
      */
     | { type: 'deleteStates'; instance: string; ids: string[]; before?: number; legacy?: boolean }
     /** Uninstall an adapter from a host (`iobroker del <adapter>` there), e.g. `{ host: 'raspi', adapter: 'hue' }` */
-    | { type: 'uninstall'; host: string; adapter: string };
+    | { type: 'uninstall'; host: string; adapter: string }
+    /** Remove the menu entry (`common.adminTab`) of an instance that its adapter does not define any more */
+    | { type: 'removeTab'; id: string };
 
 export type CheckId =
     | 'aliasNoTarget'
     | 'aliasMissingTarget'
     | 'missingUsage'
+    | 'wrongUsageType'
     | 'sceneMissingMember'
     | 'enumMissingMember'
     | 'enumEmpty'
@@ -64,6 +67,7 @@ export type CheckId =
     | 'stateNoObject'
     | 'legacyInstanceState'
     | 'namespaceNoAdapter'
+    | 'obsoleteTab'
     | 'adapterNoInstance'
     | 'lowBattery'
     | 'batterySoon'
@@ -85,6 +89,9 @@ export interface UsageLocation {
     id: string;
     where: string[];
     link?: string;
+    /** Object types accepted by the usage and the type actually present at the ID. */
+    expectedTypes?: ioBroker.ObjectType[];
+    actualType?: ioBroker.ObjectType;
 }
 
 /** One finding of the deep check */
@@ -113,8 +120,9 @@ export interface Finding {
     /** The icon of the adapter, a path below admin */
     icon?: string;
     /**
-     * A finding about the structure of the objects that an adapter maintains, e.g. missing parents: the user cannot
-     * repair it, the adapter has to. Shown apart as "Adapter diagnostics" and not counted in the score (#3854).
+     * A finding about the structure of the objects that an adapter maintains, e.g. missing parents, or about states that
+     * it writes without an object (#3911): the user cannot repair it, the adapter has to. Shown apart as "Adapter
+     * diagnostics" and not counted in the score (#3854).
      */
     diagnostic?: boolean;
     /** When each of the IDs was written last (`ts`), for the states without an object */
@@ -140,6 +148,8 @@ export interface UsageReason {
     where?: string[];
     /** The object of the place: a script, an enum, an alias, a chart, or the instance whose settings name it */
     objectId?: string;
+    /** Where the place is opened: a route inside admin (`#...`), or a URL from the instance of `source` */
+    link?: string;
 }
 
 /** The answer of `admin:getStateUsages`, as far as it is read here */
@@ -150,6 +160,7 @@ export interface UsageSources {
             usages: {
                 id: string;
                 pattern?: boolean;
+                expectedTypes?: ioBroker.ObjectType[];
                 where: string[];
                 objectId?: string;
                 link?: string;
@@ -162,6 +173,8 @@ export interface UsageSources {
             error?: string;
         }
     >;
+    /** The instances whose installed version is too old to tell its usages */
+    outdated?: { instance: string }[];
 }
 
 export type Objects = Record<string, ioBroker.Object | undefined>;
@@ -196,6 +209,17 @@ const objectLink = (id: string): string => `#tab-objects/select/${encodeURICompo
 /** The route to a room, a function or another enum in the categories */
 const enumLink = (id: string): string => `#tab-enums/select/${encodeURIComponent(id)}`;
 const instanceLink = (id: string): string => `#tab-instances/instance/${id}`;
+
+/** The route to the object that names a state: a script in its editor, an instance with its settings, an enum */
+function placeLink(objectId: string): string {
+    if (objectId.startsWith('script.js.')) {
+        return `#tab-javascript/script/${encodeURIComponent(objectId)}`;
+    }
+    if (/^system\.adapter\.[^.]+\.\d+$/.test(objectId)) {
+        return `#tab-instances/config/${objectId}`;
+    }
+    return objectId.startsWith('enum.') ? enumLink(objectId) : objectLink(objectId);
+}
 
 /** The states an alias points to: its ID, or its IDs to read and to write */
 export function aliasTargets(obj: ioBroker.Object): string[] {
@@ -327,22 +351,28 @@ export function checkUsages(objects: Objects, usages: UsageSources | null): Find
     const byPlace = new Map<string, Finding>();
     const locationsByPlace = new Map<string, Set<string>>();
     for (const [source, data] of Object.entries(usages?.sources || {})) {
-        if (source === SYSTEM_SOURCE) {
-            continue;
-        }
         for (const usage of data.usages) {
             // a disabled script may create its states when it runs; a pattern stands for many IDs
-            if (usage.pattern || usage.active === false || usage.runtime || objects[usage.id]) {
+            if (usage.pattern || usage.active === false || usage.runtime) {
                 continue;
             }
+            const object = objects[usage.id];
+            const expectedTypes = usage.expectedTypes;
+            // Do not infer the expected type from access flags. An existing object is only wrong if the
+            // producer explicitly tells us which object types it accepts.
+            const wrong = !!object && !!expectedTypes?.length && !expectedTypes.includes(object.type);
+            if ((object && !wrong) || (!object && source === SYSTEM_SOURCE)) {
+                continue;
+            }
+            const check = wrong ? 'wrongUsageType' : 'missingUsage';
             // one finding per script or view: the place of a usage ends with its lines
             const place = usage.objectId || usage.where.slice(0, 2).join(' › ');
-            const key = `${source}/${place}`;
+            const key = `${check}/${source}/${place}`;
             let finding = byPlace.get(key);
             if (!finding) {
                 finding = {
-                    id: `missingUsage/${key}`,
-                    check: 'missingUsage',
+                    id: key,
+                    check,
                     lens: 'config',
                     severity: 'warning',
                     subject: usage.objectId?.startsWith('script.js.') ? usage.objectId.slice(10) : place,
@@ -357,9 +387,19 @@ export function checkUsages(objects: Objects, usages: UsageSources | null): Find
             }
             // Keep the full adapter-provided path, not just the project and view used for grouping.
             // A repeated read/write of one ID in one place is one location, but separate widgets are not.
-            if (usage.where.length || usage.link) {
-                const location: UsageLocation = { id: usage.id, where: [...usage.where], link: usage.link };
-                const locationKey = JSON.stringify([location.id, location.where, location.link]);
+            if (usage.where.length || usage.link || wrong) {
+                const location: UsageLocation = {
+                    id: usage.id,
+                    where: [...usage.where],
+                    link: usage.link,
+                    ...(wrong ? { expectedTypes, actualType: object.type } : {}),
+                };
+                const locationKey = JSON.stringify([
+                    location.id,
+                    location.where,
+                    location.link,
+                    location.expectedTypes,
+                ]);
                 let seen = locationsByPlace.get(key);
                 if (!seen) {
                     seen = new Set();
@@ -680,6 +720,18 @@ function usedNamespaces(objects: Objects): Set<string> {
     return used;
 }
 
+/**
+ * Whether it is the object `connected` that old versions of the web servers of ioBroker created outside of their
+ * instance (#3924). They write `<instance>.info.connected` now; only vis-web-admin still brings the old one.
+ */
+function isLegacyConnected(objects: Objects, id: string): boolean {
+    const name: unknown = objects[id]?.common?.name;
+    const text = typeof name === 'object' && name ? (name as Record<string, string | undefined>).en : name;
+    return (
+        id === 'connected' && text === 'Info about connected socket clients' && !objects['system.adapter.vis-web-admin']
+    );
+}
+
 /** Objects and settings that were left behind by deleted instances */
 export function checkLeftovers(objects: Objects): Finding[] {
     const findings: Finding[] = [];
@@ -755,15 +807,17 @@ export function checkLeftovers(objects: Objects): Finding[] {
     }
     // no repair: they may be the folders of files (`meta`), which would stay behind without their object
     for (const [namespace, ids] of strays) {
+        const legacy = ids.length === 1 && isLegacyConnected(objects, ids[0]);
         findings.push({
             id: `namespaceNoAdapter/${namespace}`,
             check: 'namespaceNoAdapter',
             lens: 'tidy',
             severity: 'info',
             subject: namespace,
-            value: String(ids.length),
+            value: legacy ? 'legacy' : String(ids.length),
             ids: ids.sort(),
             link: objectLink(objects[namespace] ? namespace : ids[0]),
+            ...(legacy ? { fix: { type: 'delete' as const, ids } } : {}),
         });
     }
     if (invalid.length) {
@@ -874,6 +928,92 @@ export function checkInstalledAdapters(objects: Objects, installed: InstalledAda
     return findings;
 }
 
+/** A menu entry of an instance that its installed adapter does not define any more */
+export interface UndefinedTab {
+    /** e.g. `tractive-gps.0` */
+    instance: string;
+    /** The storage of its page, e.g. `tractive-gps.admin` */
+    storage: string;
+    /** The files that may be its page, `null` if its link does not lead to a file of the adapter */
+    pages: string[] | null;
+}
+
+/**
+ * The menu entries (`common.adminTab`) of instances that the installed adapter does not define (#3895): js-controller
+ * merges the new `common` into the instance at an update, so an entry that the adapter gave up stays. An instance of
+ * another version than the adapter object is left out: its host may still have the version with the tab.
+ */
+export function undefinedTabs(objects: Objects): UndefinedTab[] {
+    const tabs: UndefinedTab[] = [];
+    for (const [id, obj] of Object.entries(objects)) {
+        if (obj?.type !== 'instance' || !obj.common?.adminTab) {
+            continue;
+        }
+        const instance = id.replace(/^system\.adapter\./, '');
+        const name = instance.replace(/\.\d+$/, '');
+        const adapter = objects[`system.adapter.${name}`]?.common as ioBroker.AdapterCommon | undefined;
+        if (!adapter || adapter.adminTab || adapter.version !== obj.common.version) {
+            continue;
+        }
+        const link: unknown = (obj.common.adminTab as { link?: unknown }).link;
+        let pages: string[] | null = null;
+        if (!link) {
+            pages = ['tab.html', 'tab_m.html'];
+        } else if (typeof link === 'string' && !/%|^\/\/|^[a-z][a-z\d+.-]*:/i.test(link)) {
+            // as admin opens it: relative to its own address, the files of an adapter are below `adapter/<name>/`
+            const file = link.split(/[?#]/)[0].replace(/^(\.?\/)+/, '');
+            const root = `adapter/${name}/`;
+            if (file.startsWith(root) && file.length > root.length) {
+                pages = [file.substring(root.length)];
+            } else if (/\.json5?$/.test(file) && !file.includes('..')) {
+                // a JSON tab: its link is relative to the files of the adapter
+                pages = [file];
+            }
+        }
+        tabs.push({ instance, storage: `${name}.admin`, pages });
+    }
+    return tabs;
+}
+
+/**
+ * Report the menu entries of {@link undefinedTabs}. An entry whose page is gone opens an error page, so Mio offers to
+ * remove it. One that leads elsewhere is only a note: the adapter may have set it itself. One whose page is still
+ * there works and is not reported.
+ *
+ * @param objects all objects
+ * @param fileExists whether a file of an adapter exists
+ */
+export async function checkObsoleteTabs(
+    objects: Objects,
+    fileExists: (storage: string, file: string) => Promise<boolean>,
+): Promise<Finding[]> {
+    const findings: Finding[] = [];
+    for (const { instance, storage, pages } of undefinedTabs(objects)) {
+        if (pages) {
+            try {
+                const found = await Promise.all(pages.map(page => fileExists(storage, page)));
+                if (found.includes(true)) {
+                    continue;
+                }
+            } catch {
+                // unknown whether the page is there: nothing to report
+                continue;
+            }
+        }
+        findings.push({
+            id: `obsoleteTab/${instance}`,
+            check: 'obsoleteTab',
+            lens: 'tidy',
+            severity: pages ? 'warning' : 'info',
+            subject: instance,
+            ...(pages ? {} : { value: 'link' }),
+            link: instanceLink(instance),
+            ...(pages ? { fix: { type: 'removeTab' as const, id: `system.adapter.${instance}` } } : {}),
+        });
+    }
+    return findings;
+}
+
 /**
  * The structure of the objects (#3821): a data point with objects below it, which js-controller does not expect, and
  * the folders, channels or devices that are missing above the objects of an instance or of `0_userdata.0`. Both are
@@ -941,21 +1081,39 @@ export function checkStructure(objects: Objects): Finding[] {
             ...(isAdapterNamespace(namespace) ? { diagnostic: true } : {}),
         });
     }
+    const addMissing = (id: string, namespace: string, ids: string[], diagnostic: boolean): void => {
+        if (ids.length) {
+            findings.push({
+                id,
+                check: 'missingParents',
+                lens: 'tidy',
+                severity: 'info',
+                subject: namespace,
+                value: String(ids.length),
+                ids,
+                link: objectLink(namespace),
+                ...(diagnostic ? { diagnostic: true } : {}),
+            });
+        }
+    };
     for (const [namespace, parents] of missing) {
         const ids = [...parents].sort();
-        findings.push({
-            id: `missingParents/${namespace}`,
-            check: 'missingParents',
-            lens: 'tidy',
-            severity: 'info',
-            subject: namespace,
-            value: String(ids.length),
-            ids,
-            link: objectLink(namespace),
-            ...(isAdapterNamespace(namespace) ? { diagnostic: true } : {}),
-        });
+        const id = `missingParents/${namespace}`;
+        // in `javascript.X` the adapter makes only some of the objects: they get a finding of their own (#3910)
+        const own = ids.filter(parentId => !isScriptStatusId(parentId));
+        const maintained = ids.filter(isScriptStatusId);
+        addMissing(id, namespace, own, isAdapterNamespace(namespace));
+        addMissing(`${id}/adapter`, namespace, maintained, true);
     }
     return findings;
+}
+
+/** `javascript.X.scriptEnabled` and `javascript.X.scriptProblem` with everything below them */
+const SCRIPT_STATUS = /^javascript\.\d+\.(scriptEnabled|scriptProblem)(\.|$)/;
+
+/** Whether the JavaScript adapter itself makes the object, not a script of the user */
+function isScriptStatusId(id: string): boolean {
+    return SCRIPT_STATUS.test(id);
 }
 
 /** Namespaces `<name>.<number>` whose objects the user or scripts make, not an adapter */
@@ -969,6 +1127,12 @@ export function isAdapterNamespace(namespace: string): boolean {
 
 /** `system.adapter.<adapter>.upload` has no object on purpose: js-controller shows there how far an upload is */
 const UPLOAD_STATE = /^system\.adapter\.[^.]+\.upload$/;
+
+/**
+ * What `iobroker update` of an older js-controller wrote below `system.adapter.admin.<n>` instead of `admin.<n>`
+ * (js-controller#3566): nothing reads it. The only states below `system.` that are deleted for an existing instance
+ */
+const UPDATE_STATE = /^system\.adapter\.admin\.\d+\.info\.(updatesNumber|updatesList)$/;
 
 /** A state without an object is reported only when it was not written for this long: an adapter may write it first */
 export const STATE_NO_OBJECT_AFTER = 60 * 60_000;
@@ -1026,12 +1190,40 @@ export function isLegacyInstanceState(
 }
 
 /**
+ * Whether a state without an object is a matter of the adapter (#3911): its existing instance wrote it itself in the
+ * last {@link STATE_NO_OBJECT_OLD}, or it is a value of `iobroker update` that is still written ({@link UPDATE_STATE})
+ *
+ * @param objects all objects
+ * @param id the ID of a state without an object
+ * @param state its time and writer
+ * @param before written since then counts as lately
+ */
+function isWrittenByAdapter(
+    objects: Objects,
+    id: string,
+    state: { ts?: number; from?: string },
+    before: number,
+): boolean {
+    const { namespace, instance } = stateNamespace(id);
+    if (!instance || !objects[`system.adapter.${instance}`] || !state.ts || state.ts < before) {
+        return false;
+    }
+    return (
+        UPDATE_STATE.test(id) ||
+        (isAdapterNamespace(namespace) && id.startsWith(`${instance}.`) && state.from === `system.adapter.${instance}`)
+    );
+}
+
+/**
  * States without an object (#3824): the object browser does not show them, so nobody notices them. One note per
  * namespace, with the instance that wrote the newest of them. Left out are the states written in the last hour (an
  * adapter may write a state before it creates the object) and `system.adapter.<adapter>.upload`. All states of a
  * deleted instance are deleted. Of the others only those that nobody wrote for {@link STATE_NO_OBJECT_OLD}: a newer one
- * would come back while a script or view still writes it. Those of the system (`system.*`) and those that a script or
- * the settings of an instance name are never deleted then.
+ * would come back while a script or view still writes it. Those of the system (`system.*`, except
+ * {@link UPDATE_STATE}) and those that a script or the settings of an instance name are never deleted then.
+ *
+ * What the instance itself wrote lately ({@link isWrittenByAdapter}) is a note of its own, `stateNoObject/hue.0/adapter`:
+ * only the adapter can create the objects, so it belongs to the adapter diagnostics and is not deleted (#3911).
  *
  * The value is `count|deleted|from`; for an existing instance also why some are not deleted: `count||from|reasons`,
  * the reasons with commas: `recent`, `root` (the instance itself), `system`, `used`.
@@ -1058,7 +1250,10 @@ export function checkStatesWithoutObject(
     const used = usedNamespaces(objects);
     const before = now - STATE_NO_OBJECT_OLD;
     let reasonOf: ((id: string) => UsageReason | null) | undefined;
-    const groups = new Map<string, { instance: string | null; ids: string[]; ts: number; from: string }>();
+    const groups = new Map<
+        string,
+        { namespace: string; instance: string | null; diagnostic: boolean; ids: string[]; ts: number; from: string }
+    >();
     const legacy: { id: string; ts: number; from?: string }[] = [];
     for (const id of stateWithoutObjectIds(objects, stateIds)) {
         const state = states[id];
@@ -1071,10 +1266,12 @@ export function checkStatesWithoutObject(
             continue;
         }
         const { namespace, instance } = stateNamespace(id);
-        let group = groups.get(namespace);
+        const diagnostic = isWrittenByAdapter(objects, id, state, before);
+        const key = diagnostic ? `${namespace}/adapter` : namespace;
+        let group = groups.get(key);
         if (!group) {
-            group = { instance, ids: [], ts: -1, from: '' };
-            groups.set(namespace, group);
+            group = { namespace, instance, diagnostic, ids: [], ts: -1, from: '' };
+            groups.set(key, group);
         }
         group.ids.push(id);
         if ((state.ts || 0) > group.ts) {
@@ -1082,8 +1279,8 @@ export function checkStatesWithoutObject(
             group.from = (state.from || '').replace(/^system\.(adapter|user)\./, '');
         }
     }
-    const findings = [...groups].map(([namespace, group]): Finding => {
-        const instance = group.instance;
+    const findings = [...groups].map(([key, group]): Finding => {
+        const { namespace, instance } = group;
         const deleted = !!instance && !objects[`system.adapter.${instance}`] && !used.has(instance);
         const ids = group.ids.sort();
         const written: Record<string, number> = {};
@@ -1093,7 +1290,7 @@ export function checkStatesWithoutObject(
             }
         }
         const finding: Finding = {
-            id: `stateNoObject/${namespace}`,
+            id: `stateNoObject/${key}`,
             check: 'stateNoObject',
             lens: 'tidy',
             severity: 'info',
@@ -1101,6 +1298,7 @@ export function checkStatesWithoutObject(
             value: `${ids.length}|deleted|${group.from}`,
             ids,
             written,
+            ...(group.diagnostic ? { diagnostic: true } : {}),
         };
         if (deleted) {
             finding.fix = { type: 'deleteStates', instance, ids };
@@ -1115,7 +1313,7 @@ export function checkStatesWithoutObject(
                 kept.add('recent');
                 return false;
             }
-            if (id.startsWith('system.')) {
+            if (id.startsWith('system.') && !UPDATE_STATE.test(id)) {
                 kept.add('system');
                 return false;
             }
@@ -2113,6 +2311,9 @@ const USER_TOOLS = ['admin', 'javascript', 'mcp', 'simple-api', 'rest-api', 'web
  */
 const FILE_USERS = ['vis', 'vis-2', 'node-red', 'lovelace', 'jarvis'];
 
+/** Adapters whose scripts and charts are searched here for IDs, so they need not tell their usages */
+const SEARCHED_USERS = ['javascript', 'echarts'];
+
 /** The states of the user: in `0_userdata.0` and those that scripts make in `javascript.X` */
 const USER_STATE = /^(0_userdata\.0|javascript\.\d+)\./;
 
@@ -2186,7 +2387,7 @@ function mentionTest(text: string): (id: string) => boolean {
 }
 
 /** A usage as {@link usageReason} reports it */
-type UsagePlace = Pick<UsageReason, 'source' | 'where' | 'objectId'>;
+type UsagePlace = Pick<UsageReason, 'source' | 'where' | 'objectId' | 'link'>;
 
 /** A room or a function that holds the ID: says nothing about the states below a folder that have no object */
 function isEnumPlace(place: UsagePlace): boolean {
@@ -2212,6 +2413,10 @@ function usageReason(
     for (const [source, data] of Object.entries(usages.sources)) {
         for (const usage of data.usages) {
             const place: UsagePlace = { source, where: usage.where, objectId: usage.objectId };
+            const link = usage.link || (usage.objectId ? placeLink(usage.objectId) : '');
+            if (link) {
+                place.link = link;
+            }
             if (usage.pattern) {
                 patterns.push({ pattern: usagePattern(usage.id), id: usage.id, place });
             } else {
@@ -2258,7 +2463,8 @@ function usageReason(
         const parent = parts.slice(0, -1).join('.');
         const mentioned = isMentioned(id) ? id : parts.length > 3 && isMentioned(parent) ? parent : '';
         if (mentioned) {
-            return { kind: 'mention', id: mentioned, objectId: placeOfMention(mentioned) };
+            const objectId = placeOfMention(mentioned);
+            return { kind: 'mention', id: mentioned, objectId, ...(objectId ? { link: placeLink(objectId) } : {}) };
         }
         const common = objects[id]?.common as Partial<ioBroker.StateCommon> | undefined;
         if (common?.smartName) {
@@ -2323,15 +2529,21 @@ function checkUnused(
             unused.set(parent, [...(unused.get(parent) || []), id]);
         }
     }
-    // the adapters that may use them without telling
+    // the adapters that may use them without telling, also those that are too old to tell it (e.g. scenes)
+    const outdated = new Set(usages.outdated?.map(({ instance }) => instance));
     const blind = Object.keys(objects)
-        .filter(
-            id =>
-                objects[id]?.type === 'instance' &&
-                objects[id]?.common?.enabled &&
-                FILE_USERS.includes(String(objects[id]?.common?.name)) &&
-                !usages.sources[id.replace(/^system\.adapter\./, '')],
-        )
+        .filter(id => {
+            const obj = objects[id];
+            if (obj?.type !== 'instance' || !obj.common?.enabled) {
+                return false;
+            }
+            const instance = id.replace(/^system\.adapter\./, '');
+            const name = String(obj.common.name);
+            return (
+                (FILE_USERS.includes(name) && !usages.sources[instance]) ||
+                (outdated.has(instance) && !SEARCHED_USERS.includes(name))
+            );
+        })
         .map(id => id.replace(/^system\.adapter\./, ''));
     return [...unused].map(([parent, ids]): Finding => {
         // a folder that holds only these states goes with them
@@ -2716,6 +2928,8 @@ export interface AuditSource {
     getBaseSettings?(host: string): Promise<BaseSettings | null>;
     /** The names of the adapters installed on a running host (`getInstalled`), null if it does not answer */
     getInstalled?(host: string): Promise<string[] | null>;
+    /** Whether a file of an adapter exists, e.g. `tab.html` in `hue.admin`; the menu entries are not checked if not set */
+    fileExists?(storage: string, file: string): Promise<boolean>;
     /** Whether the user admin can log in with this password */
     checkPassword?(user: string, password: string): Promise<boolean>;
     /** Keeps the levels and tells when the batteries will be almost empty, by `BatteryNow.id`; no forecast if not set */
@@ -2759,9 +2973,18 @@ export function objectIcon(objects: Objects, id: string): string | null {
     return null;
 }
 
+/** The own icon of a category, e.g. a room. The icon of a file would belong to no adapter, so only a picture or a URL */
+function enumIcon(objects: Objects, id: string): string | null {
+    const icon: unknown = objects[id]?.common?.icon;
+    return typeof icon === 'string' && icon.length <= MAX_ICON_LENGTH && /^(data:image\/|https?:\/\/)/.test(icon)
+        ? icon
+        : null;
+}
+
 /** Checks that need data of their own: switched off, it is not read */
 export const COSTLY_CHECKS = [
     'missingUsage',
+    'wrongUsageType',
     'lowBattery',
     'batterySoon',
     'unreachable',
@@ -2828,7 +3051,7 @@ export async function runAudit(
     ];
     let usagesError: string | undefined;
     const [usages, states, adapters, isDefaultPassword] = await Promise.all([
-        off.includes('missingUsage') && off.includes('unusedState')
+        off.includes('missingUsage') && off.includes('wrongUsageType') && off.includes('unusedState')
             ? null
             : source.getUsages().catch((error: unknown): null => {
                   usagesError = error instanceof Error ? error.message : String(error);
@@ -2877,7 +3100,18 @@ export async function runAudit(
         deviceFindings.filter(finding => finding.check === 'lowBattery').map(finding => finding.subject),
     );
     const findings = [
-        ...auditObjects(objects, off.includes('missingUsage') ? null : usages, checkedAt, states),
+        ...auditObjects(
+            objects,
+            off.includes('missingUsage') && off.includes('wrongUsageType') ? null : usages,
+            checkedAt,
+            states,
+        ).filter(
+            finding =>
+                !(
+                    (finding.check === 'missingUsage' || finding.check === 'wrongUsageType') &&
+                    off.includes(finding.check)
+                ),
+        ),
         ...deviceFindings,
         // a battery that is almost empty is reported as such
         ...checkBatteryForecasts(
@@ -2889,6 +3123,9 @@ export async function runAudit(
         ...checkBackup(objects, states, checkedAt),
         ...checkDatabases(objects, baseSettings),
         ...checkInstalledAdapters(objects, installed),
+        ...(source.fileExists && !off.includes('obsoleteTab')
+            ? await checkObsoleteTabs(objects, (storage, file) => source.fileExists!(storage, file))
+            : []),
         ...checkStatesWithoutObject(objects, orphanStateIds, states, checkedAt, usages),
         ...checkDefaultPassword(objects, isDefaultPassword),
         ...(userStates ? checkUserStates(objects, states, off.includes('unusedState') ? null : usages, checkedAt) : []),
@@ -2901,7 +3138,11 @@ export async function runAudit(
         if (name) {
             names[finding.subject] = name;
         }
-        const icon = DEVICE_CHECKS.includes(finding.check) ? objectIcon(objects, finding.subject) : null;
+        const icon = DEVICE_CHECKS.includes(finding.check)
+            ? objectIcon(objects, finding.subject)
+            : finding.subject.startsWith('enum.')
+              ? enumIcon(objects, finding.subject)
+              : null;
         if (icon) {
             icons[finding.subject] = icon;
         }

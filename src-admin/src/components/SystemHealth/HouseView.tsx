@@ -43,6 +43,7 @@ import {
     type Uplink,
 } from './house';
 import { openLink, type Item, type Translate } from './messages';
+import EntityIcon from '@/components/EntityIcon';
 
 /** The color of a link that is too weak or failed, and of a device that is not reached */
 const BAD_COLOR = '#e5484d';
@@ -991,16 +992,22 @@ export default function HouseView({ socket, lang, t, items, figure, checkedAt }:
 
     const showFloors = house.floors.some(floor => floor.id);
     const guessedCount = house.devices.filter(device => device.roomFrom).length;
-    const floorRows: { id: string; label: string; count: number; rooms: (React.JSX.Element | null)[] }[] =
-        house.floors.map(floor => {
-            const rooms = house.rooms.filter(room => room.floor === floor.id);
-            return {
-                id: floor.id || '-',
-                label: floor.id ? nameOf(floor.name, lang, floor.id) : t('Other rooms'),
-                count: house.devices.filter(device => rooms.some(room => room.id === device.room)).length,
-                rooms: rooms.map(room => renderRoom(room.id, nameOf(room.name, lang, room.id), room.icon)),
-            };
-        });
+    const floorRows: {
+        id: string;
+        label: string;
+        icon?: string;
+        count: number;
+        rooms: (React.JSX.Element | null)[];
+    }[] = house.floors.map(floor => {
+        const rooms = house.rooms.filter(room => room.floor === floor.id);
+        return {
+            id: floor.id || '-',
+            label: floor.id ? nameOf(floor.name, lang, floor.id) : t('Other rooms'),
+            icon: floor.icon,
+            count: house.devices.filter(device => rooms.some(room => room.id === device.room)).length,
+            rooms: rooms.map(room => renderRoom(room.id, nameOf(room.name, lang, room.id), room.icon)),
+        };
+    });
     if (devicesByRoom.get('')?.length) {
         floorRows.push({
             id: '',
@@ -1109,6 +1116,13 @@ export default function HouseView({ socket, lang, t, items, figure, checkedAt }:
                                     variant="overline"
                                     sx={{ lineHeight: 1.2, display: 'block', letterSpacing: 1.5 }}
                                 >
+                                    {row.icon ? (
+                                        <EntityIcon
+                                            type="enum"
+                                            src={row.icon}
+                                            gap={6}
+                                        />
+                                    ) : null}
                                     {row.label}
                                 </Typography>
                                 <Typography

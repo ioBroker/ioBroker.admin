@@ -218,10 +218,29 @@ export default function StateUsages(props: StateUsagesProps): JSX.Element {
         return !data || data.notRunning || data.timeout || !!data.error;
     });
     const checked = asked.filter(instance => !notChecked.includes(instance));
-    // in the delete dialog the reasons are not shown: only which instances were not checked
-    const notCheckedHint = notChecked.length ? (
-        <Box sx={{ mt: 1, fontSize: '0.75rem', opacity: 0.8 }}>{t('Not checked: %s', notChecked.join(', '))}</Box>
+    // an adapter that is too old says nothing: without this hint, a state that e.g. a scene uses would look unused
+    const outdatedHint = collected.outdated?.length ? (
+        <Box
+            data-usages-outdated
+            sx={{ mt: compact ? 1 : 0, fontSize: '0.75rem', color: 'warning.main' }}
+        >
+            {t(
+                'Not checked, the adapter is too old: %s',
+                collected.outdated.map(({ instance, version }) => `${instance} (< ${version})`).join(', '),
+            )}
+        </Box>
     ) : null;
+    // in the delete dialog the reasons are not shown: only which instances were not checked
+    const notCheckedHint = (
+        <>
+            {notChecked.length ? (
+                <Box sx={{ mt: 1, fontSize: '0.75rem', opacity: 0.8 }}>
+                    {t('Not checked: %s', notChecked.join(', '))}
+                </Box>
+            ) : null}
+            {outdatedHint}
+        </>
+    );
 
     const renderSourceName = (source: string): JSX.Element => {
         // the aliases, enums and custom settings are collected by admin itself, so they get its icon
@@ -447,9 +466,9 @@ export default function StateUsages(props: StateUsagesProps): JSX.Element {
                 <Typography
                     variant="body2"
                     component="div"
-                    sx={{ mt: 1.5, opacity: 0.7 }}
+                    sx={{ mt: 1.5 }}
                 >
-                    {t('Not used anywhere')}
+                    <Box sx={{ opacity: 0.7 }}>{t('Not used anywhere')}</Box>
                     {notCheckedHint}
                 </Typography>
             );
@@ -516,6 +535,7 @@ export default function StateUsages(props: StateUsagesProps): JSX.Element {
                 {notChecked.length ? (
                     <Box sx={{ color: 'warning.main' }}>{t('Not checked: %s', notChecked.join(', '))}</Box>
                 ) : null}
+                {outdatedHint}
             </Typography>
         </Box>
     );

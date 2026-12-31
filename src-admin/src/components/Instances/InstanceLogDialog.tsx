@@ -16,15 +16,19 @@ import {
     DialogContent,
     DialogTitle,
     FormControl,
+    IconButton,
     InputLabel,
     LinearProgress,
     MenuItem,
     Select,
+    Tooltip,
     Typography,
 } from '@mui/material';
 import { amber, grey, red } from '@mui/material/colors';
 
 import {
+    ArrowDownward as IconDown,
+    ArrowUpward as IconUp,
     CheckCircle as IconOk,
     Close as IconClose,
     ContentCopy as IconCopy,
@@ -36,6 +40,7 @@ import {
 
 import { Utils, type AdminConnection, type ThemeType, type Translate } from '@iobroker/gui-components';
 
+import { HostIcon } from '@/components/EntityIcon';
 import { parseLogFileLine, type LogLineSaved } from '@/Workers/LogsWorker';
 import AdminUtils from '@/helpers/AdminUtils';
 import { sendPushRequest } from '@/helpers/pushRequest';
@@ -65,18 +70,24 @@ const MAX_SINCE_START_HOURS = 168;
 
 const LEVEL_STORAGE_KEY = 'InstanceLog.level';
 
+/** The direction is the one of the log tab: the newest entry is on top, `true` is the oldest on top */
+const REVERSE_STORAGE_KEY = 'Log.reverse';
+
 const styles: Record<string, any> = {
     paper: {
         height: '85vh',
     },
     title: {
         display: 'flex',
-        alignItems: 'center',
-        gap: 2,
+        alignItems: 'flex-end',
+        columnGap: 2,
+        rowGap: 1,
         flexWrap: 'wrap',
+        pb: 1,
     },
     titleText: {
         flexGrow: 1,
+        overflowWrap: 'anywhere',
     },
     select: {
         minWidth: 140,
@@ -87,8 +98,18 @@ const styles: Record<string, any> = {
         gap: 1,
         px: 3,
         pb: 1,
-        minHeight: 28,
+        minHeight: 32,
+        boxSizing: 'border-box',
         fontSize: 14,
+    },
+    // lies on the line above the entries: they do not move when it comes and goes
+    progress: {
+        position: 'absolute',
+        top: -2,
+        left: 0,
+        right: 0,
+        height: 3,
+        zIndex: 1,
     },
     content: {
         p: 0,
@@ -98,11 +119,12 @@ const styles: Record<string, any> = {
     row: {
         display: 'grid',
         columnGap: 1,
-        px: 2,
+        // in line with the title and the buttons
+        px: 3,
         py: '2px',
-        '&:nth-of-type(odd)': {
-            backgroundColor: 'action.hover',
-        },
+    },
+    rowOdd: {
+        backgroundColor: 'action.hover',
     },
     message: {
         whiteSpace: 'pre-wrap',
@@ -115,6 +137,12 @@ const styles: Record<string, any> = {
     empty: {
         p: 3,
         opacity: 0.7,
+    },
+    actions: {
+        px: 3,
+        flexWrap: 'wrap',
+        gap: 1,
+        '& > :not(style) ~ :not(style)': { ml: 0 },
     },
     light_error: { color: red[800] },
     light_warn: { color: amber[800] },
@@ -181,8 +209,12 @@ function getText(message: LogEntry['message']): string {
     return typeof message === 'object' ? message.original : message;
 }
 
+function getStorage(): Storage {
+    return ((window as any)._localStorage as Storage) || window.localStorage;
+}
+
 function getStoredLevel(): ioBroker.LogLevel {
-    const level = (((window as any)._localStorage as Storage) || window.localStorage).getItem(LEVEL_STORAGE_KEY);
+    const level = getStorage().getItem(LEVEL_STORAGE_KEY);
     return LEVELS.includes(level as ioBroker.LogLevel) ? (level as ioBroker.LogLevel) : 'silly';
 }
 
@@ -192,6 +224,8 @@ export default function InstanceLogDialog(props: InstanceLogDialogProps): JSX.El
 
     const [range, setRange] = useState<number>(props.running ? 0 : 24);
     const [level, setLevel] = useState<ioBroker.LogLevel>(getStoredLevel);
+    /** The oldest entry is on top */
+    const [reverse, setReverse] = useState(() => getStorage().getItem(REVERSE_STORAGE_KEY) === 'true');
     /** With "since the last start": entries before this time are hidden. `null` while it is not known */
     const [sinceTs, setSinceTs] = useState<number | null>(null);
     const [startKnown, setStartKnown] = useState(false);
@@ -203,8 +237,8 @@ export default function InstanceLogDialog(props: InstanceLogDialogProps): JSX.El
     const [truncated, setTruncated] = useState(false);
 
     const scrollRef = useRef<HTMLDivElement | null>(null);
-    /** The list follows the new entries while it is scrolled to the end */
-    const atEndRef = useRef(true);
+    /** The list follows the new entries while it is scrolled to the newest one */
+    const atNewestRef = useRef(true);
     const keyRef = useRef(0);
     /** Start time the files were searched with, so a restart from here does not search again */
     const sinceRef = useRef<number | null>(null);
@@ -328,7 +362,7 @@ export default function InstanceLogDialog(props: InstanceLogDialogProps): JSX.El
                     return [...fromFiles, ...newer].slice(-MAX_ENTRIES);
                 });
                 setTruncated(isTruncated);
-                atEndRef.current = true;
+                atNewestRef.current = true;
                 setLoading(false);
             })
             .catch((e: unknown) => {
@@ -351,21 +385,22 @@ export default function InstanceLogDialog(props: InstanceLogDialogProps): JSX.El
     );
     const errors = shown.filter(entry => entry.severity === 'error').length;
     const warnings = shown.filter(entry => entry.severity === 'warn').length;
+    const ordered = reverse ? shown : [...shown].reverse();
     // the time of an entry of another day has its date in front
     const timeWidth = shown.some(entry => !isToday(entry.ts)) ? 190 : 100;
 
-    // follow the new entries while the list is scrolled to the end
+    // follow the new entries while the list is scrolled to the newest one
     useEffect(() => {
-        if (atEndRef.current && scrollRef.current) {
-            scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+        if (atNewestRef.current && scrollRef.current) {
+            scrollRef.current.scrollTop = reverse ? scrollRef.current.scrollHeight : 0;
         }
-    }, [shown.length]);
+    }, [shown.length, reverse]);
 
     const restart = (): void => {
         // from now on: what the instance logs while it stops and starts again
         setSinceTs(Date.now());
         setRange(0);
-        atEndRef.current = true;
+        atNewestRef.current = true;
         socket
             .extendObject(`system.adapter.${instanceId}`, props.running ? {} : { common: { enabled: true } })
             .catch(e => window.alert(`Cannot restart ${instanceId}: ${e}`));
@@ -373,7 +408,7 @@ export default function InstanceLogDialog(props: InstanceLogDialogProps): JSX.El
 
     const copy = (): void => {
         Utils.copyToClipboard(
-            shown
+            ordered
                 .map(
                     entry =>
                         `${formatTime(entry.ts)} ${entry.severity.padEnd(5)} ${entry.from}: ${getText(entry.message)}`,
@@ -425,6 +460,7 @@ export default function InstanceLogDialog(props: InstanceLogDialogProps): JSX.El
                     variant="standard"
                     sx={styles.select}
                 >
+                    <InputLabel>{t('Period')}</InputLabel>
                     <Select
                         variant="standard"
                         value={range}
@@ -456,10 +492,7 @@ export default function InstanceLogDialog(props: InstanceLogDialogProps): JSX.El
                         value={level}
                         onChange={event => {
                             const value = event.target.value;
-                            (((window as any)._localStorage as Storage) || window.localStorage).setItem(
-                                LEVEL_STORAGE_KEY,
-                                value,
-                            );
+                            getStorage().setItem(LEVEL_STORAGE_KEY, value);
                             setLevel(value);
                         }}
                     >
@@ -473,9 +506,24 @@ export default function InstanceLogDialog(props: InstanceLogDialogProps): JSX.El
                         ))}
                     </Select>
                 </FormControl>
+                <Tooltip title={t('Reverse output direction')}>
+                    <IconButton
+                        size="small"
+                        aria-label={t('Reverse output direction')}
+                        color={reverse ? 'primary' : 'default'}
+                        onClick={() => {
+                            getStorage().setItem(REVERSE_STORAGE_KEY, reverse ? 'false' : 'true');
+                            // the newest entry is at the other end now
+                            atNewestRef.current = true;
+                            setReverse(!reverse);
+                        }}
+                    >
+                        {reverse ? <IconDown /> : <IconUp />}
+                    </IconButton>
+                </Tooltip>
             </DialogTitle>
             <Box sx={styles.status}>{renderStatus()}</Box>
-            {loading ? <LinearProgress /> : null}
+            <Box sx={{ position: 'relative' }}>{loading ? <LinearProgress sx={styles.progress} /> : null}</Box>
             <DialogContent
                 dividers
                 sx={styles.content}
@@ -483,27 +531,40 @@ export default function InstanceLogDialog(props: InstanceLogDialogProps): JSX.El
                 onScroll={() => {
                     const el = scrollRef.current;
                     if (el) {
-                        atEndRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
+                        atNewestRef.current =
+                            (reverse ? el.scrollHeight - el.scrollTop - el.clientHeight : el.scrollTop) < 30;
                     }
                 }}
             >
                 {!shown.length && !loading ? <Box sx={styles.empty}>{t('No entries found')}</Box> : null}
-                {shown.map(entry => {
+                {ordered.map((entry, i) => {
+                    // counted from the oldest entry: a new one on top does not change the stripes of the others
+                    const isOdd = (reverse ? i : ordered.length - 1 - i) % 2 === 0;
                     const color = styles[`${props.themeType}_${entry.severity}`];
                     return (
                         <Box
                             key={entry.key}
-                            sx={styles.row}
+                            sx={isOdd ? { ...styles.row, ...styles.rowOdd } : styles.row}
                             style={{ gridTemplateColumns: `${timeWidth}px 50px 1fr` }}
                         >
                             <span style={color}>{formatTime(entry.ts)}</span>
                             <span style={{ ...color, fontWeight: 'bold' }}>{entry.severity}</span>
                             <span style={{ ...styles.message, ...color }}>
-                                {entry.from !== instanceId ? <span style={styles.hostName}>{entry.from}</span> : null}
+                                {entry.from !== instanceId ? (
+                                    <span style={styles.hostName}>
+                                        <HostIcon
+                                            socket={socket}
+                                            host={host}
+                                            size={14}
+                                            gap={4}
+                                        />
+                                        {entry.from}
+                                    </span>
+                                ) : null}
                                 {typeof entry.message === 'object'
-                                    ? entry.message.parts.map((part, i) => (
+                                    ? entry.message.parts.map((part, j) => (
                                           <span
-                                              key={i}
+                                              key={j}
                                               style={part.style}
                                           >
                                               {part.text}
@@ -515,7 +576,7 @@ export default function InstanceLogDialog(props: InstanceLogDialogProps): JSX.El
                     );
                 })}
             </DialogContent>
-            <DialogActions>
+            <DialogActions sx={styles.actions}>
                 <Button
                     color="grey"
                     variant="outlined"

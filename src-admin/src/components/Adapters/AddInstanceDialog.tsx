@@ -24,6 +24,7 @@ import type { HostsWorker } from '@/Workers/HostsWorker';
 import type { InstancesWorker } from '@/Workers/InstancesWorker';
 import { checkCondition, type CompactInstanceInfo, type Message } from './AdapterUpdateDialog';
 import HostSelectors from '@/components/HostSelectors';
+import { HostIcon } from '@/components/EntityIcon';
 
 const styles: Record<string, any> = {
     formControl: {
@@ -215,6 +216,12 @@ class AddInstanceDialog extends Component<AddInstanceDialogProps, AddInstanceDia
                         <ul style={{ margin: '4px 0' }}>
                             {adapter.wrongHosts.map(h => (
                                 <li key={h.host}>
+                                    <HostIcon
+                                        socket={this.props.socket}
+                                        host={h.host}
+                                        size={16}
+                                        gap={4}
+                                    />
                                     {h.host}: {h.installedVersion}
                                 </li>
                             ))}

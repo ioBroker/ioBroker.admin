@@ -41,6 +41,7 @@ import {
     parseDockerUpdateStatus,
 } from '@/helpers/dockerUpdate';
 import { sendToHostAsync } from '@/helpers/osUpdates';
+import { HostIcon } from '@/components/EntityIcon';
 
 /** How long admin waits for the answer of the host commands: the controller answers at once */
 const ANSWER_TIMEOUT_MS = 20_000;
@@ -429,7 +430,14 @@ export default class DockerUpdateDialog extends Component<DockerUpdateDialogProp
                 fullWidth
                 onClose={() => this.props.onClose()}
             >
-                <DialogTitle>{t('Docker container of %s', this.props.hostName)}</DialogTitle>
+                <DialogTitle>
+                    <HostIcon
+                        socket={this.props.socket}
+                        host={this.props.hostId}
+                        size={28}
+                    />
+                    {t('Docker container of %s', this.props.hostName)}
+                </DialogTitle>
                 <DialogContent>
                     {agent ? this.renderAgent(agent) : this.renderNoAgent()}
                     {running && status ? this.renderProgress(status) : null}

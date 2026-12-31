@@ -28,14 +28,15 @@ import {
 
 import { alpha } from '@mui/material/styles';
 
-import { I18n, IconResult, type IobTheme, Utils } from '@iobroker/gui-components';
+import { type AdminConnection, I18n, IconResult, type IobTheme, Utils } from '@iobroker/gui-components';
 
 import type { AdapterRatingInfo, InstalledInfo } from '@/components/Adapters/AdapterInstallDialog';
 import { checkCondition, isMajorUpgrade } from '@/components/Adapters/AdapterUpdateDialog';
 import type { RepoAdapterObject, RepoInfo } from '@/components/Adapters/Utils';
 import NewsLine, { stripNewsMarker } from '@/components/Adapters/NewsLine';
 import UpdatingRing from '@/components/Adapters/UpdatingRing';
-import { formatHostVersions, getOldestVersion, type HostVersion } from '@/helpers/adapterUpgradeHosts';
+import { getOldestVersion, type HostVersion } from '@/helpers/adapterUpgradeHosts';
+import { HostList, TextWithIcons } from '@/components/EntityIcon';
 
 /** Where an adapter is in the update run: `select` before the start, then pending → running → done or error */
 type UpdateStatus = 'select' | 'pending' | 'running' | 'done' | 'error';
@@ -184,6 +185,8 @@ interface AdaptersUpdaterProps {
     noTranslation: boolean;
     toggleTranslation: () => void;
     theme: IobTheme;
+    /** For the pictures of the hosts */
+    socket: AdminConnection;
     rightDependenciesFunc: (adapterName: string) => boolean;
     /** Per adapter the other hosts updated as well, with their older version */
     otherHosts?: Record<string, HostVersion[]>;
@@ -459,10 +462,22 @@ class AdaptersUpdater extends Component<AdaptersUpdaterProps, AdaptersUpdaterSta
                                     component="span"
                                     sx={{ display: 'block', fontSize: 12 }}
                                 >
-                                    {I18n.t(
-                                        this.otherHostsOnly.has(adapter) ? 'Only on %s' : 'Also on %s',
-                                        formatHostVersions(this.props.otherHosts[adapter]),
-                                    )}
+                                    <TextWithIcons
+                                        text={hosts =>
+                                            I18n.t(
+                                                this.otherHostsOnly.has(adapter) ? 'Only on %s' : 'Also on %s',
+                                                hosts,
+                                            )
+                                        }
+                                    >
+                                        <HostList
+                                            socket={this.props.socket}
+                                            hosts={this.props.otherHosts[adapter].map(({ host, version }) => ({
+                                                host,
+                                                note: version,
+                                            }))}
+                                        />
+                                    </TextWithIcons>
                                 </Box>
                             ) : null}
                         </span>

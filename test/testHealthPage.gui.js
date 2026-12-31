@@ -901,6 +901,86 @@ describe('Health page with Mio (isolated browser)', function () {
         });
     });
 
+    it('tells where a kept state without an object is named, also in a group and in its dialog (#3911)', async () => {
+        const ids = ['admin.0.devices.phone', 'hue.0.devices.phone'];
+        const script = 'script.js.common.Presence';
+        await page.evaluate(
+            (orphans, scriptId) => {
+                for (const id of orphans) {
+                    window.states[id] = {
+                        val: true,
+                        ts: Date.now() - 400 * 86_400_000,
+                        from: 'system.adapter.javascript.0',
+                    };
+                }
+                // the script names the folder of one state and the other state itself
+                window.objects[scriptId] = {
+                    _id: scriptId,
+                    type: 'script',
+                    common: {
+                        name: 'Presence',
+                        engine: 'system.adapter.javascript.0',
+                        source: "const folder = 'hue.0.devices'; getState('admin.0.devices.phone');",
+                    },
+                    native: {},
+                };
+                const adapter = window.backend.adapter;
+                window.readStates = adapter.getForeignStatesAsync;
+                adapter.getForeignStatesAsync = async pattern =>
+                    typeof pattern === 'string'
+                        ? Object.fromEntries(
+                              orphans.filter(id => id.startsWith(pattern[0])).map(id => [id, window.states[id]]),
+                          )
+                        : window.readStates.call(adapter, pattern);
+            },
+            ids,
+            script,
+        );
+        const [again] = await page.$$('xpath/.//button[contains(., "Erneut prüfen")]');
+        await again.evaluate(button => button.click());
+        // two instances: one card with a line for each (the card of the test before has two IDs, too)
+        await page.waitForFunction(() => document.querySelectorAll('li li [data-id-note]').length === 2);
+        const notes = await page.$$eval('li li [data-id-note]', items => items.map(item => item.textContent));
+        assert.equal(notes.length, 2);
+        assert.ok(
+            notes.some(note => note.endsWith(`geschützt: genannt in ${script}`)),
+            notes.join('\n'),
+        );
+        assert.ok(
+            notes.some(note => note.endsWith(`geschützt: sein Ordner hue.0.devices wird in ${script} genannt`)),
+            notes.join('\n'),
+        );
+        // the place opens from the list
+        const route = `#tab-javascript/script/${script}`;
+        await page.$eval('li li [data-id-note] button', button => button.click());
+        await page.waitForFunction(hash => window.location.hash === hash, {}, route);
+        await page.evaluate(() => (window.location.hash = ''));
+
+        // and from the dialog of the state
+        const [stateId] = await page.$$('xpath/.//li//button[. = "hue.0.devices.phone"]');
+        await stateId.evaluate(button => button.click());
+        const place = '[aria-labelledby="mio-state-title"] [data-used-by]';
+        await page.waitForSelector(place);
+        assert.match(
+            await page.$eval(place, element => element.textContent),
+            /sein Ordner hue\.0\.devices wird in script\.js\.common\.Presence genannt/,
+        );
+        await page.$eval(`${place} button`, button => button.click());
+        await page.waitForSelector('[aria-labelledby="mio-state-title"]', { hidden: true });
+        await page.waitForFunction(hash => window.location.hash === hash, {}, route);
+
+        await page.evaluate(
+            (orphans, scriptId) => {
+                window.location.hash = '';
+                window.backend.adapter.getForeignStatesAsync = window.readStates;
+                orphans.forEach(id => delete window.states[id]);
+                delete window.objects[scriptId];
+            },
+            ids,
+            script,
+        );
+    });
+
     it('shows what an adapter has to repair in its own objects apart, without counting it (#3854)', async () => {
         // a click by script: a closing dialog of the test before may still lie over the page
         const press = async label => {
@@ -954,8 +1034,36 @@ describe('Health page with Mio (isolated browser)', function () {
         assert.equal(await shows(missing), false, 'not in the list of findings');
         await press(button);
         await waitShown(missing);
-        assert.ok(await shows(/Diese Objekte legt der Adapter an: Normalerweise ist nichts zu tun/));
+        assert.ok(await shows(/Um diese Objekte und Zustände kümmert sich der Adapter: Normalerweise ist nichts zu tun/));
         assert.ok(await shows(/Sie zählen nicht für die Punktzahl/));
+
+        // the text for an issue of the adapter (#3896)
+        await page.evaluate(() => (window.objects['system.adapter.hue.0'].common.version = '3.17.0'));
+        const label = 'Text für ein GitHub-Issue';
+        await page.waitForFunction(
+            (name, about) =>
+                // the line of a group, or the card of a single finding
+                [...document.querySelectorAll('.mio-live li, .mio-live:not(:has(li))')]
+                    .filter(card => new RegExp(about).test(card.innerText))
+                    .flatMap(card => [...card.querySelectorAll('button')])
+                    .some(button => {
+                        const found = button.title === name || button.innerText.trim() === name;
+                        if (found) {
+                            button.click();
+                        }
+                        return found;
+                    }),
+            {},
+            label,
+            missing.source,
+        );
+        const field = await page.waitForSelector(`textarea[aria-label="${label}"]`);
+        const issue = await field.evaluate(element => element.value);
+        assert.match(issue, /^### Missing folders and channels above objects/);
+        assert.match(issue, /hue\.0\.extra\n/);
+        assert.match(issue, /- Adapter hue: 3\.17\.0\n- Node\.js: 22\.12\.0/);
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(name => !document.querySelector(`textarea[aria-label="${name}"]`), {}, label);
 
         await page.evaluate(id => Reflect.deleteProperty(window.objects, id), extra);
         assert.deepEqual(await check(), before);
@@ -1163,5 +1271,85 @@ describe('Health page with Mio (isolated browser)', function () {
                 delete document.execCommand;
             });
         }
+    });
+
+    it('repairs aliases directly from Health', async () => {
+        await page.evaluate(async () => {
+            window.objects['alias.0.light'] = {
+                _id: 'alias.0.light',
+                type: 'state',
+                common: { alias: { id: 'hue.0.lamp.old', read: '!val' } },
+                native: {},
+            };
+            await window.backend.monitor.handle({ cmd: 'check' }, true);
+        });
+        const openAlias = async () => {
+            await page.waitForFunction(() =>
+                [...document.querySelectorAll('button')].some(
+                    button =>
+                        button.getAttribute('aria-label') === 'Alias reparieren' ||
+                        button.textContent === 'Alias reparieren',
+                ),
+            );
+            // The action belongs to the actual alias finding, not the general Mio bulk repair.
+            await page.evaluate(() =>
+                [...document.querySelectorAll('button')]
+                    .find(
+                        button =>
+                            (button.getAttribute('aria-label') === 'Alias reparieren' ||
+                                button.textContent === 'Alias reparieren') &&
+                            button.parentElement.parentElement.textContent.includes('alias.0.light'),
+                    )
+                    .click(),
+            );
+            await page.waitForSelector('[aria-labelledby="health-alias-title"] input');
+        };
+        await openAlias();
+        const originalViewport = page.viewport();
+        try {
+            for (const width of [1280, 390, 320]) {
+                await page.setViewport({ ...originalViewport, width });
+                await page.waitForFunction(() => {
+                    const dialog = document.querySelector('[aria-labelledby="health-alias-title"]');
+                    const button = [...dialog.querySelectorAll('button')].find(
+                        el => el.textContent.trim() === 'ID auswählen',
+                    );
+                    if (!button) {
+                        return false;
+                    }
+                    const range = document.createRange();
+                    range.selectNodeContents(button);
+                    const text = range.getBoundingClientRect();
+                    const bounds = button.getBoundingClientRect();
+                    const dialogBounds = dialog.getBoundingClientRect();
+                    return (
+                        getComputedStyle(button).whiteSpace === 'nowrap' &&
+                        text.width <= bounds.width &&
+                        bounds.right <= dialogBounds.right + 1
+                    );
+                });
+            }
+        } finally {
+            await page.setViewport(originalViewport);
+        }
+        const field = '[aria-labelledby="health-alias-title"] input';
+        await page.$eval(field, el => el.focus());
+        await page.$eval(field, el => el.select());
+        await page.type(field, 'hue.0.lamp');
+        await click('Speichern');
+        await page.waitForFunction(() =>
+            document
+                .querySelector('[aria-labelledby="health-alias-title"]')
+                .textContent.includes('Wähle einen vorhandenen Datenpunkt'),
+        );
+        assert.equal(await page.evaluate(() => window.objects['alias.0.light'].common.alias.id), 'hue.0.lamp.old');
+        await page.$eval(field, el => el.select());
+        await page.type(field, 'hue.0.lamp.on');
+        await click('Speichern');
+        await page.waitForFunction(() => !document.querySelector('[aria-labelledby="health-alias-title"]'));
+        assert.deepEqual(await page.evaluate(() => window.objects['alias.0.light'].common.alias), {
+            id: 'hue.0.lamp.on',
+            read: '!val',
+        });
     });
 });

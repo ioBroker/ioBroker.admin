@@ -4,6 +4,7 @@ import { Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, B
 import { Close as IconCancel } from '@mui/icons-material';
 
 import { type Translate, IconTrash } from '@iobroker/gui-components';
+import EntityIcon from '@/components/EntityIcon';
 
 interface UserDeleteDialogProps {
     t: Translate;
@@ -22,6 +23,11 @@ export default function UserDeleteDialog(props: UserDeleteDialogProps): JSX.Elem
             <DialogTitle>{props.t('Please confirm')}</DialogTitle>
             <DialogContent>
                 <DialogContentText>
+                    <EntityIcon
+                        type="user"
+                        src={props.user.common.icon}
+                        size={24}
+                    />
                     {props.t('Do you want to delete user %s?', props.getText(props.user.common.name))}
                 </DialogContentText>
             </DialogContent>

@@ -32,7 +32,7 @@ export interface Item {
     title?: string;
     /** The icon of the adapter that reported it, a path below admin */
     icon?: string;
-    /** The icon of the device it is about, as the object browser shows it */
+    /** The icon of the device or category it is about, as the object browser shows it */
     objectIcon?: string;
     /** About the objects that an adapter maintains: shown apart, not counted in the score */
     diagnostic?: boolean;
@@ -243,9 +243,13 @@ function secretMessage(finding: Finding, t: Translate): string {
     return madeBy ? `${text} (${t('made by %s', madeBy)})` : text;
 }
 
+/** Old values of `iobroker update` at the wrong place (js-controller#3566), as `UPDATE_STATE` of the deep check */
+export const UPDATE_STATE = /^system\.adapter\.admin\.\d+\.info\.(updatesNumber|updatesList)$/;
+
 /**
  * States without an object: the value is `count|deleted|from`, `deleted` when their instance is deleted. For another
- * one, it tells also why Mio does not offer to delete some of them: `count||from|recent,root,system,used`
+ * one, it tells also why Mio does not offer to delete some of them: `count||from|recent,root,system,used`. Those that
+ * the adapter itself writes are a finding of their own (`diagnostic`): there is nothing to delete
  */
 function stateNoObjectMessage(finding: Finding, t: Translate): string {
     const [count, deleted, from, reasons = ''] = (finding.value || '').split('|');
@@ -258,6 +262,26 @@ function stateNoObjectMessage(finding: Finding, t: Translate): string {
         count === '1'
             ? t('One state in %s has no object', finding.subject)
             : t('%s states in %s have no object', count, finding.subject);
+    // a report restored after a restart has no IDs
+    const ids = finding.ids || [];
+    const updates = ids.filter(id => UPDATE_STATE.test(id));
+    const updateHint = updates.length
+        ? t(
+              'Old values of "iobroker update" (%s): fixed in js-controller, no issue is needed. They can be deleted when nobody has written them for 30 days',
+              updates.join(', '),
+          )
+        : '';
+    if (finding.diagnostic) {
+        return [
+            text,
+            ids.length > updates.length
+                ? t('The adapter itself writes values here without creating an object for them')
+                : '',
+            updateHint,
+        ]
+            .filter(Boolean)
+            .join('. ');
+    }
     // a host runs no scripts or views
     const writer = from?.startsWith('system.host.')
         ? t('last written by %s', from)
@@ -269,10 +293,10 @@ function stateNoObjectMessage(finding: Finding, t: Translate): string {
             ? ` (${writer})`
             : '';
     // the exceptions of the user are taken out of both
-    const all = finding.ids?.length || 0;
+    const all = ids.length;
     const kept = all - (finding.fix?.type === 'deleteStates' ? finding.fix.ids.length : 0);
     if (!reasons || kept <= 0) {
-        return `${text}${by}`;
+        return [`${text}${by}`, updateHint].filter(Boolean).join('. ');
     }
     const why = [
         reasons.includes('recent') ? t('written in the last 30 days (would come back)') : '',
@@ -282,11 +306,20 @@ function stateNoObjectMessage(finding: Finding, t: Translate): string {
     ]
         .filter(Boolean)
         .join(', ');
-    return `${text}${by}. ${
+    return [
+        `${text}${by}`,
         kept === all
             ? t('Not offered for deletion: %s', why)
-            : t('%s of them not offered for deletion: %s', String(kept), why)
-    }`;
+            : t('%s of them not offered for deletion: %s', String(kept), why),
+        reasons.includes('used')
+            ? t(
+                  'Check the place where a state is named, and remove the reference if the state is not needed there any more: after the next check it can be offered for deletion',
+              )
+            : '',
+        updateHint,
+    ]
+        .filter(Boolean)
+        .join('. ');
 }
 
 /**
@@ -329,6 +362,8 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
             return t('Alias %s points to an object that does not exist', finding.subject);
         case 'missingUsage':
             return t('%s (%s) uses objects that do not exist', name, value);
+        case 'wrongUsageType':
+            return t('%s uses objects of the wrong type', name);
         case 'sceneMissingMember':
             return t('Scene %s contains objects that do not exist', name);
         case 'enumMissingMember':
@@ -344,9 +379,25 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
                 ? t('One object still has settings for the deleted instance %s', finding.subject)
                 : t('%s objects still have settings for the deleted instance %s', value, finding.subject);
         case 'namespaceNoAdapter':
+            if (value === 'legacy') {
+                return t(
+                    'The object "%s" was left behind by an old version of an adapter. Nothing uses it any more.',
+                    finding.subject,
+                );
+            }
             return value === '1'
-                ? t('One object in %s belongs to no installed adapter', finding.subject)
-                : t('%s objects in %s belong to no installed adapter', value, finding.subject);
+                ? t('One object begins with "%s", but no adapter of this name is installed', finding.subject)
+                : t('%s objects begin with "%s", but no adapter of this name is installed', value, finding.subject);
+        case 'obsoleteTab':
+            return value === 'link'
+                ? t(
+                      'The installed version of the adapter no longer defines the menu entry of %s. Check whether it still opens.',
+                      finding.subject,
+                  )
+                : t(
+                      'The menu entry of %s opens an error page: the installed version of the adapter no longer has this page.',
+                      finding.subject,
+                  );
         case 'adapterNoInstance':
             return t('%s is installed on host %s, but has no instance there', finding.subject, value);
         case 'missingParents':
@@ -532,7 +583,7 @@ export function findingItem(
         objectIcon: icons[finding.subject],
         link: finding.link,
         // a script or view that uses missing objects: the link comes from the instance that reported the usage
-        source: finding.check === 'missingUsage' ? finding.value : undefined,
+        source: finding.check === 'missingUsage' || finding.check === 'wrongUsageType' ? finding.value : undefined,
         fix: finding.fix,
         diagnostic: finding.diagnostic,
         written: finding.written,
@@ -635,7 +686,18 @@ export function fixText(item: Item, t: Translate): string {
                 : t('Delete %s states without an object of %s', String(fix.ids.length), fix.instance);
         case 'uninstall':
             return t('Uninstall %s from host %s', fix.adapter, fix.host);
+        case 'removeTab':
+            return t('Remove the menu entry of %s. The settings of the instance stay.', item.subject);
     }
+}
+
+/** What the user can do about a finding that Mio cannot repair (#3924), empty if there is nothing to add */
+export function checkHint(item: Item, t: Translate): string {
+    return item.check === 'namespaceNoAdapter' && !item.fix && item.value !== 'legacy'
+        ? t(
+              'Usually an adapter that was removed, or an old version of one, left this behind. If you do not need it any more, open it and delete it in the object list.',
+          )
+        : '';
 }
 
 /** What Mio says about the most important finding */
@@ -746,6 +808,8 @@ export function checkQuip(check: string, t: Translate): string {
             return t('Notes for someone who has moved out.');
         case 'namespaceNoAdapter':
             return t('Boxes with a name on them that nobody here has.');
+        case 'obsoleteTab':
+            return t('A door that is only painted on the wall. I bumped into it.');
         case 'adapterNoInstance':
             return t('A toy that nobody plays with. Not even me.');
         case 'missingParents':
@@ -796,6 +860,7 @@ export const CHECKS: { check: string; lens: Lens; title: string }[] = [
     { check: 'aliasNoTarget', lens: 'config', title: 'Aliases without a target' },
     { check: 'aliasMissingTarget', lens: 'config', title: 'Aliases that point to objects that do not exist' },
     { check: 'missingUsage', lens: 'config', title: 'Scripts and views that use objects that do not exist' },
+    { check: 'wrongUsageType', lens: 'config', title: 'References to objects of the wrong type' },
     { check: 'sceneMissingMember', lens: 'config', title: 'Scenes with objects that do not exist' },
     { check: 'instanceNoAdapter', lens: 'config', title: 'Instances whose adapter is not installed' },
     { check: 'instanceUnknownHost', lens: 'config', title: 'Instances on a host that does not exist' },
@@ -826,6 +891,7 @@ export const CHECKS: { check: string; lens: Lens; title: string }[] = [
     { check: 'orphanObjects', lens: 'tidy', title: 'Objects of deleted instances' },
     { check: 'customMissingInstance', lens: 'tidy', title: 'Settings of deleted instances in objects' },
     { check: 'namespaceNoAdapter', lens: 'tidy', title: 'Objects of adapters that are not installed' },
+    { check: 'obsoleteTab', lens: 'tidy', title: 'Menu entries that the adapter no longer has' },
     { check: 'adapterNoInstance', lens: 'tidy', title: 'Adapters without an instance' },
     { check: 'missingParents', lens: 'tidy', title: 'Missing folders and channels above objects' },
     { check: 'stateNoObject', lens: 'tidy', title: 'States without an object' },

@@ -21,6 +21,7 @@ import { I18n, type Translate } from '@iobroker/gui-components';
 import { type ioBrokerObject } from '@/types';
 import AdminUtils from '@/helpers/AdminUtils';
 import BaseSystemSettingsDialog, { type BaseSystemSettingsDialogProps } from './BaseSystemSettingsDialog';
+import EntityIcon from '@/components/EntityIcon';
 
 const styles: Record<string, React.CSSProperties> = {
     tabPanel: {
@@ -195,6 +196,10 @@ export default class ACLDialog extends BaseSystemSettingsDialog<ACLObjectProps> 
                 value={elem._id}
                 key={index}
             >
+                <EntityIcon
+                    type="user"
+                    src={elem.common.icon}
+                />
                 {ACLDialog.getText(elem.common.name, lang)}
             </MenuItem>
         ));
@@ -204,6 +209,10 @@ export default class ACLDialog extends BaseSystemSettingsDialog<ACLObjectProps> 
                 value={elem._id}
                 key={index}
             >
+                <EntityIcon
+                    type="group"
+                    src={elem.common.icon}
+                />
                 {ACLDialog.getText(elem.common.name, lang)}
             </MenuItem>
         ));

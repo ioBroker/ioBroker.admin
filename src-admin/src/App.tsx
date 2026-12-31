@@ -1942,6 +1942,7 @@ class App extends Router<AppProps, AppState> {
             <HostWarningDialog
                 instances={this.state.showHostWarning.instances}
                 messages={this.state.showHostWarning.result.system.categories}
+                host={this.state.showHostWarning.host}
                 dateFormat={this.state.systemConfig.common.dateFormat}
                 themeType={this.state.themeType}
                 ackCallback={name => this.socket!.clearNotifications(this.state.showHostWarning!.host, name)}

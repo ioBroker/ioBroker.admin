@@ -12,16 +12,17 @@ import {
 } from '@mui/material';
 import { Close as CloseIcon, RestartAlt as RestartAltIcon } from '@mui/icons-material';
 
-import type { Translate } from '@iobroker/gui-components';
+import type { AdminConnection, Translate } from '@iobroker/gui-components';
 
 import { type OsUpdatesSocket, sendToHostAsync } from '@/helpers/osUpdates';
+import { HostIcon } from '@/components/EntityIcon';
 
 /** How long admin waits for the answer of `rebootSystem`: the controller checks sudo first */
 const REBOOT_ANSWER_TIMEOUT_MS = 20_000;
 
 interface SystemRebootDialogProps {
     /** Connection to the backend */
-    socket: OsUpdatesSocket;
+    socket: OsUpdatesSocket & Pick<AdminConnection, 'getCompactHosts'>;
     /** ID of the host, e.g. `system.host.raspi` */
     hostId: string;
     /** Its name to show */
@@ -93,7 +94,14 @@ export default class SystemRebootDialog extends Component<SystemRebootDialogProp
                 fullWidth
                 onClose={() => !this.state.sending && this.props.onClose()}
             >
-                <DialogTitle>{t('Restart the system of %s', this.props.hostName)}</DialogTitle>
+                <DialogTitle>
+                    <HostIcon
+                        socket={this.props.socket}
+                        host={this.props.hostId}
+                        size={28}
+                    />
+                    {t('Restart the system of %s', this.props.hostName)}
+                </DialogTitle>
                 <DialogContent>
                     {this.state.done ? (
                         <Alert severity="success">{t('The system restarts. ioBroker is back in a few minutes.')}</Alert>
