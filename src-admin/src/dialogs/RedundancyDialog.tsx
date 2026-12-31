@@ -53,6 +53,8 @@ import {
     getHostSetting,
     getHostSettings,
     getSetting,
+    hasHostSetting,
+    isEncrypted,
     getMode,
     getPairSummary,
     getRedundancy,
@@ -397,6 +399,66 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
         );
     }
 
+    /**
+     * Change an encrypted setting on one of the hosts
+     *
+     * @param instance the instance
+     * @param address address of the host
+     * @param name name of the setting
+     * @param value the new value, null: the normal one
+     */
+    async saveSecret(
+        instance: ioBroker.InstanceObject,
+        address: string,
+        name: string,
+        value: string | null,
+    ): Promise<void> {
+        try {
+            const encrypted = value === null ? null : await this.props.socket.encrypt(value);
+            await this.save(instance, changeHostSetting(instance, address, name, encrypted));
+        } catch (e) {
+            this.showError(e);
+        }
+    }
+
+    /** A password or a key. What is stored is not shown, only whether there is something */
+    renderSecret(instance: ioBroker.InstanceObject, address: string, name: string): JSX.Element {
+        const { t } = this.props;
+        const isOwn = hasHostSetting(instance, address, name);
+        return (
+            <TextField
+                // empty again after it was stored
+                key={`${name}/${address}/${JSON.stringify(getHostSetting(instance, address, name))}`}
+                variant="standard"
+                type="password"
+                autoComplete="new-password"
+                label={t('%s on %s', name, address)}
+                placeholder={isOwn ? '••••••••' : ''}
+                helperText={t(isOwn ? 'Own value for this host' : 'Same as in the settings of the instance')}
+                onBlur={e => {
+                    if (e.target.value) {
+                        void this.saveSecret(instance, address, name, e.target.value);
+                    }
+                }}
+                slotProps={{
+                    inputLabel: { shrink: true },
+                    input: {
+                        endAdornment: isOwn ? (
+                            <Tooltip title={t('Use the value of the instance')}>
+                                <IconButton
+                                    size="small"
+                                    onClick={() => void this.saveSecret(instance, address, name, null)}
+                                >
+                                    <CloseIcon fontSize="small" />
+                                </IconButton>
+                            </Tooltip>
+                        ) : undefined,
+                    },
+                }}
+            />
+        );
+    }
+
     /** The settings of an instance that can be different on both hosts */
     renderHostSettings(pair: PairState, instance: ioBroker.InstanceObject, names: string[]): JSX.Element {
         const addresses = [pair.master, pair.slave].sort();
@@ -404,6 +466,9 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
             <Box sx={styles.settings}>
                 {names.flatMap(name =>
                     addresses.map(address => {
+                        if (isEncrypted(instance, name)) {
+                            return this.renderSecret(instance, address, name);
+                        }
                         const value = getHostSetting(instance, address, name);
                         const save = (newValue: string): void => {
                             if (newValue !== value) {

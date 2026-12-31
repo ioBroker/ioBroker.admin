@@ -11,12 +11,23 @@ const {
     getHostSetting,
     changeHostSetting,
     changeMode,
+    hasHostSetting,
+    isEncrypted,
     watchPair,
 } = requireTs('../src-admin/src/helpers/redundancy.ts', __filename);
 
 const { findMovedAdmin } = requireTs('../src-admin/src/helpers/slavePage.ts', __filename);
-const { addSample, describeEvent, describeReason, getMainArea, getPercent, getSpeed, getSyncAreas, parseEvents } =
-    requireTs('../src-admin/src/helpers/redundancyDetails.ts', __filename);
+const {
+    addSample,
+    describeEvent,
+    describeReason,
+    getHostRecords,
+    getMainArea,
+    getPercent,
+    getSpeed,
+    getSyncAreas,
+    parseEvents,
+} = requireTs('../src-admin/src/helpers/redundancyDetails.ts', __filename);
 
 const [A, B] = ['192.168.1.11', '192.168.1.12'];
 const healthy = {
@@ -210,6 +221,22 @@ describe('Redundant pair', () => {
             assert.deepEqual(changeHostSetting(changed, B, 'port', native.port), { mode: 'warm' });
         });
 
+        it('can be encrypted, and are stored again even if they are the same', () => {
+            const instance = { ...create({ hostSpecific: ['password'] }, { password: 'encrypted 1' }) };
+            instance.encryptedNative = ['password'];
+            assert.deepEqual([isEncrypted(instance, 'password'), isEncrypted(instance, 'host')], [true, false]);
+            assert.equal(isEncrypted(create({}), 'password'), false);
+            assert.equal(hasHostSetting(instance, B, 'password'), false);
+            const redundancy = changeHostSetting(instance, B, 'password', 'encrypted 2');
+            assert.deepEqual(redundancy.hosts, { [B]: { password: 'encrypted 2' } });
+            const changed = create(redundancy, instance.native);
+            assert.deepEqual(
+                [A, B].map(host => hasHostSetting(changed, host, 'password')),
+                [false, true],
+            );
+            assert.equal(changeHostSetting(changed, B, 'password', null).hosts, undefined);
+        });
+
         it('stay numbers', () => {
             const instance = create({}, native);
             assert.deepEqual(changeHostSetting(instance, B, 'baudRate', '115200').hosts[B], { baudRate: 115200 });
@@ -327,6 +354,38 @@ describe('Copy of a redundant pair', () => {
             'There is not enough space for the backup (%s)',
             '12 MB',
         ]);
+    });
+
+    it('shows the recorded values of the instances with a database on each host', () => {
+        const getArea = records => getSyncAreas(create({ records })).find(({ name }) => name === 'records');
+        assert.equal(getArea(undefined), undefined);
+        assert.equal(getArea({}), undefined);
+        const [sql, influx] = ['system.adapter.sql.0', 'system.adapter.influxdb.0'];
+        const everything = { state: 'same', values: 5 };
+        assert.deepEqual(getArea({ [sql]: { [A]: everything, [B]: everything } }), {
+            name: 'records',
+            state: 'same',
+            percent: 100,
+            missingSize: null,
+            current: undefined,
+        });
+        const waiting = { state: 'waiting', from: 0, to: 5, values: 0, reason: 'The instance does not run there' };
+        const records = {
+            [sql]: { [A]: everything, [B]: { state: 'copying', done: 1, total: 4, current: 'a.b', values: 7 } },
+            [influx]: { [A]: waiting },
+        };
+        const { state, percent, current } = getArea(records);
+        assert.deepEqual([state, percent, current], ['copying', 25, 'sql.0: a.b']);
+        assert.equal(getArea({ [influx]: { [A]: waiting } }).state, 'waiting');
+        assert.deepEqual(
+            getHostRecords(records).map(({ instance, host }) => [instance, host]),
+            [
+                ['influxdb.0', A],
+                ['sql.0', A],
+                ['sql.0', B],
+            ],
+        );
+        assert.deepEqual(describeReason(waiting.reason), ['The instance does not run on the other host']);
     });
 
     it('knows how fast it is', () => {

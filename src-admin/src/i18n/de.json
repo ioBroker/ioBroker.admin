@@ -3199,5 +3199,17 @@
     "Backups": "Backups",
     "On a network drive, so there is nothing to copy": "Auf einem Netzlaufwerk, deshalb gibt es nichts zu kopieren",
     "There is not enough space for the backup (%s)": "Für das Backup ist nicht genug Platz (%s)",
-    "It is on a network drive on the slave, but not on the master": "Es liegt auf dem Slave auf einem Netzlaufwerk, auf dem Master aber nicht"
+    "It is on a network drive on the slave, but not on the master": "Es liegt auf dem Slave auf einem Netzlaufwerk, auf dem Master aber nicht",
+    "Recorded values": "Aufgezeichnete Werte",
+    "A host does not have all values yet": "Ein Host hat noch nicht alle Werte",
+    "%s values copied": "%s Werte kopiert",
+    "Missing time": "Fehlende Zeit",
+    "Everything until %s": "Alles bis %s",
+    "The instance does not run on the other host": "Die Instanz läuft auf dem anderen Host nicht",
+    "The other host is not connected": "Der andere Host ist nicht verbunden",
+    "The connection to the other host was interrupted": "Die Verbindung zum anderen Host wurde unterbrochen",
+    "The instance does not answer on the other host": "Die Instanz antwortet auf dem anderen Host nicht",
+    "Same as in the settings of the instance": "Wie in den Einstellungen der Instanz",
+    "Own value for this host": "Eigener Wert für diesen Host",
+    "Use the value of the instance": "Den Wert der Instanz verwenden"
 }

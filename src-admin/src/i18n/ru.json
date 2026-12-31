@@ -3199,5 +3199,17 @@
     "Backups": "Резервные копии",
     "On a network drive, so there is nothing to copy": "На сетевом диске, поэтому копировать нечего",
     "There is not enough space for the backup (%s)": "Недостаточно места для резервной копии (%s)",
-    "It is on a network drive on the slave, but not on the master": "На резервном хосте он находится на сетевом диске, а на мастере нет"
+    "It is on a network drive on the slave, but not on the master": "На резервном хосте он находится на сетевом диске, а на мастере нет",
+    "Recorded values": "Записанные значения",
+    "A host does not have all values yet": "У одного из хостов ещё не все значения",
+    "%s values copied": "Скопировано значений: %s",
+    "Missing time": "Недостающее время",
+    "Everything until %s": "Всё до %s",
+    "The instance does not run on the other host": "Экземпляр не запущен на другом хосте",
+    "The other host is not connected": "Другой хост не подключён",
+    "The connection to the other host was interrupted": "Соединение с другим хостом было прервано",
+    "The instance does not answer on the other host": "Экземпляр на другом хосте не отвечает",
+    "Same as in the settings of the instance": "Как в настройках экземпляра",
+    "Own value for this host": "Собственное значение для этого хоста",
+    "Use the value of the instance": "Использовать значение экземпляра"
 }

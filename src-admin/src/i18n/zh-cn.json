@@ -3199,5 +3199,17 @@
     "Backups": "备份",
     "On a network drive, so there is nothing to copy": "位于网络驱动器上，因此无需复制",
     "There is not enough space for the backup (%s)": "没有足够的空间存放备份（%s）",
-    "It is on a network drive on the slave, but not on the master": "在从机上它位于网络驱动器，但在主机上不是"
+    "It is on a network drive on the slave, but not on the master": "在从机上它位于网络驱动器，但在主机上不是",
+    "Recorded values": "已记录的值",
+    "A host does not have all values yet": "有一台主机还没有全部的值",
+    "%s values copied": "已复制 %s 个值",
+    "Missing time": "缺少的时间段",
+    "Everything until %s": "%s 之前的全部",
+    "The instance does not run on the other host": "该实例没有在另一台主机上运行",
+    "The other host is not connected": "另一台主机未连接",
+    "The connection to the other host was interrupted": "与另一台主机的连接已中断",
+    "The instance does not answer on the other host": "该实例在另一台主机上没有响应",
+    "Same as in the settings of the instance": "与实例设置中的相同",
+    "Own value for this host": "此主机的单独值",
+    "Use the value of the instance": "使用实例的值"
 }

@@ -32,6 +32,8 @@ export interface InstanceRedundancy {
 export interface RedundantInstance {
     common: { mode?: string; platform?: string };
     native?: Record<string, unknown>;
+    /** Attributes of `native` that are stored encrypted, e.g. a password */
+    encryptedNative?: string[];
 }
 
 /** State of the pair */
@@ -324,25 +326,46 @@ export function getHostSetting(instance: RedundantInstance, address: string, nam
 }
 
 /**
+ * Whether a setting is stored encrypted, e.g. a password. js-controller decrypts the values of the hosts too
+ *
+ * @param instance the instance
+ * @param name name of the setting
+ */
+export function isEncrypted(instance: RedundantInstance, name: string): boolean {
+    return !!instance.encryptedNative?.includes(name);
+}
+
+/**
+ * Whether a host has an own value for a setting
+ *
+ * @param instance the instance
+ * @param address address of the host
+ * @param name name of the setting
+ */
+export function hasHostSetting(instance: RedundantInstance, address: string, name: string): boolean {
+    return name in (getRedundancy(instance).hosts?.[address] ?? {});
+}
+
+/**
  * Change a setting on one of the hosts. The type stays the same, and nothing is stored if it is the same as in the
  * normal settings
  *
  * @param instance the instance
  * @param address address of the host
  * @param name name of the setting
- * @param value the new value
+ * @param value the new value, null: the normal one
  * @returns the new `common.redundancy`
  */
 export function changeHostSetting(
     instance: RedundantInstance,
     address: string,
     name: string,
-    value: string,
+    value: string | null,
 ): InstanceRedundancy {
     const { hosts = {}, ...others } = getRedundancy(instance);
     const normal = getSetting(instance, name) as SettingValue;
     const settings = { ...hosts[address] };
-    if (value === String(normal ?? '')) {
+    if (value === null || value === String(normal ?? '')) {
         delete settings[name];
     } else {
         settings[name] = typeof normal === 'number' && value.trim() && !isNaN(Number(value)) ? Number(value) : value;

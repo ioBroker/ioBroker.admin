@@ -77,6 +77,36 @@ export interface HostDetails {
     disk: { free: number; total: number } | null;
 }
 
+/** The values an instance records into a database of its own host, see js-controller */
+export interface RecordsProgress {
+    /** `waiting`: it is missing something, but cannot get it right now */
+    state: 'same' | 'copying' | 'waiting';
+    /** Start of the oldest time without all values, 0 if everything is missing */
+    from?: number;
+    /** End of the youngest time without all values */
+    to?: number;
+    /** Number of states that are done */
+    done?: number;
+    /** Number of all states */
+    total?: number;
+    /** The state whose values are copied right now */
+    current?: string;
+    /** Number of values from the other host since the start of the instance */
+    values: number;
+    /** Changes by hand the other host does not know yet */
+    changes?: number;
+    /** Why it has to wait */
+    reason?: string;
+}
+
+/** What an instance has recorded on one of the hosts */
+export interface HostRecords extends RecordsProgress {
+    /** ID of the instance without `system.adapter.` */
+    instance: string;
+    /** Address of the host */
+    host: string;
+}
+
 /** Answer to the host message `redundancyDetails` */
 export interface PairDetails {
     /** Clock of the master */
@@ -109,6 +139,8 @@ export interface PairDetails {
     packages: PackagesDetails | null;
     /** IDs of the instances that already run on the slave */
     running: string[];
+    /** Per ID of the instance and address of the host. An older js-controller does not have it */
+    records?: Record<string, Record<string, RecordsProgress>>;
 }
 
 /** Something that has happened to the pair, see the state `redundancy.events` */
@@ -135,7 +167,7 @@ export interface PairEvent {
 export type AreaState = 'same' | 'behind' | 'copying' | 'waiting' | 'disconnected' | 'problem';
 
 /** Everything that is copied between the hosts */
-export type AreaName = DatabaseName | 'folders' | 'adapters' | 'backups';
+export type AreaName = DatabaseName | 'folders' | 'adapters' | 'backups' | 'records';
 
 /** A part of the copy */
 export interface SyncArea {
@@ -245,6 +277,51 @@ function getBackupsArea(backups: PairDetails['backups'], isConnected: boolean): 
     ];
 }
 
+/**
+ * Get what the instances have recorded on both hosts
+ *
+ * @param records what js-controller says about it
+ */
+export function getHostRecords(records: PairDetails['records']): HostRecords[] {
+    return Object.entries(records ?? {})
+        .flatMap(([id, hosts]) =>
+            Object.entries(hosts).map(([host, progress]) => ({
+                ...progress,
+                instance: id.replace(/^system\.adapter\./, ''),
+                host,
+            })),
+        )
+        .sort((a, b) => a.instance.localeCompare(b.instance) || a.host.localeCompare(b.host));
+}
+
+/**
+ * The recorded values are only shown if there are databases on both hosts. The slave can take over without all of them
+ *
+ * @param records what js-controller says about them
+ */
+function getRecordsArea(records: PairDetails['records']): SyncArea[] {
+    const all = getHostRecords(records);
+    const copying = all.filter(({ state }) => state === 'copying');
+    const [first] = copying;
+    const sum = (name: 'done' | 'total'): number => copying.reduce((result, item) => result + (item[name] ?? 0), 0);
+    const isWaiting = all.some(({ state }) => state === 'waiting');
+    return all.length
+        ? [
+              {
+                  name: 'records',
+                  state: first ? 'copying' : isWaiting ? 'waiting' : 'same',
+                  percent: first
+                      ? Math.min(99, getPercent(sum('done'), sum('total') || null) ?? 0)
+                      : isWaiting
+                        ? null
+                        : 100,
+                  missingSize: null,
+                  current: first && [first.instance, first.current].filter(Boolean).join(': '),
+              },
+          ]
+        : [];
+}
+
 function getAdaptersArea(packages: PackagesDetails | null, isConnected: boolean): SyncArea {
     const area: SyncArea = { name: 'adapters', state: 'waiting', percent: null, missingSize: null };
     if (!isConnected || !packages || packages.state === 'unknown') {
@@ -274,7 +351,7 @@ function getAdaptersArea(packages: PackagesDetails | null, isConnected: boolean)
  * @param details what js-controller says
  */
 export function getSyncAreas(details: PairDetails): SyncArea[] {
-    const { databases, folders, packages, backups, hosts, slave } = details;
+    const { databases, folders, packages, backups, records, hosts, slave } = details;
     const isConnected = slave in hosts;
     return [
         ...(['objects', 'states', 'files'] as const).flatMap(name => {
@@ -284,6 +361,7 @@ export function getSyncAreas(details: PairDetails): SyncArea[] {
         getFoldersArea(folders, isConnected),
         getAdaptersArea(packages, isConnected),
         ...getBackupsArea(backups, isConnected),
+        ...getRecordsArea(records),
     ];
 }
 
@@ -307,6 +385,7 @@ export const AREA_NAMES: Record<AreaName, string> = {
     folders: 'Directories of the instances',
     adapters: 'Adapters',
     backups: 'Backups',
+    records: 'Recorded values',
 };
 
 /** What js-controller says. The parts in brackets are the arguments of the text to translate */
@@ -372,6 +451,10 @@ const REASONS: [pattern: RegExp, text: string][] = [
     [/^it has ended with (.+)$/s, 'It has ended with %s'],
     [/^(.+), it is not in the data directory$/, '%s is not in the data directory'],
     [/^(.+), it is a link$/, '%s is a link'],
+    [/^The instance (?:does not run there|has ended)$/, 'The instance does not run on the other host'],
+    [/^The other host is not connected$/, 'The other host is not connected'],
+    [/^The connection to the other host was interrupted$/, 'The connection to the other host was interrupted'],
+    [/^It does not answer$/, 'The instance does not answer on the other host'],
 ];
 
 /**

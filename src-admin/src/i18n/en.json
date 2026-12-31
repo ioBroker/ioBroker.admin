@@ -3199,5 +3199,17 @@
     "Backups": "Backups",
     "On a network drive, so there is nothing to copy": "On a network drive, so there is nothing to copy",
     "There is not enough space for the backup (%s)": "There is not enough space for the backup (%s)",
-    "It is on a network drive on the slave, but not on the master": "It is on a network drive on the slave, but not on the master"
+    "It is on a network drive on the slave, but not on the master": "It is on a network drive on the slave, but not on the master",
+    "Recorded values": "Recorded values",
+    "A host does not have all values yet": "A host does not have all values yet",
+    "%s values copied": "%s values copied",
+    "Missing time": "Missing time",
+    "Everything until %s": "Everything until %s",
+    "The instance does not run on the other host": "The instance does not run on the other host",
+    "The other host is not connected": "The other host is not connected",
+    "The connection to the other host was interrupted": "The connection to the other host was interrupted",
+    "The instance does not answer on the other host": "The instance does not answer on the other host",
+    "Same as in the settings of the instance": "Same as in the settings of the instance",
+    "Own value for this host": "Own value for this host",
+    "Use the value of the instance": "Use the value of the instance"
 }

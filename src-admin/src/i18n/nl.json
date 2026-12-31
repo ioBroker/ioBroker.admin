@@ -3199,5 +3199,17 @@
     "Backups": "Back-ups",
     "On a network drive, so there is nothing to copy": "Op een netwerkschijf, dus er valt niets te kopiëren",
     "There is not enough space for the backup (%s)": "Er is niet genoeg ruimte voor de back-up (%s)",
-    "It is on a network drive on the slave, but not on the master": "Op de slave staat het op een netwerkschijf, maar op de master niet"
+    "It is on a network drive on the slave, but not on the master": "Op de slave staat het op een netwerkschijf, maar op de master niet",
+    "Recorded values": "Opgenomen waarden",
+    "A host does not have all values yet": "Een host heeft nog niet alle waarden",
+    "%s values copied": "%s waarden gekopieerd",
+    "Missing time": "Ontbrekende tijd",
+    "Everything until %s": "Alles tot %s",
+    "The instance does not run on the other host": "De instantie draait niet op de andere host",
+    "The other host is not connected": "De andere host is niet verbonden",
+    "The connection to the other host was interrupted": "De verbinding met de andere host is verbroken",
+    "The instance does not answer on the other host": "De instantie antwoordt niet op de andere host",
+    "Same as in the settings of the instance": "Zoals in de instellingen van de instantie",
+    "Own value for this host": "Eigen waarde voor deze host",
+    "Use the value of the instance": "De waarde van de instantie gebruiken"
 }

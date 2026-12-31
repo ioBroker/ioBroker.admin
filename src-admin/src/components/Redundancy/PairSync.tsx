@@ -26,6 +26,7 @@ import {
     LinkOff as DisconnectedIcon,
     SettingsBackupRestore as BackupsIcon,
     Speed as StatesIcon,
+    StackedLineChart as RecordsIcon,
     Sync as CopyingIcon,
 } from '@mui/icons-material';
 
@@ -34,6 +35,7 @@ import { I18n, Icon, Utils, type Translate } from '@iobroker/gui-components';
 import {
     AREA_NAMES,
     describeReason,
+    getHostRecords,
     getMainArea,
     getPercent,
     getSyncAreas,
@@ -41,6 +43,7 @@ import {
     type AdapterDetails,
     type AreaName,
     type AreaState,
+    type HostRecords,
     type PairDetails,
     type SyncArea,
 } from '@/helpers/redundancyDetails';
@@ -52,6 +55,7 @@ const AREA_ICONS: Record<AreaName, typeof ObjectsIcon> = {
     folders: FoldersIcon,
     adapters: AdaptersIcon,
     backups: BackupsIcon,
+    records: RecordsIcon,
 };
 
 /** Color, icon and name of every state */
@@ -151,6 +155,7 @@ export default function PairSync({ details, speed, instances, t }: PairSyncProps
     const [open, setOpen] = useState<AreaName | ''>('');
     const areas = getSyncAreas(details);
     const { databases, folders, packages, backups } = details;
+    const records = getHostRecords(details.records);
 
     /** What is there, e.g. `5,312 objects` */
     const describeAmount = (name: AreaName): string => {
@@ -173,6 +178,9 @@ export default function PairSync({ details, speed, instances, t }: PairSyncProps
                 ? backups!.dir
                 : `${t('%s files', files.toLocaleString(I18n.getLanguage()))}, ${Utils.formatBytes(size!)}`;
         }
+        if (name === 'records') {
+            return [...new Set(records.map(({ instance }) => instance))].join(', ');
+        }
         const { count, type } = databases[name]!;
         return [count?.toLocaleString(I18n.getLanguage()), type].filter(Boolean).join(', ');
     };
@@ -188,6 +196,9 @@ export default function PairSync({ details, speed, instances, t }: PairSyncProps
         }
         if (name === 'backups' && state === 'problem') {
             return t('%s are missing', Utils.formatBytes(missingSize ?? 0));
+        }
+        if (name === 'records') {
+            return state === 'same' ? '' : t('A host does not have all values yet');
         }
         if (state === 'copying' || state === 'problem' || state === 'waiting') {
             if (name === 'adapters' && packages?.state === 'ready') {
@@ -343,10 +354,77 @@ export default function PairSync({ details, speed, instances, t }: PairSyncProps
         </Table>
     );
 
+    /** The time in which a host has not recorded, or why it does not get the values */
+    const describeRecords = ({ from, to, changes, reason }: HostRecords): string[] => {
+        const format = (ts: number): string => new Date(ts).toLocaleString(I18n.getLanguage());
+        return [
+            to ? (from ? t('%s to %s', format(from), format(to)) : t('Everything until %s', format(to))) : '',
+            changes ? t('%s changes still to copy', changes) : '',
+            reason ? t(...describeReason(reason)) : '',
+        ].filter(Boolean);
+    };
+
+    const renderRecords = (): JSX.Element => (
+        <Table size="small">
+            <TableHead>
+                <TableRow>
+                    <TableCell>{t('Instance')}</TableCell>
+                    <TableCell>{t('Host')}</TableCell>
+                    <TableCell>{t('Missing time')}</TableCell>
+                    <TableCell />
+                </TableRow>
+            </TableHead>
+            <TableBody>
+                {records.map(item => {
+                    const { instance, host, state, done, total, values } = item;
+                    const percent = state === 'copying' && total ? getPercent(done ?? 0, total) : null;
+                    const texts = describeRecords(item);
+                    return (
+                        <TableRow key={`${instance}/${host}`}>
+                            <TableCell>{instance}</TableCell>
+                            <TableCell>{host}</TableCell>
+                            <TableCell>
+                                {texts.length
+                                    ? texts.map(text => (
+                                          <Typography
+                                              key={text}
+                                              variant="body2"
+                                          >
+                                              {text}
+                                          </Typography>
+                                      ))
+                                    : '-'}
+                            </TableCell>
+                            <TableCell>
+                                {renderChip(state, percent === null ? t(AREA_STATES[state].text) : `${percent} %`)}
+                                {values ? (
+                                    <Typography
+                                        variant="caption"
+                                        component="div"
+                                        color="textSecondary"
+                                    >
+                                        {t('%s values copied', values.toLocaleString(I18n.getLanguage()))}
+                                    </Typography>
+                                ) : null}
+                            </TableCell>
+                        </TableRow>
+                    );
+                })}
+            </TableBody>
+        </Table>
+    );
+
+    const lists: Partial<Record<AreaName, () => JSX.Element>> = {
+        folders: renderFolders,
+        adapters: renderAdapters,
+        records: renderRecords,
+    };
+
     const renderArea = (area: SyncArea): JSX.Element => {
         const { name, state, percent, current } = area;
         const AreaIcon = AREA_ICONS[name];
         const hasList =
+            name === 'records' ||
             (name === 'folders' && !!folders.progress) ||
             (name === 'adapters' && !!Object.keys(packages?.adapters ?? {}).length);
         const isOpen = hasList && open === name;
@@ -414,7 +492,7 @@ export default function PairSync({ details, speed, instances, t }: PairSyncProps
                         in={isOpen}
                         unmountOnExit
                     >
-                        <Box sx={styles.list}>{name === 'folders' ? renderFolders() : renderAdapters()}</Box>
+                        <Box sx={styles.list}>{lists[name]?.()}</Box>
                     </Collapse>
                 ) : null}
             </React.Fragment>
