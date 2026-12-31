@@ -127,6 +127,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: menu entries that an adapter no longer has are reported and can be removed (#3895)
 - (@GermanBluefox) Health: adapter diagnostics offer a text for a GitHub issue with all versions (#3896)
 - (@GermanBluefox) Overview: the documentation of the installation contains diagrams that show where a device is used (#3886)
+* (GermanBluefox) The list of countries was updated: missing countries were added and outdated names were renamed (#3935)
 
 ### 8.5.4 (2026-12-29)
 - (@GermanBluefox) Health: missing folders in `scriptEnabled` and `scriptProblem` of the JavaScript adapter are listed as "Adapter diagnostics" (#3910)
