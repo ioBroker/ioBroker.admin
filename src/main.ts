@@ -740,7 +740,7 @@ class Admin extends Adapter {
      * Handle `admin:getDocumentation` from the overview tab: the documentation of the installation as Markdown.
      * See `buildDocumentation`.
      *
-     * The message holds `lang`, the language of the texts, and `diagrams`: `false` leaves the diagrams out. As with the
+     * The message holds `lang`, the language of the texts, and `diagrams`: only `true` adds the diagrams. As with the
      * usages, only administrators get it: it names everything in the installation.
      *
      * @param obj the message object
@@ -762,7 +762,7 @@ class Admin extends Adapter {
                 diagrams?: unknown;
             };
             const lang = (typeof message.lang === 'string' ? message.lang : systemLanguage) as ioBroker.Languages;
-            const diagrams = message.diagrams !== false;
+            const diagrams = message.diagrams === true;
             const translate = (text: string): string => {
                 // without an argument, a text with a placeholder comes back empty: the placeholder stays
                 const translated = I18n.getTranslatedObject(text, '%s');
