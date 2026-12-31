@@ -18,6 +18,7 @@ const {
     watchPair,
 } = requireTs('../src-admin/src/helpers/redundancy.ts', __filename);
 
+const { getSettingNames } = requireTs('../src-admin/src/helpers/settingNames.ts', __filename);
 const { findMovedAdmin } = requireTs('../src-admin/src/helpers/slavePage.ts', __filename);
 const {
     addSample,
@@ -254,6 +255,40 @@ describe('Redundant pair', () => {
             assert.equal(await saveRedundancy(socket, 'y', redundancy), null);
             assert.deepEqual((await saveRedundancy(socket, 'x', redundancy)).common.redundancy, redundancy);
             assert.deepEqual(objects.x.native, native2);
+        });
+
+        it('have the names of the settings page', async () => {
+            const files = {
+                'jsonConfig.json': {
+                    i18n: true,
+                    type: 'tabs',
+                    items: {
+                        dbTab: {
+                            type: 'panel',
+                            label: 'DB',
+                            items: {
+                                host: { type: 'text', label: 'Host' },
+                                port: { type: 'number', label: { en: 'Port:', de: 'Anschluss:' } },
+                                button: { type: 'sendTo' },
+                            },
+                        },
+                    },
+                },
+                'i18n/de.json': { Host: 'Server' },
+            };
+            const socket = {
+                readFile: async (id, name) => {
+                    assert.equal(id, 'sql.admin');
+                    if (!files[name]) {
+                        throw new Error('Not exists');
+                    }
+                    return { file: JSON.stringify(files[name]), mimeType: 'application/json' };
+                },
+            };
+            assert.deepEqual(await getSettingNames(socket, 'sql', 'de'), { host: 'Server', port: 'Anschluss' });
+            assert.deepEqual(await getSettingNames(socket, 'sql', 'fr'), { host: 'Host', port: 'Port' });
+            const broken = { readFile: async () => ({ file: '{ // json5' }) };
+            assert.deepEqual(await getSettingNames(broken, 'other', 'de'), {});
         });
 
         it('stay numbers', () => {

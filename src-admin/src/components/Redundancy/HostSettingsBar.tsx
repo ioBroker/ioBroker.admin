@@ -14,7 +14,7 @@ import {
     type InstanceRedundancy,
     type PairValues,
 } from '@/helpers/redundancy';
-import HostSettings from './HostSettings';
+import HostSettings, { useSettingNames } from './HostSettings';
 
 interface HostSettingsBarProps {
     socket: AdminConnection;
@@ -34,6 +34,7 @@ export default function HostSettingsBar({ socket, instanceId, t }: HostSettingsB
     const [isOpen, setOpen] = useState(false);
     const [error, setError] = useState('');
     const host = instance?.common.host;
+    const getName = useSettingNames(socket, instance);
     const showError = (e: unknown): void => setError((e as Error)?.message || String(e));
 
     useEffect(() => {
@@ -79,7 +80,7 @@ export default function HostSettingsBar({ socket, instanceId, t }: HostSettingsB
                 >
                     <b>{t('Redundant pair')}:</b>{' '}
                     {different.length
-                        ? t('Different on both hosts: %s', different.join(', '))
+                        ? t('Different on both hosts: %s', different.map(getName).join(', '))
                         : t('Both hosts use the same settings')}
                 </Typography>
                 <Button

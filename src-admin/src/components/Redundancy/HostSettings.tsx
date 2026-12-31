@@ -1,8 +1,8 @@
-import React, { type JSX } from 'react';
+import React, { useEffect, useState, type JSX } from 'react';
 import { Autocomplete, Box, IconButton, TextField, Tooltip } from '@mui/material';
 import { Close as ClearIcon } from '@mui/icons-material';
 
-import type { AdminConnection, Translate } from '@iobroker/gui-components';
+import { I18n, type AdminConnection, type Translate } from '@iobroker/gui-components';
 
 import {
     changeHostSetting,
@@ -14,6 +14,7 @@ import {
     type InstanceRedundancy,
     type PairState,
 } from '@/helpers/redundancy';
+import { getSettingNames } from '@/helpers/settingNames';
 
 const styles: Record<string, any> = {
     settings: {
@@ -24,6 +25,31 @@ const styles: Record<string, any> = {
         py: 1,
     },
 };
+
+/**
+ * Get the names of the settings of an instance as its settings page shows them
+ *
+ * @param socket the connection
+ * @param instance the instance, null while it is read
+ * @returns gives the name of an attribute, or the attribute itself
+ */
+export function useSettingNames(
+    socket: AdminConnection,
+    instance: ioBroker.InstanceObject | null,
+): (setting: string) => string {
+    const [names, setNames] = useState<Record<string, string>>({});
+    const adapter = instance?.common.adminUI?.config === 'json' ? instance.common.name : '';
+    useEffect(() => {
+        let isMounted = true;
+        if (adapter) {
+            void getSettingNames(socket, adapter, I18n.getLanguage()).then(all => isMounted && setNames(all));
+        }
+        return () => {
+            isMounted = false;
+        };
+    }, [socket, adapter]);
+    return setting => names[setting] || setting;
+}
 
 interface HostSettingsProps {
     socket: AdminConnection;
@@ -38,6 +64,7 @@ interface HostSettingsProps {
 /** The settings of an instance that can be different on both hosts, with a field for each host */
 export default function HostSettings({ socket, pair, instance, t, onChange, onError }: HostSettingsProps): JSX.Element {
     const addresses = [pair.master, pair.slave].sort();
+    const getName = useSettingNames(socket, instance);
 
     /** A password or a key. What is stored is not shown, only whether there is something */
     const renderSecret = (name: string, address: string): JSX.Element => {
@@ -55,7 +82,7 @@ export default function HostSettings({ socket, pair, instance, t, onChange, onEr
                 variant="standard"
                 type="password"
                 autoComplete="new-password"
-                label={t('%s on %s', name, address)}
+                label={t('%s on %s', getName(name), address)}
                 placeholder={isOwn ? '••••••••' : ''}
                 helperText={t(isOwn ? 'Own value for this host' : 'Same as in the settings of the instance')}
                 onBlur={e => e.target.value && save(e.target.value)}
@@ -102,7 +129,7 @@ export default function HostSettings({ socket, pair, instance, t, onChange, onEr
                     <TextField
                         {...params}
                         variant="standard"
-                        label={t('%s on %s', name, address)}
+                        label={t('%s on %s', getName(name), address)}
                         onBlur={e => save(e.target.value)}
                     />
                 )}
