@@ -113,6 +113,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (@Apollon77) Revised all texts and the translations
 - (@GermanBluefox) Health: the paw at the ring of the score is no longer cut off and stands upright
 - (@krobipd) Custom settings: the columns of a table are no longer saved as settings named `0`, `1`, ...
 - (@disaster123) Objects can be read again after a failed read, without reloading the page
