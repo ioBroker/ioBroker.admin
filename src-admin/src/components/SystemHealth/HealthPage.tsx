@@ -127,6 +127,8 @@ const TILES = ['lowBattery', 'batterySoon', 'unreachable', 'silent', 'unconfirme
 
 /** The findings that can wait until their device is reachable again */
 const UNTIL_BACK_CHECKS = ['unreachable', 'silent'];
+/** The issues that can wait until their instance is online again */
+const UNTIL_ONLINE_CHECKS = ['stopped', 'controller', 'device'];
 
 /** How many small cards of a group are shown before "Show all" */
 const TILE_PREVIEW = 8;
@@ -603,12 +605,22 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         change(ignore ? { ignore: ids } : { report: ids });
     }
 
-    /** May the finding wait until its device is reachable again */
+    /** May the finding wait until its device is reachable or its instance is online again */
     function canWait(item: Item, isIgnored: boolean): boolean {
-        return canChange && !isIgnored && UNTIL_BACK_CHECKS.includes(item.check);
+        return (
+            canChange &&
+            !isIgnored &&
+            (UNTIL_BACK_CHECKS.includes(item.check) || UNTIL_ONLINE_CHECKS.includes(item.check))
+        );
     }
 
-    /** Under "Not reported": the finding is reported again when its device is back */
+    function untilBackLabel(item: Item): string {
+        return UNTIL_ONLINE_CHECKS.includes(item.check)
+            ? t("Don't report until it is online again")
+            : t("Don't report until it is reachable again");
+    }
+
+    /** Under "Not reported": the finding is reported again when its device or instance is back */
     function renderUntilBack(item: Item): React.JSX.Element | null {
         return untilBack.includes(item.id) ? (
             <Typography
@@ -617,7 +629,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                 component="div"
                 sx={{ fontStyle: 'italic' }}
             >
-                {t('until reachable again')}
+                {UNTIL_ONLINE_CHECKS.includes(item.check) ? t('until online again') : t('until reachable again')}
             </Typography>
         ) : null;
     }
@@ -896,8 +908,8 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                 {canWait(item, isIgnored) ? (
                     <IconButton
                         size="small"
-                        title={t("Don't report until it is reachable again")}
-                        aria-label={t("Don't report until it is reachable again")}
+                        title={untilBackLabel(item)}
+                        aria-label={untilBackLabel(item)}
                         onClick={() => change({ untilBack: [item.id] })}
                     >
                         <SnoozeOutlined fontSize="small" />
@@ -1160,7 +1172,9 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                     startIcon={<SnoozeOutlined />}
                                     onClick={() => change({ untilBack: group.map(item => item.id) })}
                                 >
-                                    {t("Don't report these until they are reachable again")}
+                                    {UNTIL_ONLINE_CHECKS.includes(first.check)
+                                        ? t("Don't report these until they are online again")
+                                        : t("Don't report these until they are reachable again")}
                                 </Button>
                             ) : null}
                             {canChange && first.check !== 'offline' ? (
@@ -1415,7 +1429,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                     startIcon={<SnoozeOutlined />}
                                     onClick={() => change({ untilBack: [item.id] })}
                                 >
-                                    {t("Don't report until it is reachable again")}
+                                    {untilBackLabel(item)}
                                 </Button>
                             ) : null}
                         </Stack>

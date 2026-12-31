@@ -153,6 +153,38 @@ export function stateIds(host: string, instances: string[]): string[] {
     ];
 }
 
+/** The issues of an instance that can wait until the instance is online again */
+const ONLINE_ISSUE = /^system\.host\.[^/]+\/(stopped|controller|device)\/([^/]+\.\d+)$/;
+
+/** An instance is online again when it is so for this long: a short connection during a start does not count */
+export const ONLINE_AFTER = 60_000;
+
+/**
+ * Whether the instance of an issue is online again: it runs, and it is connected to what the issue missed. An instance
+ * that is disabled or whose states are not known is not.
+ *
+ * @param issueId the ID of the issue, e.g. `system.host.home/device/tuya.0`
+ * @param states the states of the hosts and instances
+ * @param now the time
+ */
+export function isOnlineAgain(issueId: string, states: Values, now: number): boolean {
+    const [, kind, instance] = ONLINE_ISSUE.exec(issueId) || [];
+    if (!instance) {
+        return false;
+    }
+    const needed = [`system.adapter.${instance}.alive`];
+    if (kind !== 'stopped') {
+        needed.push(`system.adapter.${instance}.connected`);
+    }
+    if (kind === 'device') {
+        needed.push(`${instance}.info.connection`);
+    }
+    return needed.every(id => {
+        const state = states.get(id);
+        return !!state?.val && now - (state.lc || 0) >= ONLINE_AFTER;
+    });
+}
+
 /** After a start of the host, its instances start one after another: at least this long nothing is judged */
 export const START_MIN = 2 * 60_000;
 /** ... and until no instance started for this long ... */

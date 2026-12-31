@@ -807,6 +807,48 @@ describe('Health page with Mio (isolated browser)', function () {
         );
     });
 
+    it('hides an instance that is offline until it is online again (#3929)', async () => {
+        const offline = lc =>
+            page.evaluate(time => {
+                window.states['hue.0.info.connection'] = { val: false, lc: time };
+                return window.backend.tick();
+            }, lc);
+        const message = 'hue.0 hat die Verbindung zum Gerät oder Dienst verloren';
+        const shows = (what, there) =>
+            page.waitForFunction((t, e) => document.body.textContent.includes(t) === e, {}, what, there);
+        const id = 'system.host.home/device/hue.0';
+        const ignoredBefore = await settings('ignored');
+        await offline(1);
+        await shows(message, true);
+        const [wait] = await page.$$(
+            `xpath/.//div[contains(@class, "MuiPaper-outlined")][.//p[contains(., "${message}")]]//button[contains(., "Nicht melden, bis sie wieder online ist")]`,
+        );
+        assert.ok(wait, 'button "Nicht melden, bis sie wieder online ist"');
+        await wait.evaluate(button => button.click());
+        await shows('bis wieder online', true);
+        assert.deepEqual(await settings('untilBack'), [id]);
+        const active = () =>
+            page.evaluate(() => JSON.parse(window.states['admin.0.health.report'].val).issues.map(issue => issue.id));
+        assert.ok(!(await active()).includes(id));
+
+        // online for more than a minute: from now on it is reported again
+        await page.evaluate(() => {
+            window.states['hue.0.info.connection'] = { val: true, lc: Date.now() - 120_000 };
+            return window.backend.tick();
+        });
+        assert.deepEqual([await settings('untilBack'), await settings('ignored')], [[], ignoredBefore]);
+        await offline(1);
+        assert.ok((await active()).includes(id));
+        // the page moved it from "not reported" back to the list
+        await shows('bis wieder online', false);
+        await shows(message, true);
+        await page.evaluate(() => {
+            delete window.states['hue.0.info.connection'];
+            return window.backend.tick();
+        });
+        await shows(message, false);
+    });
+
     it('deletes the old states without an object, keeps the new ones and copies their IDs', async () => {
         await page.evaluate(() => {
             const day = 86_400_000;
@@ -1034,7 +1076,9 @@ describe('Health page with Mio (isolated browser)', function () {
         assert.equal(await shows(missing), false, 'not in the list of findings');
         await press(button);
         await waitShown(missing);
-        assert.ok(await shows(/Um diese Objekte und Zustände kümmert sich der Adapter: Normalerweise ist nichts zu tun/));
+        assert.ok(
+            await shows(/Um diese Objekte und Zustände kümmert sich der Adapter: Normalerweise ist nichts zu tun/),
+        );
         assert.ok(await shows(/Sie zählen nicht für die Punktzahl/));
 
         // the text for an issue of the adapter (#3896)
