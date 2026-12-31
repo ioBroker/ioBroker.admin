@@ -235,6 +235,38 @@ describe('stateUsages: collectStateUsages through the collector of the host', ()
         };
     }
 
+    it('names the instances that are too old to tell their usages, and asks them nothing', async () => {
+        const asked = [];
+        const adapter = createAdapter(
+            {
+                'system.adapter.scenes.0': { common: { host: 'nova', version: '5.1.0' } },
+                // a later release of an older branch: the version is no proof, the missing flag is
+                'system.adapter.javascript.0': { common: { host: 'nova', version: '10.4.11' } },
+                'system.adapter.vis-2.0': { common: { host: 'nova', supportedMessages: { stateUsages: true } } },
+                // nobody knows that this one uses states
+                'system.adapter.hue.0': { common: { host: 'nova' } },
+            },
+            {
+                'system.adapter.scenes.0.alive': true,
+                'system.adapter.javascript.0.alive': true,
+                'system.adapter.vis-2.0.alive': true,
+            },
+        );
+        const { sendTo } = adapter;
+        adapter.sendTo = (instance, ...args) => {
+            asked.push(instance);
+            sendTo(instance, ...args);
+        };
+        const result = await collectStateUsages(adapter, { lang: 'en' }, translate);
+        assert.deepStrictEqual(result.outdated, [
+            { instance: 'scenes.0', version: '5.6.1' },
+            { instance: 'javascript.0', version: '10.7.4' },
+        ]);
+        assert.deepStrictEqual(result.asked, ['vis-2.0']);
+        assert.deepStrictEqual(asked, ['vis-2.0']);
+        assert.strictEqual(result.sources['scenes.0'], undefined);
+    });
+
     it('asks the host of an instance that has a collector, once per host for the feature', async () => {
         const adapter = createAdapter({
             'system.adapter.flow.0': { common: { host: 'nova', stateUsagesCollector: 'lib/stateUsages.mjs' } },

@@ -118,6 +118,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@Voodoo2man) Health: references to objects of the wrong type are reported
 - (@Voodoo2man) Health: a broken alias can be repaired directly from the finding
 - (@GermanBluefox) Health: a kept state without an object shows where it is named, with a link (#3911)
+- (@GermanBluefox) Usages of a state: adapters that are too old to report them are named
 
 ### 8.5.4 (2026-12-29)
 - (@GermanBluefox) Health: missing folders in `scriptEnabled` and `scriptProblem` of the JavaScript adapter are listed as "Adapter diagnostics" (#3910)

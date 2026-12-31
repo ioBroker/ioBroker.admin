@@ -2393,6 +2393,7 @@
     "until reachable again": "直到重新可达",
     "Don't check this any more": "不再检查",
     "Not checked: %s": "未检查：%s",
+    "Not checked, the adapter is too old: %s": "未检查，适配器版本过旧：%s",
     "Mio fixed %s problems": "Mio 修复了 %s 个问题",
     "Health": "健康",
     "Alias %s has no target": "别名 %s 没有目标",

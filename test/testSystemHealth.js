@@ -2661,6 +2661,13 @@ describe('Deep check of the system health', () => {
             findingMessage(blind, {}, t),
             'One data point in 0_userdata.0.room was not written for over a year, and nothing uses it (vis-2.0 does not tell what it uses: look there before deleting)',
         );
+        // too old to tell them (scenes before 5.6.1), but not javascript: its scripts are searched here
+        objects['system.adapter.scenes.0'] = instance('scenes.0');
+        const outdated = [{ instance: 'scenes.0' }, { instance: 'javascript.0' }];
+        const withOldScenes = audit
+            .checkUserStates(objects, states, { ...usages, outdated }, now)
+            .find(f => f.id === 'unusedState/0_userdata.0.room');
+        assert.equal(withOldScenes.value, '1|vis-2.0, scenes.0');
         // an instance that could not tell: nothing is sure
         usages.sources['javascript.0'].timeout = true;
         assert.deepEqual(unused(audit.checkUserStates(objects, states, usages, now)), []);

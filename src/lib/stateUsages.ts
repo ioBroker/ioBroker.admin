@@ -50,7 +50,45 @@ export interface CollectedStateUsages {
     sources: Record<string, StateUsagesSource>;
     /** The instances that support `getStateUsages`, running or not */
     asked: string[];
+    /** The instances whose installed version cannot tell its usages yet, but a newer one can */
+    outdated: OutdatedInstance[];
 }
+
+/** An instance that must be updated to tell its usages */
+export interface OutdatedInstance {
+    /** E.g. `scenes.0` */
+    instance: string;
+    /** The first version that tells them */
+    version: string;
+}
+
+/**
+ * The first version of each adapter that tells its usages. The repository knows this only for the version that it
+ * offers, and the stable one may still be too old. Whether an instance is too old is told by its missing flag, not by
+ * its version: a later release of an older branch (javascript 10.4.11) has none.
+ */
+const FIRST_VERSIONS: Record<string, string | undefined> = {
+    alarm: '5.3.0',
+    aura: '1.22.1',
+    echarts: '6.6.2',
+    flow: '0.3.4',
+    'grohe-smarthome': '0.10.0',
+    iot: '7.1.12',
+    javascript: '10.7.4',
+    lovelace: '7.6.0',
+    'luxtronik2-controller': '2.10.0',
+    matter: '1.4.1',
+    nmea: '3.4.0',
+    'node-red': '7.1.2',
+    'nspanel-lovelace-ui': '2.10.1',
+    scenes: '5.6.1',
+    scheduler: '2.3.1',
+    'schlueter-thermostat': '0.12.0',
+    smartcontrol: '2.2.4',
+    'solectrus-influxdb': '2.4.0',
+    text2command: '5.0.4',
+    'vis-2': '2.20.18',
+};
 
 /** The source of the aliases and enums, which belong to no instance */
 export const SYSTEM_SOURCE = 'system';
@@ -427,6 +465,7 @@ export async function collectStateUsages(
         endkey: 'system.adapter.\u9999',
     });
     const supporting: { instance: string; answers: boolean; host?: string }[] = [];
+    const outdated: OutdatedInstance[] = [];
     for (const row of instances?.rows || []) {
         // `stateUsages` and `stateUsagesCollector` are in the types of newer js-controllers only
         const common = row.value?.common as
@@ -434,12 +473,16 @@ export async function collectStateUsages(
             | undefined;
         const answers = common?.supportedMessages?.stateUsages === true;
         const collector = typeof common?.stateUsagesCollector === 'string' && !!common.stateUsagesCollector;
+        const instance = row.id.replace(/^system\.adapter\./, '');
+        const version = FIRST_VERSIONS[instance.replace(/\.\d+$/, '')];
         if (answers || collector) {
             supporting.push({
-                instance: row.id.replace(/^system\.adapter\./, ''),
+                instance,
                 answers,
                 host: collector && typeof common?.host === 'string' ? common.host : undefined,
             });
+        } else if (version) {
+            outdated.push({ instance, version });
         }
     }
 
@@ -482,7 +525,7 @@ export async function collectStateUsages(
             sources[source] = { usages };
         }
     }
-    return { sources, asked: supporting.map(item => item.instance) };
+    return { sources, asked: supporting.map(item => item.instance), outdated };
 }
 
 /**

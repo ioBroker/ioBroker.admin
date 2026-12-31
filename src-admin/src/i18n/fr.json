@@ -2393,6 +2393,7 @@
     "until reachable again": "jusqu'à ce qu'il soit de nouveau joignable",
     "Don't check this any more": "Ne plus vérifier",
     "Not checked: %s": "Non vérifiés : %s",
+    "Not checked, the adapter is too old: %s": "Non vérifié, l'adaptateur est trop ancien : %s",
     "Mio fixed %s problems": "Mio a corrigé %s problèmes",
     "Health": "Santé",
     "Alias %s has no target": "L’alias %s n’a pas de cible",

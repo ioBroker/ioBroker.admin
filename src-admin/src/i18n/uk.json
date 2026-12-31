@@ -2393,6 +2393,7 @@
     "until reachable again": "доки знову не стане доступним",
     "Don't check this any more": "Більше не перевіряти",
     "Not checked: %s": "Не перевіряється: %s",
+    "Not checked, the adapter is too old: %s": "Не перевірено, адаптер застарий: %s",
     "Mio fixed %s problems": "Проблем, виправлених Міо: %s",
     "Health": "Здоров’я",
     "Alias %s has no target": "Псевдонім %s не має цілі",

@@ -938,8 +938,8 @@ describe('Health page with Mio (isolated browser)', function () {
         );
         const [again] = await page.$$('xpath/.//button[contains(., "Erneut prüfen")]');
         await again.evaluate(button => button.click());
-        await page.waitForFunction(() => document.querySelectorAll('[data-id-note]').length === 2);
-        // two instances: one card with a line for each
+        // two instances: one card with a line for each (the card of the test before has two IDs, too)
+        await page.waitForFunction(() => document.querySelectorAll('li li [data-id-note]').length === 2);
         const notes = await page.$$eval('li li [data-id-note]', items => items.map(item => item.textContent));
         assert.equal(notes.length, 2);
         assert.ok(

@@ -2393,6 +2393,7 @@
     "until reachable again": "tot weer bereikbaar",
     "Don't check this any more": "Niet meer controleren",
     "Not checked: %s": "Niet gecontroleerd: %s",
+    "Not checked, the adapter is too old: %s": "Niet gecontroleerd, de adapter is te oud: %s",
     "Mio fixed %s problems": "Mio heeft %s problemen opgelost",
     "Health": "Gezondheid",
     "Alias %s has no target": "Alias %s heeft geen doel",

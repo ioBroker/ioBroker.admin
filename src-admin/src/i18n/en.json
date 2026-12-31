@@ -2393,6 +2393,7 @@
     "until reachable again": "until reachable again",
     "Don't check this any more": "Don't check this any more",
     "Not checked: %s": "Not checked: %s",
+    "Not checked, the adapter is too old: %s": "Not checked, the adapter is too old: %s",
     "Mio fixed %s problems": "Mio fixed %s problems",
     "Health": "Health",
     "Alias %s has no target": "Alias %s has no target",

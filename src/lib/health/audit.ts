@@ -170,6 +170,8 @@ export interface UsageSources {
             error?: string;
         }
     >;
+    /** The instances whose installed version is too old to tell its usages */
+    outdated?: { instance: string }[];
 }
 
 export type Objects = Record<string, ioBroker.Object | undefined>;
@@ -2206,6 +2208,9 @@ const USER_TOOLS = ['admin', 'javascript', 'mcp', 'simple-api', 'rest-api', 'web
  */
 const FILE_USERS = ['vis', 'vis-2', 'node-red', 'lovelace', 'jarvis'];
 
+/** Adapters whose scripts and charts are searched here for IDs, so they need not tell their usages */
+const SEARCHED_USERS = ['javascript', 'echarts'];
+
 /** The states of the user: in `0_userdata.0` and those that scripts make in `javascript.X` */
 const USER_STATE = /^(0_userdata\.0|javascript\.\d+)\./;
 
@@ -2421,15 +2426,21 @@ function checkUnused(
             unused.set(parent, [...(unused.get(parent) || []), id]);
         }
     }
-    // the adapters that may use them without telling
+    // the adapters that may use them without telling, also those that are too old to tell it (e.g. scenes)
+    const outdated = new Set(usages.outdated?.map(({ instance }) => instance));
     const blind = Object.keys(objects)
-        .filter(
-            id =>
-                objects[id]?.type === 'instance' &&
-                objects[id]?.common?.enabled &&
-                FILE_USERS.includes(String(objects[id]?.common?.name)) &&
-                !usages.sources[id.replace(/^system\.adapter\./, '')],
-        )
+        .filter(id => {
+            const obj = objects[id];
+            if (obj?.type !== 'instance' || !obj.common?.enabled) {
+                return false;
+            }
+            const instance = id.replace(/^system\.adapter\./, '');
+            const name = String(obj.common.name);
+            return (
+                (FILE_USERS.includes(name) && !usages.sources[instance]) ||
+                (outdated.has(instance) && !SEARCHED_USERS.includes(name))
+            );
+        })
         .map(id => id.replace(/^system\.adapter\./, ''));
     return [...unused].map(([parent, ids]): Finding => {
         // a folder that holds only these states goes with them
