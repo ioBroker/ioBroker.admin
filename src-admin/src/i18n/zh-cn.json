@@ -3214,5 +3214,6 @@
     "Use the value of the instance": "使用实例的值",
     "Different on both hosts: %s": "两台主机上不同：%s",
     "Both hosts use the same settings": "两台主机使用相同的设置",
-    "Only these settings can be different, all others are for both hosts. A change here is stored at once and restarts the instance.": "只有这些设置可以不同，其他设置对两台主机都有效。此处的更改会立即保存并重新启动实例。"
+    "Only these settings can be different, all others are for both hosts. A change here is stored at once and restarts the instance.": "只有这些设置可以不同，其他设置对两台主机都有效。此处的更改会立即保存并重新启动实例。",
+    "The database of this host is not connected": "此主机的数据库未连接"
 }

@@ -3214,5 +3214,6 @@
     "Use the value of the instance": "Использовать значение экземпляра",
     "Different on both hosts: %s": "Различаются на хостах: %s",
     "Both hosts use the same settings": "Оба хоста используют одинаковые настройки",
-    "Only these settings can be different, all others are for both hosts. A change here is stored at once and restarts the instance.": "Различаться могут только эти настройки, все остальные действуют для обоих хостов. Изменение здесь сразу сохраняется и перезапускает экземпляр."
+    "Only these settings can be different, all others are for both hosts. A change here is stored at once and restarts the instance.": "Различаться могут только эти настройки, все остальные действуют для обоих хостов. Изменение здесь сразу сохраняется и перезапускает экземпляр.",
+    "The database of this host is not connected": "База данных этого хоста не подключена"
 }

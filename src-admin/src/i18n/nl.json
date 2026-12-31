@@ -3214,5 +3214,6 @@
     "Use the value of the instance": "De waarde van de instantie gebruiken",
     "Different on both hosts: %s": "Verschillend op beide hosts: %s",
     "Both hosts use the same settings": "Beide hosts gebruiken dezelfde instellingen",
-    "Only these settings can be different, all others are for both hosts. A change here is stored at once and restarts the instance.": "Alleen deze instellingen kunnen verschillen, alle andere gelden voor beide hosts. Een wijziging hier wordt meteen opgeslagen en herstart de instantie."
+    "Only these settings can be different, all others are for both hosts. A change here is stored at once and restarts the instance.": "Alleen deze instellingen kunnen verschillen, alle andere gelden voor beide hosts. Een wijziging hier wordt meteen opgeslagen en herstart de instantie.",
+    "The database of this host is not connected": "De database van deze host is niet verbonden"
 }

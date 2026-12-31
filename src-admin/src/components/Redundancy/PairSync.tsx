@@ -369,7 +369,7 @@ export default function PairSync({ details, speed, instances, t }: PairSyncProps
             <TableHead>
                 <TableRow>
                     <TableCell>{t('Instance')}</TableCell>
-                    <TableCell>{t('Host')}</TableCell>
+                    <TableCell>{t('Address')}</TableCell>
                     <TableCell>{t('Missing time')}</TableCell>
                     <TableCell />
                 </TableRow>

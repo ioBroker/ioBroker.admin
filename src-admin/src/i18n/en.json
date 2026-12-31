@@ -3214,5 +3214,6 @@
     "Use the value of the instance": "Use the value of the instance",
     "Different on both hosts: %s": "Different on both hosts: %s",
     "Both hosts use the same settings": "Both hosts use the same settings",
-    "Only these settings can be different, all others are for both hosts. A change here is stored at once and restarts the instance.": "Only these settings can be different, all others are for both hosts. A change here is stored at once and restarts the instance."
+    "Only these settings can be different, all others are for both hosts. A change here is stored at once and restarts the instance.": "Only these settings can be different, all others are for both hosts. A change here is stored at once and restarts the instance.",
+    "The database of this host is not connected": "The database of this host is not connected"
 }

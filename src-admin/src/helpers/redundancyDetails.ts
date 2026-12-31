@@ -454,6 +454,7 @@ const REASONS: [pattern: RegExp, text: string][] = [
     [/^The instance (?:does not run there|has ended)$/, 'The instance does not run on the other host'],
     [/^The other host is not connected$/, 'The other host is not connected'],
     [/^The connection to the other host was interrupted$/, 'The connection to the other host was interrupted'],
+    [/^The database is not connected$/, 'The database of this host is not connected'],
     [/^It does not answer$/, 'The instance does not answer on the other host'],
 ];
 

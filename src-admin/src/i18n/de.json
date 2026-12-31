@@ -3214,5 +3214,6 @@
     "Use the value of the instance": "Den Wert der Instanz verwenden",
     "Different on both hosts: %s": "Auf beiden Hosts verschieden: %s",
     "Both hosts use the same settings": "Beide Hosts verwenden die gleichen Einstellungen",
-    "Only these settings can be different, all others are for both hosts. A change here is stored at once and restarts the instance.": "Nur diese Einstellungen können verschieden sein, alle anderen gelten für beide Hosts. Eine Änderung hier wird sofort gespeichert und startet die Instanz neu."
+    "Only these settings can be different, all others are for both hosts. A change here is stored at once and restarts the instance.": "Nur diese Einstellungen können verschieden sein, alle anderen gelten für beide Hosts. Eine Änderung hier wird sofort gespeichert und startet die Instanz neu.",
+    "The database of this host is not connected": "Die Datenbank dieses Hosts ist nicht verbunden"
 }
