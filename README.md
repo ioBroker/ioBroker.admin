@@ -117,6 +117,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@disaster123) A tab without a link shows an error instead of a second admin
 - (@Voodoo2man) Health: references to objects of the wrong type are reported
 - (@Voodoo2man) Health: a broken alias can be repaired directly from the finding
+- (@GermanBluefox) Overview: the English documentation of the installation uses "state" instead of "data point" (#3922)
 
 ### 8.5.4 (2026-12-29)
 - (@GermanBluefox) Health: missing folders in `scriptEnabled` and `scriptProblem` of the JavaScript adapter are listed as "Adapter diagnostics" (#3910)
