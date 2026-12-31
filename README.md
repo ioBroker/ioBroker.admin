@@ -54,8 +54,8 @@ If this option is disabled, the simple configuration page could be accessed unde
 
 ## Documentation of the installation
 
-The button "Export documentation" in the header of the tab "Overview" creates a manual of the installation as a Markdown
-file, e.g. for maintenance or a handover. Only administrators see it. The file contains:
+The button "Export documentation" in the header of the tab "Overview" creates a manual of the installation as an HTML
+or Markdown file, e.g. for maintenance or a handover. The browser can print the HTML file or save it as PDF. Only administrators see it. The file contains:
 
 - the hosts and instances, the rooms and the devices
 - for each device where it is used: scripts, views, scenes, logging, ... A use of an alias is listed at the device that
@@ -119,6 +119,11 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@Voodoo2man) Health: a broken alias can be repaired directly from the finding
 - (@GermanBluefox) Health: a kept state without an object shows where it is named, with a link (#3911)
 - (@GermanBluefox) Usages of a state: adapters that are too old to report them are named
+- (@GermanBluefox) Overview: the documentation of the installation can be exported as HTML too (#3923)
+- (@GermanBluefox) Overview: the English documentation of the installation uses "state" instead of "data point" (#3922)
+- (@GermanBluefox) Health: objects without an installed adapter are explained better, the old object `connected` can be deleted (#3924)
+- (@GermanBluefox) Health: menu entries that an adapter no longer has are reported and can be removed (#3895)
+- (@GermanBluefox) Health: adapter diagnostics offer a text for a GitHub issue with all versions (#3896)
 
 ### 8.5.4 (2026-12-29)
 - (@GermanBluefox) Health: missing folders in `scriptEnabled` and `scriptProblem` of the JavaScript adapter are listed as "Adapter diagnostics" (#3910)

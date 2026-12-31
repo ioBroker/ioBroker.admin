@@ -379,9 +379,25 @@ export function findingMessage(finding: Finding, names: Record<string, string>, 
                 ? t('One object still has settings for the deleted instance %s', finding.subject)
                 : t('%s objects still have settings for the deleted instance %s', value, finding.subject);
         case 'namespaceNoAdapter':
+            if (value === 'legacy') {
+                return t(
+                    'The object "%s" was left behind by an old version of an adapter. Nothing uses it any more.',
+                    finding.subject,
+                );
+            }
             return value === '1'
-                ? t('One object in %s belongs to no installed adapter', finding.subject)
-                : t('%s objects in %s belong to no installed adapter', value, finding.subject);
+                ? t('One object begins with "%s", but no adapter of this name is installed', finding.subject)
+                : t('%s objects begin with "%s", but no adapter of this name is installed', value, finding.subject);
+        case 'obsoleteTab':
+            return value === 'link'
+                ? t(
+                      'The installed version of the adapter no longer defines the menu entry of %s. Check whether it still opens.',
+                      finding.subject,
+                  )
+                : t(
+                      'The menu entry of %s opens an error page: the installed version of the adapter no longer has this page.',
+                      finding.subject,
+                  );
         case 'adapterNoInstance':
             return t('%s is installed on host %s, but has no instance there', finding.subject, value);
         case 'missingParents':
@@ -670,7 +686,18 @@ export function fixText(item: Item, t: Translate): string {
                 : t('Delete %s states without an object of %s', String(fix.ids.length), fix.instance);
         case 'uninstall':
             return t('Uninstall %s from host %s', fix.adapter, fix.host);
+        case 'removeTab':
+            return t('Remove the menu entry of %s. The settings of the instance stay.', item.subject);
     }
+}
+
+/** What the user can do about a finding that Mio cannot repair (#3924), empty if there is nothing to add */
+export function checkHint(item: Item, t: Translate): string {
+    return item.check === 'namespaceNoAdapter' && !item.fix && item.value !== 'legacy'
+        ? t(
+              'Usually an adapter that was removed, or an old version of one, left this behind. If you do not need it any more, open it and delete it in the object list.',
+          )
+        : '';
 }
 
 /** What Mio says about the most important finding */
@@ -781,6 +808,8 @@ export function checkQuip(check: string, t: Translate): string {
             return t('Notes for someone who has moved out.');
         case 'namespaceNoAdapter':
             return t('Boxes with a name on them that nobody here has.');
+        case 'obsoleteTab':
+            return t('A door that is only painted on the wall. I bumped into it.');
         case 'adapterNoInstance':
             return t('A toy that nobody plays with. Not even me.');
         case 'missingParents':
@@ -862,6 +891,7 @@ export const CHECKS: { check: string; lens: Lens; title: string }[] = [
     { check: 'orphanObjects', lens: 'tidy', title: 'Objects of deleted instances' },
     { check: 'customMissingInstance', lens: 'tidy', title: 'Settings of deleted instances in objects' },
     { check: 'namespaceNoAdapter', lens: 'tidy', title: 'Objects of adapters that are not installed' },
+    { check: 'obsoleteTab', lens: 'tidy', title: 'Menu entries that the adapter no longer has' },
     { check: 'adapterNoInstance', lens: 'tidy', title: 'Adapters without an instance' },
     { check: 'missingParents', lens: 'tidy', title: 'Missing folders and channels above objects' },
     { check: 'stateNoObject', lens: 'tidy', title: 'States without an object' },

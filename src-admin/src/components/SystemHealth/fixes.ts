@@ -231,5 +231,17 @@ export async function applyFix(socket: AdminConnection, fix: Fix, t: Translate):
         case 'uninstall':
             await uninstall(socket, fix, t);
             return;
+
+        case 'removeTab': {
+            const obj = await socket.getObject(fix.id);
+            const adapter = await socket.getObject(fix.id.replace(/\.\d+$/, ''));
+            // the adapter may have been updated meanwhile and have a tab again
+            if (!obj?.common || !('adminTab' in obj.common) || (adapter?.common as ioBroker.AdapterCommon)?.adminTab) {
+                return;
+            }
+            delete obj.common.adminTab;
+            await socket.setObject(fix.id, obj);
+            return;
+        }
     }
 }

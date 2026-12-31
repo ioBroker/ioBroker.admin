@@ -69,6 +69,7 @@
     "States without an object": "Estados sem objeto",
     "Old values of js-controller on instances": "Valores antigos do js-controller em instâncias",
     "Objects of adapters that are not installed": "Objetos de adaptadores que não estão instalados",
+    "Menu entries that the adapter no longer has": "Entradas de menu que o adaptador já não tem",
     "Adapters without an instance": "Adaptadores sem instância",
     "Documentation of the ioBroker installation": "Documentação da instalação do ioBroker",
     "Created: %s": "Criado: %s",

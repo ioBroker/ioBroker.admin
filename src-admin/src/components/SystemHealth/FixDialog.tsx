@@ -26,7 +26,7 @@ const SHOWN_IDS = 10;
 /** The IDs that a repair changes or deletes: the mode or the host of an instance stands in the text itself */
 export function affectedIds(item: Item): string[] {
     const fix = item.fix;
-    if (!fix || fix.type === 'extend' || fix.type === 'uninstall') {
+    if (!fix || fix.type === 'extend' || fix.type === 'uninstall' || fix.type === 'removeTab') {
         return [];
     }
     // of the states without an object, some may stay

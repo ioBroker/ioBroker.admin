@@ -1037,6 +1037,34 @@ describe('Health page with Mio (isolated browser)', function () {
         assert.ok(await shows(/Um diese Objekte und Zustände kümmert sich der Adapter: Normalerweise ist nichts zu tun/));
         assert.ok(await shows(/Sie zählen nicht für die Punktzahl/));
 
+        // the text for an issue of the adapter (#3896)
+        await page.evaluate(() => (window.objects['system.adapter.hue.0'].common.version = '3.17.0'));
+        const label = 'Text für ein GitHub-Issue';
+        await page.waitForFunction(
+            (name, about) =>
+                // the line of a group, or the card of a single finding
+                [...document.querySelectorAll('.mio-live li, .mio-live:not(:has(li))')]
+                    .filter(card => new RegExp(about).test(card.innerText))
+                    .flatMap(card => [...card.querySelectorAll('button')])
+                    .some(button => {
+                        const found = button.title === name || button.innerText.trim() === name;
+                        if (found) {
+                            button.click();
+                        }
+                        return found;
+                    }),
+            {},
+            label,
+            missing.source,
+        );
+        const field = await page.waitForSelector(`textarea[aria-label="${label}"]`);
+        const issue = await field.evaluate(element => element.value);
+        assert.match(issue, /^### Missing folders and channels above objects/);
+        assert.match(issue, /hue\.0\.extra\n/);
+        assert.match(issue, /- Adapter hue: 3\.17\.0\n- Node\.js: 22\.12\.0/);
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(name => !document.querySelector(`textarea[aria-label="${name}"]`), {}, label);
+
         await page.evaluate(id => Reflect.deleteProperty(window.objects, id), extra);
         assert.deepEqual(await check(), before);
         assert.equal(await shows(missing), false);

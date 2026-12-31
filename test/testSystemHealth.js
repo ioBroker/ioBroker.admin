@@ -1401,6 +1401,183 @@ describe('Deep check of the system health', () => {
         assert.equal(finding.fix, undefined);
     });
 
+    it('explains what to do about them, and offers to delete the old object `connected` (#3924)', () => {
+        const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), key);
+        const { checkHint, findingItem } = requireTs(
+            '../src-admin/src/components/SystemHealth/messages.ts',
+            __filename,
+        );
+        objects['knx.admin'] = { _id: 'knx.admin', type: 'meta', common: {} };
+        const [knx] = audit.checkLeftovers(objects).map(finding => findingItem(finding, {}, t));
+        assert.equal(knx.message, 'One object begins with "knx", but no adapter of this name is installed');
+        assert.match(checkHint(knx, t), /delete it in the object list/);
+
+        delete objects['knx.admin'];
+        objects.connected = {
+            _id: 'connected',
+            type: 'info',
+            common: { name: 'Info about connected socket clients', type: 'string', read: true, write: false },
+        };
+        const [old, ...rest] = audit.checkLeftovers(objects).map(finding => findingItem(finding, {}, t));
+        assert.equal(rest.length, 0);
+        assert.match(old.message, /^The object "connected" was left behind by an old version/);
+        assert.deepEqual(old.fix, { type: 'delete', ids: ['connected'] });
+        assert.equal(checkHint(old, t), '');
+
+        // vis-web-admin still brings it, and another object of this name is not known
+        objects['system.adapter.vis-web-admin'] = { _id: 'system.adapter.vis-web-admin', type: 'adapter', common: {} };
+        assert.equal(audit.checkLeftovers(objects)[0].fix, undefined);
+        delete objects['system.adapter.vis-web-admin'];
+        objects.connected.common.name = 'My connections';
+        assert.equal(audit.checkLeftovers(objects)[0].fix, undefined);
+    });
+
+    describe('menu entries that the adapter no longer has (#3895)', () => {
+        const id = 'system.adapter.tractive-gps.0';
+        let files;
+        const fileExists = async (storage, file) => files.includes(`${storage}/${file}`);
+        const check = async () =>
+            (await audit.checkObsoleteTabs(objects, fileExists)).map(f => [f.id, f.severity, f.value, f.fix]);
+        const broken = [['obsoleteTab/tractive-gps.0', 'warning', undefined, { type: 'removeTab', id }]];
+        beforeEach(() => {
+            files = [];
+            objects['system.adapter.tractive-gps'] = {
+                _id: 'system.adapter.tractive-gps',
+                type: 'adapter',
+                common: { name: 'tractive-gps', version: '4.0.1' },
+            };
+            objects[id] = instance('tractive-gps.0', { version: '4.0.1', adminTab: { name: 'Tractive GPS' } });
+        });
+
+        it('offers to remove an entry whose page is gone', async () => {
+            assert.deepEqual(await check(), broken);
+            objects[id].common.adminTab = { link: 'adapter/tractive-gps/map.html?x=1#y' };
+            assert.deepEqual(await check(), broken);
+            objects[id].common.adminTab = { link: 'tab.json5' };
+            assert.deepEqual(await check(), broken);
+        });
+
+        it('does not report an entry that works', async () => {
+            files = ['tractive-gps.admin/tab_m.html'];
+            assert.deepEqual(await check(), []);
+            objects[id].common.adminTab = { link: '/adapter/tractive-gps/map.html' };
+            files = ['tractive-gps.admin/map.html'];
+            assert.deepEqual(await check(), []);
+            // the adapter still has it
+            files = [];
+            objects['system.adapter.tractive-gps'].common.adminTab = {};
+            assert.deepEqual(await check(), []);
+            // the host of the instance still has the version with the tab
+            delete objects['system.adapter.tractive-gps'].common.adminTab;
+            objects[id].common.version = '2.1.0';
+            assert.deepEqual(await check(), []);
+        });
+
+        it('only mentions an entry that leads elsewhere, and none that cannot be checked', async () => {
+            for (const link of ['%protocol%://%ip%:%port%', 'https://example.com/tab.html', 'adapter/other/tab.html']) {
+                objects[id].common.adminTab = { link };
+                assert.deepEqual(await check(), [['obsoleteTab/tractive-gps.0', 'info', 'link', undefined]], link);
+            }
+            objects[id].common.adminTab = {};
+            const failing = await audit.checkObsoleteTabs(objects, async () => {
+                throw new Error('no connection');
+            });
+            assert.deepEqual(failing, []);
+        });
+
+        it('is part of the deep check, unless switched off', async () => {
+            const asked = [];
+            const source = {
+                getObjects: async () => objects,
+                getStates: async () => ({}),
+                getUsages: async () => ({ sources: {} }),
+                fileExists: async (storage, file) => {
+                    asked.push(`${storage}/${file}`);
+                    return false;
+                },
+            };
+            const count = result => result.findings.filter(f => f.check === 'obsoleteTab').length;
+            assert.equal(count(await audit.runAudit(source, [], () => now)), 1);
+            assert.deepEqual(asked, ['tractive-gps.admin/tab.html', 'tractive-gps.admin/tab_m.html']);
+            assert.equal(count(await audit.runAudit(source, ['obsoleteTab'], () => now)), 0);
+            assert.equal(asked.length, 2);
+        });
+
+        it('removes only the menu entry', async () => {
+            const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), key);
+            const { applyFix } = requireTs('../src-admin/src/components/SystemHealth/fixes.ts', __filename);
+            const written = [];
+            const socket = {
+                getObject: async key => (objects[key] ? structuredClone(objects[key]) : null),
+                setObject: async (key, obj) => void written.push([key, obj]),
+            };
+            objects[id].native = { user: 'me' };
+            const { adminTab, ...common } = objects[id].common;
+            assert.ok(adminTab);
+            await applyFix(socket, { type: 'removeTab', id }, t);
+            assert.deepEqual(written, [[id, { ...objects[id], common }]]);
+            // updated meanwhile: the adapter has a tab again
+            objects['system.adapter.tractive-gps'].common.adminTab = {};
+            await applyFix(socket, { type: 'removeTab', id }, t);
+            assert.equal(written.length, 1);
+        });
+    });
+
+    it('writes the text of an adapter diagnostic for an issue, in English and with the versions (#3896)', async () => {
+        const { readIssueInfo, issuesUrl } = requireTs(
+            '../src-admin/src/components/SystemHealth/issueText.ts',
+            __filename,
+        );
+        const item = {
+            id: 'stateWithChildren/homeconnect.0',
+            check: 'stateWithChildren',
+            lens: 'config',
+            severity: 'info',
+            subject: 'homeconnect.0',
+            name: 'homeconnect.0',
+            value: '60',
+            message: 'Auf Deutsch',
+            ids: Array.from({ length: 60 }, (_, i) => `homeconnect.0.s${i}`),
+            diagnostic: true,
+        };
+        const store = {
+            'system.adapter.homeconnect.0': {
+                common: {
+                    host: 'pi',
+                    version: '1.4.2',
+                    readme: 'https://github.com/iobroker-community-adapters/ioBroker.homeconnect/blob/master/README.md',
+                },
+            },
+            'system.host.pi': {
+                common: { installedVersion: '8.0.3' },
+                native: { process: { versions: { node: '24.1.0' } }, os: { platform: 'linux' } },
+            },
+            'system.adapter.admin.0': { common: { version: '8.5.5' } },
+        };
+        const socket = { getCurrentInstance: async () => 'admin.0', getObject: async key => store[key] };
+        const { text, issues } = await readIssueInfo(socket, item);
+        assert.equal(issues, 'https://github.com/iobroker-community-adapters/ioBroker.homeconnect/issues');
+        assert.match(
+            text,
+            /^### States with objects below them\n\n60 states in homeconnect\.0 have objects below them/,
+        );
+        assert.match(text, /homeconnect\.0\.s49\n\.\.\. and 10 more\n```/);
+        assert.match(
+            text,
+            /- Adapter homeconnect: 1\.4\.2\n- js-controller: 8\.0\.3\n- Node\.js: 24\.1\.0\n- Platform: linux\n- admin: 8\.5\.5\n/,
+        );
+        assert.doesNotMatch(text, /Deutsch/);
+
+        // what cannot be read is left out
+        const bare = await readIssueInfo(
+            { getCurrentInstance: async () => 'admin.0', getObject: () => Promise.reject(new Error('no rights')) },
+            item,
+        );
+        assert.equal(bare.issues, undefined);
+        assert.doesNotMatch(bare.text, /undefined|^- /m);
+        assert.equal(issuesUrl('https://example.com/a/b/README.md'), undefined);
+    });
+
     it('reports adapters that are installed on a host without an instance there, except those the host needs', () => {
         const remote = 'system.host.remote';
         objects[remote] = { _id: remote, type: 'host', common: {}, native: {} };

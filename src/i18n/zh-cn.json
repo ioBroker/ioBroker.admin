@@ -69,6 +69,7 @@
     "States without an object": "没有对象的状态",
     "Old values of js-controller on instances": "实例上的 js-controller 旧值",
     "Objects of adapters that are not installed": "未安装适配器的对象",
+    "Menu entries that the adapter no longer has": "适配器已不再提供的菜单项",
     "Adapters without an instance": "没有实例的适配器",
     "Documentation of the ioBroker installation": "ioBroker 安装文档",
     "Created: %s": "创建时间：%s",

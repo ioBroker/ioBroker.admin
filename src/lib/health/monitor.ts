@@ -325,6 +325,7 @@ export class HealthMonitor {
                     getAdapterHealth: this.options.getAdapterHealth,
                     getBaseSettings: host => this.readBaseSettings(host),
                     getInstalled: host => this.readInstalled(host),
+                    fileExists: (storage, file) => this.adapter.fileExistsAsync(storage, file),
                     // js-controller compares the password, the hash is not read here
                     checkPassword: async (user, password) => {
                         const answer: unknown = await this.adapter.checkPasswordAsync(user, password);

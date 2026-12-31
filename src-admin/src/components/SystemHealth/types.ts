@@ -30,7 +30,9 @@ export type Fix =
      */
     | { type: 'deleteStates'; instance: string; ids: string[]; before?: number; legacy?: boolean }
     /** Uninstall an adapter from a host (`iobroker del <adapter>` there), e.g. `{ host: 'raspi', adapter: 'hue' }` */
-    | { type: 'uninstall'; host: string; adapter: string };
+    | { type: 'uninstall'; host: string; adapter: string }
+    /** Remove the menu entry (`common.adminTab`) of an instance that its adapter does not define any more */
+    | { type: 'removeTab'; id: string };
 
 /** An exact reported use of an affected ID, including its adapter-provided navigation target. */
 export interface UsageLocation {

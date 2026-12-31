@@ -26,6 +26,7 @@ import {
     AutoFixHigh,
     BatteryChargingFull,
     Block,
+    BugReportOutlined,
     ChatBubbleOutlined,
     CheckCircleOutlined,
     CleaningServicesOutlined,
@@ -60,9 +61,11 @@ import DiskDialog from './DiskDialog';
 import Figure from './Figure';
 import FixDialog from './FixDialog';
 import HouseView from './HouseView';
+import IssueTextDialog from './IssueTextDialog';
 import IdList, { IdNote } from './IdList';
 import {
     batteryPeriod,
+    checkHint,
     checkQuip,
     checkTitle,
     commandWaits,
@@ -301,6 +304,8 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
     // the state without an object whose dialog is open, '' when it is closed
     const [shownState, setShownState] = useState<{ id: string; reason?: UsageReason } | null>(null);
     const [aliasId, setAliasId] = useState('');
+    // the adapter diagnostic whose text for an issue is shown
+    const [diagnosticItem, setDiagnosticItem] = useState<Item | null>(null);
     const [result, setResult] = useState<{ fixed: number; errors: string[] } | null>(null);
     const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
     // the instances that Mio woke up: the button waits until the instance runs or the issue is gone
@@ -823,6 +828,16 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
             <>
                 {renderWake(item, true)}
                 {renderAliasAction(item, true)}
+                {item.diagnostic ? (
+                    <IconButton
+                        size="small"
+                        title={t('Text for a GitHub issue')}
+                        aria-label={t('Text for a GitHub issue')}
+                        onClick={() => setDiagnosticItem(item)}
+                    >
+                        <BugReportOutlined fontSize="small" />
+                    </IconButton>
+                ) : null}
                 {!isIgnored && item.fix && canFix ? (
                     <IconButton
                         size="small"
@@ -1079,6 +1094,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                             {isIgnored || first.diagnostic ? null : renderGain(first.check)}
                         </Stack>
                         {renderQuip(first)}
+                        {renderHint(first)}
                         {tiles ? (
                             <Box
                                 sx={{
@@ -1204,6 +1220,20 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         ) : null;
     }
 
+    /** What the user can do about a kind of finding that Mio cannot repair */
+    function renderHint(item: Item): React.JSX.Element | null {
+        const text = checkHint(item, t);
+        return text ? (
+            <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ my: 0.5 }}
+            >
+                {text}
+            </Typography>
+        ) : null;
+    }
+
     function renderList(list: Item[]): React.JSX.Element[] {
         return groupItems(list).map(group => (group.length > 1 ? renderGroup(group) : renderItem(group[0])));
     }
@@ -1255,6 +1285,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         {renderSubject(item)}
                         {renderUntilBack(item)}
                         {renderQuip(item)}
+                        {renderHint(item)}
                         {(item.check === 'missingUsage' || item.check === 'wrongUsageType') && item.ids?.length ? (
                             renderUsageDetails(item)
                         ) : item.ids?.length === 1 ? (
@@ -1316,6 +1347,16 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         >
                             {renderWake(item, false)}
                             {renderAliasAction(item, false)}
+                            {item.diagnostic ? (
+                                <Button
+                                    size="small"
+                                    variant="outlined"
+                                    startIcon={<BugReportOutlined />}
+                                    onClick={() => setDiagnosticItem(item)}
+                                >
+                                    {t('Text for a GitHub issue')}
+                                </Button>
+                            ) : null}
                             {!isIgnored && item.fix && canFix ? (
                                 <Button
                                     size="small"
@@ -2284,6 +2325,14 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         openItem(reason);
                     }}
                     onClose={() => setShownState(null)}
+                />
+            ) : null}
+            {diagnosticItem ? (
+                <IssueTextDialog
+                    socket={socket}
+                    item={diagnosticItem}
+                    t={t}
+                    onClose={() => setDiagnosticItem(null)}
                 />
             ) : null}
             {aliasId ? (

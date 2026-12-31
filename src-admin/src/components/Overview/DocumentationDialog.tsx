@@ -1,6 +1,6 @@
 /**
- * Creates the documentation of the installation as a Markdown file (#3886). The admin backend writes it, see
- * `src/lib/documentation.ts`.
+ * Creates the documentation of the installation as a file (#3886). The admin backend writes it in Markdown, see
+ * `src/lib/documentation.ts`; the browser makes HTML of it (#3923).
  */
 import React, { useEffect, useRef, useState, type JSX } from 'react';
 
@@ -12,7 +12,10 @@ import {
     DialogContent,
     DialogContentText,
     DialogTitle,
+    FormControlLabel,
     LinearProgress,
+    Radio,
+    RadioGroup,
 } from '@mui/material';
 import { Close as CloseIcon, Description as DocumentationIcon } from '@mui/icons-material';
 
@@ -31,8 +34,8 @@ interface DocumentationDialogProps {
 }
 
 /** Offer a text as a file to download */
-function downloadText(name: string, text: string): void {
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+function downloadText(name: string, text: string, type: string): void {
+    const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
     const link = document.createElement('a');
     link.href = url;
     link.download = name;
@@ -43,15 +46,18 @@ function downloadText(name: string, text: string): void {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-/** `iobroker-documentation-2026-12-31.md`, by the local date */
-function fileName(date: Date): string {
+type Format = 'html' | 'markdown';
+
+/** `iobroker-documentation-2026-12-31.html`, by the local date */
+function fileName(date: Date, format: Format): string {
     const pad = (value: number): string => String(value).padStart(2, '0');
-    return `iobroker-documentation-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.md`;
+    return `iobroker-documentation-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.${format === 'html' ? 'html' : 'md'}`;
 }
 
 export default function DocumentationDialog(props: DocumentationDialogProps): JSX.Element {
     const { socket, t, lang, onClose } = props;
     const [creating, setCreating] = useState(false);
+    const [format, setFormat] = useState<Format>('html');
     const [error, setError] = useState('');
     const closed = useRef(false);
 
@@ -79,7 +85,12 @@ export default function DocumentationDialog(props: DocumentationDialogProps): JS
             if (!result?.markdown) {
                 throw new Error(result?.error || 'No answer');
             }
-            downloadText(fileName(new Date()), result.markdown);
+            if (format === 'html') {
+                const { documentationToHtml } = await import('./documentationHtml');
+                downloadText(fileName(new Date(), format), documentationToHtml(result.markdown, lang), 'text/html');
+            } else {
+                downloadText(fileName(new Date(), format), result.markdown, 'text/markdown');
+            }
             onClose();
         } catch (e: unknown) {
             if (!closed.current) {
@@ -100,7 +111,7 @@ export default function DocumentationDialog(props: DocumentationDialogProps): JS
             <DialogContent>
                 <DialogContentText sx={{ mb: 2 }}>
                     {t(
-                        'Creates a manual of this installation as a Markdown file: hosts, instances, rooms and devices, and what depends on each device.',
+                        'Creates a manual of this installation: hosts, instances, rooms and devices, and what depends on each device.',
                     )}
                 </DialogContentText>
                 <Alert
@@ -114,6 +125,25 @@ export default function DocumentationDialog(props: DocumentationDialogProps): JS
                 <DialogContentText variant="body2">
                     {t('Every instance is asked what it uses. This can take up to half a minute.')}
                 </DialogContentText>
+                <RadioGroup
+                    aria-label={t('Format')}
+                    value={format}
+                    onChange={e => setFormat(e.target.value as Format)}
+                    sx={{ mt: 1 }}
+                >
+                    <FormControlLabel
+                        value="html"
+                        disabled={creating}
+                        control={<Radio size="small" />}
+                        label={t('HTML: opens in every browser, which can also print it or save it as PDF')}
+                    />
+                    <FormControlLabel
+                        value="markdown"
+                        disabled={creating}
+                        control={<Radio size="small" />}
+                        label={t('Markdown: for a wiki or a text editor')}
+                    />
+                </RadioGroup>
                 {creating ? <LinearProgress sx={{ mt: 2 }} /> : null}
                 {error ? (
                     <Alert

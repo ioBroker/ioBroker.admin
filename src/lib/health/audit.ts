@@ -34,7 +34,9 @@ export type Fix =
      */
     | { type: 'deleteStates'; instance: string; ids: string[]; before?: number; legacy?: boolean }
     /** Uninstall an adapter from a host (`iobroker del <adapter>` there), e.g. `{ host: 'raspi', adapter: 'hue' }` */
-    | { type: 'uninstall'; host: string; adapter: string };
+    | { type: 'uninstall'; host: string; adapter: string }
+    /** Remove the menu entry (`common.adminTab`) of an instance that its adapter does not define any more */
+    | { type: 'removeTab'; id: string };
 
 export type CheckId =
     | 'aliasNoTarget'
@@ -65,6 +67,7 @@ export type CheckId =
     | 'stateNoObject'
     | 'legacyInstanceState'
     | 'namespaceNoAdapter'
+    | 'obsoleteTab'
     | 'adapterNoInstance'
     | 'lowBattery'
     | 'batterySoon'
@@ -717,6 +720,18 @@ function usedNamespaces(objects: Objects): Set<string> {
     return used;
 }
 
+/**
+ * Whether it is the object `connected` that old versions of the web servers of ioBroker created outside of their
+ * instance (#3924). They write `<instance>.info.connected` now; only vis-web-admin still brings the old one.
+ */
+function isLegacyConnected(objects: Objects, id: string): boolean {
+    const name: unknown = objects[id]?.common?.name;
+    const text = typeof name === 'object' && name ? (name as Record<string, string | undefined>).en : name;
+    return (
+        id === 'connected' && text === 'Info about connected socket clients' && !objects['system.adapter.vis-web-admin']
+    );
+}
+
 /** Objects and settings that were left behind by deleted instances */
 export function checkLeftovers(objects: Objects): Finding[] {
     const findings: Finding[] = [];
@@ -792,15 +807,17 @@ export function checkLeftovers(objects: Objects): Finding[] {
     }
     // no repair: they may be the folders of files (`meta`), which would stay behind without their object
     for (const [namespace, ids] of strays) {
+        const legacy = ids.length === 1 && isLegacyConnected(objects, ids[0]);
         findings.push({
             id: `namespaceNoAdapter/${namespace}`,
             check: 'namespaceNoAdapter',
             lens: 'tidy',
             severity: 'info',
             subject: namespace,
-            value: String(ids.length),
+            value: legacy ? 'legacy' : String(ids.length),
             ids: ids.sort(),
             link: objectLink(objects[namespace] ? namespace : ids[0]),
+            ...(legacy ? { fix: { type: 'delete' as const, ids } } : {}),
         });
     }
     if (invalid.length) {
@@ -907,6 +924,92 @@ export function checkInstalledAdapters(objects: Objects, installed: InstalledAda
                 fix: { type: 'uninstall', host, adapter },
             });
         }
+    }
+    return findings;
+}
+
+/** A menu entry of an instance that its installed adapter does not define any more */
+export interface UndefinedTab {
+    /** e.g. `tractive-gps.0` */
+    instance: string;
+    /** The storage of its page, e.g. `tractive-gps.admin` */
+    storage: string;
+    /** The files that may be its page, `null` if its link does not lead to a file of the adapter */
+    pages: string[] | null;
+}
+
+/**
+ * The menu entries (`common.adminTab`) of instances that the installed adapter does not define (#3895): js-controller
+ * merges the new `common` into the instance at an update, so an entry that the adapter gave up stays. An instance of
+ * another version than the adapter object is left out: its host may still have the version with the tab.
+ */
+export function undefinedTabs(objects: Objects): UndefinedTab[] {
+    const tabs: UndefinedTab[] = [];
+    for (const [id, obj] of Object.entries(objects)) {
+        if (obj?.type !== 'instance' || !obj.common?.adminTab) {
+            continue;
+        }
+        const instance = id.replace(/^system\.adapter\./, '');
+        const name = instance.replace(/\.\d+$/, '');
+        const adapter = objects[`system.adapter.${name}`]?.common as ioBroker.AdapterCommon | undefined;
+        if (!adapter || adapter.adminTab || adapter.version !== obj.common.version) {
+            continue;
+        }
+        const link: unknown = (obj.common.adminTab as { link?: unknown }).link;
+        let pages: string[] | null = null;
+        if (!link) {
+            pages = ['tab.html', 'tab_m.html'];
+        } else if (typeof link === 'string' && !/%|^\/\/|^[a-z][a-z\d+.-]*:/i.test(link)) {
+            // as admin opens it: relative to its own address, the files of an adapter are below `adapter/<name>/`
+            const file = link.split(/[?#]/)[0].replace(/^(\.?\/)+/, '');
+            const root = `adapter/${name}/`;
+            if (file.startsWith(root) && file.length > root.length) {
+                pages = [file.substring(root.length)];
+            } else if (/\.json5?$/.test(file) && !file.includes('..')) {
+                // a JSON tab: its link is relative to the files of the adapter
+                pages = [file];
+            }
+        }
+        tabs.push({ instance, storage: `${name}.admin`, pages });
+    }
+    return tabs;
+}
+
+/**
+ * Report the menu entries of {@link undefinedTabs}. An entry whose page is gone opens an error page, so Mio offers to
+ * remove it. One that leads elsewhere is only a note: the adapter may have set it itself. One whose page is still
+ * there works and is not reported.
+ *
+ * @param objects all objects
+ * @param fileExists whether a file of an adapter exists
+ */
+export async function checkObsoleteTabs(
+    objects: Objects,
+    fileExists: (storage: string, file: string) => Promise<boolean>,
+): Promise<Finding[]> {
+    const findings: Finding[] = [];
+    for (const { instance, storage, pages } of undefinedTabs(objects)) {
+        if (pages) {
+            try {
+                const found = await Promise.all(pages.map(page => fileExists(storage, page)));
+                if (found.includes(true)) {
+                    continue;
+                }
+            } catch {
+                // unknown whether the page is there: nothing to report
+                continue;
+            }
+        }
+        findings.push({
+            id: `obsoleteTab/${instance}`,
+            check: 'obsoleteTab',
+            lens: 'tidy',
+            severity: pages ? 'warning' : 'info',
+            subject: instance,
+            ...(pages ? {} : { value: 'link' }),
+            link: instanceLink(instance),
+            ...(pages ? { fix: { type: 'removeTab' as const, id: `system.adapter.${instance}` } } : {}),
+        });
     }
     return findings;
 }
@@ -2825,6 +2928,8 @@ export interface AuditSource {
     getBaseSettings?(host: string): Promise<BaseSettings | null>;
     /** The names of the adapters installed on a running host (`getInstalled`), null if it does not answer */
     getInstalled?(host: string): Promise<string[] | null>;
+    /** Whether a file of an adapter exists, e.g. `tab.html` in `hue.admin`; the menu entries are not checked if not set */
+    fileExists?(storage: string, file: string): Promise<boolean>;
     /** Whether the user admin can log in with this password */
     checkPassword?(user: string, password: string): Promise<boolean>;
     /** Keeps the levels and tells when the batteries will be almost empty, by `BatteryNow.id`; no forecast if not set */
@@ -3018,6 +3123,9 @@ export async function runAudit(
         ...checkBackup(objects, states, checkedAt),
         ...checkDatabases(objects, baseSettings),
         ...checkInstalledAdapters(objects, installed),
+        ...(source.fileExists && !off.includes('obsoleteTab')
+            ? await checkObsoleteTabs(objects, (storage, file) => source.fileExists!(storage, file))
+            : []),
         ...checkStatesWithoutObject(objects, orphanStateIds, states, checkedAt, usages),
         ...checkDefaultPassword(objects, isDefaultPassword),
         ...(userStates ? checkUserStates(objects, states, off.includes('unusedState') ? null : usages, checkedAt) : []),

@@ -69,6 +69,7 @@
     "States without an object": "Toestanden zonder object",
     "Old values of js-controller on instances": "Oude waarden van js-controller op instanties",
     "Objects of adapters that are not installed": "Objecten van adapters die niet geïnstalleerd zijn",
+    "Menu entries that the adapter no longer has": "Menu-items die de adapter niet meer heeft",
     "Adapters without an instance": "Adapters zonder instantie",
     "Documentation of the ioBroker installation": "Documentatie van de ioBroker-installatie",
     "Created: %s": "Gemaakt: %s",
