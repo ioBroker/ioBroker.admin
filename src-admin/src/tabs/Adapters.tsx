@@ -1122,7 +1122,7 @@ export default class Adapters extends AdapterInstallDialog<AdaptersProps, Adapte
                     _installed?.version && adapter.rating[_installed.version]
                         ? `${this.t('Rating for')} v${_installed.version}: ${adapter.rating[_installed.version]?.r} (${
                               adapter.rating[_installed.version]?.c
-                          } ${this.getWordVotes(adapter.rating.rating?.c ?? 0)})`
+                          } ${this.getWordVotes(adapter.rating[_installed.version]?.c ?? 0)})`
                         : '',
                 ]
                     .filter(i => i)
