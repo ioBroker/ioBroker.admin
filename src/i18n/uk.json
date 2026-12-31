@@ -107,6 +107,7 @@
     "Use": "Використання",
     "Data points": "Точки даних",
     "A use tells that the configuration names a data point. It does not prove that something was switched. A use of an alias is listed at the device that the alias points to.": "Використання означає, що конфігурація називає точку даних. Це не доводить, що щось було перемкнено. Використання псевдоніма вказано біля пристрою, на який він посилається.",
+    "A device that is used in %s to %s places has a diagram. An arrow points from the place to the device or to its alias. It is dashed if the use is disabled, comes from a pattern or was only seen at runtime.": "Для пристрою, який використовується в %s–%s місцях, є діаграма. Стрілка веде від місця до пристрою або до його псевдоніма. Вона пунктирна, якщо використання вимкнено, отримано за шаблоном або помічено лише під час роботи.",
     "Aliases": "Псевдоніми",
     "Data point": "Точка даних",
     "Name": "Назва",

@@ -107,6 +107,7 @@
     "Use": "用途",
     "Data points": "数据点",
     "A use tells that the configuration names a data point. It does not prove that something was switched. A use of an alias is listed at the device that the alias points to.": "“使用”表示配置中提到了某个数据点，并不证明实际发生了切换。别名的使用列在别名所指向的设备下。",
+    "A device that is used in %s to %s places has a diagram. An arrow points from the place to the device or to its alias. It is dashed if the use is disabled, comes from a pattern or was only seen at runtime.": "在 %s 到 %s 个位置使用的设备带有图。箭头从使用位置指向设备或其别名。如果该使用已禁用、来自模式匹配或仅在运行时出现，则箭头为虚线。",
     "Aliases": "别名",
     "Data point": "数据点",
     "Name": "名称",

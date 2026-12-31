@@ -107,6 +107,7 @@
     "Use": "Использование",
     "Data points": "Точки данных",
     "A use tells that the configuration names a data point. It does not prove that something was switched. A use of an alias is listed at the device that the alias points to.": "Использование означает, что точка данных указана в конфигурации. Это не доказывает, что что-то было переключено. Использование псевдонима указано у устройства, на которое он ссылается.",
+    "A device that is used in %s to %s places has a diagram. An arrow points from the place to the device or to its alias. It is dashed if the use is disabled, comes from a pattern or was only seen at runtime.": "Для устройства, которое используется в %s–%s местах, есть диаграмма. Стрелка ведёт от места к устройству или к его псевдониму. Она пунктирная, если использование отключено, получено по шаблону или замечено только во время работы.",
     "Aliases": "Псевдонимы",
     "Data point": "Точка данных",
     "Name": "Имя",

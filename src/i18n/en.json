@@ -107,6 +107,7 @@
   "Use": "Use",
   "Data points": "States",
   "A use tells that the configuration names a data point. It does not prove that something was switched. A use of an alias is listed at the device that the alias points to.": "A use tells that the configuration names a state. It does not prove that something was switched. A use of an alias is listed at the device that the alias points to.",
+  "A device that is used in %s to %s places has a diagram. An arrow points from the place to the device or to its alias. It is dashed if the use is disabled, comes from a pattern or was only seen at runtime.": "A device that is used in %s to %s places has a diagram. An arrow points from the place to the device or to its alias. It is dashed if the use is disabled, comes from a pattern or was only seen at runtime.",
   "Aliases": "Aliases",
   "Data point": "State",
   "Name": "Name",

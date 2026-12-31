@@ -2,11 +2,13 @@
  * The documentation of the installation (Markdown, from `src/lib/documentation.ts`) as one HTML file that every
  * browser opens and prints (#3923).
  */
-import React from 'react';
+import React, { isValidElement, type JSX, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+
+import DocumentationDiagram, { parseDiagram } from './DocumentationDiagram';
 
 /** What is needed here of a node of the HTML tree */
 interface HtmlNode {
@@ -55,6 +57,18 @@ export function knownHtml(): (tree: HtmlNode) => void {
     };
 }
 
+/** A block of code: a diagram is drawn */
+function CodeBlock({ children }: { children?: ReactNode }): JSX.Element {
+    if (isValidElement<{ className?: string; children?: ReactNode }>(children)) {
+        const { className, children: code } = children.props;
+        const diagram = className === 'language-mermaid' && typeof code === 'string' ? parseDiagram(code) : null;
+        if (diagram) {
+            return <DocumentationDiagram diagram={diagram} />;
+        }
+    }
+    return <pre>{children}</pre>;
+}
+
 const STYLE = `
 :root { color-scheme: light; }
 body { font: 15px/1.5 system-ui, "Segoe UI", Roboto, Arial, sans-serif; color: #1c2733; background: #fff;
@@ -66,12 +80,13 @@ th, td { border: 1px solid #ccd5dd; padding: 5px 8px; text-align: left; vertical
 th { background: #eef4f8; }
 code { font: 13px Consolas, Menlo, monospace; background: #f2f4f6; padding: 1px 4px; border-radius: 3px;
     overflow-wrap: anywhere; }
+svg { display: block; max-width: 100%; height: auto; margin: 12px 0; }
 @media print {
     @page { margin: 15mm; }
     body { font-size: 11px; max-width: none; padding: 0; }
     code { font-size: 10px; }
     h2, h3 { break-after: avoid; }
-    tr { break-inside: avoid; }
+    tr, svg { break-inside: avoid; }
     thead { display: table-header-group; }
 }`;
 
@@ -85,6 +100,7 @@ export function documentationToHtml(markdown: string, lang: string): string {
             <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 rehypePlugins={[knownHtml]}
+                components={{ pre: CodeBlock }}
             >
                 {markdown}
             </ReactMarkdown>,

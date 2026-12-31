@@ -5,6 +5,8 @@ import de from '../../src-admin/src/i18n/de.json';
 
 /** The files that the dialog offered: name, type and text */
 window.files = [];
+/** What the dialog asked the backend for */
+window.requests = [];
 const blobs = {};
 URL.createObjectURL = blob => {
     const url = `blob:test/${Object.keys(blobs).length}`;
@@ -26,7 +28,10 @@ window.showDialog = markdown =>
             socket={{
                 getCurrentInstance: async () => 'admin.0',
                 subscribeOnInstance: async () => null,
-                sendTo: async () => ({ markdown }),
+                sendTo: async (_instance, _command, data) => {
+                    window.requests.push(data);
+                    return { markdown };
+                },
             }}
             lang="de"
             t={(key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), de[key] || key)}

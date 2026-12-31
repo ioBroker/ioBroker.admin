@@ -1,6 +1,7 @@
 const assert = require('node:assert');
 
 const { buildDocumentation, codeCell, escapeText } = require('../build/lib/documentation');
+const { buildDiagram, diagramText } = require('../build/lib/documentationDiagram');
 
 const CONTACT = 'zigbee.0.00158d0001';
 const ALIAS = 'alias.0.Bedroom.Window.opened';
@@ -171,8 +172,10 @@ describe('documentation: buildDocumentation', () => {
                     .map(([source, data]) => [source, { ...data, usages: [...data.usages].reverse() }]),
             ),
         };
-        const first = (await build(objects, usages)).split('\n');
-        const second = (await build(reversed, usagesReversed, { created: new Date(2027, 0, 1) })).split('\n');
+        const first = (await build(objects, usages, { diagrams: true })).split('\n');
+        const second = (await build(reversed, usagesReversed, { created: new Date(2027, 0, 1), diagrams: true })).split(
+            '\n',
+        );
         assert.strictEqual(first.length, second.length);
         assert.deepStrictEqual(
             first.filter((line, i) => line !== second[i]),
@@ -249,6 +252,105 @@ describe('documentation: buildDocumentation', () => {
     it('works with an empty installation', async () => {
         const text = await build({}, { asked: [], sources: {} });
         assert.match(text, /There are no rooms\./);
+    });
+});
+
+describe('documentation: diagrams', () => {
+    const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+    const use = (key, other) => ({
+        source: 'javascript.0',
+        key,
+        place: `Script ${key}`,
+        label: 'reads',
+        dashed: false,
+        ...other,
+    });
+    const diagram = text =>
+        /```mermaid\n([^]*?)\n```/
+            .exec(text)?.[1]
+            .split('\n')
+            .map(line => line.trim());
+
+    it('shows a contact with its alias, two scripts and a view', async () => {
+        const text = await build(createObjects(), createUsages(), { diagrams: true });
+        assert.deepStrictEqual(diagram(section(text, 'Window contact')), [
+            'flowchart LR',
+            'subgraph s0["javascript.0"]',
+            'p0["Alarm"]',
+            'p1["Heating"]',
+            'end',
+            'subgraph s1["vis-2.0"]',
+            'p2["Project main › View Home"]',
+            'end',
+            `a0(["${ALIAS}"])`,
+            'd[["Window contact"]]',
+            'p0 -->|"reacts to"| a0',
+            'p1 -.->|"reads, disabled"| a0',
+            'p2 -->|"reads"| a0',
+            'a0 --> d',
+        ]);
+    });
+
+    it('is left out if it is not wanted', async () => {
+        const text = await build(createObjects(), createUsages());
+        assert.doesNotMatch(text, /mermaid/i);
+    });
+
+    it('draws a script or a view once, whatever lines or widgets use the device', async () => {
+        const usages = createUsages();
+        usages.sources['vis-2.0'].usages.push({
+            id: ALIAS,
+            access: ['write'],
+            where: ['Project main', 'View Home', 'Widget w2'],
+        });
+        const lines = diagram(section(await build(createObjects(), usages, { diagrams: true }), 'Window contact'));
+        assert.strictEqual(lines.filter(line => line.includes('View Home')).length, 1);
+        assert.ok(lines.includes('p2 -->|"reads, writes"| a0'));
+    });
+
+    it('draws a use without the alias and a use by a pattern to the device', async () => {
+        const usages = createUsages();
+        usages.sources['javascript.0'].usages.push(
+            { id: `${CONTACT}.battery`, access: ['read'], where: ['Batteries'] },
+            { id: 'zigbee.0.*.battery', pattern: true, access: ['trigger'], where: ['Watch'] },
+        );
+        const lines = diagram(section(await build(createObjects(), usages, { diagrams: true }), 'Window contact'));
+        assert.ok(lines.includes('p1 -->|"reads"| d'));
+        assert.ok(lines.includes('p3 -.->|"reacts to, by a pattern"| d'));
+    });
+
+    it('exists only for a device with a few places', () => {
+        const uses = count => Array.from({ length: count }, (_, i) => use(`${i}`));
+        assert.strictEqual(buildDiagram('Lamp', uses(0), compare), null);
+        assert.strictEqual(buildDiagram('Lamp', uses(1), compare), null);
+        assert.ok(buildDiagram('Lamp', uses(2), compare));
+        assert.ok(buildDiagram('Lamp', uses(12), compare));
+        assert.strictEqual(buildDiagram('Lamp', uses(13), compare), null);
+        // two aliases in one script are one place
+        assert.strictEqual(buildDiagram('Lamp', [use('1', { alias: 'a.0.x' }), use('1')], compare), null);
+    });
+
+    it('leaves the aliases out if there are too many', () => {
+        const uses = Array.from({ length: 30 }, (_, i) => use(`${i % 2}`, { alias: `alias.0.lamp.s${i}` }));
+        const lines = buildDiagram('Lamp', uses, compare).map(line => line.trim());
+        assert.deepStrictEqual(
+            lines.filter(line => line.includes('>')),
+            ['p0 -->|"reads"| d', 'p1 -->|"reads"| d'],
+        );
+        assert.ok(!lines.some(line => line.includes('alias')));
+    });
+
+    it('escapes texts', () => {
+        assert.strictEqual(
+            diagramText('alias.0.Living_room.lamp-1 (old), 50/60'),
+            'alias.0.Living_room.lamp-1 (old), 50/60',
+        );
+        assert.strictEqual(diagramText('a"]\n%%{init}'), 'a#34;#93; #37;#37;#123;init#125;');
+        assert.strictEqual(diagramText('<b>#1;`x`'), '#60;b#62;#35;1#59;#96;x#96;');
+        assert.strictEqual(diagramText('1. Floor'), '1#46; Floor');
+        assert.strictEqual(diagramText('- _a_ *b*'), '#45; #95;a#95; #42;b#42;');
+        assert.strictEqual(diagramText('http://www.x.y'), 'http#58;//www#46;x.y');
+        assert.strictEqual(diagramText('Küche › Ofen'), 'Küche › Ofen');
     });
 });
 

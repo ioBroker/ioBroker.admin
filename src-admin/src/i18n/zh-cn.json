@@ -2900,6 +2900,8 @@
     "The file contains names and IDs, e.g. of rooms, devices and scripts, but no values, no settings of the instances and no source code. Check it before you pass it on.": "该文件包含名称和 ID（例如房间、设备和脚本），但不包含数值、实例设置和源代码。转交前请先检查。",
     "Every instance is asked what it uses. This can take up to half a minute.": "将询问每个实例使用了什么。这可能需要长达半分钟。",
     "Create file": "创建文件",
+    "With diagrams that show where a device is used": "包含显示设备使用位置的图",
+    "The program that shows the Markdown file must support Mermaid, otherwise the text of the diagrams is shown.": "显示 Markdown 文件的程序必须支持 Mermaid，否则会显示图的文本。",
     "The documentation could not be created: %s": "无法创建文档：%s",
     "Cannot read the adapter package. Select a valid npm .tgz file.": "无法读取适配器包。请选择有效的 npm .tgz 文件。",
     "Checking the package and installed versions on hosts...": "正在检查安装包以及各主机上已安装的版本…",

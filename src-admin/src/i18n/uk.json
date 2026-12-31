@@ -2900,6 +2900,8 @@
     "The file contains names and IDs, e.g. of rooms, devices and scripts, but no values, no settings of the instances and no source code. Check it before you pass it on.": "Файл містить назви та ID, наприклад кімнат, пристроїв і скриптів, але не містить значень, налаштувань екземплярів і вихідного коду. Перевірте його, перш ніж передавати.",
     "Every instance is asked what it uses. This can take up to half a minute.": "Кожен екземпляр запитується, що він використовує. Це може тривати до пів хвилини.",
     "Create file": "Створити файл",
+    "With diagrams that show where a device is used": "З діаграмами, які показують, де використовується пристрій",
+    "The program that shows the Markdown file must support Mermaid, otherwise the text of the diagrams is shown.": "Програма, що показує файл Markdown, має підтримувати Mermaid, інакше відображається текст діаграм.",
     "The documentation could not be created: %s": "Не вдалося створити документацію: %s",
     "Cannot read the adapter package. Select a valid npm .tgz file.": "Не вдалося прочитати пакет адаптера. Виберіть дійсний файл npm .tgz.",
     "Checking the package and installed versions on hosts...": "Перевіряються пакет і встановлені версії на хостах...",

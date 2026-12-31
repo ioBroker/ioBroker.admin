@@ -107,6 +107,7 @@
     "Use": "Użycie",
     "Data points": "Punkty danych",
     "A use tells that the configuration names a data point. It does not prove that something was switched. A use of an alias is listed at the device that the alias points to.": "Użycie oznacza, że konfiguracja wymienia punkt danych. Nie dowodzi, że coś zostało przełączone. Użycie aliasu jest podane przy urządzeniu, na które alias wskazuje.",
+    "A device that is used in %s to %s places has a diagram. An arrow points from the place to the device or to its alias. It is dashed if the use is disabled, comes from a pattern or was only seen at runtime.": "Urządzenie używane w liczbie miejsc od %s do %s ma diagram. Strzałka prowadzi od miejsca do urządzenia lub do jego aliasu. Jest przerywana, jeśli użycie jest wyłączone, pochodzi ze wzorca lub było widoczne tylko w czasie działania.",
     "Aliases": "Aliasy",
     "Data point": "Punkt danych",
     "Name": "Nazwa",

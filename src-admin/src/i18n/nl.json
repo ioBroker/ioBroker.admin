@@ -2900,6 +2900,8 @@
     "The file contains names and IDs, e.g. of rooms, devices and scripts, but no values, no settings of the instances and no source code. Check it before you pass it on.": "Het bestand bevat namen en ID's, bijv. van ruimtes, apparaten en scripts, maar geen waarden, geen instellingen van de instanties en geen broncode. Controleer het voordat u het doorgeeft.",
     "Every instance is asked what it uses. This can take up to half a minute.": "Elke instantie wordt gevraagd wat ze gebruikt. Dit kan tot een halve minuut duren.",
     "Create file": "Bestand maken",
+    "With diagrams that show where a device is used": "Met diagrammen die tonen waar een apparaat wordt gebruikt",
+    "The program that shows the Markdown file must support Mermaid, otherwise the text of the diagrams is shown.": "Het programma dat het Markdown-bestand toont, moet Mermaid ondersteunen, anders verschijnt de tekst van de diagrammen.",
     "The documentation could not be created: %s": "De documentatie kon niet worden gemaakt: %s",
     "Cannot read the adapter package. Select a valid npm .tgz file.": "Het adapterpakket kan niet worden gelezen. Selecteer een geldig npm .tgz-bestand.",
     "Checking the package and installed versions on hosts...": "Pakket en geïnstalleerde versies op hosts controleren...",

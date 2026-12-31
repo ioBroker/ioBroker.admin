@@ -740,8 +740,8 @@ class Admin extends Adapter {
      * Handle `admin:getDocumentation` from the overview tab: the documentation of the installation as Markdown.
      * See `buildDocumentation`.
      *
-     * The message holds `lang`, the language of the texts. As with the usages, only administrators get it: it names
-     * everything in the installation.
+     * The message holds `lang`, the language of the texts, and `diagrams`: `false` leaves the diagrams out. As with the
+     * usages, only administrators get it: it names everything in the installation.
      *
      * @param obj the message object
      */
@@ -757,8 +757,12 @@ class Admin extends Adapter {
                 respond({ error: 'No permission: only administrators may export the documentation' });
                 return;
             }
-            const message = (obj.message && typeof obj.message === 'object' ? obj.message : {}) as { lang?: unknown };
+            const message = (obj.message && typeof obj.message === 'object' ? obj.message : {}) as {
+                lang?: unknown;
+                diagrams?: unknown;
+            };
             const lang = (typeof message.lang === 'string' ? message.lang : systemLanguage) as ioBroker.Languages;
+            const diagrams = message.diagrams !== false;
             const translate = (text: string): string => {
                 // without an argument, a text with a placeholder comes back empty: the placeholder stays
                 const translated = I18n.getTranslatedObject(text, '%s');
@@ -774,7 +778,9 @@ class Admin extends Adapter {
                     objects[row.doc._id] = row.doc;
                 }
             }
-            respond({ markdown: await buildDocumentation(objects, usages, { lang, translate, created: new Date() }) });
+            respond({
+                markdown: await buildDocumentation(objects, usages, { lang, translate, created: new Date(), diagrams }),
+            });
         } catch (error) {
             respond({ error: (error as Error).message });
         }

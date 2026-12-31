@@ -107,6 +107,7 @@
     "Use": "Gebruik",
     "Data points": "Datapunten",
     "A use tells that the configuration names a data point. It does not prove that something was switched. A use of an alias is listed at the device that the alias points to.": "Een gebruik betekent dat de configuratie een datapunt noemt. Het bewijst niet dat er iets geschakeld is. Het gebruik van een alias staat bij het apparaat waarnaar de alias verwijst.",
+    "A device that is used in %s to %s places has a diagram. An arrow points from the place to the device or to its alias. It is dashed if the use is disabled, comes from a pattern or was only seen at runtime.": "Een apparaat dat op %s tot %s plaatsen wordt gebruikt, heeft een diagram. Een pijl wijst van de plaats naar het apparaat of naar de alias ervan. De pijl is gestippeld als het gebruik is uitgeschakeld, uit een patroon komt of alleen tijdens de uitvoering is gezien.",
     "Aliases": "Aliassen",
     "Data point": "Datapunt",
     "Name": "Naam",
