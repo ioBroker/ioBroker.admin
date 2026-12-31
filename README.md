@@ -128,6 +128,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: adapter diagnostics offer a text for a GitHub issue with all versions (#3896)
 - (@GermanBluefox) Overview: the documentation of the installation contains diagrams that show where a device is used (#3886)
 - (@GermanBluefox) Settings of admin: the option "Apply access rights for selected instances" had no effect and works now. If it was set before, it must be enabled once again (#3933)
+- (@GermanBluefox) Update of js-controller: removed the outdated hint about the update from 1.x to 2.x (#3941)
 
 ### 8.5.4 (2026-12-29)
 - (@GermanBluefox) Health: missing folders in `scriptEnabled` and `scriptProblem` of the JavaScript adapter are listed as "Adapter diagnostics" (#3910)

@@ -302,23 +302,7 @@ const JsControllerDialog = ({ socket, hostId, version, onClose }: JsControllerDi
                 component="div"
                 sx={styles.standardText}
             >
-                {I18n.t('For an update from js-controller 1.x to 2.x please always read the information at')}{' '}
-                <a
-                    href="https://forum.iobroker.net/topic/26759/js-controller-2-jetzt-f%C3%BCr-alle-im-stable"
-                    target="_blank"
-                    rel="noreferrer"
-                >
-                    forum
-                </a>
-                .
-            </Box>
-            <Box
-                component="div"
-                sx={styles.standardText}
-            >
-                {I18n.t(
-                    'Otherwise please update the slaves first with an update of master-slave systems and the master last!',
-                )}
+                {I18n.t('When updating master-slave systems, please update the slaves first and the master last!')}
             </Box>
             {os !== 'win32' && (
                 <>
