@@ -110,7 +110,10 @@ describe('Documentation of the installation (isolated browser)', function () {
         const viewer = await browser.newPage();
         await viewer.setContent(file.text);
         const found = await viewer.evaluate(() => ({
-            texts: [...document.querySelectorAll('svg text')].map(text => text.textContent),
+            // where a text is broken into lines depends on the fonts of the computer
+            texts: [...document.querySelectorAll('svg text')].map(text =>
+                [...text.querySelectorAll('tspan')].map(line => line.textContent).join(' '),
+            ),
             boxes: document.querySelectorAll('svg rect').length,
             dashed: document.querySelectorAll('svg path[stroke-dasharray]').length,
             outside: [...document.querySelectorAll('svg text')].filter(text => {
@@ -120,17 +123,17 @@ describe('Documentation of the installation (isolated browser)', function () {
             }).length,
             blocks: document.querySelectorAll('pre').length,
         }));
+        await viewer.close();
         assert.ok(found.texts.includes('javascript.0'), found.texts.join('\n'));
-        assert.ok(found.texts.includes('Light'));
-        assert.ok(found.texts.includes('alias.0.lamp'));
-        assert.ok(found.texts.includes('Watch "it" | #1; <b>'));
-        assert.ok(found.texts.includes('reacts to, reads, disabled'));
+        assert.ok(found.texts.includes('Light'), found.texts.join('\n'));
+        assert.ok(found.texts.includes('alias.0.lamp'), found.texts.join('\n'));
+        assert.ok(found.texts.includes('Watch "it" | #1; <b>'), found.texts.join('\n'));
+        assert.ok(found.texts.includes('reacts to, reads, disabled'), found.texts.join('\n'));
         // the frame of the instance, two scripts, the alias and the device
         assert.equal(found.boxes, 5);
         assert.equal(found.dashed, 1);
         assert.equal(found.outside, 0);
         assert.equal(found.blocks, 0);
-        await viewer.close();
     });
 
     it('exports one HTML file with tables and working links, in which names stay text (#3923)', async () => {
