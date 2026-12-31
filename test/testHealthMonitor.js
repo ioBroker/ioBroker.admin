@@ -489,6 +489,65 @@ describe('System health in the admin adapter', () => {
         }
     });
 
+    describe('Not reported until the instance is online again', () => {
+        const deviceId = `${host}/device/zigbee.0`;
+        const stoppedId = `${host}/stopped/hue.0`;
+        const kinds = () => report().issues.map(issue => issue.id);
+        const settings = () => objects['admin.0.health'].native;
+        const now = () => Date.now();
+
+        it('hides the instances, and reports each one again after it was online for a minute', async () => {
+            await create().start();
+            assert.deepEqual(kinds(), [stoppedId, deviceId]);
+            await monitor.change({ untilBack: [deviceId, stoppedId] });
+            await monitor.tick();
+            assert.deepEqual(kinds(), []);
+            assert.deepEqual(settings().untilBack, [deviceId, stoppedId]);
+
+            // online, but only just
+            states['zigbee.0.info.connection'] = { val: true, lc: now() - 5_000 };
+            await monitor.tick();
+            assert.deepEqual(settings().untilBack, [deviceId, stoppedId]);
+
+            states['zigbee.0.info.connection'] = { val: true, lc: now() - 70_000 };
+            await monitor.tick();
+            assert.deepEqual([settings().untilBack, settings().ignored], [[stoppedId], [stoppedId]]);
+
+            // the next outage is reported, the other instance still waits
+            states['zigbee.0.info.connection'] = { val: false, lc: old };
+            await monitor.tick();
+            assert.deepEqual(kinds(), [deviceId]);
+        });
+
+        it('keeps waiting while the instance is stopped, disabled or the host is starting', async () => {
+            await create().start();
+            await monitor.change({ untilBack: [deviceId] });
+            states['zigbee.0.info.connection'] = { val: true, lc: old };
+            states['system.adapter.zigbee.0.alive'] = { val: false, lc: old };
+            await monitor.tick();
+            assert.deepEqual(settings().untilBack, [deviceId]);
+
+            states['system.adapter.zigbee.0.alive'] = { val: true, lc: old };
+            states[`${host}.alive`] = { val: true, lc: now() - 1_000 };
+            await monitor.tick();
+            assert.deepEqual(settings().untilBack, [deviceId]);
+
+            states[`${host}.alive`] = { val: true, lc: old };
+            objects['system.adapter.zigbee.0'].common.enabled = false;
+            monitor.stop();
+            await create().start();
+            assert.deepEqual(settings().untilBack, [deviceId]);
+        });
+
+        it('does not touch what is not reported for good', async () => {
+            await create().start();
+            await monitor.change({ ignore: [deviceId] });
+            states['zigbee.0.info.connection'] = { val: true, lc: old };
+            await monitor.tick();
+            assert.deepEqual(settings().ignored, [deviceId]);
+        });
+    });
+
     it('leaves out the exceptions: the ID with everything below it, or a pattern', () => {
         assert.deepEqual(
             readSettings({ exceptions: [' 0_userdata.0.config ', '0_userdata.0.config', '', 5] }).exceptions,
