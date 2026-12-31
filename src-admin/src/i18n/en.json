@@ -2900,6 +2900,8 @@
     "The file contains names and IDs, e.g. of rooms, devices and scripts, but no values, no settings of the instances and no source code. Check it before you pass it on.": "The file contains names and IDs, e.g. of rooms, devices and scripts, but no values, no settings of the instances and no source code. Check it before you pass it on.",
     "Every instance is asked what it uses. This can take up to half a minute.": "Every instance is asked what it uses. This can take up to half a minute.",
     "Create file": "Create file",
+    "With diagrams that show where a device is used": "With diagrams that show where a device is used",
+    "The program that shows the Markdown file must support Mermaid, otherwise the text of the diagrams is shown.": "The program that shows the Markdown file must support Mermaid, otherwise the text of the diagrams is shown.",
     "The documentation could not be created: %s": "The documentation could not be created: %s",
     "Cannot read the adapter package. Select a valid npm .tgz file.": "Cannot read the adapter package. Select a valid npm .tgz file.",
     "Checking the package and installed versions on hosts...": "Checking the package and installed versions on hosts...",

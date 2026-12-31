@@ -16,6 +16,7 @@ const objects = Object.fromEntries(
         },
         { _id: 'hue.0.lamp', type: 'device', common: { name: '<img src=x onerror="window.hacked=1"> Lamp' } },
         { _id: 'hue.0.lamp.on', type: 'state', common: { name: 'On' } },
+        { _id: 'alias.0.lamp', type: 'state', common: { name: 'Lamp', alias: { id: 'hue.0.lamp.on' } } },
         { _id: 'enum.rooms.hall', type: 'enum', common: { name: 'Hall', members: ['hue.0.lamp'] } },
         { _id: 'script.js.Light', type: 'script', common: { name: 'Light' } },
     ].map(obj => [obj._id, obj]),
@@ -27,6 +28,7 @@ const usages = {
         'javascript.0': {
             usages: [
                 { id: 'hue.0.lamp.on', access: ['write'], where: ['Light'], objectId: 'script.js.Light' },
+                { id: 'alias.0.lamp', access: ['trigger', 'read'], where: ['Watch "it" | #1; <b>'], active: false },
                 { id: '/^hue\\.0\\.(lamp|plug)/', where: ['Light'], objectId: 'script.js.Light', pattern: true },
             ],
         },
@@ -45,6 +47,7 @@ describe('Documentation of the installation (isolated browser)', function () {
             lang: 'en',
             translate: text => text,
             created: new Date(2026, 11, 31, 12, 0),
+            diagrams: true,
         });
         const modules = path.join(__dirname, '../src-admin/node_modules');
         const result = await build({
@@ -75,10 +78,13 @@ describe('Documentation of the installation (isolated browser)', function () {
     });
 
     /** Create the file in a format and return it */
-    const create = async format => {
+    const create = async (format, withoutDiagrams) => {
         const count = await page.evaluate(() => window.files.length);
         await page.evaluate(text => window.showDialog(text), markdown);
         await (await page.waitForSelector(`input[value="${format}"]`)).click();
+        if (withoutDiagrams) {
+            await (await page.waitForSelector('input[type="checkbox"]')).click();
+        }
         await (await page.waitForSelector('xpath/.//button[contains(., "Datei erstellen")]')).click();
         await page.waitForFunction(number => window.files.length > number, {}, count);
         return page.evaluate(() => window.files.at(-1));
@@ -89,6 +95,45 @@ describe('Documentation of the installation (isolated browser)', function () {
         assert.match(file.name, /^iobroker-documentation-\d{4}-\d\d-\d\d\.md$/);
         assert.match(file.type, /^text\/markdown/);
         assert.equal(file.text, markdown);
+    });
+
+    it('asks for the diagrams unless they are switched off (#3886)', async () => {
+        await create('html');
+        await create('html', true);
+        const requests = await page.evaluate(() => window.requests.slice(-2).map(({ diagrams }) => diagrams));
+        assert.deepEqual(requests, [true, false]);
+    });
+
+    it('draws a diagram in the HTML file, in which names stay text (#3886)', async () => {
+        assert.match(markdown, /```mermaid/);
+        const file = await create('html');
+        const viewer = await browser.newPage();
+        await viewer.setContent(file.text);
+        const found = await viewer.evaluate(() => ({
+            // where a text is broken into lines depends on the fonts of the computer
+            texts: [...document.querySelectorAll('svg text')].map(text =>
+                [...text.querySelectorAll('tspan')].map(line => line.textContent).join(' '),
+            ),
+            boxes: document.querySelectorAll('svg rect').length,
+            dashed: document.querySelectorAll('svg path[stroke-dasharray]').length,
+            outside: [...document.querySelectorAll('svg text')].filter(text => {
+                const inner = text.getBoundingClientRect();
+                const outer = text.closest('svg').getBoundingClientRect();
+                return inner.left < outer.left || inner.right > outer.right || inner.bottom > outer.bottom + 1;
+            }).length,
+            blocks: document.querySelectorAll('pre').length,
+        }));
+        await viewer.close();
+        assert.ok(found.texts.includes('javascript.0'), found.texts.join('\n'));
+        assert.ok(found.texts.includes('Light'), found.texts.join('\n'));
+        assert.ok(found.texts.includes('alias.0.lamp'), found.texts.join('\n'));
+        assert.ok(found.texts.includes('Watch "it" | #1; <b>'), found.texts.join('\n'));
+        assert.ok(found.texts.includes('reacts to, reads, disabled'), found.texts.join('\n'));
+        // the frame of the instance, two scripts, the alias and the device
+        assert.equal(found.boxes, 5);
+        assert.equal(found.dashed, 1);
+        assert.equal(found.outside, 0);
+        assert.equal(found.blocks, 0);
     });
 
     it('exports one HTML file with tables and working links, in which names stay text (#3923)', async () => {

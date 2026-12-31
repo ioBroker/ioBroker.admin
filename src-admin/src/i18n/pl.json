@@ -2900,6 +2900,8 @@
     "The file contains names and IDs, e.g. of rooms, devices and scripts, but no values, no settings of the instances and no source code. Check it before you pass it on.": "Plik zawiera nazwy i identyfikatory, np. pomieszczeń, urządzeń i skryptów, ale nie zawiera wartości, ustawień instancji ani kodu źródłowego. Sprawdź go przed przekazaniem.",
     "Every instance is asked what it uses. This can take up to half a minute.": "Każda instancja jest pytana, czego używa. Może to potrwać do pół minuty.",
     "Create file": "Utwórz plik",
+    "With diagrams that show where a device is used": "Z diagramami, które pokazują, gdzie urządzenie jest używane",
+    "The program that shows the Markdown file must support Mermaid, otherwise the text of the diagrams is shown.": "Program wyświetlający plik Markdown musi obsługiwać Mermaid, w przeciwnym razie widoczny jest tekst diagramów.",
     "The documentation could not be created: %s": "Nie udało się utworzyć dokumentacji: %s",
     "Cannot read the adapter package. Select a valid npm .tgz file.": "Nie można odczytać pakietu adaptera. Wybierz prawidłowy plik npm .tgz.",
     "Checking the package and installed versions on hosts...": "Sprawdzanie pakietu i wersji zainstalowanych na hostach...",

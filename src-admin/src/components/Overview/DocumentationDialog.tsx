@@ -7,12 +7,14 @@ import React, { useEffect, useRef, useState, type JSX } from 'react';
 import {
     Alert,
     Button,
+    Checkbox,
     Dialog,
     DialogActions,
     DialogContent,
     DialogContentText,
     DialogTitle,
     FormControlLabel,
+    FormHelperText,
     LinearProgress,
     Radio,
     RadioGroup,
@@ -56,6 +58,7 @@ function fileName(date: Date, format: Format): string {
 
 export default function DocumentationDialog(props: DocumentationDialogProps): JSX.Element {
     const { socket, t, lang, onClose } = props;
+    const [diagrams, setDiagrams] = useState(true);
     const [creating, setCreating] = useState(false);
     const [format, setFormat] = useState<Format>('html');
     const [error, setError] = useState('');
@@ -76,7 +79,7 @@ export default function DocumentationDialog(props: DocumentationDialogProps): JS
                 socket,
                 await socket.getCurrentInstance(),
                 'admin:getDocumentation',
-                { lang },
+                { lang, diagrams },
                 REQUEST_TIMEOUT_MS,
             );
             if (closed.current) {
@@ -144,6 +147,24 @@ export default function DocumentationDialog(props: DocumentationDialogProps): JS
                         label={t('Markdown: for a wiki or a text editor')}
                     />
                 </RadioGroup>
+                <FormControlLabel
+                    control={
+                        <Checkbox
+                            size="small"
+                            checked={diagrams}
+                            disabled={creating}
+                            onChange={(_e, checked) => setDiagrams(checked)}
+                        />
+                    }
+                    label={t('With diagrams that show where a device is used')}
+                />
+                {diagrams && format === 'markdown' ? (
+                    <FormHelperText sx={{ mt: 0, ml: 4 }}>
+                        {t(
+                            'The program that shows the Markdown file must support Mermaid, otherwise the text of the diagrams is shown.',
+                        )}
+                    </FormHelperText>
+                ) : null}
                 {creating ? <LinearProgress sx={{ mt: 2 }} /> : null}
                 {error ? (
                     <Alert
