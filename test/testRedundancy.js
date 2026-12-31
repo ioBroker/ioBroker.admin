@@ -11,8 +11,10 @@ const {
     getHostSetting,
     changeHostSetting,
     changeMode,
+    getDifferentSettings,
     hasHostSetting,
     isEncrypted,
+    saveRedundancy,
     watchPair,
 } = requireTs('../src-admin/src/helpers/redundancy.ts', __filename);
 
@@ -235,6 +237,23 @@ describe('Redundant pair', () => {
                 [false, true],
             );
             assert.equal(changeHostSetting(changed, B, 'password', null).hosts, undefined);
+        });
+
+        it('are different if one host has another value', async () => {
+            const { hostSpecific, ...native2 } = { hostSpecific: ['host', 'port'], host: 'localhost', port: 3306 };
+            const instance = create({ hostSpecific }, native2);
+            assert.deepEqual(getDifferentSettings(instance, [A, B]), []);
+            const redundancy = changeHostSetting(instance, B, 'host', '192.168.1.52');
+            assert.deepEqual(getDifferentSettings(create(redundancy, native2), [A, B]), ['host']);
+
+            const objects = { x: { ...instance, _id: 'x' } };
+            const socket = {
+                getObject: async id => objects[id],
+                setObject: async (id, obj) => (objects[id] = obj),
+            };
+            assert.equal(await saveRedundancy(socket, 'y', redundancy), null);
+            assert.deepEqual((await saveRedundancy(socket, 'x', redundancy)).common.redundancy, redundancy);
+            assert.deepEqual(objects.x.native, native2);
         });
 
         it('stay numbers', () => {

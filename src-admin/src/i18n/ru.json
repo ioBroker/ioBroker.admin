@@ -3211,5 +3211,8 @@
     "The instance does not answer on the other host": "Экземпляр на другом хосте не отвечает",
     "Same as in the settings of the instance": "Как в настройках экземпляра",
     "Own value for this host": "Собственное значение для этого хоста",
-    "Use the value of the instance": "Использовать значение экземпляра"
+    "Use the value of the instance": "Использовать значение экземпляра",
+    "Different on both hosts: %s": "Различаются на хостах: %s",
+    "Both hosts use the same settings": "Оба хоста используют одинаковые настройки",
+    "Only these settings can be different, all others are for both hosts. A change here is stored at once and restarts the instance.": "Различаться могут только эти настройки, все остальные действуют для обоих хостов. Изменение здесь сразу сохраняется и перезапускает экземпляр."
 }

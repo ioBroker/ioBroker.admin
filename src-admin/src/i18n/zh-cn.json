@@ -3211,5 +3211,8 @@
     "The instance does not answer on the other host": "该实例在另一台主机上没有响应",
     "Same as in the settings of the instance": "与实例设置中的相同",
     "Own value for this host": "此主机的单独值",
-    "Use the value of the instance": "使用实例的值"
+    "Use the value of the instance": "使用实例的值",
+    "Different on both hosts: %s": "两台主机上不同：%s",
+    "Both hosts use the same settings": "两台主机使用相同的设置",
+    "Only these settings can be different, all others are for both hosts. A change here is stored at once and restarts the instance.": "只有这些设置可以不同，其他设置对两台主机都有效。此处的更改会立即保存并重新启动实例。"
 }

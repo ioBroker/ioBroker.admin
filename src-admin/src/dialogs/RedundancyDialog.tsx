@@ -1,7 +1,6 @@
 import React, { Component, type JSX } from 'react';
 import {
     Alert,
-    Autocomplete,
     Badge,
     Box,
     Button,
@@ -23,7 +22,6 @@ import {
     TableHead,
     TableRow,
     Tabs,
-    TextField,
     Tooltip,
     Typography,
 } from '@mui/material';
@@ -37,6 +35,7 @@ import {
 
 import { I18n, Icon, type AdminConnection, type Translate } from '@iobroker/gui-components';
 
+import HostSettings from '@/components/Redundancy/HostSettings';
 import PairEvents from '@/components/Redundancy/PairEvents';
 import PairPicture from '@/components/Redundancy/PairPicture';
 import PairSync from '@/components/Redundancy/PairSync';
@@ -47,19 +46,15 @@ import {
     type RedundancyMode,
     canMove,
     CLOCK_PROBLEM,
-    changeHostSetting,
     changeMode,
     getBoundInstances,
-    getHostSetting,
     getHostSettings,
-    getSetting,
-    hasHostSetting,
-    isEncrypted,
     getMode,
     getPairSummary,
     getRedundancy,
     getSelectableModes,
     parsePair,
+    saveRedundancy,
     watchPair,
 } from '@/helpers/redundancy';
 import {
@@ -113,13 +108,6 @@ const styles: Record<string, any> = {
         display: 'flex',
         flexWrap: 'wrap',
         gap: 1,
-    },
-    settings: {
-        display: 'grid',
-        gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
-        columnGap: 2,
-        rowGap: 1.5,
-        py: 1,
     },
 };
 
@@ -289,12 +277,10 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
     async save(instance: ioBroker.InstanceObject, redundancy: InstanceRedundancy): Promise<void> {
         this.setState({ error: '' });
         try {
-            const obj = await this.props.socket.getObject(instance._id);
-            if (!obj) {
+            const newObj = await saveRedundancy(this.props.socket, instance._id, redundancy);
+            if (!newObj) {
                 throw new Error(this.props.t('The instance does not exist anymore'));
             }
-            const newObj = { ...obj, common: { ...obj.common, redundancy } } as ioBroker.InstanceObject;
-            await this.props.socket.setObject(instance._id, newObj);
             if (this.mounted) {
                 this.setState(({ instances }) => ({
                     instances: instances?.map(item => (item._id === instance._id ? newObj : item)) ?? null,
@@ -399,111 +385,6 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
         );
     }
 
-    /**
-     * Change an encrypted setting on one of the hosts
-     *
-     * @param instance the instance
-     * @param address address of the host
-     * @param name name of the setting
-     * @param value the new value, null: the normal one
-     */
-    async saveSecret(
-        instance: ioBroker.InstanceObject,
-        address: string,
-        name: string,
-        value: string | null,
-    ): Promise<void> {
-        try {
-            const encrypted = value === null ? null : await this.props.socket.encrypt(value);
-            await this.save(instance, changeHostSetting(instance, address, name, encrypted));
-        } catch (e) {
-            this.showError(e);
-        }
-    }
-
-    /** A password or a key. What is stored is not shown, only whether there is something */
-    renderSecret(instance: ioBroker.InstanceObject, address: string, name: string): JSX.Element {
-        const { t } = this.props;
-        const isOwn = hasHostSetting(instance, address, name);
-        return (
-            <TextField
-                // empty again after it was stored
-                key={`${name}/${address}/${JSON.stringify(getHostSetting(instance, address, name))}`}
-                variant="standard"
-                type="password"
-                autoComplete="new-password"
-                label={t('%s on %s', name, address)}
-                placeholder={isOwn ? '••••••••' : ''}
-                helperText={t(isOwn ? 'Own value for this host' : 'Same as in the settings of the instance')}
-                onBlur={e => {
-                    if (e.target.value) {
-                        void this.saveSecret(instance, address, name, e.target.value);
-                    }
-                }}
-                slotProps={{
-                    inputLabel: { shrink: true },
-                    input: {
-                        endAdornment: isOwn ? (
-                            <Tooltip title={t('Use the value of the instance')}>
-                                <IconButton
-                                    size="small"
-                                    onClick={() => void this.saveSecret(instance, address, name, null)}
-                                >
-                                    <CloseIcon fontSize="small" />
-                                </IconButton>
-                            </Tooltip>
-                        ) : undefined,
-                    },
-                }}
-            />
-        );
-    }
-
-    /** The settings of an instance that can be different on both hosts */
-    renderHostSettings(pair: PairState, instance: ioBroker.InstanceObject, names: string[]): JSX.Element {
-        const addresses = [pair.master, pair.slave].sort();
-        return (
-            <Box sx={styles.settings}>
-                {names.flatMap(name =>
-                    addresses.map(address => {
-                        if (isEncrypted(instance, name)) {
-                            return this.renderSecret(instance, address, name);
-                        }
-                        const value = getHostSetting(instance, address, name);
-                        const save = (newValue: string): void => {
-                            if (newValue !== value) {
-                                void this.save(instance, changeHostSetting(instance, address, name, newValue));
-                            }
-                        };
-                        const setting = getSetting(instance, name) ?? value;
-                        const isDevice = typeof setting === 'string' && setting.startsWith('/dev/');
-                        return (
-                            <Autocomplete
-                                // shows what is stored if it was changed
-                                key={`${name}/${address}/${value}`}
-                                freeSolo
-                                disableClearable
-                                size="small"
-                                options={(isDevice && pair.devices[address]) || []}
-                                filterOptions={options => options}
-                                defaultValue={value}
-                                onChange={(_e, newValue) => save(newValue)}
-                                renderInput={params => (
-                                    <TextField
-                                        {...params}
-                                        variant="standard"
-                                        label={this.props.t('%s on %s', name, address)}
-                                        onBlur={e => save(e.target.value)}
-                                    />
-                                )}
-                            />
-                        );
-                    }),
-                )}
-            </Box>
-        );
-    }
-
     renderInstance(pair: PairState, instance: ioBroker.InstanceObject): JSX.Element {
         const { t } = this.props;
         const id = instance._id.replace(/^system\.adapter\./, '');
@@ -559,7 +440,16 @@ export default class RedundancyDialog extends Component<RedundancyDialogProps, R
                 </TableRow>
                 {isOpen ? (
                     <TableRow>
-                        <TableCell colSpan={5}>{this.renderHostSettings(pair, instance, names)}</TableCell>
+                        <TableCell colSpan={5}>
+                            <HostSettings
+                                socket={this.props.socket}
+                                pair={pair}
+                                instance={instance}
+                                t={t}
+                                onChange={redundancy => void this.save(instance, redundancy)}
+                                onError={e => this.showError(e)}
+                            />
+                        </TableCell>
                     </TableRow>
                 ) : null}
             </React.Fragment>

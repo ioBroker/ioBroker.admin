@@ -3211,5 +3211,8 @@
     "The instance does not answer on the other host": "L'instance ne répond pas sur l'autre hôte",
     "Same as in the settings of the instance": "Comme dans les paramètres de l'instance",
     "Own value for this host": "Valeur propre à cet hôte",
-    "Use the value of the instance": "Utiliser la valeur de l'instance"
+    "Use the value of the instance": "Utiliser la valeur de l'instance",
+    "Different on both hosts: %s": "Différent sur les deux hôtes : %s",
+    "Both hosts use the same settings": "Les deux hôtes utilisent les mêmes paramètres",
+    "Only these settings can be different, all others are for both hosts. A change here is stored at once and restarts the instance.": "Seuls ces paramètres peuvent être différents, tous les autres valent pour les deux hôtes. Une modification ici est enregistrée immédiatement et redémarre l'instance."
 }

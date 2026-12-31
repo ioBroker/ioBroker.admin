@@ -378,6 +378,46 @@ export function changeHostSetting(
 }
 
 /**
+ * Store what an instance does in the pair. js-controller restarts the instance
+ *
+ * @param socket the connection
+ * @param socket.getObject reads an object
+ * @param socket.setObject writes an object
+ * @param id ID of the instance
+ * @param redundancy the new `common.redundancy`
+ * @returns the new object, null if the instance does not exist anymore
+ */
+export async function saveRedundancy(
+    socket: {
+        getObject: (id: string) => Promise<ioBroker.Object | null | undefined>;
+        setObject: (id: string, obj: ioBroker.SettableObject) => Promise<unknown>;
+    },
+    id: string,
+    redundancy: InstanceRedundancy,
+): Promise<ioBroker.InstanceObject | null> {
+    const obj = (await socket.getObject(id)) as ioBroker.InstanceObject | null | undefined;
+    if (!obj) {
+        return null;
+    }
+    const newObj = { ...obj, common: { ...obj.common, redundancy } } as ioBroker.InstanceObject;
+    await socket.setObject(id, newObj);
+    return newObj;
+}
+
+/**
+ * Get the names of the settings that are different on both hosts right now
+ *
+ * @param instance the instance
+ * @param addresses addresses of the hosts
+ */
+export function getDifferentSettings(instance: RedundantInstance, addresses: string[]): string[] {
+    return getHostSettings(instance).filter(name => {
+        const [first, ...others] = addresses.map(address => getHostSetting(instance, address, name));
+        return others.some(value => value !== first);
+    });
+}
+
+/**
  * Change what an instance does on the slave
  *
  * @param instance the instance
