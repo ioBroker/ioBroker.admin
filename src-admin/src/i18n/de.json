@@ -3195,5 +3195,9 @@
     "The clock of the slave is %s behind the one of the master. Check the time synchronization (NTP) of both hosts.": "Die Uhr des Slaves geht gegenüber der des Masters um %s nach. Prüfe die Zeitsynchronisierung (NTP) beider Hosts.",
     "The clock of the slave is %s ahead of the one of the master. Check the time synchronization (NTP) of both hosts.": "Die Uhr des Slaves geht gegenüber der des Masters um %s vor. Prüfe die Zeitsynchronisierung (NTP) beider Hosts.",
     "The clocks of both hosts show a different time": "Die Uhren der beiden Hosts zeigen eine unterschiedliche Zeit",
-    "The clocks of both hosts show the same time again": "Die Uhren der beiden Hosts zeigen wieder die gleiche Zeit"
+    "The clocks of both hosts show the same time again": "Die Uhren der beiden Hosts zeigen wieder die gleiche Zeit",
+    "Backups": "Backups",
+    "On a network drive, so there is nothing to copy": "Auf einem Netzlaufwerk, deshalb gibt es nichts zu kopieren",
+    "There is not enough space for the backup (%s)": "Für das Backup ist nicht genug Platz (%s)",
+    "It is on a network drive on the slave, but not on the master": "Es liegt auf dem Slave auf einem Netzlaufwerk, auf dem Master aber nicht"
 }

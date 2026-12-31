@@ -3195,5 +3195,9 @@
     "The clock of the slave is %s behind the one of the master. Check the time synchronization (NTP) of both hosts.": "The clock of the slave is %s behind the one of the master. Check the time synchronization (NTP) of both hosts.",
     "The clock of the slave is %s ahead of the one of the master. Check the time synchronization (NTP) of both hosts.": "The clock of the slave is %s ahead of the one of the master. Check the time synchronization (NTP) of both hosts.",
     "The clocks of both hosts show a different time": "The clocks of both hosts show a different time",
-    "The clocks of both hosts show the same time again": "The clocks of both hosts show the same time again"
+    "The clocks of both hosts show the same time again": "The clocks of both hosts show the same time again",
+    "Backups": "Backups",
+    "On a network drive, so there is nothing to copy": "On a network drive, so there is nothing to copy",
+    "There is not enough space for the backup (%s)": "There is not enough space for the backup (%s)",
+    "It is on a network drive on the slave, but not on the master": "It is on a network drive on the slave, but not on the master"
 }

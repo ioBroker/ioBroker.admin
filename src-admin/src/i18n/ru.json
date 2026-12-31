@@ -3195,5 +3195,9 @@
     "The clock of the slave is %s behind the one of the master. Check the time synchronization (NTP) of both hosts.": "Часы резервного хоста отстают от часов мастера на %s. Проверьте синхронизацию времени (NTP) на обоих хостах.",
     "The clock of the slave is %s ahead of the one of the master. Check the time synchronization (NTP) of both hosts.": "Часы резервного хоста спешат относительно часов мастера на %s. Проверьте синхронизацию времени (NTP) на обоих хостах.",
     "The clocks of both hosts show a different time": "Часы двух хостов показывают разное время",
-    "The clocks of both hosts show the same time again": "Часы двух хостов снова показывают одинаковое время"
+    "The clocks of both hosts show the same time again": "Часы двух хостов снова показывают одинаковое время",
+    "Backups": "Резервные копии",
+    "On a network drive, so there is nothing to copy": "На сетевом диске, поэтому копировать нечего",
+    "There is not enough space for the backup (%s)": "Недостаточно места для резервной копии (%s)",
+    "It is on a network drive on the slave, but not on the master": "На резервном хосте он находится на сетевом диске, а на мастере нет"
 }

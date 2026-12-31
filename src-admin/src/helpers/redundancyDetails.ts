@@ -97,6 +97,15 @@ export interface PairDetails {
         current?: string;
         notCopied: string[];
     };
+    /** Missing if js-controller does not copy the backups */
+    backups?: {
+        dir: string;
+        /** Then there is nothing to copy */
+        isOnNetworkDrive: boolean;
+        progress: FolderDetails | null;
+        /** The backup that is copied right now */
+        current?: string;
+    };
     packages: PackagesDetails | null;
     /** IDs of the instances that already run on the slave */
     running: string[];
@@ -126,7 +135,7 @@ export interface PairEvent {
 export type AreaState = 'same' | 'behind' | 'copying' | 'waiting' | 'disconnected' | 'problem';
 
 /** Everything that is copied between the hosts */
-export type AreaName = DatabaseName | 'folders' | 'adapters';
+export type AreaName = DatabaseName | 'folders' | 'adapters' | 'backups';
 
 /** A part of the copy */
 export interface SyncArea {
@@ -209,6 +218,33 @@ function getFoldersArea({ progress, current }: PairDetails['folders'], isConnect
     };
 }
 
+/**
+ * The backups are only shown if there is something to say about them. The slave can take over without them
+ *
+ * @param backups what js-controller says about them
+ * @param isConnected whether the slave is connected
+ */
+function getBackupsArea(backups: PairDetails['backups'], isConnected: boolean): SyncArea[] {
+    if (backups?.isOnNetworkDrive) {
+        return [{ name: 'backups', state: 'same', percent: 100, missingSize: 0 }];
+    }
+    if (!isConnected || !backups?.progress) {
+        return [];
+    }
+    const { size, missingFiles, missingSize } = backups.progress;
+    const isSame = !missingFiles;
+    return [
+        {
+            name: 'backups',
+            // without a file it is not copied right now, e.g. as the disk of the slave is full
+            state: isSame ? 'same' : backups.current ? 'copying' : 'problem',
+            percent: isSame ? 100 : Math.min(99, getPercent(size - missingSize, size) ?? 0),
+            missingSize,
+            current: backups.current,
+        },
+    ];
+}
+
 function getAdaptersArea(packages: PackagesDetails | null, isConnected: boolean): SyncArea {
     const area: SyncArea = { name: 'adapters', state: 'waiting', percent: null, missingSize: null };
     if (!isConnected || !packages || packages.state === 'unknown') {
@@ -238,7 +274,7 @@ function getAdaptersArea(packages: PackagesDetails | null, isConnected: boolean)
  * @param details what js-controller says
  */
 export function getSyncAreas(details: PairDetails): SyncArea[] {
-    const { databases, folders, packages, hosts, slave } = details;
+    const { databases, folders, packages, backups, hosts, slave } = details;
     const isConnected = slave in hosts;
     return [
         ...(['objects', 'states', 'files'] as const).flatMap(name => {
@@ -247,6 +283,7 @@ export function getSyncAreas(details: PairDetails): SyncArea[] {
         }),
         getFoldersArea(folders, isConnected),
         getAdaptersArea(packages, isConnected),
+        ...getBackupsArea(backups, isConnected),
     ];
 }
 
@@ -269,6 +306,7 @@ export const AREA_NAMES: Record<AreaName, string> = {
     files: 'Files',
     folders: 'Directories of the instances',
     adapters: 'Adapters',
+    backups: 'Backups',
 };
 
 /** What js-controller says. The parts in brackets are the arguments of the text to translate */
@@ -289,6 +327,11 @@ const REASONS: [pattern: RegExp, text: string][] = [
     [/^version (.+) is being installed$/, 'Version %s is being installed'],
     [/^cannot install version (.+?): (.+)$/s, 'Version %s cannot be installed: %s'],
     [/^the file is too large to be copied \((.+)\)$/, 'The file is too large to be copied (%s)'],
+    [/^there is not enough space for the backup \((.+)\)$/, 'There is not enough space for the backup (%s)'],
+    [
+        /^it is on a network drive on this host, but not on the master$/,
+        'It is on a network drive on the slave, but not on the master',
+    ],
     [
         /^only works on (.+), so it does not run while that is the slave$/,
         'Only works on %s, so it does not run while that is the slave',

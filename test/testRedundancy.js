@@ -309,6 +309,26 @@ describe('Copy of a redundant pair', () => {
         assert.deepEqual(new Set(Object.values(getStates(details))), new Set(['disconnected']));
     });
 
+    it('shows the backups if they are copied', () => {
+        const progress = { files: 3, size: 1_000, missingFiles: 1, missingSize: 250 };
+        const getArea = (backups, hosts = { [A]: {}, [B]: {} }) =>
+            getSyncAreas(create({ backups: { dir: '/opt/iobroker/backups', ...backups }, hosts })).find(
+                ({ name }) => name === 'backups',
+            );
+        const area = getArea({ progress, current: 'a.tar.gz' });
+        assert.deepEqual([area.state, area.percent, area.current], ['copying', 75, 'a.tar.gz']);
+        assert.equal(getArea({ progress }).state, 'problem');
+        assert.equal(getArea({ progress: { ...progress, missingFiles: 0, missingSize: 0 } }).state, 'same');
+        assert.equal(getArea({ progress: null, isOnNetworkDrive: true }).state, 'same');
+        // an older slave says nothing about them
+        assert.equal(getArea({ progress: null }), undefined);
+        assert.equal(getArea({ progress: null }, { [A]: {} }), undefined);
+        assert.deepEqual(describeReason('there is not enough space for the backup (12 MB)'), [
+            'There is not enough space for the backup (%s)',
+            '12 MB',
+        ]);
+    });
+
     it('knows how fast it is', () => {
         assert.equal(getSpeed([]), null);
         let samples = [];

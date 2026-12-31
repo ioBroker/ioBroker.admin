@@ -3195,5 +3195,9 @@
     "The clock of the slave is %s behind the one of the master. Check the time synchronization (NTP) of both hosts.": "从机的时钟比主机慢 %s。请检查两台主机的时间同步（NTP）。",
     "The clock of the slave is %s ahead of the one of the master. Check the time synchronization (NTP) of both hosts.": "从机的时钟比主机快 %s。请检查两台主机的时间同步（NTP）。",
     "The clocks of both hosts show a different time": "两台主机的时钟显示的时间不同",
-    "The clocks of both hosts show the same time again": "两台主机的时钟再次显示相同的时间"
+    "The clocks of both hosts show the same time again": "两台主机的时钟再次显示相同的时间",
+    "Backups": "备份",
+    "On a network drive, so there is nothing to copy": "位于网络驱动器上，因此无需复制",
+    "There is not enough space for the backup (%s)": "没有足够的空间存放备份（%s）",
+    "It is on a network drive on the slave, but not on the master": "在从机上它位于网络驱动器，但在主机上不是"
 }

@@ -3195,5 +3195,9 @@
     "The clock of the slave is %s behind the one of the master. Check the time synchronization (NTP) of both hosts.": "De klok van de slave loopt %s achter op die van de master. Controleer de tijdsynchronisatie (NTP) van beide hosts.",
     "The clock of the slave is %s ahead of the one of the master. Check the time synchronization (NTP) of both hosts.": "De klok van de slave loopt %s voor op die van de master. Controleer de tijdsynchronisatie (NTP) van beide hosts.",
     "The clocks of both hosts show a different time": "De klokken van beide hosts geven een verschillende tijd aan",
-    "The clocks of both hosts show the same time again": "De klokken van beide hosts geven weer dezelfde tijd aan"
+    "The clocks of both hosts show the same time again": "De klokken van beide hosts geven weer dezelfde tijd aan",
+    "Backups": "Back-ups",
+    "On a network drive, so there is nothing to copy": "Op een netwerkschijf, dus er valt niets te kopiëren",
+    "There is not enough space for the backup (%s)": "Er is niet genoeg ruimte voor de back-up (%s)",
+    "It is on a network drive on the slave, but not on the master": "Op de slave staat het op een netwerkschijf, maar op de master niet"
 }

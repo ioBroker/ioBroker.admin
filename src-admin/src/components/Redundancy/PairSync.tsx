@@ -24,6 +24,7 @@ import {
     HourglassTop as WaitingIcon,
     InsertDriveFile as FilesIcon,
     LinkOff as DisconnectedIcon,
+    SettingsBackupRestore as BackupsIcon,
     Speed as StatesIcon,
     Sync as CopyingIcon,
 } from '@mui/icons-material';
@@ -50,6 +51,7 @@ const AREA_ICONS: Record<AreaName, typeof ObjectsIcon> = {
     files: FilesIcon,
     folders: FoldersIcon,
     adapters: AdaptersIcon,
+    backups: BackupsIcon,
 };
 
 /** Color, icon and name of every state */
@@ -148,7 +150,7 @@ function formatAge(ms: number, t: Translate): string {
 export default function PairSync({ details, speed, instances, t }: PairSyncProps): JSX.Element {
     const [open, setOpen] = useState<AreaName | ''>('');
     const areas = getSyncAreas(details);
-    const { databases, folders, packages } = details;
+    const { databases, folders, packages, backups } = details;
 
     /** What is there, e.g. `5,312 objects` */
     const describeAmount = (name: AreaName): string => {
@@ -165,6 +167,12 @@ export default function PairSync({ details, speed, instances, t }: PairSyncProps
                 ? `${t('%s adapters', Object.keys(packages.adapters).length)}, ${t('%s packages', packages.total)}`
                 : '';
         }
+        if (name === 'backups') {
+            const { files, size } = backups?.progress ?? {};
+            return files === undefined
+                ? backups!.dir
+                : `${t('%s files', files.toLocaleString(I18n.getLanguage()))}, ${Utils.formatBytes(size!)}`;
+        }
         const { count, type } = databases[name]!;
         return [count?.toLocaleString(I18n.getLanguage()), type].filter(Boolean).join(', ');
     };
@@ -174,6 +182,12 @@ export default function PairSync({ details, speed, instances, t }: PairSyncProps
         if (name === 'adapters' && packages?.reason) {
             const reason = t(...describeReason(packages.reason));
             return t(packages.state === 'npm' ? 'npm installs them: %s' : 'The packages cannot be copied: %s', reason);
+        }
+        if (name === 'backups' && backups?.isOnNetworkDrive) {
+            return t('On a network drive, so there is nothing to copy');
+        }
+        if (name === 'backups' && state === 'problem') {
+            return t('%s are missing', Utils.formatBytes(missingSize ?? 0));
         }
         if (state === 'copying' || state === 'problem' || state === 'waiting') {
             if (name === 'adapters' && packages?.state === 'ready') {

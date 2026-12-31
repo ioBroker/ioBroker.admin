@@ -127,6 +127,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) If the role of the master moves while admin is open at the address of one host, admin shows a button to the other host instead of waiting forever
 - (@GermanBluefox) Hosts: the assistant and the view of a redundant pair say if another device uses the address of a host too
 - (@GermanBluefox) Hosts: the view of a redundant pair says if the clocks of both hosts differ
+- (@GermanBluefox) Hosts: the view of a redundant pair shows whether the other host has all backups
 - (@GermanBluefox) Redundant pair: admin supports the mode `warm`, so it is reachable within a few seconds after the other host has taken over
 - (@GermanBluefox) Objects: a broken object no longer crashes the page, and the import skips such objects (#3871)
 - (@GermanBluefox) Objects: the filter by name shows everything below a found object (#3906)
