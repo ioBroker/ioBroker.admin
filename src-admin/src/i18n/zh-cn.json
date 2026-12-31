@@ -1599,6 +1599,7 @@
     "You can set the log level permanently in the base host settings": "您可以在主机基础设置中永久设置日志级别",
     "You can't see events via cloud": "您无法通过云查看事件",
     "You cannot delete host, when it is alive": "你不能删除主机，当它还活着",
+    "You cannot delete the current host": "您不能删除当前主机",
     "You have unread news!": "您有未读新闻！",
     "You have unsaved changes": "您有未保存的更改",
     "You must set the administrator password": "您必须设置管理员密码",

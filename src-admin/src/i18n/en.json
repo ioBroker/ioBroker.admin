@@ -1599,6 +1599,7 @@
     "You can set the log level permanently in the base host settings": "You can set the log level permanently in the host base settings",
     "You can't see events via cloud": "You can't see events via cloud",
     "You cannot delete host, when it is alive": "You cannot delete host, when it is alive",
+    "You cannot delete the current host": "You cannot delete the current host",
     "You have unread news!": "You have unread news!",
     "You have unsaved changes": "You have unsaved changes",
     "You must set the administrator password": "You must set the administrator password",

@@ -1599,6 +1599,7 @@
     "You can set the log level permanently in the base host settings": "Ви можете назавжди встановити рівень журналу в налаштуваннях бази хоста",
     "You can't see events via cloud": "Ви не можете бачити події через хмару",
     "You cannot delete host, when it is alive": "Ви не можете видалити хост, коли він живий",
+    "You cannot delete the current host": "Ви не можете видалити поточний хост",
     "You have unread news!": "У вас є непрочитані новини!",
     "You have unsaved changes": "У вас є незбережені зміни",
     "You must set the administrator password": "Необхідно встановити пароль адміністратора",

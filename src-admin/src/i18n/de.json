@@ -1599,6 +1599,7 @@
     "You can set the log level permanently in the base host settings": "Sie können die Protokollstufe dauerhaft in den Host-Basiseinstellungen festlegen",
     "You can't see events via cloud": "Sie können keine Ereignisse über die Cloud sehen",
     "You cannot delete host, when it is alive": "Sie können den Host nicht löschen, wenn er aktiv ist",
+    "You cannot delete the current host": "Sie können den aktuellen Host nicht löschen",
     "You have unread news!": "Es gibt ungelesene Benachrichtigungen!",
     "You have unsaved changes": "Du hast nicht gespeicherte Änderungen",
     "You must set the administrator password": "Sie müssen das Administratorpasswort festlegen",

@@ -1599,6 +1599,7 @@
     "You can set the log level permanently in the base host settings": "Poziom logowania można ustawić na stałe w ustawieniach bazy hosta",
     "You can't see events via cloud": "Nie możesz zobaczyć zdarzenia za pośrednictwem chmury",
     "You cannot delete host, when it is alive": "Nie możesz usunąć hosta, gdy jest żywy",
+    "You cannot delete the current host": "Nie możesz usunąć bieżącego hosta",
     "You have unread news!": "Masz nieprzeczytane wiadomości!",
     "You have unsaved changes": "masz niezapisane zmiany",
     "You must set the administrator password": "Musisz ustawić hasło administratora",
