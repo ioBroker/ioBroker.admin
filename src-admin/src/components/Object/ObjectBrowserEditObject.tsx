@@ -1184,7 +1184,7 @@ class ObjectBrowserEditObject extends Component<ObjectBrowserEditObjectProps, Ob
             styleValue.fontStyle = 'italic';
         } else if (
             typeof this.props.obj.common?.role === 'string' &&
-            this.props.obj.common.role.match(/^value\.time|^date/)
+            this.props.obj.common.role.match(/^value\.time(\.|$)|^date/)
         ) {
             // if timestamp
             if (v && type === 'string') {
