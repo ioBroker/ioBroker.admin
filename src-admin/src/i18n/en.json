@@ -256,7 +256,7 @@
     "Cannot create user: ": "Cannot create user: ",
     "Cannot delete user: ": "Cannot delete user: ",
     "Cannot disable admin!": "Cannot disable admin!",
-    "Cannot enable authentication as no certificates found!": "Cannot enable authentication as no certificates found!",
+    "Cannot enable HTTPS because no certificates were found. HTTPS was switched off; press Finish again to continue without it.": "Cannot enable HTTPS because no certificates were found. HTTPS was switched off; press Finish again to continue without it.",
     "Cannot install": "Cannot install",
     "Cannot parse JSON!": "Cannot parse JSON!",
     "Cannot parse code!": "Cannot parse code!",

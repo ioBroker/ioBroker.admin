@@ -257,7 +257,7 @@
     "Cannot create user: ": "Kan gebruiker niet aanmaken:",
     "Cannot delete user: ": "Kan gebruiker niet verwijderen:",
     "Cannot disable admin!": "Kan admin niet uitschakelen!",
-    "Cannot enable authentication as no certificates found!": "Kan authenticatie niet inschakelen omdat er geen certificaten zijn gevonden!",
+    "Cannot enable HTTPS because no certificates were found. HTTPS was switched off; press Finish again to continue without it.": "Kan HTTPS niet inschakelen omdat er geen certificaten zijn gevonden. HTTPS is uitgeschakeld; druk nogmaals op \"Af hebben\" om zonder HTTPS door te gaan.",
     "Cannot install": "Kan niet installeren",
     "Cannot parse JSON!": "Kan JSON niet parseren!",
     "Cannot parse code!": "Kan code niet parseren!",

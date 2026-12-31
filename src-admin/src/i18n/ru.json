@@ -257,7 +257,7 @@
     "Cannot create user: ": "Не могу создать пользователя: ",
     "Cannot delete user: ": "Не могу удалить пользователя: ",
     "Cannot disable admin!": "Нельзя деактивировать админа!",
-    "Cannot enable authentication as no certificates found!": "Невозможно включить аутентификацию, так как сертификаты не найдены!",
+    "Cannot enable HTTPS because no certificates were found. HTTPS was switched off; press Finish again to continue without it.": "Невозможно включить HTTPS, так как сертификаты не найдены. HTTPS был отключён; нажмите «Готово» ещё раз, чтобы продолжить без HTTPS.",
     "Cannot install": "Невозможно установить",
     "Cannot parse JSON!": "Не удается разобрать JSON!",
     "Cannot parse code!": "Не могу разобрать код!",

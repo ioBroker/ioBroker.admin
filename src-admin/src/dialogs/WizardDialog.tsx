@@ -437,7 +437,9 @@ export default class WizardDialog extends Component<WizardDialogProps, WizardDia
             // Let the user press "Finish" again: SSL is disabled now, so the setup can be completed without it
             this.setState({
                 secure: false,
-                errorText: I18n.t('Cannot enable authentication as no certificates found!'),
+                errorText: I18n.t(
+                    'Cannot enable HTTPS because no certificates were found. HTTPS was switched off; press Finish again to continue without it.',
+                ),
             });
             return;
         }

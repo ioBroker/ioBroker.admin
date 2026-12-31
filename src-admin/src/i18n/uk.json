@@ -257,7 +257,7 @@
     "Cannot create user: ": "Неможливо створити користувача:",
     "Cannot delete user: ": "Неможливо видалити користувача:",
     "Cannot disable admin!": "Неможливо відключити адміністратора!",
-    "Cannot enable authentication as no certificates found!": "Неможливо ввімкнути автентифікацію, оскільки сертифікати не знайдено!",
+    "Cannot enable HTTPS because no certificates were found. HTTPS was switched off; press Finish again to continue without it.": "Неможливо ввімкнути HTTPS, оскільки сертифікати не знайдено. HTTPS було вимкнено; натисніть «Закінчити» ще раз, щоб продовжити без HTTPS.",
     "Cannot install": "Неможливо встановити",
     "Cannot parse JSON!": "Неможливо розібрати JSON!",
     "Cannot parse code!": "Неможливо розібрати код!",

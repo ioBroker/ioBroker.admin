@@ -257,7 +257,7 @@
     "Cannot create user: ": "无法创建用户：",
     "Cannot delete user: ": "无法删除用户：",
     "Cannot disable admin!": "无法禁用管理员！",
-    "Cannot enable authentication as no certificates found!": "由于未找到证书，因此无法启用身份验证！",
+    "Cannot enable HTTPS because no certificates were found. HTTPS was switched off; press Finish again to continue without it.": "由于未找到证书，因此无法启用 HTTPS。HTTPS 已关闭；请再次点击“结束”，以在不使用 HTTPS 的情况下继续。",
     "Cannot install": "无法安装",
     "Cannot parse JSON!": "无法解析JSON！",
     "Cannot parse code!": "无法解析代码！",

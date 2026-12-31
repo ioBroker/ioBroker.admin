@@ -257,7 +257,7 @@
     "Cannot create user: ": "Não é possível criar usuário:",
     "Cannot delete user: ": "Não é possível deletar o usuário:",
     "Cannot disable admin!": "Não é possível desativar o administrador!",
-    "Cannot enable authentication as no certificates found!": "Não é possível ativar a autenticação porque nenhum certificado foi encontrado!",
+    "Cannot enable HTTPS because no certificates were found. HTTPS was switched off; press Finish again to continue without it.": "Não é possível ativar o HTTPS porque nenhum certificado foi encontrado. O HTTPS foi desativado; pressione \"Terminar\" novamente para continuar sem HTTPS.",
     "Cannot install": "Não é possível instalar",
     "Cannot parse JSON!": "Não é possível analisar JSON!",
     "Cannot parse code!": "Não é possível analisar o código!",
