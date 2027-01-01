@@ -887,6 +887,7 @@ export default abstract class HostGeneric<
                         <span>
                             <IconButton
                                 size="small"
+                                aria-label={this.props.t('Restart system')}
                                 sx={{ color: amber[700] }}
                                 disabled={!this.state.rebootSupported || !this.props.alive}
                                 onClick={event => {
@@ -1073,6 +1074,7 @@ export default abstract class HostGeneric<
                 >
                     <IconButton
                         size="large"
+                        aria-label={this.props.t('Remove')}
                         disabled={this.props.alive || this.props.isCurrentHost}
                         onClick={event => {
                             event.stopPropagation();

@@ -72,14 +72,17 @@ const TEXTS: Record<string, { notFromAdmin: string; lost: string }> = {
     },
 };
 
-/** The built-in texts in the language of the browser, English if there are none */
-function builtInTexts(): { notFromAdmin: string; lost: string } {
+/** The language of the built-in texts: the one of the browser, English if there are no texts in it */
+function builtInLanguage(): string {
     const lang = (window.navigator.language || 'en').toLowerCase();
     const short = lang.split('-')[0];
-    return TEXTS[lang] || TEXTS[short === 'zh' ? 'zh-cn' : short] || TEXTS.en;
+    return [lang, short === 'zh' ? 'zh-cn' : short].find(name => TEXTS[name]) || 'en';
 }
 
-const { notFromAdmin: NOT_FROM_ADMIN, lost: LOST } = builtInTexts();
+const LANGUAGE = builtInLanguage();
+const { notFromAdmin: NOT_FROM_ADMIN, lost: LOST } = TEXTS[LANGUAGE];
+// screen readers pronounce the texts in this language; admin sends its own one later
+document.documentElement.lang = LANGUAGE;
 
 /**
  * Only the admin page on the same host may use this page: it gets what the microphone heard

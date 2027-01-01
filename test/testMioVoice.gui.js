@@ -272,12 +272,12 @@ describe('Talking with Mio when admin runs over HTTP (isolated browser)', functi
 
     it('refuses to work for a page of another host, or without admin', async () => {
         // the text is in the language of the browser
-        for (const [origin, language, text] of [
-            ['http://evil.example', 'en-US', /Health page of admin/],
-            ['http://mio.test', 'en-US', /Health page of admin/],
-            ['http://mio.test', 'de-AT', /„Gesundheit“ von admin/],
-            ['http://mio.test', 'zh-TW', /“健康”页面/],
-            ['http://mio.test', 'sv', /Health page of admin/],
+        for (const [origin, language, text, lang] of [
+            ['http://evil.example', 'en-US', /Health page of admin/, 'en'],
+            ['http://mio.test', 'en-US', /Health page of admin/, 'en'],
+            ['http://mio.test', 'de-AT', /„Gesundheit“ von admin/, 'de'],
+            ['http://mio.test', 'zh-TW', /“健康”页面/, 'zh-cn'],
+            ['http://mio.test', 'sv', /Health page of admin/, 'en'],
         ]) {
             const other = await browser.newPage();
             await other.evaluateOnNewDocument(value => {
@@ -286,6 +286,7 @@ describe('Talking with Mio when admin runs over HTTP (isolated browser)', functi
             await other.goto(`https://mio.test:${port}/mio-voice?origin=${encodeURIComponent(origin)}`);
             await other.waitForSelector('.mio-vm-status');
             assert.match(await other.evaluate(() => document.body.textContent), text);
+            assert.equal(await other.evaluate(() => document.documentElement.lang), lang);
             assert.equal(await other.$('.mio-vm-mio'), null);
             await other.close();
         }
