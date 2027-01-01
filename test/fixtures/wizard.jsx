@@ -12,6 +12,8 @@ const root = createRoot(document.getElementById('root'));
 let key = 0;
 
 window.openWizard = ({ auth, licenseConfirmed, native, certificates }) => {
+    // React renders later: until then, the wizard of the test before must not be taken for the new one
+    window.wizard = null;
     window.written = [];
     window.closedWith = [];
     const systemConfig = { common: { language: 'en', licenseConfirmed }, native: {} };
