@@ -104,8 +104,10 @@ describe('Wizard of the first start (isolated browser)', function () {
             licenseConfirmed: true,
             ...options,
         });
-        // the instance was read
-        await page.waitForFunction(() => window.wizard?.adminInstance);
+        // the new wizard has read the instance and taken over its settings: only then the steps have no license any more
+        await page.waitForFunction(
+            () => window.wizard?.adminInstance && !window.wizard.state.steps.includes('license'),
+        );
         return page.evaluate(async _settings => {
             await new Promise(resolve => window.wizard.setState(_settings, resolve));
             await window.wizard.onClose();
