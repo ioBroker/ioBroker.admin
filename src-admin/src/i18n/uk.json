@@ -1449,6 +1449,7 @@
     "You can drive the ioBroker assistant from an external AI client (Claude, Codex, Gemini, …) without configuring an AI provider here. The client connects directly to ioBroker through the MCP server.": "Помічником ioBroker можна керувати із зовнішнього клієнта ШІ (Claude, Codex, Gemini, …) без налаштування тут постачальника ШІ. Клієнт підключається безпосередньо до ioBroker через MCP-сервер.",
     "You can set the log level permanently in the base host settings": "Рівень журналу можна задати назавжди в базових налаштуваннях хоста",
     "You cannot delete host, when it is alive": "Запущений хост видалити неможливо",
+    "You cannot delete the current host": "Поточний хост видалити неможливо",
     "You have unread news!": "Є непрочитані новини!",
     "You have unsaved changes": "Є незбережені зміни",
     "You must set the administrator password": "Необхідно встановити пароль адміністратора",

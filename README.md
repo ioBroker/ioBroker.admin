@@ -134,6 +134,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Objects: the edit dialog shows integer values and current dates again
 - (@GermanBluefox) Setup wizard: HTTPS is no longer switched off if the instance already has certificates (#3940)
 - (@GermanBluefox) System settings, wizard: the country list contains the current countries and names (#3935)
+- (@GermanBluefox) Hosts: the remove button of a running or the current host is shown disabled, with the reason as tooltip (#3937)
 
 ### 8.5.4 (2026-12-29)
 - (@GermanBluefox) Health: missing folders in `scriptEnabled` and `scriptProblem` of the JavaScript adapter are listed as "Adapter diagnostics" (#3910)

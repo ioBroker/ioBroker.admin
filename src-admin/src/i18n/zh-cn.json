@@ -1449,6 +1449,7 @@
     "You can drive the ioBroker assistant from an external AI client (Claude, Codex, Gemini, …) without configuring an AI provider here. The client connects directly to ioBroker through the MCP server.": "无需在此配置 AI 提供商，即可从外部 AI 客户端（Claude、Codex、Gemini 等）操作 ioBroker 助手。客户端通过 MCP 服务器直接连接到 ioBroker。",
     "You can set the log level permanently in the base host settings": "可在主机基本设置中永久设置日志级别",
     "You cannot delete host, when it is alive": "无法删除运行中的主机",
+    "You cannot delete the current host": "无法删除当前主机",
     "You have unread news!": "有未读消息！",
     "You have unsaved changes": "有未保存的更改",
     "You must set the administrator password": "必须设置管理员密码",
