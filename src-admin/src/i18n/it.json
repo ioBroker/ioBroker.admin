@@ -1749,6 +1749,8 @@
     "service_group": "Manutenzione",
     "severity": "gravità",
     "show (default)": "mostra (predefinito)",
+    "on": "attivo",
+    "off (default)": "disattivo (predefinito)",
     "show ignored": "Mostra ignorati",
     "show suggested": "Mostra suggeriti",
     "show/hide item": "mostra/nascondi elemento",

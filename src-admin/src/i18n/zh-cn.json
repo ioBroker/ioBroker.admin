@@ -1749,6 +1749,8 @@
     "service_group": "保养",
     "severity": "严重程度",
     "show (default)": "显示（默认）",
+    "on": "开启",
+    "off (default)": "关闭（默认）",
     "show ignored": "显示已忽略项",
     "show suggested": "显示建议项",
     "show/hide item": "显示/隐藏项目",

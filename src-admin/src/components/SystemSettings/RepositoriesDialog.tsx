@@ -755,7 +755,7 @@ export default class RepositoriesDialog extends BaseSystemSettingsDialog<
                                 value={option}
                                 key={option}
                             >
-                                {AUTO_UPGRADE_OPTIONS_MAPPING[option]}
+                                {option === 'none' ? I18n.t('none') : AUTO_UPGRADE_OPTIONS_MAPPING[option]}
                             </MenuItem>
                         ))}
                     </Select>

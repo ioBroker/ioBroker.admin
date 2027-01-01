@@ -1749,6 +1749,8 @@
     "service_group": "Entretien",
     "severity": "gravité",
     "show (default)": "afficher (par défaut)",
+    "on": "activé",
+    "off (default)": "désactivé (par défaut)",
     "show ignored": "Afficher les ignorés",
     "show suggested": "Afficher les suggestions",
     "show/hide item": "Afficher/masquer l'élément",

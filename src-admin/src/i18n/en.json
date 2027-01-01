@@ -1749,6 +1749,8 @@
     "service_group": "Maintenance",
     "severity": "severity",
     "show (default)": "show (default)",
+    "on": "on",
+    "off (default)": "off (default)",
     "show ignored": "Show ignored",
     "show suggested": "Show suggested",
     "show/hide item": "show/hide item",

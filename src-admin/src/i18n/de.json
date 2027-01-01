@@ -1749,6 +1749,8 @@
     "service_group": "Instandhaltung",
     "severity": "Schweregrad",
     "show (default)": "anzeigen (Standard)",
+    "on": "an",
+    "off (default)": "aus (Standard)",
     "show ignored": "Ignorierte anzeigen",
     "show suggested": "Vorgeschlagene anzeigen",
     "show/hide item": "Element ein- / ausblenden",
