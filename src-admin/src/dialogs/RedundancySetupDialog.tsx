@@ -71,7 +71,7 @@ import { sendToHostAsync } from '@/helpers/osUpdates';
 /** How long admin waits for an answer. js-controller waits some seconds for every address that does not answer */
 const ANSWER_TIMEOUT_MS = 30_000;
 /** Where everything is described */
-const MANUAL_URL = 'https://github.com/ioBroker/ioBroker.js-controller/blob/feature/redundancy/doc/redundancy.md';
+const MANUAL_URL = 'https://github.com/ioBroker/ioBroker.js-controller/blob/master/doc/redundancy.md';
 
 const STEPS = ['Preparation', 'Main network', 'Second connection', 'Check', 'Commands'] as const;
 
