@@ -193,6 +193,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 
 The MIT License (MIT)
 
-Copyright (c) 2014-2026 bluefox <dogafox@gmail.com>
+Copyright (c) 2014-2027 bluefox <dogafox@gmail.com>
 
 [Full license text](LICENSE)
