@@ -36,7 +36,7 @@
     "If admin itself is not served at the root path, add this admin instance here too, e.g. with the path '/admin/'.": "Si admin lui-même n'est pas servi au chemin racine, ajouter aussi cette instance d'admin ici, p. ex. avec le chemin '/admin/'.",
     "Ignore warning": "Ignorer l'avertissement",
     "Insert entry": "Insérer une entrée",
-    "Instance": "Instance",
+    "Instance": "Exemple",
     "Instance path behind proxy": "Chemin de l'instance derrière le proxy",
     "Issuer URL": "URL de l'émetteur",
     "Language for only this instance": "Langue pour cette instance uniquement",
