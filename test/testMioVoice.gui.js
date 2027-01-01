@@ -273,11 +273,11 @@ describe('Talking with Mio when admin runs over HTTP (isolated browser)', functi
     it('refuses to work for a page of another host, or without admin', async () => {
         // the text is in the language of the browser
         for (const [origin, language, text] of [
-            ['http://evil.example', 'en-US', /system status page of admin/],
-            ['http://mio.test', 'en-US', /system status page of admin/],
-            ['http://mio.test', 'de-AT', /„Systemstatus“ von admin/],
-            ['http://mio.test', 'zh-TW', /系统状态/],
-            ['http://mio.test', 'sv', /system status page of admin/],
+            ['http://evil.example', 'en-US', /Health page of admin/],
+            ['http://mio.test', 'en-US', /Health page of admin/],
+            ['http://mio.test', 'de-AT', /„Gesundheit“ von admin/],
+            ['http://mio.test', 'zh-TW', /“健康”页面/],
+            ['http://mio.test', 'sv', /Health page of admin/],
         ]) {
             const other = await browser.newPage();
             await other.evaluateOnNewDocument(value => {

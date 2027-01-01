@@ -106,7 +106,7 @@ describe('Mio talks', () => {
             // switched off, Mio is a plain assistant: the same rules, no cat and no jokes
             const plain = mioInstructions('Score 80 of 100', true);
             assert.doesNotMatch(plain, /Mio|tomcat|playful/);
-            assert.match(plain, /assistant on the system status page/);
+            assert.match(plain, /assistant on the Health page/);
             assert.match(plain, /\[\[fix:<ID>\]\]/);
             assert.equal(cleanQuestion({ text: 'x' }).plain, false);
             assert.equal(cleanQuestion({ text: 'x', plain: true }).plain, true);
