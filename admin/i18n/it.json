@@ -36,7 +36,7 @@
     "If admin itself is not served at the root path, add this admin instance here too, e.g. with the path '/admin/'.": "Se admin stesso non è servito nel percorso radice, aggiungere qui anche questa istanza admin, ad es. con il percorso '/admin/'.",
     "Ignore warning": "Ignora avviso",
     "Insert entry": "Inserisci voce",
-    "Instance": "Istanza",
+    "Instance": "Esempio",
     "Instance path behind proxy": "Percorso dell'istanza dietro il proxy",
     "Issuer URL": "URL dell'issuer",
     "Language for only this instance": "Lingua solo per questa istanza",
