@@ -51,6 +51,10 @@ window.openHost = async (lines, writable) => {
             handlers[id] = handlers[id].filter(handler => handler !== cb);
         },
         getState: async id => states[id],
+        // the host is in no redundant pair
+        getForeignStates: async () => ({}),
+        registerConnectionHandler: () => {},
+        unregisterConnectionHandler: () => {},
         checkFeatureSupportedByHost: async () => true,
         clearNotifications: async (host, category) => {
             window.calls.push(['clear', host, category]);
