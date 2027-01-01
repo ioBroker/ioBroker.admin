@@ -418,15 +418,15 @@ export default class WizardDialog extends Component<WizardDialogProps, WizardDia
             return;
         }
 
-        let certPublic: string | undefined;
-        let certPrivate: string | undefined;
+        let certPublic: string | undefined = this.adminInstance.native.certPublic;
+        let certPrivate: string | undefined = this.adminInstance.native.certPrivate;
 
-        if (this.state.secure && (!this.adminInstance.native.certPublic || !this.adminInstance.native.certPrivate)) {
-            // get certificates
+        if (this.state.secure && (!certPublic || !certPrivate)) {
+            // the instance has no certificates yet: take those of the system
             try {
                 const certs = await this.props.socket.getCertificates();
-                certPublic = certs?.find(c => c.type === 'public')?.name;
-                certPrivate = certs?.find(c => c.type === 'private')?.name;
+                certPublic ||= certs?.find(c => c.type === 'public')?.name;
+                certPrivate ||= certs?.find(c => c.type === 'private')?.name;
             } catch (e) {
                 this.setState({ errorText: I18n.t('Cannot read certificates: %s', (e as Error).message || e) });
                 return;
@@ -448,8 +448,8 @@ export default class WizardDialog extends Component<WizardDialogProps, WizardDia
             this.adminInstance.native.language = this.state.lang;
         }
         if (this.state.secure) {
-            this.adminInstance.native.certPublic = this.adminInstance.native.certPublic || certPublic;
-            this.adminInstance.native.certPrivate = this.adminInstance.native.certPrivate || certPrivate;
+            this.adminInstance.native.certPublic = certPublic;
+            this.adminInstance.native.certPrivate = certPrivate;
         }
 
         try {

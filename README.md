@@ -131,6 +131,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: an instance that is offline can be hidden until it is online again (#3929)
 - (@GermanBluefox) Objects: a duration (role `value.timer`) is no longer shown as a date (#3930)
 - (@GermanBluefox) Objects: the edit dialog shows integer values and current dates again
+- (@GermanBluefox) Setup wizard: HTTPS is no longer switched off if the instance already has certificates (#3940)
 
 ### 8.5.4 (2026-12-29)
 - (@GermanBluefox) Health: missing folders in `scriptEnabled` and `scriptProblem` of the JavaScript adapter are listed as "Adapter diagnostics" (#3910)
