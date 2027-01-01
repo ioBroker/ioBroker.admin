@@ -36,7 +36,7 @@
     "If admin itself is not served at the root path, add this admin instance here too, e.g. with the path '/admin/'.": "Als admin zelf niet op het rootpad wordt aangeboden, ook deze admin-instantie hier toevoegen, bijv. met het pad '/admin/'.",
     "Ignore warning": "Waarschuwing negeren",
     "Insert entry": "Item invoegen",
-    "Instance": "Instantie",
+    "Instance": "Aanleg",
     "Instance path behind proxy": "Instantiepad achter proxy",
     "Issuer URL": "Issuer-URL",
     "Language for only this instance": "Taal voor alleen deze instantie",
