@@ -1724,7 +1724,9 @@ class GitHubInstallDialog extends React.Component<GitHubInstallDialogProps, GitH
                 >
                     {this.props.t('Warning!')}
                 </div>
-                <div style={styles.warningText}>{this.props.t('github_warning', 'File', 'File')}</div>
+                <div style={styles.warningText}>
+                    {this.props.t('github_warning', this.props.t('File'), this.props.t('File'))}
+                </div>
                 <div style={styles.noteText}>{this.props.t('github_note')}</div>
             </Paper>
         ) : null;

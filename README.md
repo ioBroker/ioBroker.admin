@@ -113,6 +113,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (@Apollon77) Revised all texts and the translations
 - (@GermanBluefox) Health: the paw at the ring of the score is no longer cut off and stands upright
 - (@krobipd) Custom settings: the columns of a table are no longer saved as settings named `0`, `1`, ...
 - (@disaster123) Objects can be read again after a failed read, without reloading the page
@@ -133,6 +134,12 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Objects: the edit dialog shows integer values and current dates again
 - (@GermanBluefox) Setup wizard: HTTPS is no longer switched off if the instance already has certificates (#3940)
 - (@GermanBluefox) Adapters: the rating of the installed version uses the correct word form for its number of votes (#3934)
+- (@GermanBluefox) System settings, wizard: the country list contains the current countries and names (#3935)
+- (@GermanBluefox) Hosts: the remove button of a running or the current host is shown disabled, with the reason as tooltip (#3937)
+- (@GermanBluefox) Base settings: wrong labels and hints of the log transports and of the database settings were corrected (#3936)
+- (@GermanBluefox) Setup wizard: if no certificates are found, the message says that HTTPS was switched off, not the authentication (#3939)
+- (@GermanBluefox) Texts that were always shown in English are translated, e.g. in the discovery dialog and in error messages (#3938)
+- (@GermanBluefox) Update of js-controller: removed the outdated hint about the update from 1.x to 2.x (#3941)
 
 ### 8.5.4 (2026-12-29)
 - (@GermanBluefox) Health: missing folders in `scriptEnabled` and `scriptProblem` of the JavaScript adapter are listed as "Adapter diagnostics" (#3910)

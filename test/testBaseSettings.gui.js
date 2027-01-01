@@ -223,7 +223,7 @@ describe('Host base settings (isolated browser)', function () {
     it('keeps the settings of the log that the dialog does not show', async () => {
         const config = settings();
         await open(config, 'log');
-        await (await page.waitForSelector(checkbox('No stdout outputs'))).click();
+        await (await page.waitForSelector(checkbox('No output to stdout'))).click();
         config.log.noStdout = false;
         assert.deepEqual(await save(), config);
     });

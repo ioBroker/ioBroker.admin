@@ -1065,7 +1065,7 @@ class Intro extends React.Component<IntroProps, IntroState> {
         if (changed) {
             void this.props.socket
                 .setSystemConfig(systemConfig)
-                .then(() => this.props.showAlert('Updated', 'success'))
+                .then(() => this.props.showAlert(this.t('Updated'), 'success'))
                 .catch((error: any) => {
                     console.log(error);
                     this.props.showAlert(error, 'error');

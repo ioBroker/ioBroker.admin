@@ -2172,7 +2172,7 @@ class App extends Router<AppProps, AppState> {
                 });
             }
         } catch (e) {
-            this.showAlert(`Cannot save system configuration: ${(e as Error).toString()}`, 'error');
+            this.showAlert(I18n.t('Cannot save system configuration: %s', (e as Error).toString()), 'error');
         }
     }
 

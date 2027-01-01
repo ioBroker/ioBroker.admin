@@ -708,7 +708,7 @@ export default abstract class HostGeneric<
                 onApply={() => {
                     this.props.socket
                         .setState(`${this.props.hostId}.logLevel`, this.state.logLevelSelect)
-                        .catch(e => window.alert(`Cannot set log level: ${e}`));
+                        .catch(e => window.alert(this.props.t('Cannot set log level: %s', e.toString())));
                     this.setState({ openDialogLogLevel: false });
                 }}
                 onClose={() => this.setState({ openDialogLogLevel: false, logLevelSelect: this.state.logLevel })}
@@ -1055,27 +1055,34 @@ export default abstract class HostGeneric<
 
     // eslint-disable-next-line react/no-unused-class-component-methods
     renderRemoveButton(): React.JSX.Element {
-        return !this.props.alive && !this.props.isCurrentHost ? (
+        // A disabled button has no mouse events: the span shows the tooltip and keeps the click away from the row
+        return (
             <Tooltip
                 title={
-                    this.props.alive || this.props.isCurrentHost
-                        ? this.props.t('You cannot delete host, when it is alive')
-                        : this.props.t('Remove')
+                    this.props.isCurrentHost
+                        ? this.props.t('You cannot delete the current host')
+                        : this.props.alive
+                          ? this.props.t('You cannot delete host, when it is alive')
+                          : this.props.t('Remove')
                 }
                 slotProps={{ popper: { sx: genericStyles.tooltip } }}
             >
-                <IconButton
-                    size="large"
-                    onClick={event => {
-                        event.stopPropagation();
-                        this.props.executeCommandRemove();
-                    }}
+                <span
+                    style={genericStyles.emptyButton}
+                    onClick={event => event.stopPropagation()}
                 >
-                    <IconTrash />
-                </IconButton>
+                    <IconButton
+                        size="large"
+                        disabled={this.props.alive || this.props.isCurrentHost}
+                        onClick={event => {
+                            event.stopPropagation();
+                            this.props.executeCommandRemove();
+                        }}
+                    >
+                        <IconTrash />
+                    </IconButton>
+                </span>
             </Tooltip>
-        ) : (
-            <div style={genericStyles.emptyButton} />
         );
     }
 

@@ -217,7 +217,7 @@ describe('Talking with Mio when admin runs over HTTP (isolated browser)', functi
         assert.equal(await tab.evaluate(() => document.documentElement.lang), 'de');
         // admin tells that Mio talks there
         await page.waitForFunction(
-            () => document.body.textContent.includes('Mio spricht mit dir auf seiner eigenen Seite.'),
+            () => document.body.textContent.includes('Das Gespräch mit Mio findet auf seiner eigenen Seite statt.'),
             { polling: 100 },
         );
 
@@ -265,17 +265,27 @@ describe('Talking with Mio when admin runs over HTTP (isolated browser)', functi
         // back in admin: ending the conversation there closes the tab
         await page.bringToFront();
         await click(page, 'Gespräch beenden');
-        await page.waitForFunction(() => !document.body.textContent.includes('Mio spricht mit dir'), { polling: 100 });
+        await page.waitForFunction(() => !document.body.textContent.includes('Das Gespräch mit Mio'), { polling: 100 });
         await new Promise(resolve => setTimeout(resolve, 300));
         assert.equal(tab.isClosed(), true);
     });
 
     it('refuses to work for a page of another host, or without admin', async () => {
-        for (const origin of ['http://evil.example', 'http://mio.test']) {
+        // the text is in the language of the browser
+        for (const [origin, language, text] of [
+            ['http://evil.example', 'en-US', /system status page of admin/],
+            ['http://mio.test', 'en-US', /system status page of admin/],
+            ['http://mio.test', 'de-AT', /„Systemstatus“ von admin/],
+            ['http://mio.test', 'zh-TW', /系统状态/],
+            ['http://mio.test', 'sv', /system status page of admin/],
+        ]) {
             const other = await browser.newPage();
+            await other.evaluateOnNewDocument(value => {
+                Object.defineProperty(navigator, 'language', { get: () => value });
+            }, language);
             await other.goto(`https://mio.test:${port}/mio-voice?origin=${encodeURIComponent(origin)}`);
             await other.waitForSelector('.mio-vm-status');
-            assert.match(await other.evaluate(() => document.body.textContent), /system status page of admin/);
+            assert.match(await other.evaluate(() => document.body.textContent), text);
             assert.equal(await other.$('.mio-vm-mio'), null);
             await other.close();
         }

@@ -131,10 +131,10 @@ describe('Reload after the update of admin (isolated browser)', function () {
         const page = await open();
         await click(page);
         await answer(page, 'failed');
-        await waitForButton(page, 'close');
+        await waitForButton(page, 'Close');
         await answer(page, 'admin');
         await wait(7_000);
-        assert.equal(await button(page), 'close');
+        assert.equal(await button(page), 'Close');
         assert.equal(page.loads, 1);
     });
 

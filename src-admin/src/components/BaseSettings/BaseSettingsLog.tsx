@@ -344,7 +344,7 @@ export default class BaseSettingsLog extends Component<BaseSettingsLogProps, Bas
                                         transport[name].host = e.target.value;
                                         this.setState({ transport }, () => this.onChange());
                                     }}
-                                    label={this.props.t('File name')}
+                                    label={this.props.t('Host')}
                                 />
                             </Grid>
                         ) : null}
@@ -439,7 +439,7 @@ export default class BaseSettingsLog extends Component<BaseSettingsLogProps, Bas
                                         transport[name].localhost = e.target.value;
                                         this.setState({ transport }, () => this.onChange());
                                     }}
-                                    label={this.props.t('Log name')}
+                                    label={this.props.t('Host name in messages')}
                                 />
                             </Grid>
                         ) : null}
@@ -789,7 +789,7 @@ export default class BaseSettingsLog extends Component<BaseSettingsLogProps, Bas
                                         transport[name].stream = e.target.value;
                                         this.setState({ transport }, () => this.onChange());
                                     }}
-                                    label={this.props.t('File name')}
+                                    label={this.props.t('Stream')}
                                 />
                             </Grid>
                         ) : null}
