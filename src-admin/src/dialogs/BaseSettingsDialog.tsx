@@ -31,6 +31,7 @@ import BaseSettingsStates, { type SettingsStates } from '../components/BaseSetti
 import BaseSettingsLog, { type SettingsLog } from '../components/BaseSettings/BaseSettingsLog';
 import BaseSettingsPlugins, { type PluginsSettings } from '../components/BaseSettings/BaseSettingsPlugins';
 import AdminUtils from '@/helpers/AdminUtils';
+import { HostIcon } from '@/components/EntityIcon';
 
 // icons
 
@@ -332,6 +333,11 @@ export default class BaseSettingsDialog extends Component<BaseSettingsDialogProp
                 aria-labelledby="base-settings-dialog-title"
             >
                 <DialogTitle id="base-settings-dialog-title">
+                    <HostIcon
+                        socket={this.props.socket}
+                        host={this.props.currentHost}
+                        size={28}
+                    />
                     {this.props.t('Host Base Settings')}: {this.props.currentHostName || this.props.currentHost}
                 </DialogTitle>
                 <DialogContent style={styles.content}>

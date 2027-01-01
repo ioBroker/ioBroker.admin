@@ -30,13 +30,17 @@ export type Fix =
      */
     | { type: 'deleteStates'; instance: string; ids: string[]; before?: number; legacy?: boolean }
     /** Uninstall an adapter from a host (`iobroker del <adapter>` there), e.g. `{ host: 'raspi', adapter: 'hue' }` */
-    | { type: 'uninstall'; host: string; adapter: string };
+    | { type: 'uninstall'; host: string; adapter: string }
+    /** Remove the menu entry (`common.adminTab`) of an instance that its adapter does not define any more */
+    | { type: 'removeTab'; id: string };
 
 /** An exact reported use of an affected ID, including its adapter-provided navigation target. */
 export interface UsageLocation {
     id: string;
     where: string[];
     link?: string;
+    expectedTypes?: ioBroker.ObjectType[];
+    actualType?: ioBroker.ObjectType;
 }
 
 /** One finding of the deep check */
@@ -64,7 +68,7 @@ export interface Finding {
     message?: ioBroker.StringOrTranslated;
     /** The icon of the adapter, a path below admin */
     icon?: string;
-    /** About the objects that an adapter maintains: shown apart as "Adapter diagnostics", not counted in the score */
+    /** About the objects and states that an adapter maintains: shown apart as "Adapter diagnostics", not counted in the score */
     diagnostic?: boolean;
     /** When each of the IDs was written last (`ts`), for the states without an object */
     written?: Record<string, number>;
@@ -83,6 +87,8 @@ export interface UsageReason {
     where?: string[];
     /** The object of the place: a script, an enum, an alias, a chart, or the instance whose settings name it */
     objectId?: string;
+    /** Where the place is opened: a route inside admin (`#...`), or a URL from the instance of `source` */
+    link?: string;
 }
 
 /** An instance that reports its own findings (`common.supportedMessages.health`), and what it answered */
@@ -145,7 +151,7 @@ export interface Audit {
     usagesError?: string;
     /** The names of the subjects that are objects, e.g. of the devices and enums */
     names: Record<string, ioBroker.StringOrTranslated>;
-    /** The icons of the devices that are reported, a path below admin or a data URL. Missing before admin 8.4.0 */
+    /** The icons of the devices and categories that are reported, a path below admin or a data URL. Missing before admin 8.4.0 */
     icons?: Record<string, string>;
     /** The checks that were switched off, so their data was not read: switched on again, they need a new check */
     skipped: string[];

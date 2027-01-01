@@ -40,6 +40,7 @@ import { OsUpgradeButton, SystemRebootButton } from '../components/OsUpdates';
 import { OS_PACKAGE_UPDATES_CATEGORY, SYSTEM_REBOOT_REQUIRED_CATEGORY } from '../helpers/osUpdates';
 import { DOCKER_IMAGE_UPDATE_FAILED_CATEGORY, DOCKER_UPDATE_CATEGORY } from '../helpers/dockerUpdate';
 import { DockerUpdateButton } from '../components/DockerUpdate';
+import { HostIcon } from '@/components/EntityIcon';
 
 const styles: Record<string, any> = {
     root: (theme: IobTheme) => ({
@@ -317,6 +318,8 @@ interface HostWarningDialogOptions {
     themeType: ThemeType;
     instances: any;
     socket: AdminConnection;
+    /** The host the notifications are from, e.g. `system.host.raspi` */
+    host: string;
 }
 
 const HostWarningDialog = ({
@@ -327,6 +330,7 @@ const HostWarningDialog = ({
     themeType,
     instances,
     socket,
+    host,
 }: HostWarningDialogOptions): JSX.Element => {
     const [value, setValue] = useState(0);
     const [disabled, setDisabled] = useState<string[]>([]);
@@ -361,6 +365,17 @@ const HostWarningDialog = ({
             <h2 style={styles.headingTop}>
                 <Status name="heading" />
                 {I18n.t('Host-specific notifications')}
+                <Box
+                    component="span"
+                    sx={{ ml: 2, fontSize: '1rem', fontWeight: 'normal' }}
+                >
+                    <HostIcon
+                        socket={socket}
+                        host={host}
+                        size={24}
+                    />
+                    {host.replace(/^system\.host\./, '')}
+                </Box>
             </h2>
             <DialogContent
                 style={{ ...styles.flex, ...styles.overflowHidden }}
@@ -448,11 +463,20 @@ const HostWarningDialog = ({
                                                           id="panel1bh-header"
                                                       >
                                                           <Typography style={styles.heading}>
-                                                              <CardMedia
-                                                                  sx={styles.img2}
-                                                                  component="img"
-                                                                  image={icon}
-                                                              />
+                                                              {nameInst.startsWith('system.host.') ? (
+                                                                  <HostIcon
+                                                                      socket={socket}
+                                                                      host={nameInst}
+                                                                      size={25}
+                                                                      gap={0}
+                                                                  />
+                                                              ) : (
+                                                                  <CardMedia
+                                                                      sx={styles.img2}
+                                                                      component="img"
+                                                                      image={icon}
+                                                                  />
+                                                              )}
                                                               <Box
                                                                   component="div"
                                                                   sx={styles.textStyle}

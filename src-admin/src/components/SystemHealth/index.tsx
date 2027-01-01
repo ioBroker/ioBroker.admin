@@ -14,6 +14,7 @@ import { useHealthFigure, useHealthSwitch } from '../../helpers/adminSettings';
 import Stroll from './Stroll';
 import { christmasNow } from '../Christmas/useChristmas';
 import type { Issue } from './types';
+import { HostIcon } from '@/components/EntityIcon';
 
 interface Props {
     socket: AdminConnection;
@@ -350,7 +351,14 @@ export default function SystemHealth({
                                             variant="caption"
                                             color="text.secondary"
                                         >
-                                            {title} · {alert.host.replace(/^system\.host\./, '')}
+                                            {title} ·{' '}
+                                            <HostIcon
+                                                socket={socket}
+                                                host={alert.host}
+                                                size={16}
+                                                gap={4}
+                                            />
+                                            {alert.host.replace(/^system\.host\./, '')}
                                         </Typography>
                                         <Stack
                                             direction="row"

@@ -8,6 +8,7 @@
  * Only names, IDs and relations are written, taken field by field: no values, no `native`, no source code. The order
  * is stable, and the time of creation stands in one line of its own, so two exports can be compared.
  */
+import { buildDiagram, MAX_PLACES_OF_DIAGRAM, MIN_PLACES_OF_DIAGRAM } from './documentationDiagram';
 import { aliasTargets, deviceAbove, instanceOfId, type Objects } from './health/audit';
 import {
     SYSTEM_SOURCE,
@@ -22,6 +23,8 @@ export interface DocumentationOptions {
     /** Translates a text of admin into the language */
     translate: (text: string) => string;
     created: Date;
+    /** Draw what uses a device, if it is used in a few places */
+    diagrams?: boolean;
 }
 
 /** A pattern that matches more devices is listed only among the patterns, not at every device */
@@ -45,6 +48,8 @@ interface Entry {
     /** The aliases that point to it */
     aliases: Set<string>;
     relations: Map<string, Relation>;
+    /** The relations by whole places, for the diagram */
+    placeUses: Map<string, PlaceUse>;
 }
 
 /** One place that uses an entry in one way */
@@ -59,8 +64,20 @@ interface Relation {
     ids: Set<string>;
 }
 
+/** How one place uses an entry, directly or over one alias */
+interface PlaceUse {
+    source: string;
+    place: Place;
+    alias?: string;
+    access: Set<StateUsageAccess>;
+    /** All uses are only seen at runtime, or by a pattern */
+    runtime: boolean;
+    pattern: boolean;
+}
+
 /** A script, view, scene, ... with all it uses */
 interface Place {
+    key: string;
     where: string[];
     active: boolean;
     entries: Set<string>;
@@ -243,6 +260,7 @@ class Inventory {
                 functions: new Set(),
                 aliases: new Set(),
                 relations: new Map(),
+                placeUses: new Map(),
             };
             this.entries.set(id, entry);
         }
@@ -333,6 +351,7 @@ export async function buildDocumentation(
         const where = usage.where.slice(0, holder === -1 ? 2 : holder + 1);
         const key = JSON.stringify([usage.objectId, where, usage.active !== false]);
         const place = ofSource.get(key) || {
+            key,
             where,
             active: usage.active !== false,
             entries: new Set<string>(),
@@ -341,7 +360,7 @@ export async function buildDocumentation(
         ofSource.set(key, place);
         return place;
     };
-    const relate = (entry: Entry, source: string, usage: StateUsage): void => {
+    const relate = (entry: Entry, source: string, usage: StateUsage, place: Place): void => {
         const access = ACCESS_ORDER.filter(item => usage.access?.includes(item));
         const active = usage.active !== false;
         const key = JSON.stringify([source, usage.where, access, active, !!usage.runtime, !!usage.pattern]);
@@ -356,6 +375,21 @@ export async function buildDocumentation(
         };
         relation.ids.add(usage.id);
         entry.relations.set(key, relation);
+
+        const alias = entry.aliases.has(usage.id) ? usage.id : undefined;
+        const placeKey = JSON.stringify([source, place.key, alias]);
+        const placeUse = entry.placeUses.get(placeKey) || {
+            source,
+            place,
+            alias,
+            access: new Set<StateUsageAccess>(),
+            runtime: true,
+            pattern: true,
+        };
+        access.forEach(item => placeUse.access.add(item));
+        placeUse.runtime &&= !!usage.runtime;
+        placeUse.pattern &&= !!usage.pattern;
+        entry.placeUses.set(placeKey, placeUse);
     };
 
     const stateIds = Object.keys(objects).filter(id => objects[id]?.type === 'state');
@@ -369,7 +403,7 @@ export async function buildDocumentation(
             const place = placeOf(source, usage);
             if (!usage.pattern) {
                 for (const entry of inventory.resolve(usage.id)) {
-                    relate(entry, source, usage);
+                    relate(entry, source, usage, place);
                     place.entries.add(entry.id);
                 }
                 continue;
@@ -399,7 +433,7 @@ export async function buildDocumentation(
             pattern.where.add(usage.where.join(' › '));
             patterns.set(key, pattern);
             if (owners.length <= MAX_DEVICES_OF_PATTERN) {
-                owners.forEach(owner => inventory.resolve(owner).forEach(entry => relate(entry, source, usage)));
+                owners.forEach(owner => inventory.resolve(owner).forEach(entry => relate(entry, source, usage, place)));
             }
         }
     }
@@ -543,6 +577,14 @@ export async function buildDocumentation(
         paragraph(escapeText(t('No devices.')));
     }
 
+    const useText = (use: Pick<Relation, 'access' | 'pattern' | 'runtime' | 'active'>): string =>
+        [
+            ...use.access.map(access => t(ACCESS_TEXTS[access])),
+            ...(use.access.length ? [] : [t('mentions')]),
+            ...(use.pattern ? [t('by a pattern')] : []),
+            ...(use.runtime ? [t('only seen at runtime')] : []),
+            ...(use.active ? [] : [t('disabled')]),
+        ].join(', ');
     const relationRows = (entry: Entry): string[][] =>
         [...entry.relations.values()]
             .sort(
@@ -554,21 +596,30 @@ export async function buildDocumentation(
                     Number(a.pattern) - Number(b.pattern) ||
                     Number(b.active) - Number(a.active),
             )
-            .map(relation => {
-                const notes = [
-                    ...relation.access.map(access => t(ACCESS_TEXTS[access])),
-                    ...(relation.access.length ? [] : [t('mentions')]),
-                    ...(relation.pattern ? [t('by a pattern')] : []),
-                    ...(relation.runtime ? [t('only seen at runtime')] : []),
-                    ...(relation.active ? [] : [t('disabled')]),
-                ];
-                return [
-                    codeCell(relation.source),
-                    placeText(relation.where),
-                    escapeText(notes.join(', ')),
-                    codes(relation.ids),
-                ];
-            });
+            .map(relation => [
+                codeCell(relation.source),
+                placeText(relation.where),
+                escapeText(useText(relation)),
+                codes(relation.ids),
+            ]);
+    const diagramOf = (entry: Entry): string[] | null =>
+        buildDiagram(
+            entry.name,
+            [...entry.placeUses.values()].map(({ source, place, alias, access, runtime, pattern }) => ({
+                source,
+                key: place.key,
+                place: place.where.join(' › '),
+                alias,
+                label: useText({
+                    access: ACCESS_ORDER.filter(item => access.has(item)),
+                    runtime,
+                    pattern,
+                    active: place.active,
+                }),
+                dashed: runtime || pattern || !place.active,
+            })),
+            compare,
+        );
     const relationTitles = ['Instance', 'Place', 'Use', 'Data points'];
 
     section(3);
@@ -579,6 +630,17 @@ export async function buildDocumentation(
             ),
         ),
     );
+    if (options.diagrams) {
+        paragraph(
+            escapeText(
+                t(
+                    'A device that is used in %s to %s places has a diagram. An arrow points from the place to the device or to its alias. It is dashed if the use is disabled, comes from a pattern or was only seen at runtime.',
+                    MIN_PLACES_OF_DIAGRAM,
+                    MAX_PLACES_OF_DIAGRAM,
+                ),
+            ),
+        );
+    }
     for (const entry of usedDevices) {
         heading(3, entry.name, anchorOf(entry.id));
         lines.push(`- ${escapeText(t('ID'))}: ${codeCell(entry.id)}`);
@@ -589,6 +651,10 @@ export async function buildDocumentation(
             lines.push(`- ${escapeText(t('Aliases'))}: ${codes(entry.aliases)}`);
         }
         lines.push('');
+        const diagram = options.diagrams ? diagramOf(entry) : null;
+        if (diagram) {
+            lines.push(...diagram, '');
+        }
         if (entry.relations.size) {
             table(relationTitles, relationRows(entry));
         }

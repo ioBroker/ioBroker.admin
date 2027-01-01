@@ -1942,6 +1942,7 @@ class App extends Router<AppProps, AppState> {
             <HostWarningDialog
                 instances={this.state.showHostWarning.instances}
                 messages={this.state.showHostWarning.result.system.categories}
+                host={this.state.showHostWarning.host}
                 dateFormat={this.state.systemConfig.common.dateFormat}
                 themeType={this.state.themeType}
                 ackCallback={name => this.socket!.clearNotifications(this.state.showHostWarning!.host, name)}
@@ -2171,7 +2172,7 @@ class App extends Router<AppProps, AppState> {
                 });
             }
         } catch (e) {
-            this.showAlert(`Cannot save system configuration: ${(e as Error).toString()}`, 'error');
+            this.showAlert(I18n.t('Cannot save system configuration: %s', (e as Error).toString()), 'error');
         }
     }
 
@@ -4234,7 +4235,10 @@ class App extends Router<AppProps, AppState> {
                                 showOverlay={
                                     App.isAdminTab(this.state.currentTab.tab) &&
                                     this.state.currentTab.tab !== 'tab-health' &&
-                                    !this.state.currentTab.dialog
+                                    (!this.state.currentTab.dialog ||
+                                        // the enums tab has the selected enum there, this is no dialog
+                                        (this.state.currentTab.tab === 'tab-enums' &&
+                                            !['system', 'discovery'].includes(this.state.currentTab.dialog)))
                                 }
                                 dockWidth={this.state.chatDockWidth}
                                 allowHosts={

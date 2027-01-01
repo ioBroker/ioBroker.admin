@@ -23,7 +23,7 @@ import { Close as CloseIcon, ArrowForward as IconNext, GpsFixed, MyLocation } fr
 
 import { type AdminConnection, I18n, type Translate } from '@iobroker/gui-components';
 
-import { COUNTRY_SEPARATOR, getCountryList } from '../../helpers/countries';
+import { COUNTRY_SEPARATOR, getCountryList, normalizeCountry } from '../../helpers/countries';
 import WizardStepFrame from './WizardStepFrame';
 
 const CURRENCY: string[] = ['€', '$', '₽', '₤', 'CHF'];
@@ -102,9 +102,6 @@ export default class WizardSettingsTab extends Component<WizardSettingsTabProps,
     /** Counter of the address requests, so only the answer of the last one is used */
     private addressRequestId = 0;
 
-    /** Countries in the order they are shown: the top countries, a separator and the rest sorted by the translated name */
-    private readonly countries: string[];
-
     constructor(props: WizardSettingsTabProps) {
         super(props);
 
@@ -113,7 +110,7 @@ export default class WizardSettingsTab extends Component<WizardSettingsTabProps,
             currency: props.settings?.currency || '€',
             dateFormat: props.settings?.dateFormat || 'DD.MM.YYYY',
             isFloatComma: props.settings?.isFloatComma ?? true,
-            country: props.settings?.country || '',
+            country: normalizeCountry(props.settings?.country),
             city: props.settings?.city || '',
             address: props.settings?.address || '',
             longitude: props.settings?.longitude ?? '',
@@ -121,8 +118,6 @@ export default class WizardSettingsTab extends Component<WizardSettingsTabProps,
             firstDayOfWeek: props.settings?.firstDayOfWeek || 'monday',
             zoom: 14,
         };
-
-        this.countries = getCountryList(props.t);
     }
 
     async componentDidMount(): Promise<void> {
@@ -136,7 +131,7 @@ export default class WizardSettingsTab extends Component<WizardSettingsTabProps,
                         currency: systemConfig.common.currency || '€',
                         dateFormat: systemConfig.common.dateFormat || 'DD.MM.YYYY',
                         isFloatComma: systemConfig.common.isFloatComma ?? true,
-                        country: systemConfig.common.country || '',
+                        country: normalizeCountry(systemConfig.common.country),
                         city: systemConfig.common.city || '',
                         longitude: systemConfig.common.longitude ?? '',
                         latitude: systemConfig.common.latitude ?? '',
@@ -416,7 +411,7 @@ export default class WizardSettingsTab extends Component<WizardSettingsTabProps,
                 <Autocomplete
                     size="small"
                     disabled={disabled}
-                    options={this.countries}
+                    options={getCountryList(this.props.t, this.state.country)}
                     value={this.state.country || null}
                     getOptionDisabled={(country: string) => country === COUNTRY_SEPARATOR}
                     getOptionLabel={(country: string) =>

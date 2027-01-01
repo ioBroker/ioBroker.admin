@@ -529,7 +529,7 @@ class SystemSettingsDialog extends Component<SystemSettingsDialogProps, SystemSe
                 }
                 this.setState({ saving: false });
             } catch (e) {
-                window.alert(`Cannot save system configuration: ${e}`);
+                window.alert(this.props.t('Cannot save system configuration: %s', (e as Error).toString()));
             }
         });
     }

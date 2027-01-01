@@ -61,6 +61,7 @@ import {
 } from '@/components/AuditLog/auditLogData';
 import { adminHref } from '@/helpers/utils';
 import IoBrokerLogo from '@/assets/logo.svg';
+import { HostIcon } from '@/components/EntityIcon';
 
 /** Periods to show, in days; 0 = everything that is kept */
 const RANGES = [1, 7, 30, 90, 365, 0];
@@ -712,6 +713,10 @@ export default function AuditLog(props: AuditLogProps): JSX.Element {
                                     key={name}
                                     value={name}
                                 >
+                                    <HostIcon
+                                        socket={socket}
+                                        host={name}
+                                    />
                                     {name}
                                 </MenuItem>
                             ))}
@@ -861,6 +866,12 @@ export default function AuditLog(props: AuditLogProps): JSX.Element {
                                     noWrap
                                     component="div"
                                 >
+                                    <HostIcon
+                                        socket={socket}
+                                        host={item.host}
+                                        size={14}
+                                        gap={4}
+                                    />
                                     {item.host}
                                 </Typography>
                             ) : null}

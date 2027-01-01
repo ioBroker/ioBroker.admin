@@ -160,7 +160,7 @@ export default class AutoUpgradeConfigDialog extends React.Component<
                                 >
                                     <div style={{ display: 'flex', gap: 8 }}>
                                         {ICONS[option]}
-                                        {AUTO_UPGRADE_OPTIONS_MAPPING[option]}
+                                        {option === 'none' ? I18n.t('none') : AUTO_UPGRADE_OPTIONS_MAPPING[option]}
                                     </div>
                                 </MenuItem>
                             ))}

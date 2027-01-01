@@ -292,7 +292,7 @@ function EnhancedTableHead(props: EnhancedTableHeadProps): JSX.Element {
                         align={headCell.numeric ? 'right' : 'left'}
                         padding={headCell.disablePadding ? 'none' : 'normal'}
                     >
-                        <TableSortLabel>{headCell.label}</TableSortLabel>
+                        <TableSortLabel>{I18n.t(headCell.label)}</TableSortLabel>
                     </TableCell>
                 ))}
             </TableRow>
@@ -300,9 +300,27 @@ function EnhancedTableHead(props: EnhancedTableHeadProps): JSX.Element {
     );
 }
 
+/**
+ * Copies the values of the inputs dialog into the native part of an instance. Nested values like
+ * `native.devices.0.pin` must not replace the whole `devices` array, so objects are merged and not replaced.
+ *
+ * @param target native part of the instance
+ * @param source values of the inputs dialog
+ */
+function mergeInputs(target: Record<string, any>, source: Record<string, any>): void {
+    for (const key of Object.keys(source)) {
+        const value = source[key];
+        if (value && typeof value === 'object' && target[key] && typeof target[key] === 'object') {
+            mergeInputs(target[key], value);
+        } else {
+            target[key] = value;
+        }
+    }
+}
+
 function buildComment(comment: DiscoveryInstanceComment): string {
     if (!comment) {
-        return 'new';
+        return I18n.t('new');
     }
     if (typeof comment === 'string') {
         return comment;
@@ -791,8 +809,8 @@ function DiscoveryDialog({
                                 scanRunning && (
                                     <div>
                                         {devicesProgress >= 99
-                                            ? `Lookup services - ${servicesProgress}%`
-                                            : `Lookup devices - ${devicesProgress}%`}
+                                            ? `${I18n.t('Lookup services - %s', servicesProgress)}%`
+                                            : `${I18n.t('Lookup devices - %s', devicesProgress)}%`}
                                         {disableScanner && (
                                             <LinearProgress
                                                 variant="determinate"
@@ -800,8 +818,8 @@ function DiscoveryDialog({
                                             />
                                         )}
                                         {devicesProgress >= 99
-                                            ? `${instancesFound} service(s) found`
-                                            : `${devicesFound} device(s) found`}
+                                            ? I18n.t('%s service(s) found', instancesFound)
+                                            : I18n.t('%s device(s) found', devicesFound)}
                                     </div>
                                 )
                             )}
@@ -1023,6 +1041,15 @@ function DiscoveryDialog({
                                                               .split('.')[0]
                                                       }`
                                             }
+                                            label={
+                                                finishInstall
+                                                    ? undefined
+                                                    : `${I18n.t(cmdName)}: ${
+                                                          selected[currentInstall - 1]
+                                                              .replace('system.adapter.', '')
+                                                              .split('.')[0]
+                                                      }`
+                                            }
                                             onFinished={(_, logsSuccess) => {
                                                 let data = JSON.parse(
                                                     JSON.stringify(
@@ -1053,7 +1080,7 @@ function DiscoveryDialog({
                                                         instancesInputsParams.native &&
                                                         Object.keys(instancesInputsParams.native).length
                                                     ) {
-                                                        Object.assign(data.native, instancesInputsParams.native);
+                                                        mergeInputs(data.native, instancesInputsParams.native);
                                                         setInstancesInputsParams({ native: {} });
                                                     }
                                                     if (checkSelectHosts && hostInstances[data._id]) {

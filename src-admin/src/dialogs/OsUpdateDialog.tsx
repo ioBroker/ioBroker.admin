@@ -19,6 +19,7 @@ import {
     Typography,
 } from '@mui/material';
 import {
+    Check as CheckIcon,
     Close as CloseIcon,
     RestartAlt as RestartAltIcon,
     SystemUpdateAlt as SystemUpdateAltIcon,
@@ -28,6 +29,9 @@ import {
 import type { AdminConnection, Translate } from '@iobroker/gui-components';
 
 import {
+    ignoreOsUpdates,
+    notIgnoredOsUpdates,
+    OS_PACKAGE_UPDATES_CATEGORY,
     type OsPackageUpdate,
     type OsUpgradeAnswer,
     type OsUpgradeStatus,
@@ -36,7 +40,14 @@ import {
     parseStringList,
     sendToHostAsync,
 } from '@/helpers/osUpdates';
+import {
+    adminSettingsNow,
+    adminSettingsWritable,
+    changeIgnoredOsUpdates,
+    subscribeAdminSettings,
+} from '@/helpers/adminSettings';
 import SystemRebootDialog from './SystemRebootDialog';
+import { HostIcon } from '@/components/EntityIcon';
 
 interface OsUpdateDialogProps {
     socket: AdminConnection;
@@ -55,8 +66,10 @@ interface OsUpdateDialogState {
     packages: OsPackageUpdate[];
     /** The last or the running upgrade, from `osUpgradeStatus` */
     status: OsUpgradeStatus | null;
-    /** `apt-get full-upgrade` instead of the listed packages */
-    full: boolean;
+    /** The ignored updates of this host, see `ignoreOsUpdates` */
+    ignored: string;
+    /** Upgrade the listed packages, `apt-get full-upgrade`, or do not show these updates any more */
+    mode: 'listed' | 'full' | 'ignore';
     /** Sent from this dialog, not answered yet */
     sending: boolean;
     /** Why the host refused or the upgrade failed, from its answer */
@@ -85,12 +98,15 @@ function formatTime(ms: number | undefined): string {
 export default class OsUpdateDialog extends Component<OsUpdateDialogProps, OsUpdateDialogState> {
     private mounted = false;
 
+    private unsubscribeSettings: (() => void) | undefined;
+
     constructor(props: OsUpdateDialogProps) {
         super(props);
         this.state = {
             packages: [],
             status: null,
-            full: false,
+            ignored: this.getIgnored(),
+            mode: 'listed',
             sending: false,
             error: '',
             startBefore: null,
@@ -101,8 +117,23 @@ export default class OsUpdateDialog extends Component<OsUpdateDialogProps, OsUpd
         };
     }
 
+    /** Name of the host as the settings know it */
+    getHost(): string {
+        return this.props.hostId.replace(/^system\.host\./, '');
+    }
+
+    getIgnored(): string {
+        return adminSettingsNow().ignoredOsUpdates?.[this.getHost()] || '';
+    }
+
+    /** Whether the user ignores all listed updates */
+    isAllIgnored(): boolean {
+        return !!this.state.packages.length && !notIgnoredOsUpdates(this.state.packages, this.state.ignored).length;
+    }
+
     componentDidMount(): void {
         this.mounted = true;
+        this.unsubscribeSettings = subscribeAdminSettings(() => this.setState({ ignored: this.getIgnored() }));
         const { hostId, socket } = this.props;
         void socket.subscribeState(`${hostId}.osPackageUpdates`, this.onPackages);
         void socket.subscribeState(`${hostId}.osUpgradeStatus`, this.onStatus);
@@ -112,6 +143,7 @@ export default class OsUpdateDialog extends Component<OsUpdateDialogProps, OsUpd
 
     componentWillUnmount(): void {
         this.mounted = false;
+        this.unsubscribeSettings?.();
         const { hostId, socket } = this.props;
         socket.unsubscribeState(`${hostId}.osPackageUpdates`, this.onPackages);
         socket.unsubscribeState(`${hostId}.osUpgradeStatus`, this.onStatus);
@@ -135,6 +167,35 @@ export default class OsUpdateDialog extends Component<OsUpdateDialogProps, OsUpd
         this.setState({ rebootRequiredPackages: parseStringList(state?.val) });
     };
 
+    /** Do not show the listed updates any more until there are newer ones, or show them again */
+    async ignore(): Promise<void> {
+        const show = this.isAllIgnored();
+        this.setState({ error: '' });
+        try {
+            await changeIgnoredOsUpdates(this.getHost(), show ? '' : ignoreOsUpdates(this.state.packages));
+        } catch (e) {
+            if (this.mounted) {
+                this.setState({ error: (e as Error).message || String(e) });
+            }
+            return;
+        }
+        if (show) {
+            if (this.mounted) {
+                this.setState({ mode: 'listed' });
+            }
+            return;
+        }
+        try {
+            // js-controller reports them again only with a new package or a new version
+            await this.props.socket.clearNotifications(this.props.hostId, OS_PACKAGE_UPDATES_CATEGORY);
+        } catch (e) {
+            console.warn(`Cannot clear the notification of ${this.props.hostId}: ${e as Error}`);
+        }
+        if (this.mounted) {
+            this.props.onClose();
+        }
+    }
+
     async upgrade(): Promise<void> {
         this.setState({
             sending: true,
@@ -149,7 +210,7 @@ export default class OsUpdateDialog extends Component<OsUpdateDialogProps, OsUpd
                 this.props.socket,
                 this.props.hostId,
                 'upgradeOs',
-                { full: this.state.full },
+                { full: this.state.mode === 'full' },
             );
             if (!answer?.success) {
                 error = answer?.error || this.props.t('The host did not answer');
@@ -182,6 +243,7 @@ export default class OsUpdateDialog extends Component<OsUpdateDialogProps, OsUpd
                 </Typography>
             );
         }
+        const shown = notIgnoredOsUpdates(this.state.packages, this.state.ignored);
         return (
             <>
                 <Typography sx={{ mb: 1 }}>
@@ -201,8 +263,14 @@ export default class OsUpdateDialog extends Component<OsUpdateDialogProps, OsUpd
                         </TableHead>
                         <TableBody>
                             {this.state.packages.map(item => (
-                                <TableRow key={item.name}>
-                                    <TableCell>{item.name}</TableCell>
+                                <TableRow
+                                    key={item.name}
+                                    sx={shown.includes(item) ? undefined : { opacity: 0.6 }}
+                                >
+                                    <TableCell>
+                                        {item.name}
+                                        {shown.includes(item) ? '' : ` (${t('ignored')})`}
+                                    </TableCell>
                                     <TableCell sx={{ wordBreak: 'break-all' }}>{item.from}</TableCell>
                                     <TableCell sx={{ wordBreak: 'break-all' }}>{item.version}</TableCell>
                                 </TableRow>
@@ -216,10 +284,11 @@ export default class OsUpdateDialog extends Component<OsUpdateDialogProps, OsUpd
 
     renderMode(disabled: boolean): JSX.Element {
         const { t } = this.props;
+        const allIgnored = this.isAllIgnored();
         return (
             <RadioGroup
-                value={this.state.full ? 'full' : 'listed'}
-                onChange={e => this.setState({ full: e.target.value === 'full' })}
+                value={this.state.mode}
+                onChange={e => this.setState({ mode: e.target.value as OsUpdateDialogState['mode'] })}
             >
                 <FormControlLabel
                     value="listed"
@@ -259,6 +328,30 @@ export default class OsUpdateDialog extends Component<OsUpdateDialogProps, OsUpd
                         </span>
                     }
                 />
+                {this.state.packages.length && adminSettingsWritable() ? (
+                    <FormControlLabel
+                        value="ignore"
+                        disabled={disabled}
+                        control={<Radio />}
+                        label={
+                            <span>
+                                {allIgnored ? t('No longer ignore these updates') : t('Ignore these updates')}
+                                <Typography
+                                    component="span"
+                                    variant="body2"
+                                    color="textSecondary"
+                                    sx={{ display: 'block' }}
+                                >
+                                    {allIgnored
+                                        ? t('They are shown and counted again.')
+                                        : t(
+                                              'They are no longer reported until a newer version is available. A later upgrade installs them too.',
+                                          )}
+                                </Typography>
+                            </span>
+                        }
+                    />
+                ) : null}
             </RadioGroup>
         );
     }
@@ -373,7 +466,8 @@ export default class OsUpdateDialog extends Component<OsUpdateDialogProps, OsUpd
         // The answer is lost if the connection broke meanwhile: then the status of the host says that it ended
         const endedByStatus = this.isStatusOfThisUpgrade('done') || this.isStatusOfThisUpgrade('error');
         const running = this.state.status?.status === 'running' || (this.state.sending && !endedByStatus);
-        const nothingToDo = !this.state.full && !this.state.packages.length;
+        const nothingToDo = this.state.mode !== 'full' && !this.state.packages.length;
+        const ignore = this.state.mode === 'ignore';
         return (
             <Dialog
                 open={!0}
@@ -381,7 +475,14 @@ export default class OsUpdateDialog extends Component<OsUpdateDialogProps, OsUpd
                 fullWidth
                 onClose={() => this.props.onClose()}
             >
-                <DialogTitle>{t('Operating system updates on %s', this.props.hostName)}</DialogTitle>
+                <DialogTitle>
+                    <HostIcon
+                        socket={this.props.socket}
+                        host={this.props.hostId}
+                        size={28}
+                    />
+                    {t('Operating system updates on %s', this.props.hostName)}
+                </DialogTitle>
                 <DialogContent>
                     {running ? null : this.renderPackages()}
                     {running ? null : this.renderMode(false)}
@@ -402,10 +503,14 @@ export default class OsUpdateDialog extends Component<OsUpdateDialogProps, OsUpd
                         variant="contained"
                         color="primary"
                         disabled={running || nothingToDo}
-                        startIcon={<SystemUpdateAltIcon />}
-                        onClick={() => void this.upgrade()}
+                        startIcon={ignore ? <CheckIcon /> : <SystemUpdateAltIcon />}
+                        onClick={() => void (ignore ? this.ignore() : this.upgrade())}
                     >
-                        {this.state.full ? t('Start full upgrade') : t('Start upgrade')}
+                        {ignore
+                            ? t('Apply')
+                            : this.state.mode === 'full'
+                              ? t('Start full upgrade')
+                              : t('Start upgrade')}
                     </Button>
                     <Button
                         variant="contained"

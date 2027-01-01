@@ -622,7 +622,9 @@ export default class Config extends Component<ConfigProps, ConfigState> {
                                         // `off` is not in the types of js-controller yet, but the controllers that get it offered know it
                                         common: { loglevel: this.state.logLevelValue as ioBroker.LogLevel },
                                     })
-                                    .catch(error => window.alert(`Cannot set log level: ${error}`));
+                                    .catch(error =>
+                                        window.alert(this.props.t('Cannot set log level: %s', error.toString())),
+                                    );
                             }
                             this.setState({ showLogLevelDialog: false });
                         }}
@@ -691,7 +693,11 @@ export default class Config extends Component<ConfigProps, ConfigState> {
                                     .extendObject(`system.adapter.${this.props.adapter}.${this.props.instance}`, {
                                         common: { enabled: !this.state.running },
                                     })
-                                    .catch(error => window.alert(`Cannot set log level: ${error}`));
+                                    .catch(error =>
+                                        window.alert(
+                                            this.props.t('Cannot start or stop the instance: %s', error.toString()),
+                                        ),
+                                    );
                             }
                         }}
                         onFocus={event => event.stopPropagation()}
@@ -721,7 +727,9 @@ export default class Config extends Component<ConfigProps, ConfigState> {
                             event.stopPropagation();
                             this.props.socket
                                 .extendObject(`system.adapter.${this.props.adapter}.${this.props.instance}`, {})
-                                .catch(error => window.alert(`Cannot set log level: ${error}`));
+                                .catch(error =>
+                                    window.alert(this.props.t('Cannot restart the instance: %s', error.toString())),
+                                );
                         }}
                         onFocus={event => event.stopPropagation()}
                         style={{

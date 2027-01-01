@@ -21,8 +21,68 @@ interface Init {
     texts: VoiceTexts;
 }
 
-const NOT_FROM_ADMIN = 'Open Mio with the microphone on the system status page of admin.';
-const LOST = 'The page of admin was closed. You can close this window.';
+/**
+ * The texts for the time before the admin page sends its own. They are built in, as the i18n files of admin would make
+ * this small page many times bigger
+ */
+const TEXTS: Record<string, { notFromAdmin: string; lost: string }> = {
+    en: {
+        notFromAdmin: 'Open Mio with the microphone on the Health page of admin.',
+        lost: 'The page of admin was closed. You can close this window.',
+    },
+    de: {
+        notFromAdmin: 'Mio über das Mikrofon auf der Seite „Gesundheit“ von admin öffnen.',
+        lost: 'Die Seite von admin wurde geschlossen. Dieses Fenster kann geschlossen werden.',
+    },
+    ru: {
+        notFromAdmin: 'Открыть Мио с помощью микрофона на странице «Здоровье» в admin.',
+        lost: 'Страница admin была закрыта. Это окно можно закрыть.',
+    },
+    pt: {
+        notFromAdmin: 'Abrir o Mio com o microfone na página "Saúde" do admin.',
+        lost: 'A página do admin foi fechada. Esta janela pode ser fechada.',
+    },
+    nl: {
+        notFromAdmin: 'Mio openen met de microfoon op de pagina "Gezondheid" van admin.',
+        lost: 'De pagina van admin is gesloten. Dit venster kan worden gesloten.',
+    },
+    fr: {
+        notFromAdmin: "Ouvrir Mio avec le micro sur la page « Santé » d'admin.",
+        lost: "La page d'admin a été fermée. Cette fenêtre peut être fermée.",
+    },
+    it: {
+        notFromAdmin: 'Aprire Mio con il microfono nella pagina "Salute" di admin.',
+        lost: 'La pagina di admin è stata chiusa. Questa finestra può essere chiusa.',
+    },
+    es: {
+        notFromAdmin: 'Abrir Mio con el micrófono en la página "Salud" de admin.',
+        lost: 'La página de admin se ha cerrado. Se puede cerrar esta ventana.',
+    },
+    pl: {
+        notFromAdmin: 'Mio można otworzyć mikrofonem na stronie „Zdrowie” w admin.',
+        lost: 'Strona admin została zamknięta. Można zamknąć to okno.',
+    },
+    uk: {
+        notFromAdmin: 'Відкрити Міо за допомогою мікрофона на сторінці «Здоров’я» в admin.',
+        lost: 'Сторінку admin закрито. Це вікно можна закрити.',
+    },
+    'zh-cn': {
+        notFromAdmin: '请在 admin 的“健康”页面上通过麦克风打开 Mio。',
+        lost: 'admin 页面已关闭。可以关闭此窗口。',
+    },
+};
+
+/** The language of the built-in texts: the one of the browser, English if there are no texts in it */
+function builtInLanguage(): string {
+    const lang = (window.navigator.language || 'en').toLowerCase();
+    const short = lang.split('-')[0];
+    return [lang, short === 'zh' ? 'zh-cn' : short].find(name => TEXTS[name]) || 'en';
+}
+
+const LANGUAGE = builtInLanguage();
+const { notFromAdmin: NOT_FROM_ADMIN, lost: LOST } = TEXTS[LANGUAGE];
+// screen readers pronounce the texts in this language; admin sends its own one later
+document.documentElement.lang = LANGUAGE;
 
 /**
  * Only the admin page on the same host may use this page: it gets what the microphone heard

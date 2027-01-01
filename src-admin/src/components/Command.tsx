@@ -65,6 +65,8 @@ interface CommandProps {
     errorFunc?: (exitCode: number, log: string[]) => void;
     performed?: () => void;
     cmd: string;
+    /** Text for the user that the log shows instead of the command itself */
+    label?: string;
     onSetCommandRunning?: (running: boolean) => void;
     showElement?: boolean;
     logsRead?: string[];
@@ -97,7 +99,7 @@ export default class Command extends Component<CommandProps, CommandState> {
         super(props);
 
         this.state = {
-            log: [`$ iobroker ${props.cmd || ''}`],
+            log: [`$ ${props.label || `iobroker ${props.cmd || ''}`}`],
             init: false,
             max: null,
             value: null,

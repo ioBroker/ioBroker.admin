@@ -94,6 +94,7 @@ import AdminUtils from '../../helpers/AdminUtils';
 import { objectLockedText } from '../../helpers/permissions';
 import { compactGroupSettings } from '@/helpers/adminSettings';
 import type { RepositoryWorker } from '../../Workers/RepositoryWorker';
+import { HostList, TextWithIcons } from '@/components/EntityIcon';
 
 /** Whether both objects have the same attributes with identical values */
 function shallowEqual(a: object, b: object): boolean {
@@ -1466,7 +1467,14 @@ export default abstract class InstanceGeneric<
                     key={0}
                     state={false}
                 >
-                    {this.props.context.t('The adapter is not installed on host "%s"', item.host)}
+                    <TextWithIcons
+                        text={host => this.props.context.t('The adapter is not installed on host "%s"', host)}
+                    >
+                        <HostList
+                            socket={this.props.context.socket}
+                            hosts={[{ host: item.host }]}
+                        />
+                    </TextWithIcons>
                 </State>
             ) : null,
             item.stoppedWhenWebExtension !== undefined ? (
@@ -2062,7 +2070,14 @@ export default abstract class InstanceGeneric<
                 {!hideName ? <span style={this.styles.instanceName}>{this.props.instance.id}</span> : undefined}
                 {this.props.item.adapterMissing && (
                     <State state={false}>
-                        {this.props.context.t('The adapter is not installed on host "%s"', this.props.item.host)}
+                        <TextWithIcons
+                            text={host => this.props.context.t('The adapter is not installed on host "%s"', host)}
+                        >
+                            <HostList
+                                socket={this.props.context.socket}
+                                hosts={[{ host: this.props.item.host }]}
+                            />
+                        </TextWithIcons>
                     </State>
                 )}
                 {this.props.item.stoppedWhenWebExtension !== undefined && (

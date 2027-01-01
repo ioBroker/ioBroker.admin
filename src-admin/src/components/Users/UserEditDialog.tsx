@@ -261,7 +261,7 @@ export default class UserEditDialog extends Component<UserEditDialogProps, UserE
                         <Grid size={{ xs: 12, md: 6 }}>
                             <IconPicker
                                 icons={USER_ICONS}
-                                label="Icon"
+                                label={this.props.t('Icon')}
                                 // t={this.props.t}
                                 // lang={this.props.lang}
                                 value={this.props.user.common.icon}

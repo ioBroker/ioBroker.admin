@@ -668,7 +668,7 @@ export default class Adapters extends AdapterInstallDialog<AdaptersProps, Adapte
                 }
             });
         } catch (e) {
-            window.alert(`Cannot read hosts: ${e as Error}`);
+            window.alert(this.t('Cannot read hosts: %s', (e as Error).toString()));
         }
 
         let pending = hosts.length;
@@ -1122,7 +1122,7 @@ export default class Adapters extends AdapterInstallDialog<AdaptersProps, Adapte
                     _installed?.version && adapter.rating[_installed.version]
                         ? `${this.t('Rating for')} v${_installed.version}: ${adapter.rating[_installed.version]?.r} (${
                               adapter.rating[_installed.version]?.c
-                          } ${this.getWordVotes(adapter.rating.rating?.c ?? 0)})`
+                          } ${this.getWordVotes(adapter.rating[_installed.version]?.c ?? 0)})`
                         : '',
                 ]
                     .filter(i => i)
@@ -1281,18 +1281,18 @@ export default class Adapters extends AdapterInstallDialog<AdaptersProps, Adapte
                 }),
             ratingAllowed
                 ? this.props.socket.getRatings(update).catch((e: unknown): null => {
-                      window.alert(`Cannot read ratings: ${e as Error}`);
+                      window.alert(this.t('Cannot read ratings: %s', (e as Error).toString()));
                       return null;
                   })
                 : Promise.resolve(null),
             this.props.socket.getCompactInstances(update).catch((e: unknown): Record<string, CompactInstanceInfo> => {
-                window.alert(`Cannot read countsOfInstances: ${e as Error}`);
+                window.alert(this.t('Cannot read instances: %s', (e as Error).toString()));
                 return {};
             }),
             this.props.socket
                 .getCompactSystemRepositories(update)
                 .catch((e: unknown): Record<string, CompactSystemRepository> => {
-                    window.alert(`Cannot read getCompactSystemRepositories: ${e as Error}`);
+                    window.alert(this.t('Cannot read repositories: %s', (e as Error).toString()));
                     return {};
                 }),
         ]).then(([hostData, ratings, compactInstances, compactRepositories]) => {

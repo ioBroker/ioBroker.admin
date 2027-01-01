@@ -49,6 +49,8 @@ export interface CollectedStateUsages {
     sources: Record<string, StateUsagesSource>;
     /** The instances that support `getStateUsages`, running or not */
     asked: string[];
+    /** The instances that are too old to tell their usages, with the first version that can. Not from an older backend */
+    outdated?: { instance: string; version: string }[];
 }
 
 /** The source of the aliases and enums, which belong to no instance */

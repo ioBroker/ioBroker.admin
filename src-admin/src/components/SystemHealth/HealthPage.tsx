@@ -26,6 +26,7 @@ import {
     AutoFixHigh,
     BatteryChargingFull,
     Block,
+    BugReportOutlined,
     ChatBubbleOutlined,
     CheckCircleOutlined,
     CleaningServicesOutlined,
@@ -52,6 +53,7 @@ import { useHealthFigure } from '../../helpers/adminSettings';
 import { resolveLink } from '../../helpers/resolveLink';
 import { useHealthDetails } from './api';
 import type { Pose } from './Cat';
+import AliasDialog from './AliasDialog';
 import BatteriesDialog from './BatteriesDialog';
 import CheckIcon, { Battery, LensIcon, Yarn } from './CheckIcon';
 import ChecksDialog from './ChecksDialog';
@@ -59,9 +61,11 @@ import DiskDialog from './DiskDialog';
 import Figure from './Figure';
 import FixDialog from './FixDialog';
 import HouseView from './HouseView';
+import IssueTextDialog from './IssueTextDialog';
 import IdList, { IdNote } from './IdList';
 import {
     batteryPeriod,
+    checkHint,
     checkQuip,
     checkTitle,
     commandWaits,
@@ -83,7 +87,7 @@ import { figureTranslate, HelpFigure } from './plain';
 import { FigureContext } from './plainContext';
 import ScoreRing from './ScoreRing';
 import StateDialog from './StateDialog';
-import { DEFAULT_VOICE, LENSES, type Lens, type Severity } from './types';
+import { DEFAULT_VOICE, LENSES, type Lens, type Severity, type UsageReason } from './types';
 import { speechLang, useMio, useMioSummary, type MioPhase } from './useMio';
 import { canListenHere } from './voice';
 import VoiceDialog from './VoiceDialog';
@@ -92,6 +96,7 @@ import { useMioBackend } from './voiceMode/adminBackend';
 import { useVoiceRelay } from './voiceMode/relay';
 import { voiceTexts } from './voiceMode/texts';
 import VoiceCall from './voiceMode/VoiceCall';
+import EntityIcon, { HostIcon } from '@/components/EntityIcon';
 
 interface Props {
     socket: AdminConnection;
@@ -122,6 +127,8 @@ const TILES = ['lowBattery', 'batterySoon', 'unreachable', 'silent', 'unconfirme
 
 /** The findings that can wait until their device is reachable again */
 const UNTIL_BACK_CHECKS = ['unreachable', 'silent'];
+/** The issues that can wait until their instance is online again */
+const UNTIL_ONLINE_CHECKS = ['stopped', 'controller', 'device'];
 
 /** How many small cards of a group are shown before "Show all" */
 const TILE_PREVIEW = 8;
@@ -297,7 +304,10 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
     const [showDiagnostics, setShowDiagnostics] = useState(false);
     const [fixing, setFixing] = useState<Item[]>([]);
     // the state without an object whose dialog is open, '' when it is closed
-    const [stateId, setStateId] = useState('');
+    const [shownState, setShownState] = useState<{ id: string; reason?: UsageReason } | null>(null);
+    const [aliasId, setAliasId] = useState('');
+    // the adapter diagnostic whose text for an issue is shown
+    const [diagnosticItem, setDiagnosticItem] = useState<Item | null>(null);
     const [result, setResult] = useState<{ fixed: number; errors: string[] } | null>(null);
     const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
     // the instances that Mio woke up: the button waits until the instance runs or the issue is gone
@@ -527,7 +537,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
     }
 
     /** Opens the link of a finding, with its placeholders (`%web_port%`, ...) resolved as on the intro page */
-    function openItem(item: Item, link = item.link): void {
+    function openItem(item: Pick<Item, 'link' | 'source'>, link = item.link): void {
         if (!link) {
             return;
         }
@@ -595,12 +605,22 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         change(ignore ? { ignore: ids } : { report: ids });
     }
 
-    /** May the finding wait until its device is reachable again */
+    /** May the finding wait until its device is reachable or its instance is online again */
     function canWait(item: Item, isIgnored: boolean): boolean {
-        return canChange && !isIgnored && UNTIL_BACK_CHECKS.includes(item.check);
+        return (
+            canChange &&
+            !isIgnored &&
+            (UNTIL_BACK_CHECKS.includes(item.check) || UNTIL_ONLINE_CHECKS.includes(item.check))
+        );
     }
 
-    /** Under "Not reported": the finding is reported again when its device is back */
+    function untilBackLabel(item: Item): string {
+        return UNTIL_ONLINE_CHECKS.includes(item.check)
+            ? t("Don't report until it is online again")
+            : t("Don't report until it is reachable again");
+    }
+
+    /** Under "Not reported": the finding is reported again when its device or instance is back */
     function renderUntilBack(item: Item): React.JSX.Element | null {
         return untilBack.includes(item.id) ? (
             <Typography
@@ -609,7 +629,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                 component="div"
                 sx={{ fontStyle: 'italic' }}
             >
-                {t('until reachable again')}
+                {UNTIL_ONLINE_CHECKS.includes(item.check) ? t('until online again') : t('until reachable again')}
             </Typography>
         ) : null;
     }
@@ -633,14 +653,14 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
     }
 
     /** The ID of a state without an object: a click shows what is in it */
-    function renderStateId(id: string): React.JSX.Element {
+    function renderStateId(item: Item, id: string): React.JSX.Element {
         return (
             <Link
                 component="button"
                 type="button"
                 variant="inherit"
                 sx={{ textAlign: 'left', verticalAlign: 'baseline', overflowWrap: 'anywhere' }}
-                onClick={() => setStateId(id)}
+                onClick={() => setShownState({ id, reason: item.usedBy?.[id] })}
             >
                 {id}
             </Link>
@@ -664,7 +684,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
      */
     function renderId(item: Item, id: string): React.ReactNode {
         if (STATE_CHECKS.includes(item.check)) {
-            return renderStateId(id);
+            return renderStateId(item, id);
         }
         if (!hasExistingObjects(item.check)) {
             return id;
@@ -681,6 +701,24 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                 {id}
             </Link>
         );
+    }
+
+    /** The own picture of the host or the category that a finding is about, in front of its message */
+    function renderObjectIcon(item: Item): React.JSX.Element | null {
+        if (item.subject.startsWith('enum.')) {
+            return (
+                <EntityIcon
+                    type="enum"
+                    src={item.objectIcon}
+                />
+            );
+        }
+        return item.host && (item.check === 'offline' || item.notification) ? (
+            <HostIcon
+                socket={socket}
+                host={item.host}
+            />
+        ) : null;
     }
 
     /** A finding in the list of its group: one line with small buttons */
@@ -704,15 +742,38 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                         variant="body2"
                         sx={{ overflowWrap: 'anywhere' }}
                     >
+                        {renderObjectIcon(item)}
                         {item.message}
-                        {item.check === 'missingUsage' && item.ids && item.ids.length > 1
+                        {(item.check === 'missingUsage' || item.check === 'wrongUsageType') &&
+                        item.ids &&
+                        item.ids.length > 1
                             ? renderCopyIds(item.ids)
                             : null}
                     </Typography>
                     {renderSubject(item)}
                     {renderUntilBack(item)}
-                    {item.check === 'missingUsage' && item.ids?.length ? (
+                    {(item.check === 'missingUsage' || item.check === 'wrongUsageType') && item.ids?.length ? (
                         renderUsageDetails(item)
+                    ) : item.ids?.length && (item.written || item.usedBy) ? (
+                        // states without an object: when each was written, and where it is named (#3911)
+                        <>
+                            <Typography
+                                variant="caption"
+                                color="text.secondary"
+                            >
+                                {`${item.ids.length === 1 ? t('State ID') : t('State IDs')}:`}
+                                {item.ids.length > 1 ? renderCopyIds(item.ids) : null}
+                            </Typography>
+                            <IdList
+                                ids={item.ids}
+                                finding={item}
+                                shown={MEMBER_IDS}
+                                t={t}
+                                sx={{ pl: 2.5, color: 'text.secondary' }}
+                                renderId={id => renderId(item, id)}
+                                onOpenPlace={openItem}
+                            />
+                        </>
                     ) : item.ids?.length ? (
                         <Typography
                             variant="caption"
@@ -740,11 +801,55 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         );
     }
 
+    /** An alias repair needs an explicitly chosen target, not a bulk or automatic fix. */
+    function renderAliasAction(item: Item, compact: boolean): React.JSX.Element | null {
+        if (
+            !canFix ||
+            ignored.includes(item.id) ||
+            !item.subject.startsWith('alias.0.') ||
+            !['aliasNoTarget', 'aliasMissingTarget', 'wrongUsageType'].includes(item.check) ||
+            (item.check === 'wrongUsageType' && item.value !== 'system')
+        ) {
+            return null;
+        }
+        return compact ? (
+            <IconButton
+                size="small"
+                color="primary"
+                title={t('Repair alias')}
+                aria-label={t('Repair alias')}
+                onClick={() => setAliasId(item.subject)}
+            >
+                <AutoFixHigh fontSize="small" />
+            </IconButton>
+        ) : (
+            <Button
+                size="small"
+                variant="outlined"
+                startIcon={<AutoFixHigh />}
+                onClick={() => setAliasId(item.subject)}
+            >
+                {t('Repair alias')}
+            </Button>
+        );
+    }
+
     /** The small buttons of a finding in a group */
     function renderActions(item: Item, isIgnored: boolean): React.JSX.Element {
         return (
             <>
                 {renderWake(item, true)}
+                {renderAliasAction(item, true)}
+                {item.diagnostic ? (
+                    <IconButton
+                        size="small"
+                        title={t('Text for a GitHub issue')}
+                        aria-label={t('Text for a GitHub issue')}
+                        onClick={() => setDiagnosticItem(item)}
+                    >
+                        <BugReportOutlined fontSize="small" />
+                    </IconButton>
+                ) : null}
                 {!isIgnored && item.fix && canFix ? (
                     <IconButton
                         size="small"
@@ -803,8 +908,8 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                 {canWait(item, isIgnored) ? (
                     <IconButton
                         size="small"
-                        title={t("Don't report until it is reachable again")}
-                        aria-label={t("Don't report until it is reachable again")}
+                        title={untilBackLabel(item)}
+                        aria-label={untilBackLabel(item)}
                         onClick={() => change({ untilBack: [item.id] })}
                     >
                         <SnoozeOutlined fontSize="small" />
@@ -998,9 +1103,10 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                 size="small"
                                 label={group.length}
                             />
-                            {isIgnored ? null : renderGain(first.check)}
+                            {isIgnored || first.diagnostic ? null : renderGain(first.check)}
                         </Stack>
                         {renderQuip(first)}
+                        {renderHint(first)}
                         {tiles ? (
                             <Box
                                 sx={{
@@ -1066,7 +1172,9 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                     startIcon={<SnoozeOutlined />}
                                     onClick={() => change({ untilBack: group.map(item => item.id) })}
                                 >
-                                    {t("Don't report these until they are reachable again")}
+                                    {UNTIL_ONLINE_CHECKS.includes(first.check)
+                                        ? t("Don't report these until they are online again")
+                                        : t("Don't report these until they are reachable again")}
                                 </Button>
                             ) : null}
                             {canChange && first.check !== 'offline' ? (
@@ -1126,6 +1234,20 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
         ) : null;
     }
 
+    /** What the user can do about a kind of finding that Mio cannot repair */
+    function renderHint(item: Item): React.JSX.Element | null {
+        const text = checkHint(item, t);
+        return text ? (
+            <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ my: 0.5 }}
+            >
+                {text}
+            </Typography>
+        ) : null;
+    }
+
     function renderList(list: Item[]): React.JSX.Element[] {
         return groupItems(list).map(group => (group.length > 1 ? renderGroup(group) : renderItem(group[0])));
     }
@@ -1164,17 +1286,21 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                 variant="body2"
                                 sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}
                             >
+                                {renderObjectIcon(item)}
                                 {item.message}
                             </Typography>
-                            {item.check === 'missingUsage' && item.ids && item.ids.length > 1
+                            {(item.check === 'missingUsage' || item.check === 'wrongUsageType') &&
+                            item.ids &&
+                            item.ids.length > 1
                                 ? renderCopyIds(item.ids)
                                 : null}
-                            {isIgnored ? null : renderGain(item.check)}
+                            {isIgnored || item.diagnostic ? null : renderGain(item.check)}
                         </Stack>
                         {renderSubject(item)}
                         {renderUntilBack(item)}
                         {renderQuip(item)}
-                        {item.check === 'missingUsage' && item.ids?.length ? (
+                        {renderHint(item)}
+                        {(item.check === 'missingUsage' || item.check === 'wrongUsageType') && item.ids?.length ? (
                             renderUsageDetails(item)
                         ) : item.ids?.length === 1 ? (
                             <Typography
@@ -1189,6 +1315,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                     finding={item}
                                     id={item.ids[0]}
                                     t={t}
+                                    onOpenPlace={openItem}
                                 />
                             </Typography>
                         ) : item.ids?.length ? (
@@ -1221,6 +1348,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                         t={t}
                                         sx={{ mt: 0.5, pl: 2.5 }}
                                         renderId={id => renderId(item, id)}
+                                        onOpenPlace={openItem}
                                     />
                                 </Collapse>
                             </>
@@ -1232,6 +1360,17 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                             sx={{ mt: 1, flexWrap: 'wrap' }}
                         >
                             {renderWake(item, false)}
+                            {renderAliasAction(item, false)}
+                            {item.diagnostic ? (
+                                <Button
+                                    size="small"
+                                    variant="outlined"
+                                    startIcon={<BugReportOutlined />}
+                                    onClick={() => setDiagnosticItem(item)}
+                                >
+                                    {t('Text for a GitHub issue')}
+                                </Button>
+                            ) : null}
                             {!isIgnored && item.fix && canFix ? (
                                 <Button
                                     size="small"
@@ -1290,7 +1429,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                     startIcon={<SnoozeOutlined />}
                                     onClick={() => change({ untilBack: [item.id] })}
                                 >
-                                    {t("Don't report until it is reachable again")}
+                                    {untilBackLabel(item)}
                                 </Button>
                             ) : null}
                         </Stack>
@@ -2097,7 +2236,7 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                                                 color="text.secondary"
                                             >
                                                 {t(
-                                                    'These objects are created by the adapter: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.',
+                                                    'The adapter maintains these objects and states: usually you do not need to do anything. Please check whether the adapter already has an issue about it, report it there if not, and wait for an update.',
                                                 )}{' '}
                                                 {t('They do not count in the score.')}
                                             </Typography>
@@ -2188,13 +2327,40 @@ function HealthPageContent({ socket, lang, canFix, showNotifications, t: transla
                     onClose={() => setDiskHost(null)}
                 />
             ) : null}
-            {stateId ? (
+            {shownState ? (
                 <StateDialog
                     socket={socket}
-                    id={stateId}
+                    id={shownState.id}
                     t={t}
                     lang={lang}
-                    onClose={() => setStateId('')}
+                    reason={shownState.reason}
+                    onOpenPlace={reason => {
+                        setShownState(null);
+                        openItem(reason);
+                    }}
+                    onClose={() => setShownState(null)}
+                />
+            ) : null}
+            {diagnosticItem ? (
+                <IssueTextDialog
+                    socket={socket}
+                    item={diagnosticItem}
+                    t={t}
+                    onClose={() => setDiagnosticItem(null)}
+                />
+            ) : null}
+            {aliasId ? (
+                <AliasDialog
+                    socket={socket}
+                    id={aliasId}
+                    lang={lang}
+                    t={t}
+                    onClose={changed => {
+                        setAliasId('');
+                        if (changed) {
+                            refresh();
+                        }
+                    }}
                 />
             ) : null}
             {fixing.length ? (

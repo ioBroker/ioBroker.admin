@@ -1,5 +1,5 @@
 import React, { Component, type JSX } from 'react';
-import { LinearProgress } from '@mui/material';
+import { Alert, LinearProgress } from '@mui/material';
 import JSON5 from 'json5';
 
 import { I18n, Router, type AdminConnection, type IobTheme, type ThemeName } from '@iobroker/gui-components';
@@ -102,6 +102,12 @@ export default class CustomTab extends Component<CustomTabProps, CustomTabState>
             this.props.adminInstance,
             this.props.theme.palette.mode,
         );
+        if (!result.href) {
+            // An empty path would make adminHref point the iframe back at Admin itself.
+            this.setState({ loading: false });
+            return;
+        }
+
         let schema: ConfigItemPanel | ConfigItemTabs | null = null;
         const fileName = result?.href.split('?')[0] || '';
         let jsonData: Record<string, any> = {};
@@ -226,7 +232,11 @@ export default class CustomTab extends Component<CustomTabProps, CustomTabState>
 
     render(): JSX.Element {
         if (!this.state.href) {
-            return <LinearProgress />;
+            return this.state.loading ? (
+                <LinearProgress />
+            ) : (
+                <Alert severity="error">{I18n.t('Cannot open the link %s', this.props.tab)}</Alert>
+            );
         }
 
         if (this.state.href.includes('.json')) {

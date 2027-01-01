@@ -11,15 +11,27 @@ const theme = createTheme({
 const root = createRoot(document.getElementById('root'));
 let key = 0;
 
-window.openWizard = ({ auth, licenseConfirmed }) => {
+window.openWizard = ({ auth, licenseConfirmed, native, certificates }) => {
+    // React renders later: until then, the wizard of the test before must not be taken for the new one
+    window.wizard = null;
+    window.written = [];
+    window.closedWith = [];
     const systemConfig = { common: { language: 'en', licenseConfirmed }, native: {} };
     root.render(
         <ThemeProvider theme={theme}>
             <WizardDialog
                 key={++key}
+                ref={wizard => (window.wizard = wizard)}
                 socket={{
                     getCurrentInstance: async () => 'admin.0',
-                    getObject: async id => ({ _id: id, common: { host: 'test' }, native: { auth, secure: false } }),
+                    getObject: async id => ({
+                        _id: id,
+                        common: { host: 'test' },
+                        native: { auth, secure: false, ...native },
+                    }),
+                    getState: async () => null,
+                    getCertificates: async () => certificates || [],
+                    setObject: async (id, obj) => window.written.push(JSON.parse(JSON.stringify(obj.native))),
                     getCompactSystemConfig: async () => systemConfig,
                     getSystemConfig: async () => systemConfig,
                     setSystemConfig: async () => {},
@@ -32,7 +44,7 @@ window.openWizard = ({ auth, licenseConfirmed }) => {
                 host="system.host.test"
                 executeCommand={() => {}}
                 onNavigate={() => {}}
-                onClose={() => {}}
+                onClose={url => window.closedWith.push(url)}
             />
         </ThemeProvider>,
     );

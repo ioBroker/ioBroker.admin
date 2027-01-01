@@ -4,12 +4,13 @@
  */
 import React, { useState } from 'react';
 
-import { Box, Button } from '@mui/material';
+import { Box, Button, IconButton } from '@mui/material';
+import { OpenInNew } from '@mui/icons-material';
 
 import { I18n } from '@iobroker/gui-components';
 
 import { usedByText, type Translate } from './messages';
-import type { Finding } from './types';
+import type { Finding, UsageReason } from './types';
 
 interface Props {
     ids: string[];
@@ -22,6 +23,8 @@ interface Props {
     sx?: Record<string, unknown>;
     /** How an ID is shown, e.g. as a link to the object browser; the ID as text if not given */
     renderId?: (id: string) => React.ReactNode;
+    /** Opens the place that names an ID; without it, the place is only text */
+    onOpenPlace?: (reason: UsageReason) => void;
 }
 
 /** When an ID was written last and why it is kept, after the ID */
@@ -29,10 +32,12 @@ export function IdNote({
     finding,
     id,
     t,
+    onOpenPlace,
 }: {
     finding: Pick<Finding, 'written' | 'usedBy'>;
     id: string;
     t: Translate;
+    onOpenPlace?: (reason: UsageReason) => void;
 }): React.JSX.Element | null {
     const ts = finding.written?.[id];
     const reason = finding.usedBy?.[id];
@@ -49,11 +54,23 @@ export function IdNote({
             sx={{ fontFamily: 'initial', color: 'text.secondary', ml: 1 }}
         >
             {note}
+            {reason?.link && onOpenPlace ? (
+                <IconButton
+                    size="small"
+                    color="primary"
+                    title={t('Open')}
+                    aria-label={`${t('Open')}: ${usedByText(reason, id, t)}`}
+                    sx={{ p: 0.25 }}
+                    onClick={() => onOpenPlace(reason)}
+                >
+                    <OpenInNew sx={{ fontSize: 14 }} />
+                </IconButton>
+            ) : null}
         </Box>
     ) : null;
 }
 
-export default function IdList({ ids, finding, shown, t, sx, renderId }: Props): React.JSX.Element {
+export default function IdList({ ids, finding, shown, t, sx, renderId, onOpenPlace }: Props): React.JSX.Element {
     const [all, setAll] = useState(false);
     return (
         <>
@@ -68,6 +85,7 @@ export default function IdList({ ids, finding, shown, t, sx, renderId }: Props):
                             finding={finding}
                             id={id}
                             t={t}
+                            onOpenPlace={onOpenPlace}
                         />
                     </li>
                 ))}

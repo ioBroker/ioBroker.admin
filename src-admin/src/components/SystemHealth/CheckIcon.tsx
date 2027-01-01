@@ -1321,6 +1321,35 @@ const CHECK_PICTURES: Record<string, () => React.JSX.Element> = {
             </Badge>
         </>
     ),
+    // a menu whose last entry leads nowhere
+    obsoleteTab: () => (
+        <>
+            <rect
+                x="5"
+                y="7"
+                width="32"
+                height="34"
+                rx="4"
+                fill={WHITE}
+            />
+            <path
+                d="M12 16h18M12 24h18"
+                strokeWidth="2.6"
+            />
+            <path
+                d="M12 32h10"
+                strokeWidth="2.6"
+                strokeDasharray="3 3"
+            />
+            <Badge
+                x={37}
+                y={35}
+                color={ORANGE}
+            >
+                <path d="M-3 -3l6 6M3 -3l-6 6" />
+            </Badge>
+        </>
+    ),
     // a package that nobody unpacked: it sleeps in its box
     adapterNoInstance: () => (
         <>

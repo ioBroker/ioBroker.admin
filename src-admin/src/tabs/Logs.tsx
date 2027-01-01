@@ -66,6 +66,7 @@ import type { CompactAdapterInfo, CompactHost } from '@/types';
 
 import AdminUtils from '../helpers/AdminUtils';
 import { sendPushRequest } from '../helpers/pushRequest';
+import { HostIcon, HostList, TextWithIcons } from '@/components/EntityIcon';
 
 const MAX_LOGS = 3000;
 
@@ -1078,7 +1079,15 @@ class Logs extends Component<LogsProps, LogsState> {
             // with all hosts, the files are grouped by host
             if (this.state.allHosts && entry.host !== lastHost) {
                 lastHost = entry.host;
-                items.push(<ListSubheader key={`host_${entry.host}`}>{this.getHostName(entry.host)}</ListSubheader>);
+                items.push(
+                    <ListSubheader key={`host_${entry.host}`}>
+                        <HostIcon
+                            socket={this.props.socket}
+                            host={entry.host}
+                        />
+                        {this.getHostName(entry.host)}
+                    </ListSubheader>,
+                );
             }
             items.push(
                 <MenuItem
@@ -1195,7 +1204,15 @@ class Logs extends Component<LogsProps, LogsState> {
                     </div>
                     {/* a controller names its host itself */}
                     {this.state.allHosts && row.host && !row.from.startsWith('host.') ? (
-                        <div style={styles.hostName}>{this.getHostName(row.host)}</div>
+                        <div style={styles.hostName}>
+                            <HostIcon
+                                socket={this.props.socket}
+                                host={row.host}
+                                size={14}
+                                gap={4}
+                            />
+                            {this.getHostName(row.host)}
+                        </div>
                     ) : null}
                 </TableCell>
                 {this.state.pid && (
@@ -1355,14 +1372,23 @@ class Logs extends Component<LogsProps, LogsState> {
                 </DialogTitle>
                 <DialogContent dividers>
                     <Typography gutterBottom>
-                        {this.state.allHosts
-                            ? this.t(
-                                  'The log files of these hosts will be deleted: %s. Are you sure?',
-                                  this.getHostsToDelete()
-                                      .map(host => this.getHostName(host))
-                                      .join(', '),
-                              )
-                            : this.t('Log file will be deleted. Are you sure?')}
+                        {this.state.allHosts ? (
+                            <TextWithIcons
+                                text={hosts =>
+                                    this.t('The log files of these hosts will be deleted: %s. Are you sure?', hosts)
+                                }
+                            >
+                                <HostList
+                                    socket={this.props.socket}
+                                    hosts={this.getHostsToDelete().map(host => ({
+                                        host,
+                                        name: this.getHostName(host),
+                                    }))}
+                                />
+                            </TextWithIcons>
+                        ) : (
+                            this.t('Log file will be deleted. Are you sure?')
+                        )}
                     </Typography>
                 </DialogContent>
                 <DialogActions>
@@ -1721,10 +1747,14 @@ class Logs extends Component<LogsProps, LogsState> {
         }
         const missing = this.state.missingHosts.length ? (
             <Tooltip
-                title={this.t(
-                    'No entries from: %s',
-                    this.state.missingHosts.map(host => this.getHostName(host)).join(', '),
-                )}
+                title={
+                    <TextWithIcons text={hosts => this.t('No entries from: %s', hosts)}>
+                        <HostList
+                            socket={this.props.socket}
+                            hosts={this.state.missingHosts.map(host => ({ host, name: this.getHostName(host) }))}
+                        />
+                    </TextWithIcons>
+                }
                 slotProps={{ popper: { sx: styles.tooltip } }}
             >
                 <Box

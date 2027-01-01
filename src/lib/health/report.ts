@@ -15,8 +15,9 @@ export interface HealthSettings {
     /** The IDs of the issues and findings that are not to be reported again */
     ignored: string[];
     /**
-     * The IDs of the findings about devices that are not reported until the device is reachable again. They are in
-     * `ignored` too. Missing before admin 8.4.3
+     * The IDs of the findings about devices that are not reported until the device is reachable again, and of the
+     * issues about instances that are not reported until the instance is online again. They are in `ignored` too.
+     * Missing before admin 8.4.3
      */
     untilBack: string[];
     /**
@@ -369,7 +370,9 @@ export function applyExceptions<T extends Finding>(findings: T[], exceptions: st
             excepted(finding.subject) ||
             (finding.instance && excepted(finding.instance)) ||
             // the instance that runs the script or shows the view
-            (finding.check === 'missingUsage' && finding.value && excepted(finding.value))
+            ((finding.check === 'missingUsage' || finding.check === 'wrongUsageType') &&
+                finding.value &&
+                excepted(finding.value))
         ) {
             continue;
         }
@@ -488,10 +491,12 @@ export const CHECK_TITLES: Record<string, string> = {
     aliasNoTarget: 'Aliases without a target',
     aliasMissingTarget: 'Aliases that point to objects that do not exist',
     missingUsage: 'Scripts and views that use objects that do not exist',
+    wrongUsageType: 'References to objects of the wrong type',
     sceneMissingMember: 'Scenes with objects that do not exist',
     instanceNoAdapter: 'Instances whose adapter is not installed',
     instanceUnknownHost: 'Instances on a host that does not exist',
     scriptUnknownEngine: 'Scripts in a javascript instance that does not exist',
+    defaultHistoryMissing: 'Default history is an instance that does not exist',
     portConflict: 'Servers on the same port',
     invalidIds: 'IDs with characters that are not allowed',
     stateWithChildren: 'Data points with objects below them',
@@ -519,6 +524,7 @@ export const CHECK_TITLES: Record<string, string> = {
     orphanObjects: 'Objects of deleted instances',
     customMissingInstance: 'Settings of deleted instances in objects',
     namespaceNoAdapter: 'Objects of adapters that are not installed',
+    obsoleteTab: 'Menu entries that the adapter no longer has',
     adapterNoInstance: 'Adapters without an instance',
     missingParents: 'Missing folders and channels above objects',
     stateNoObject: 'States without an object',

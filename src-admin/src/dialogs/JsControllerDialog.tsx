@@ -19,6 +19,7 @@ import { ExpandMore as ExpandMoreIcon, Description as DescriptionIcon, Close as 
 
 import { I18n, Utils, IconCopy, type IobTheme } from '@iobroker/gui-components';
 import { CONTROLLER_CHANGELOG_URL } from '@/helpers/utils';
+import { HostIcon } from '@/components/EntityIcon';
 
 const styles: Record<string, any> = {
     root: {
@@ -301,23 +302,7 @@ const JsControllerDialog = ({ socket, hostId, version, onClose }: JsControllerDi
                 component="div"
                 sx={styles.standardText}
             >
-                {I18n.t('For an update from js-controller 1.x to 2.x please always read the information at')}{' '}
-                <a
-                    href="https://forum.iobroker.net/topic/26759/js-controller-2-jetzt-f%C3%BCr-alle-im-stable"
-                    target="_blank"
-                    rel="noreferrer"
-                >
-                    forum
-                </a>
-                .
-            </Box>
-            <Box
-                component="div"
-                sx={styles.standardText}
-            >
-                {I18n.t(
-                    'Otherwise please update the slaves first with an update of master-slave systems and the master last!',
-                )}
+                {I18n.t('In a multihost system, update the slaves first and the master last!')}
             </Box>
             {os !== 'win32' && (
                 <>
@@ -630,7 +615,14 @@ sudo -u iobroker -H npm install iobroker.js-controller`,
             open={!0}
             sx={{ '& .MuiDialog-paper': styles.paper }}
         >
-            <DialogTitle>{I18n.t('js-controller upgrade instructions')}</DialogTitle>
+            <DialogTitle>
+                <HostIcon
+                    socket={socket}
+                    host={hostId}
+                    size={28}
+                />
+                {I18n.t('js-controller upgrade instructions')}
+            </DialogTitle>
             <DialogContent
                 style={readme ? null : styles.overflowHidden}
                 dividers

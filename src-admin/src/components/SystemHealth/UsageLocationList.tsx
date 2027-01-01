@@ -156,7 +156,7 @@ function VisUsageLocationList({
 export default function UsageLocationList({ item, t, onOpen }: Props): React.JSX.Element {
     const [expanded, setExpanded] = React.useState(false);
     const onToggle = (): void => setExpanded(value => !value);
-    if (item.source?.startsWith('vis-2.')) {
+    if (item.check !== 'wrongUsageType' && item.source?.startsWith('vis-2.')) {
         return (
             <VisUsageLocationList
                 item={item}
@@ -200,7 +200,7 @@ export default function UsageLocationList({ item, t, onOpen }: Props): React.JSX
                                 return (
                                     <Box
                                         component="li"
-                                        key={JSON.stringify([location.where, location.link])}
+                                        key={JSON.stringify([location.where, location.link, location.expectedTypes])}
                                     >
                                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                                             <Typography
@@ -210,6 +210,9 @@ export default function UsageLocationList({ item, t, onOpen }: Props): React.JSX
                                                 title={fullPath}
                                             >
                                                 {label || (location.link ? t('Open') : '')}
+                                                {location.actualType && location.expectedTypes?.length
+                                                    ? ` (${t('Expected object type: %s; actual: %s', location.expectedTypes.join(', '), location.actualType)})`
+                                                    : ''}
                                             </Typography>
                                             {location.link ? (
                                                 <IconButton

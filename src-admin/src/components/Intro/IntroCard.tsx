@@ -270,6 +270,8 @@ export interface IntroCardProps {
     status?: 'online' | 'offline' | 'unknown';
     getHostDescriptionAll?: () => { el: JSX.Element; text: string };
     openSnackBarFunc?: () => void;
+    /** The card opens something in admin instead of a link */
+    onOpen?: () => void;
     style?: React.CSSProperties;
     theme: IobTheme;
 }
@@ -446,7 +448,9 @@ class IntroCard<TProps extends IntroCardProps, TState extends IntroCardState> ex
     render(): JSX.Element {
         const { theme } = this.props;
         const accent = this.props.color || theme.palette.primary.main;
-        const clickable = !this.props.edit && !!this.props.action?.link && !this.props.unreachable;
+        const isLink = !this.props.edit && !!this.props.action?.link && !this.props.unreachable;
+        const onOpen = this.props.edit ? undefined : this.props.onOpen;
+        const clickable = isLink || !!onOpen;
 
         // for an instance this is the "host:port" of its web interface, for a link the name the user gave it
         const meta = AdminUtils.getText(this.props.action?.text, this.props.lang);
@@ -472,7 +476,20 @@ class IntroCard<TProps extends IntroCardProps, TState extends IntroCardState> ex
                 sx={Utils.getStyle(theme, styles.root, this.props.style)}
             >
                 <Link
-                    href={clickable ? this.props.action.link : undefined}
+                    href={isLink ? this.props.action.link : undefined}
+                    // without an address it is not reachable by the keyboard
+                    {...(onOpen
+                        ? {
+                              role: 'button',
+                              tabIndex: 0,
+                              onKeyDown: (e: React.KeyboardEvent): void => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault();
+                                      onOpen();
+                                  }
+                              },
+                          }
+                        : undefined)}
                     underline="none"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -496,6 +513,7 @@ class IntroCard<TProps extends IntroCardProps, TState extends IntroCardState> ex
                         onClick={e => {
                             e.stopPropagation();
                             this.openDialog();
+                            onOpen?.();
                         }}
                     >
                         <Box sx={styles.head}>
@@ -544,9 +562,9 @@ class IntroCard<TProps extends IntroCardProps, TState extends IntroCardState> ex
                             </Box>
                         </Box>
 
-                        {clickable || this.props.status ? (
+                        {isLink || this.props.status ? (
                             <Box sx={styles.corner}>
-                                {clickable ? (
+                                {isLink ? (
                                     <OpenInNewIcon
                                         className="intro-card-launch"
                                         sx={styles.launch}

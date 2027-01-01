@@ -30,12 +30,7 @@ import {
 import { I18n, Utils, type AdminConnection, type IobTheme, type Translate } from '@iobroker/gui-components';
 
 import { MOBILE_WIDTH } from '@/helpers/MobileDialog';
-import {
-    formatHostVersions,
-    isUpdateOtherHostsEnabled,
-    setUpdateOtherHostsEnabled,
-    type HostVersion,
-} from '@/helpers/adapterUpgradeHosts';
+import { isUpdateOtherHostsEnabled, setUpdateOtherHostsEnabled, type HostVersion } from '@/helpers/adapterUpgradeHosts';
 import type { RepoAdapterObject } from '@/components/Adapters/Utils';
 import { BackupInfo } from '@/components/BackupInfo';
 
@@ -53,6 +48,7 @@ import 'moment/locale/uk';
 import 'moment/locale/zh-cn';
 import type { AdapterDependencies } from './AddInstanceDialog';
 import NewsLine, { stripNewsMarker } from './NewsLine';
+import { HostList, TextWithIcons } from '@/components/EntityIcon';
 
 const styles: Record<string, any> = {
     dependencyEntry: {
@@ -529,6 +525,16 @@ class AdapterUpdateDialog extends Component<AdapterUpdateDialogProps, AdapterUpd
         );
     }
 
+    /** Hosts with the version installed there */
+    renderHosts(hosts: HostVersion[]): JSX.Element {
+        return (
+            <HostList
+                socket={this.props.socket}
+                hosts={hosts.map(({ host, version }) => ({ host, note: version }))}
+            />
+        );
+    }
+
     /** The choice to update the adapter on the other hosts of a multihost system, which have an older version */
     renderOtherHosts(): JSX.Element | null {
         if (!this.props.otherHosts?.length) {
@@ -537,7 +543,9 @@ class AdapterUpdateDialog extends Component<AdapterUpdateDialogProps, AdapterUpd
         if (this.props.otherHostsOnly) {
             return (
                 <Typography sx={{ mb: 1 }}>
-                    {this.t('Is updated on: %s', formatHostVersions(this.props.otherHosts))}
+                    <TextWithIcons text={hosts => this.t('Is updated on: %s', hosts)}>
+                        {this.renderHosts(this.props.otherHosts)}
+                    </TextWithIcons>
                 </Typography>
             );
         }
@@ -553,7 +561,11 @@ class AdapterUpdateDialog extends Component<AdapterUpdateDialogProps, AdapterUpd
                         }}
                     />
                 }
-                label={this.t('Also update on the other hosts: %s', formatHostVersions(this.props.otherHosts))}
+                label={
+                    <TextWithIcons text={hosts => this.t('Also update on the other hosts: %s', hosts)}>
+                        {this.renderHosts(this.props.otherHosts)}
+                    </TextWithIcons>
+                }
             />
         );
     }
@@ -574,10 +586,13 @@ class AdapterUpdateDialog extends Component<AdapterUpdateDialogProps, AdapterUpd
                         <span style={styles.dependencyEntry}>
                             <span>{text}</span>
                             <span style={styles.dependencyWrongHosts}>
-                                {this.t(
-                                    'Not fulfilled on the following hosts: %s',
-                                    dependency.wrongHosts.map(h => `${h.host} (${h.installedVersion})`).join(', '),
-                                )}
+                                <TextWithIcons
+                                    text={hosts => this.t('Not fulfilled on the following hosts: %s', hosts)}
+                                >
+                                    {this.renderHosts(
+                                        dependency.wrongHosts.map(h => ({ host: h.host, version: h.installedVersion })),
+                                    )}
+                                </TextWithIcons>
                             </span>
                         </span>
                     </State>
@@ -637,9 +652,7 @@ class AdapterUpdateDialog extends Component<AdapterUpdateDialogProps, AdapterUpd
                             <Box
                                 component="span"
                                 sx={styles.repoLatestVersionText}
-                            >
-                                (latest)
-                            </Box>
+                            >{`(${I18n.t('latest')})`}</Box>
                         ) : null}
                         {stableVersion && stableVersion === entry.version ? (
                             <Box

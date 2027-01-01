@@ -4,6 +4,7 @@ import { Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, B
 import { Close as IconCancel } from '@mui/icons-material';
 
 import { type Translate, IconTrash } from '@iobroker/gui-components';
+import EntityIcon from '@/components/EntityIcon';
 
 interface GroupDeleteDialogProps {
     t: Translate;
@@ -23,6 +24,11 @@ export default function GroupDeleteDialog(props: GroupDeleteDialogProps): JSX.El
             <DialogTitle>{props.t('Please confirm')}</DialogTitle>
             <DialogContent>
                 <DialogContentText>
+                    <EntityIcon
+                        type="group"
+                        src={props.group.common.icon}
+                        size={24}
+                    />
                     {props.t('Do you want to delete group %s?', props.getText(props.group.common.name))}
                 </DialogContentText>
             </DialogContent>

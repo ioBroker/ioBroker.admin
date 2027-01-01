@@ -432,14 +432,15 @@ class UsersList extends Component<UsersListProps, UsersListState> {
                     }
                 }
             } catch (e) {
-                window.alert(`Cannot delete user: ${e}`);
+                // not every translation ends with a space
+                window.alert(`${this.props.t('Cannot delete user: ').trimEnd()} ${e}`);
             }
         }
         if (newPassword) {
             try {
                 await this.props.socket.changePassword(user._id, newPassword);
             } catch (e) {
-                window.alert(`Cannot change password: ${e}`);
+                window.alert(`${this.props.t('Cannot set password: ').trimEnd()} ${e}`);
             }
         }
         this.setState({ userEditDialog: false }, () => this.updateData());
@@ -452,7 +453,7 @@ class UsersList extends Component<UsersListProps, UsersListState> {
                 try {
                     await this.props.socket.delObject(originalId);
                 } catch (e) {
-                    window.alert(`Cannot delete user: ${e}`);
+                    window.alert(this.props.t('Cannot delete group: %s', (e as Error).toString()));
                 }
             }
             this.setState({ groupEditDialog: false }, () => this.updateData());
@@ -481,7 +482,7 @@ class UsersList extends Component<UsersListProps, UsersListState> {
                     }),
                 ),
             )
-            .catch(e => window.alert(`Cannot delete user: ${e}`))
+            .catch(e => window.alert(`${this.props.t('Cannot delete user: ').trimEnd()} ${e}`))
             .then(() => {
                 this.setState({ userDeleteDialog: false }, () => this.updateData());
             });
@@ -491,7 +492,7 @@ class UsersList extends Component<UsersListProps, UsersListState> {
         this.props.socket
             .delObject(groupId)
             .then(() => this.setState({ groupDeleteDialog: false }, () => this.updateData()))
-            .catch(e => window.alert(`Cannot delete user: ${e}`));
+            .catch(e => window.alert(this.props.t('Cannot delete group: %s', e.toString())));
 
     addUserToGroup = (userId: string, groupId: string): void => {
         const group = this.state.groups?.find(g => g._id === groupId);
@@ -501,7 +502,7 @@ class UsersList extends Component<UsersListProps, UsersListState> {
             this.props.socket
                 .setObject(group._id, group)
                 .then(() => this.updateData())
-                .catch(e => window.alert(`Cannot delete user: ${e}`));
+                .catch(e => window.alert(this.props.t('Cannot add user to group: %s', e.toString())));
         }
     };
 

@@ -54,12 +54,14 @@ If this option is disabled, the simple configuration page could be accessed unde
 
 ## Documentation of the installation
 
-The button "Export documentation" in the header of the tab "Overview" creates a manual of the installation as a Markdown
-file, e.g. for maintenance or a handover. Only administrators see it. The file contains:
+The button "Export documentation" in the header of the tab "Overview" creates a manual of the installation as an HTML
+or Markdown file, e.g. for maintenance or a handover. The browser can print the HTML file or save it as PDF. Only administrators see it. The file contains:
 
 - the hosts and instances, the rooms and the devices
 - for each device where it is used: scripts, views, scenes, logging, ... A use of an alias is listed at the device that
   the alias points to
+- a diagram for each device that is used in 2 to 12 places (can be switched off). In the Markdown file it is written in
+  Mermaid, so the program that shows the file must support it
 - for each script, view or scene what it uses
 - the gaps: instances that do not run, did not answer or cannot tell what they use, and aliases without a target
 
@@ -111,7 +113,61 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (@Apollon77) Revised all texts and the translations
+- (@GermanBluefox) Health: the paw at the ring of the score is no longer cut off and stands upright
+- (@krobipd) Custom settings: the columns of a table are no longer saved as settings named `0`, `1`, ...
+- (@disaster123) Objects can be read again after a failed read, without reloading the page
+- (@disaster123) A tab without a link shows an error instead of a second admin
+- (@Voodoo2man) Health: references to objects of the wrong type are reported
+- (@Voodoo2man) Health: a broken alias can be repaired directly from the finding
+- (@GermanBluefox) Health: a kept state without an object shows where it is named, with a link (#3911)
+- (@GermanBluefox) Usages of a state: adapters that are too old to report them are named
+- (@GermanBluefox) Overview: the documentation of the installation can be exported as HTML too (#3923)
+- (@GermanBluefox) Overview: the English documentation of the installation uses "state" instead of "data point" (#3922)
+- (@GermanBluefox) Health: objects without an installed adapter are explained better, the old object `connected` can be deleted (#3924)
+- (@GermanBluefox) Health: menu entries that an adapter no longer has are reported and can be removed (#3895)
+- (@GermanBluefox) Health: adapter diagnostics offer a text for a GitHub issue with all versions (#3896)
+- (@GermanBluefox) Overview: the documentation of the installation contains diagrams that show where a device is used (#3886)
+- (@GermanBluefox) Settings of admin: the option "Apply access rights for selected instances" had no effect and works now. If it was set before, it must be enabled once again (#3933)
+- (@GermanBluefox) Health: an instance that is offline can be hidden until it is online again (#3929)
+- (@GermanBluefox) Objects: a duration (role `value.timer`) is no longer shown as a date (#3930)
+- (@GermanBluefox) Objects: the edit dialog shows integer values and current dates again
+- (@GermanBluefox) Setup wizard: HTTPS is no longer switched off if the instance already has certificates (#3940)
+- (@GermanBluefox) Adapters: the rating of the installed version uses the correct word form for its number of votes (#3934)
+- (@GermanBluefox) System settings, wizard: the country list contains the current countries and names (#3935)
+- (@GermanBluefox) Hosts: the remove button of a running or the current host is shown disabled, with the reason as tooltip (#3937)
+- (@GermanBluefox) Base settings: wrong labels and hints of the log transports and of the database settings were corrected (#3936)
+- (@GermanBluefox) Setup wizard: if no certificates are found, the message says that HTTPS was switched off, not the authentication (#3939)
+- (@GermanBluefox) Texts that were always shown in English are translated, e.g. in the discovery dialog and in error messages (#3938)
+- (@GermanBluefox) Update of js-controller: removed the outdated hint about the update from 1.x to 2.x (#3941)
 - (@ThomasPohl) Credentials: added the template "Login/private key" with a masked multiline field for the key
+
+### 8.5.4 (2026-12-29)
+- (@GermanBluefox) Health: missing folders in `scriptEnabled` and `scriptProblem` of the JavaScript adapter are listed as "Adapter diagnostics" (#3910)
+- (@GermanBluefox) Health: states that an adapter writes without an object are listed under "Adapter diagnostics" and do not count in the score, old values of `iobroker update` can be deleted (#3911)
+- (@GermanBluefox) Icons of hosts, categories, users and groups are shown wherever they are named
+- (@GermanBluefox) Log of an instance: the newest entry is on top, like in the log tab
+- (@GermanBluefox) Settings of an adapter: a field with a list from the instance (`autocompleteSendTo`) shows the stored value also when the instance is not running
+
+### 8.5.3 (2026-12-29)
+- (@GermanBluefox) Users can change their own password without the right to write users. Without the login, the password of the default user can be changed only with this right
+- (@ticaki) Health: a default history in the system settings that is a deleted instance is reported, with one history instance left it can be set by a click
+- (@handcraftedbygod) Intro: a new or changed link is no longer lost when the shown instances were changed too (#3899)
+- (@Voodoo2man) Fixed vertical scrolling in legacy adapter settings on narrow screens (#3897)
+- (@Garfonso) Discovery: the inputs dialog (e.g. for a PIN or password) works again, nested inputs like `native.devices.0.pin` no longer replace the whole array
+- (@GermanBluefox) Update of admin: with the option "Reload after update" the page is reloaded by itself 5 seconds after the update
+- (@GermanBluefox) Intro: a new card shows a QR code with the local address and the iobroker.pro account for the app "ioBroker Visu"
+- (@GermanBluefox) Hosts: updates of the operating system can be ignored until a newer version is available
+- (@GermanBluefox) Objects: a broken object no longer crashes the page, and the import skips such objects (#3871)
+- (@GermanBluefox) Objects: the filter by name shows everything below a found object (#3906)
+
+### 8.5.2 (2026-12-28)
+- (@GermanBluefox) Categories: the selected category is in the address, so links and the back and forward buttons of the browser work
+- (@GermanBluefox) Health: Mio leads from an empty category, or one with missing objects, directly to it
+- (@GermanBluefox) Improved the rights for users without administrator rights
+- (@GermanBluefox) admin starts also if the stored content of a repository is damaged (#3900)
+- (@GermanBluefox) Users: dragging in the color picker no longer crashes the page (#3893)
+- (@GermanBluefox) Improved the display of SVG icons
 
 ### 8.5.1 (2026-12-27)
 - (@GermanBluefox) Health: a list of all batteries tells when each will probably be almost empty, and a battery that will be soon is reported (#3885)
@@ -131,9 +187,9 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: the house counts the too weak signals apart, "Load the mesh" explains what it does
 - (@GermanBluefox) Health: the object IDs in the findings are links to the object browser (#3842)
 - (@Schimi1983) Health: a host that crashed or lost its power is reported as offline. If the first admin instance ran on it, another admin instance sends the notification
-- (Voodoo2man) Health: improved missing object diagnostics with exact widget IDs and direct links to each affected widget or script location
+- (@Voodoo2man) Health: improved missing object diagnostics with exact widget IDs and direct links to each affected widget or script location
 - (@GermanBluefox) Health: the IDs of states without an object are labelled, and a click on one shows its value, who wrote it and when (#3866)
-- (Voodoo2man) Displayed the package and installed adapter versions before TGZ installations, checked file transfer support per host, and allowed explicit confirmation if version verification was unavailable.
+- (@Voodoo2man) Displayed the package and installed adapter versions before TGZ installations, checked file transfer support per host, and allowed explicit confirmation if version verification was unavailable.
 - (@Brainbug01) The page is reloaded after admin was updated from npm or a URL in the install dialog; the window with the command stayed open
 - (@GermanBluefox) Custom settings of not installed adapters are shown in the object custom dialog and can be deleted (#3843)
 - (@GermanBluefox) Instances: an adapter with a web extension and a process of its own (`info.extension` false) is red when its process does not run (#3838)
@@ -143,52 +199,10 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Security: sessions end when the user is disabled or deleted or gets a new password
 - (@GermanBluefox) Security: without the login, web pages of other hosts cannot connect to admin; exceptions in the instance settings
 
-### 8.4.4 (2026-12-25)
-- (@searchformyusername) Quick access: the Node.js update symbol of a host is only shown for an update within the installed major version (#3152)
-- (@M1kad0) An adapter listed in `ifInstalledDependencies` is no longer demanded if it is not installed (#3877)
-- (@Gaspode69) Health: generic value states such as AES_KEY no longer make push-buttons silent sensors (#3858)
-- (@GermanBluefox) Health: states without an object that nobody wrote for 30 days can be deleted, and all IDs of a finding copied
-- (@GermanBluefox) Health: Iobix, the power button of the ioBroker logo, can be chosen instead of Mio
-- (@GermanBluefox) Health: repeated or garbled text after an answer of the AI is cut off
-- (@Brainbug01) Health: "Free up disk space" keeps the newest backups of each adapter instance and each host (#3848)
-- (@GermanBluefox) Health: clearer text for commands that a device has not confirmed (#3868)
-- (@GermanBluefox) Health: the English texts say "state" instead of "data point" (#3867)
-- (@GermanBluefox) Health: old values of js-controller before 7.2.3 on instances (e.g. `hue.0`) are explained and can be deleted (#3860)
-- (@GermanBluefox) Health: house view with the radio devices and their problems by room, and the Zigbee mesh
-- (@GermanBluefox) Health: a device with an `unreach` state is judged by it, not by `online`, so sleeping Shelly sensors on battery are no longer unreachable
-- (@GermanBluefox) Instances: the list can be grouped by the process the instances run in: own process, js-controller or compact group
-- (@GermanBluefox) Instances: compact groups can get a name and a color; instances can be moved to another group or host by drag and drop
-- (@GermanBluefox) Instances: a daemon with a web extension is no longer shown as running when its host does not run
-- (@GermanBluefox) Instances: "default group" in the dialog of the compact group no longer moves the instance into the process of js-controller
-- (@GermanBluefox) Instances: dark host icons are shown on white, so they stay visible in the dark theme
-- (@GermanBluefox) Objects: the buttons to expand show the open folder again and the buttons to collapse the closed one
-- (@GermanBluefox) `@tsconfig/node22` is only a development dependency and outdated e-mail addresses of the authors were removed (#3881)
-- (@monlex13) Base settings: "With password" (multi-host) and "No stdout outputs" (log) stay off after saving; they were shown and saved as on again
-- (@GermanBluefox) The new state roles `sensor.presence`, `level.mode.custom`, `value.mode.custom`, `value.power.active` and those of cameras can be selected when editing an object or an alias
-- (@GermanBluefox) Assignment to rooms and functions: presence sensors are suggested for a function named presence ("Anwesenheit") or security
-- (@searchformyusername) The dialog of the Node.js update says that Node.js stays in the installed major version and links to the description of a major upgrade (#2553)
-
-### 8.4.3 (2026-12-21)
-- (@GermanBluefox) The prompt for external MCP clients no longer mentions admin-local tools in the knowledge part (#3812)
-- (@GermanBluefox) Health: buttons and remote controls are no silent sensors (#3834)
-- (@GermanBluefox) Health: a presence (`sensor.presence`) is no silent sensor (#3833)
-- (@GermanBluefox) Health: unreachable devices and silent sensors can be hidden until they are reachable again (#3844)
-- (@GermanBluefox) Health with Mio can be switched off completely in the settings of admin
-- (@GermanBluefox) States can be selected by room and function
-- (@GermanBluefox) News condition `number-of-objects` counts the objects in memory instead of loading them all from the database (#3850)
-- (@GermanBluefox) System health: missing parents are also checked in 0_userdata.0, alias objects are no longer checked for data points with children (#3821)
-
-### 8.4.2 (2026-12-19)
-- (@GermanBluefox) Health: icon and widget sets are no longer adapters without an instance (#3837)
-- (@GermanBluefox) Switches of Mio and the Christmas decoration are kept in `system.config`
-- (@GermanBluefox) Health: a device of an instance is no longer counted again from `info.clients` (#3832)
-- (@GermanBluefox) Health: states without an object; Mio deletes those of deleted instances (#3824)
-- (@GermanBluefox) Updated gui-components to 10.4.18: the usage button in the object browser is as big as the other icons
-
 ## License
 
 The MIT License (MIT)
 
-Copyright (c) 2014-2026 bluefox <dogafox@gmail.com>
+Copyright (c) 2014-2027 bluefox <dogafox@gmail.com>
 
 [Full license text](LICENSE)

@@ -256,7 +256,10 @@ describe('Deep check of the system health', () => {
         __filename,
     );
     const { applyFix } = requireTs('../src-admin/src/components/SystemHealth/fixes.ts', __filename);
-    const { activeFindings, applyExceptions, readSettings } = requireTs('../src/lib/health/report.ts', __filename);
+    const { activeFindings, applyExceptions, buildReport, readSettings } = requireTs(
+        '../src/lib/health/report.ts',
+        __filename,
+    );
     const host = 'system.host.local';
     const now = Date.UTC(2026, 11, 14);
     const instance = (id, common = {}, native = {}) => ({
@@ -318,6 +321,10 @@ describe('Deep check of the system health', () => {
             },
         );
         const findings = audit.checkReferences(objects);
+        assert.equal(
+            findings.find(f => f.subject === 'enum.rooms.kitchen').link,
+            '#tab-enums/select/enum.rooms.kitchen',
+        );
         assert.deepEqual(findings.find(f => f.subject === 'enum.rooms.kitchen').fix, {
             type: 'enumMembers',
             id: 'enum.rooms.kitchen',
@@ -325,6 +332,23 @@ describe('Deep check of the system health', () => {
         });
         assert.deepEqual(findings.find(f => f.subject === 'scene.0.evening').fix.remove, ['hue.0.old']);
         assert.equal(findings.find(f => f.subject === 'scene.0.night').fix, undefined);
+    });
+
+    it('leads from an empty room or function directly to it in the categories', () => {
+        const getEnum = (id, members) => ({ _id: id, type: 'enum', common: { name: id, members }, native: {} });
+        const findings = audit.checkEmptyEnums({
+            'enum.rooms': getEnum('enum.rooms', []),
+            'enum.rooms.bath': getEnum('enum.rooms.bath', ['hue.0.lamp.on']),
+            'enum.rooms.büro/süd': getEnum('enum.rooms.büro/süd', []),
+            'enum.functions.light': getEnum('enum.functions.light', undefined),
+        });
+        assert.deepEqual(
+            findings.map(f => f.link),
+            [
+                `#tab-enums/select/${encodeURIComponent('enum.rooms.büro/süd')}`,
+                '#tab-enums/select/enum.functions.light',
+            ],
+        );
     });
 
     it('reports the IDs that active scripts use but that do not exist, one finding per script', () => {
@@ -399,6 +423,58 @@ describe('Deep check of the system health', () => {
         assert.equal(noLocations[0].usageLocations, undefined);
     });
 
+    it('reports existing objects of explicitly incompatible types without confusing unknown or inactive references', () => {
+        const target = 'radar2.0.phone';
+        const withTarget = { ...objects, [target]: { type: 'channel', common: {}, native: {} } };
+        const usage = {
+            id: target,
+            expectedTypes: ['state'],
+            where: ['Phone', 'Line 2'],
+            objectId: 'script.js.Phone',
+            link: '#script/2',
+        };
+        const findings = audit.checkUsages(withTarget, {
+            sources: {
+                'javascript.0': {
+                    usages: [
+                        usage,
+                        { ...usage, expectedTypes: ['state', 'channel'] },
+                        { ...usage, expectedTypes: undefined },
+                        { ...usage, pattern: true },
+                        { ...usage, active: false },
+                        { ...usage, runtime: true },
+                        { ...usage, id: 'radar2.0.missing' },
+                    ],
+                },
+                system: { usages: [{ ...usage, objectId: 'alias.0.phone', where: ['Alias'] }] },
+            },
+        });
+        const wrong = findings.filter(f => f.check === 'wrongUsageType');
+        assert.equal(wrong.length, 2);
+        assert.equal(wrong[0].id, 'wrongUsageType/javascript.0/script.js.Phone');
+        assert.deepEqual(wrong[0].ids, [target]);
+        assert.deepEqual(wrong[0].usageLocations, [
+            {
+                id: target,
+                where: ['Phone', 'Line 2'],
+                link: '#script/2',
+                expectedTypes: ['state'],
+                actualType: 'channel',
+            },
+        ]);
+        assert.equal(wrong[0].fix, undefined);
+        assert.deepEqual(findings.find(f => f.check === 'missingUsage').ids, ['radar2.0.missing']);
+        assert.deepEqual(
+            audit.checkUsages(
+                { ...withTarget, [target]: { type: 'state' } },
+                {
+                    sources: { 'javascript.0': { usages: [usage] } },
+                },
+            ),
+            [],
+        );
+    });
+
     it('finds broken instances and offers the fixes only where they are unambiguous', () => {
         objects['system.adapter.zigbee.0'] = instance('zigbee.0');
         objects['system.adapter.hue.1'] = instance('hue.1', { host: 'old-pi' });
@@ -425,6 +501,36 @@ describe('Deep check of the system health', () => {
         // with a second host Mio cannot know where the instance belongs
         objects['system.host.other'] = { _id: 'system.host.other', type: 'host', common: {}, native: {} };
         assert.equal(audit.checkInstances(objects).find(f => f.check === 'instanceUnknownHost').fix, undefined);
+    });
+
+    it('finds a default history that is a deleted instance and sets the only one that is left', () => {
+        const config = history => ({ _id: 'system.config', type: 'config', common: { defaultHistory: history } });
+        const found = () => audit.checkInstances(objects).filter(f => f.check === 'defaultHistoryMissing');
+        objects['system.adapter.sql.1'] = instance('sql.1', { getHistory: true });
+        objects['system.config'] = config('sql.1');
+        assert.deepEqual(found(), []);
+        // nothing is chosen: js-controller takes the first history instance itself
+        objects['system.config'] = config('');
+        assert.deepEqual(found(), []);
+        objects['system.config'] = config('influxdb.1');
+        assert.deepEqual(found(), [
+            {
+                id: 'defaultHistoryMissing/influxdb.1',
+                check: 'defaultHistoryMissing',
+                lens: 'config',
+                severity: 'warning',
+                subject: 'influxdb.1',
+                link: '#tab-health/system',
+                fix: { type: 'extend', id: 'system.config', patch: { common: { defaultHistory: 'sql.1' } } },
+            },
+        ]);
+        // with a second history instance Mio cannot know which one is meant, without any there is nothing to set
+        objects['system.adapter.history.0'] = instance('history.0', { getHistory: true });
+        assert.equal(found()[0].fix, undefined);
+        delete objects['system.adapter.history.0'];
+        delete objects['system.adapter.sql.1'];
+        assert.equal(found().length, 1);
+        assert.equal(found()[0].fix, undefined);
     });
 
     it('finds two servers on one port and an admin without password, but not the port of a device', () => {
@@ -634,6 +740,73 @@ describe('Deep check of the system health', () => {
         assert.deepEqual(audit.checkStructure(objects), []);
     });
 
+    describe('missing folders in javascript.X (#3910)', () => {
+        const add = (...ids) => ids.forEach(id => (objects[id] = state(id)));
+        const missing = () => audit.checkStructure(objects).filter(f => f.subject.startsWith('javascript.'));
+        const brief = findings => findings.map(f => [f.id, f.subject, f.value, f.ids, !!f.diagnostic]);
+        const score = findings =>
+            buildReport(
+                { issues: [], incomplete: false, pending: false, startingUntil: 0 },
+                { findings, checkedAt: now, names: {}, skipped: [] },
+                readSettings(null),
+                new Set(),
+            ).score;
+
+        it('lists those in scriptEnabled and scriptProblem as adapter diagnostics, not counted in the score', () => {
+            add('javascript.0.scriptEnabled.Heating.main', 'javascript.0.scriptProblem.Heating.main');
+            const findings = missing();
+            assert.deepEqual(brief(findings), [
+                [
+                    'missingParents/javascript.0/adapter',
+                    'javascript.0',
+                    '4',
+                    [
+                        'javascript.0.scriptEnabled',
+                        'javascript.0.scriptEnabled.Heating',
+                        'javascript.0.scriptProblem',
+                        'javascript.0.scriptProblem.Heating',
+                    ],
+                    true,
+                ],
+            ]);
+            assert.equal(score(findings), 100);
+        });
+
+        it('keeps those above the states of the user as a regular finding with the same ID', () => {
+            add('javascript.0.my.folder.state', 'javascript.0.scriptEnabledFoo.x');
+            const findings = missing();
+            assert.deepEqual(brief(findings), [
+                [
+                    'missingParents/javascript.0',
+                    'javascript.0',
+                    '3',
+                    ['javascript.0.my', 'javascript.0.my.folder', 'javascript.0.scriptEnabledFoo'],
+                    false,
+                ],
+            ]);
+            assert.ok(score(findings) < 100);
+        });
+
+        it('makes two findings of both, in every instance, and hides each on its own', () => {
+            objects['system.adapter.javascript.1'] = instance('javascript.1');
+            add('javascript.1.my.state', 'javascript.1.scriptEnabled.main');
+            const findings = missing();
+            const own = ['missingParents/javascript.1', 'javascript.1', '1', ['javascript.1.my'], false];
+            const maintained = [
+                'missingParents/javascript.1/adapter',
+                'javascript.1',
+                '1',
+                ['javascript.1.scriptEnabled'],
+                true,
+            ];
+            assert.deepEqual(brief(findings), [own, maintained]);
+            const without = id => brief(activeFindings(findings, readSettings({ ignored: [id] }), false));
+            assert.deepEqual(without(own[0]), [maintained]);
+            assert.deepEqual(without(maintained[0]), [own]);
+            assert.deepEqual(applyExceptions(findings, ['javascript.1']), []);
+        });
+    });
+
     it('reports states without an object by namespace, and deletes all of deleted instances, else the old ones', () => {
         const old = { val: 1, ts: Date.UTC(2020, 0, 1), from: 'system.adapter.hue.1' };
         const states = {
@@ -771,7 +944,9 @@ describe('Deep check of the system health', () => {
             findingMessage(admin, {}, t),
             '8 states in admin.0 have no object (last written by javascript.0: probably a script or view still uses it). ' +
                 '6 of them not offered for deletion: written in the last 30 days (would come back), ' +
-                'belongs to the system, named in a script or a setting',
+                'belongs to the system, named in a script or a setting. ' +
+                'Check the place where a state is named, and remove the reference if the state is not needed there ' +
+                'any more: after the next check it can be offered for deletion',
         );
         // without the usages, what the scripts and the settings name still counts
         const [blind] = audit.checkStatesWithoutObject(objects, Object.keys(states), states, now, null);
@@ -797,8 +972,10 @@ describe('Deep check of the system health', () => {
             'hm-rpc.0.ABC.20.OTHER': old,
             // a view uses the device
             'hm-rpc.0.DEF.1.STATE': old,
+            // the settings of an instance name the state
+            'hm-rpc.0.GHI.1.STATE': old,
         };
-        objects['system.adapter.hm-rpc.0'] = instance('hm-rpc.0', {});
+        objects['system.adapter.hm-rpc.0'] = instance('hm-rpc.0', {}, { watched: 'hm-rpc.0.GHI.1.STATE' });
         objects['script.js.Heizung'] = {
             _id: 'script.js.Heizung',
             type: 'script',
@@ -812,7 +989,15 @@ describe('Deep check of the system health', () => {
                         { id: 'hm-rpc.0.ABC.1.NAMED', where: ['Rooms', 'Kitchen'], objectId: 'enum.rooms.kitchen' },
                     ],
                 },
-                'vis-2.0': { usages: [{ id: 'hm-rpc.0.DEF', where: ['main', 'w000001'] }] },
+                'vis-2.0': {
+                    usages: [
+                        {
+                            id: 'hm-rpc.0.DEF',
+                            where: ['main', 'w000001'],
+                            link: '%web_protocol%://%ip%:%web_port%/vis-2/edit.html#main/w000001',
+                        },
+                    ],
+                },
             },
         };
         const [finding, ...rest] = audit.checkStatesWithoutObject(objects, Object.keys(states), states, now, usages);
@@ -825,19 +1010,33 @@ describe('Deep check of the system health', () => {
                 source: 'system',
                 where: ['Rooms', 'Kitchen'],
                 objectId: 'enum.rooms.kitchen',
+                link: '#tab-enums/select/enum.rooms.kitchen',
             },
-            'hm-rpc.0.ABC.2.BUILT': { kind: 'mention', id: 'hm-rpc.0.ABC.2', objectId: 'script.js.Heizung' },
+            'hm-rpc.0.ABC.2.BUILT': {
+                kind: 'mention',
+                id: 'hm-rpc.0.ABC.2',
+                objectId: 'script.js.Heizung',
+                link: '#tab-javascript/script/script.js.Heizung',
+            },
             'hm-rpc.0.DEF.1.STATE': {
                 kind: 'usage',
                 id: 'hm-rpc.0.DEF',
                 source: 'vis-2.0',
                 where: ['main', 'w000001'],
                 objectId: undefined,
+                link: '%web_protocol%://%ip%:%web_port%/vis-2/edit.html#main/w000001',
+            },
+            // named in the settings of an instance: they are opened (#3911)
+            'hm-rpc.0.GHI.1.STATE': {
+                kind: 'mention',
+                id: 'hm-rpc.0.GHI.1.STATE',
+                objectId: 'system.adapter.hm-rpc.0',
+                link: '#tab-instances/config/system.adapter.hm-rpc.0',
             },
         });
         // when each was written last, for the list
         assert.equal(finding.written['hm-rpc.0.ABC.1.NAMED'], now - 500 * day);
-        assert.equal(Object.keys(finding.written).length, 5);
+        assert.equal(Object.keys(finding.written).length, 6);
 
         const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
         assert.equal(
@@ -882,6 +1081,187 @@ describe('Deep check of the system health', () => {
         await assert.rejects(applyFix(socket, fix, t), /Instance admin\.0 exists again/);
         await applyFix(socket, { ...fix, before }, t);
         assert.deepEqual(Object.keys(store), ['admin.0.written', 'admin.0.hasObject']);
+    });
+
+    it('lists the states that an instance itself writes without an object as adapter diagnostics (#3911)', () => {
+        const day = 86_400_000;
+        const own = { val: 1, ts: now - 2 * 3_600_000, from: 'system.adapter.hue.0' };
+        const states = {
+            'hue.0.own.a': own,
+            'hue.0.own.b': { ...own, ts: now - 30 * day },
+            // a script or a plugin wrote it
+            'hue.0.byScript': { ...own, from: 'system.adapter.javascript.0' },
+            'hue.0.byPlugin': { ...own, from: 'system.adapter.hue.0.plugins.docker' },
+            // the adapter does not write them any more
+            'hue.0.old': { ...own, ts: now - 400 * day },
+            'hue.0.named.value': { ...own, ts: now - 400 * day },
+            'system.adapter.hue.0.own': own,
+            // of a deleted instance
+            'hue.1.own': { ...own, from: 'system.adapter.hue.1' },
+            // scripts make these
+            'javascript.0.own': { ...own, from: 'system.adapter.javascript.0' },
+        };
+        objects['script.js.a'] = {
+            _id: 'script.js.a',
+            type: 'script',
+            common: { source: "getState('hue.0.named.value').val" },
+        };
+        const findings = audit.checkStatesWithoutObject(objects, Object.keys(states), states, now);
+        const before = now - 30 * day;
+        assert.deepEqual(
+            findings.map(f => [f.id, f.subject, f.diagnostic, f.value, f.ids, f.fix]),
+            [
+                [
+                    'stateNoObject/hue.0/adapter',
+                    'hue.0',
+                    true,
+                    '2||hue.0|recent',
+                    ['hue.0.own.a', 'hue.0.own.b'],
+                    undefined,
+                ],
+                [
+                    'stateNoObject/hue.0',
+                    'hue.0',
+                    undefined,
+                    '5||javascript.0|recent,used',
+                    ['hue.0.byPlugin', 'hue.0.byScript', 'hue.0.named.value', 'hue.0.old', 'system.adapter.hue.0.own'],
+                    { type: 'deleteStates', instance: 'hue.0', ids: ['hue.0.old'], before },
+                ],
+                [
+                    'stateNoObject/hue.1',
+                    'hue.1',
+                    undefined,
+                    '1|deleted|hue.1',
+                    ['hue.1.own'],
+                    { type: 'deleteStates', instance: 'hue.1', ids: ['hue.1.own'] },
+                ],
+                [
+                    'stateNoObject/javascript.0',
+                    'javascript.0',
+                    undefined,
+                    '1||javascript.0|recent',
+                    ['javascript.0.own'],
+                    undefined,
+                ],
+            ],
+        );
+        const [adapterOwn, others] = findings;
+        assert.ok(findings.every(f => f.check === 'stateNoObject'));
+        assert.deepEqual(Object.keys(adapterOwn.written), adapterOwn.ids);
+        assert.equal(adapterOwn.usedBy, undefined);
+        assert.deepEqual(Object.keys(others.written), others.ids);
+        assert.deepEqual(Object.keys(others.usedBy), ['hue.0.named.value']);
+
+        const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
+        assert.equal(
+            findingMessage(adapterOwn, {}, t),
+            '2 states in hue.0 have no object. The adapter itself writes values here without creating an object for them',
+        );
+
+        // only the others count in the score, and "don't report again" for them does not hide those of the adapter
+        const live = { issues: [], incomplete: false, pending: false, startingUntil: 0 };
+        const report = list =>
+            buildReport(
+                live,
+                { findings: list, checkedAt: now, names: {}, skipped: [] },
+                readSettings(null),
+                new Set(),
+            );
+        assert.equal(report([adapterOwn]).score, 100);
+        assert.deepEqual(report([adapterOwn]).gains, {});
+        assert.ok(report([adapterOwn, others]).score < 100);
+        const settings = readSettings({ ignored: ['stateNoObject/hue.0'] });
+        assert.deepEqual(activeFindings([adapterOwn, others], settings, false), [adapterOwn]);
+    });
+
+    it('deletes the old values of "iobroker update", but no other state of the system (#3911)', async () => {
+        const day = 86_400_000;
+        const number = 'system.adapter.admin.0.info.updatesNumber';
+        const list = 'system.adapter.admin.0.info.updatesList';
+        const other = 'system.adapter.admin.0.info.other';
+        const recent = { val: 1, ts: now - day, from: 'system.host.local.cli' };
+        const old = { ...recent, ts: now - 31 * day };
+        const before = now - 30 * day;
+        objects['system.adapter.admin.0'] = instance('admin.0');
+        const run = states => audit.checkStatesWithoutObject(objects, Object.keys(states), states, now);
+        const t = (text, ...args) => args.reduce((result, arg) => result.replace('%s', arg), text);
+        const hint = ids =>
+            `Old values of "iobroker update" (${ids}): fixed in js-controller, no issue is needed. ` +
+            'They can be deleted when nobody has written them for 30 days';
+
+        // still written: nothing to do for the user
+        const [written, ...none] = run({ [number]: recent, [list]: recent });
+        assert.deepEqual(none, []);
+        assert.equal(written.id, 'stateNoObject/admin.0/adapter');
+        assert.equal(written.diagnostic, true);
+        assert.equal(written.fix, undefined);
+        assert.equal(
+            findingMessage(written, {}, t),
+            `2 states in admin.0 have no object. ${hint(`${list}, ${number}`)}`,
+        );
+
+        // not written any more: offered, the other state of the system is not
+        const [offered, ...rest] = run({ [number]: old, [list]: old, [other]: old });
+        assert.deepEqual(rest, []);
+        assert.equal(offered.id, 'stateNoObject/admin.0');
+        assert.equal(offered.diagnostic, undefined);
+        assert.match(offered.value, /^3\|\|.*\|system$/);
+        assert.deepEqual(offered.fix, { type: 'deleteStates', instance: 'admin.0', ids: [list, number], before });
+        assert.equal(
+            findingMessage(offered, {}, t),
+            '3 states in admin.0 have no object. 1 of them not offered for deletion: belongs to the system. ' +
+                hint(`${list}, ${number}`),
+        );
+
+        // one of each: two findings
+        assert.deepEqual(
+            run({ [number]: recent, [list]: old }).map(f => [f.id, f.ids, f.fix?.ids]),
+            [
+                ['stateNoObject/admin.0/adapter', [number], undefined],
+                ['stateNoObject/admin.0', [list], [list]],
+            ],
+        );
+
+        // the same name at another adapter is no value of `iobroker update`, neither old nor new
+        const foreign = 'system.adapter.hue.0.info.updatesList';
+        for (const state of [recent, old]) {
+            const [finding] = run({ [foreign]: state });
+            assert.equal(finding.id, 'stateNoObject/hue.0');
+            assert.equal(finding.diagnostic, undefined);
+            assert.equal(finding.fix, undefined);
+        }
+
+        // named in a script: kept
+        objects['script.js.a'] = { _id: 'script.js.a', type: 'script', common: { source: `getState('${list}').val` } };
+        const [named] = run({ [list]: old });
+        assert.equal(named.fix, undefined);
+        assert.deepEqual(named.usedBy, {
+            [list]: {
+                kind: 'mention',
+                id: list,
+                objectId: 'script.js.a',
+                link: '#tab-javascript/script/script.js.a',
+            },
+        });
+
+        // before deleting, Mio looks again: no other state of the system, none written meanwhile
+        const store = { [number]: recent, [list]: old, [other]: old, [foreign]: old };
+        const socket = {
+            getObject: async () => null,
+            getState: async id => store[id] || null,
+            getRawSocket: () => ({
+                emit: (command, id, cb) => {
+                    assert.equal(command, 'delState');
+                    delete store[id];
+                    cb(null);
+                },
+            }),
+        };
+        await applyFix(socket, { type: 'deleteStates', instance: 'admin.0', ids: Object.keys(store), before }, t);
+        assert.deepEqual(Object.keys(store), [number, other, foreign]);
+        // of a deleted instance, all of it is deleted as before
+        await applyFix(socket, { type: 'deleteStates', instance: 'hue.0', ids: [foreign] }, t);
+        assert.deepEqual(Object.keys(store), [number, other]);
     });
 
     it('reports old values of js-controller on an instance by themselves, and deletes only them', async () => {
@@ -1019,6 +1399,183 @@ describe('Deep check of the system health', () => {
         assert.deepEqual(finding.ids, ['knx', 'knx.admin']);
         assert.equal(finding.link, '#tab-objects/select/knx');
         assert.equal(finding.fix, undefined);
+    });
+
+    it('explains what to do about them, and offers to delete the old object `connected` (#3924)', () => {
+        const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), key);
+        const { checkHint, findingItem } = requireTs(
+            '../src-admin/src/components/SystemHealth/messages.ts',
+            __filename,
+        );
+        objects['knx.admin'] = { _id: 'knx.admin', type: 'meta', common: {} };
+        const [knx] = audit.checkLeftovers(objects).map(finding => findingItem(finding, {}, t));
+        assert.equal(knx.message, 'One object begins with "knx", but no adapter of this name is installed');
+        assert.match(checkHint(knx, t), /delete it in the object list/);
+
+        delete objects['knx.admin'];
+        objects.connected = {
+            _id: 'connected',
+            type: 'info',
+            common: { name: 'Info about connected socket clients', type: 'string', read: true, write: false },
+        };
+        const [old, ...rest] = audit.checkLeftovers(objects).map(finding => findingItem(finding, {}, t));
+        assert.equal(rest.length, 0);
+        assert.match(old.message, /^The object "connected" was left behind by an old version/);
+        assert.deepEqual(old.fix, { type: 'delete', ids: ['connected'] });
+        assert.equal(checkHint(old, t), '');
+
+        // vis-web-admin still brings it, and another object of this name is not known
+        objects['system.adapter.vis-web-admin'] = { _id: 'system.adapter.vis-web-admin', type: 'adapter', common: {} };
+        assert.equal(audit.checkLeftovers(objects)[0].fix, undefined);
+        delete objects['system.adapter.vis-web-admin'];
+        objects.connected.common.name = 'My connections';
+        assert.equal(audit.checkLeftovers(objects)[0].fix, undefined);
+    });
+
+    describe('menu entries that the adapter no longer has (#3895)', () => {
+        const id = 'system.adapter.tractive-gps.0';
+        let files;
+        const fileExists = async (storage, file) => files.includes(`${storage}/${file}`);
+        const check = async () =>
+            (await audit.checkObsoleteTabs(objects, fileExists)).map(f => [f.id, f.severity, f.value, f.fix]);
+        const broken = [['obsoleteTab/tractive-gps.0', 'warning', undefined, { type: 'removeTab', id }]];
+        beforeEach(() => {
+            files = [];
+            objects['system.adapter.tractive-gps'] = {
+                _id: 'system.adapter.tractive-gps',
+                type: 'adapter',
+                common: { name: 'tractive-gps', version: '4.0.1' },
+            };
+            objects[id] = instance('tractive-gps.0', { version: '4.0.1', adminTab: { name: 'Tractive GPS' } });
+        });
+
+        it('offers to remove an entry whose page is gone', async () => {
+            assert.deepEqual(await check(), broken);
+            objects[id].common.adminTab = { link: 'adapter/tractive-gps/map.html?x=1#y' };
+            assert.deepEqual(await check(), broken);
+            objects[id].common.adminTab = { link: 'tab.json5' };
+            assert.deepEqual(await check(), broken);
+        });
+
+        it('does not report an entry that works', async () => {
+            files = ['tractive-gps.admin/tab_m.html'];
+            assert.deepEqual(await check(), []);
+            objects[id].common.adminTab = { link: '/adapter/tractive-gps/map.html' };
+            files = ['tractive-gps.admin/map.html'];
+            assert.deepEqual(await check(), []);
+            // the adapter still has it
+            files = [];
+            objects['system.adapter.tractive-gps'].common.adminTab = {};
+            assert.deepEqual(await check(), []);
+            // the host of the instance still has the version with the tab
+            delete objects['system.adapter.tractive-gps'].common.adminTab;
+            objects[id].common.version = '2.1.0';
+            assert.deepEqual(await check(), []);
+        });
+
+        it('only mentions an entry that leads elsewhere, and none that cannot be checked', async () => {
+            for (const link of ['%protocol%://%ip%:%port%', 'https://example.com/tab.html', 'adapter/other/tab.html']) {
+                objects[id].common.adminTab = { link };
+                assert.deepEqual(await check(), [['obsoleteTab/tractive-gps.0', 'info', 'link', undefined]], link);
+            }
+            objects[id].common.adminTab = {};
+            const failing = await audit.checkObsoleteTabs(objects, async () => {
+                throw new Error('no connection');
+            });
+            assert.deepEqual(failing, []);
+        });
+
+        it('is part of the deep check, unless switched off', async () => {
+            const asked = [];
+            const source = {
+                getObjects: async () => objects,
+                getStates: async () => ({}),
+                getUsages: async () => ({ sources: {} }),
+                fileExists: async (storage, file) => {
+                    asked.push(`${storage}/${file}`);
+                    return false;
+                },
+            };
+            const count = result => result.findings.filter(f => f.check === 'obsoleteTab').length;
+            assert.equal(count(await audit.runAudit(source, [], () => now)), 1);
+            assert.deepEqual(asked, ['tractive-gps.admin/tab.html', 'tractive-gps.admin/tab_m.html']);
+            assert.equal(count(await audit.runAudit(source, ['obsoleteTab'], () => now)), 0);
+            assert.equal(asked.length, 2);
+        });
+
+        it('removes only the menu entry', async () => {
+            const t = (key, ...args) => args.reduce((text, arg) => text.replace('%s', arg), key);
+            const { applyFix } = requireTs('../src-admin/src/components/SystemHealth/fixes.ts', __filename);
+            const written = [];
+            const socket = {
+                getObject: async key => (objects[key] ? structuredClone(objects[key]) : null),
+                setObject: async (key, obj) => void written.push([key, obj]),
+            };
+            objects[id].native = { user: 'me' };
+            const { adminTab, ...common } = objects[id].common;
+            assert.ok(adminTab);
+            await applyFix(socket, { type: 'removeTab', id }, t);
+            assert.deepEqual(written, [[id, { ...objects[id], common }]]);
+            // updated meanwhile: the adapter has a tab again
+            objects['system.adapter.tractive-gps'].common.adminTab = {};
+            await applyFix(socket, { type: 'removeTab', id }, t);
+            assert.equal(written.length, 1);
+        });
+    });
+
+    it('writes the text of an adapter diagnostic for an issue, in English and with the versions (#3896)', async () => {
+        const { readIssueInfo, issuesUrl } = requireTs(
+            '../src-admin/src/components/SystemHealth/issueText.ts',
+            __filename,
+        );
+        const item = {
+            id: 'stateWithChildren/homeconnect.0',
+            check: 'stateWithChildren',
+            lens: 'config',
+            severity: 'info',
+            subject: 'homeconnect.0',
+            name: 'homeconnect.0',
+            value: '60',
+            message: 'Auf Deutsch',
+            ids: Array.from({ length: 60 }, (_, i) => `homeconnect.0.s${i}`),
+            diagnostic: true,
+        };
+        const store = {
+            'system.adapter.homeconnect.0': {
+                common: {
+                    host: 'pi',
+                    version: '1.4.2',
+                    readme: 'https://github.com/iobroker-community-adapters/ioBroker.homeconnect/blob/master/README.md',
+                },
+            },
+            'system.host.pi': {
+                common: { installedVersion: '8.0.3' },
+                native: { process: { versions: { node: '24.1.0' } }, os: { platform: 'linux' } },
+            },
+            'system.adapter.admin.0': { common: { version: '8.5.5' } },
+        };
+        const socket = { getCurrentInstance: async () => 'admin.0', getObject: async key => store[key] };
+        const { text, issues } = await readIssueInfo(socket, item);
+        assert.equal(issues, 'https://github.com/iobroker-community-adapters/ioBroker.homeconnect/issues');
+        assert.match(
+            text,
+            /^### States with objects below them\n\n60 states in homeconnect\.0 have objects below them/,
+        );
+        assert.match(text, /homeconnect\.0\.s49\n\.\.\. and 10 more\n```/);
+        assert.match(
+            text,
+            /- Adapter homeconnect: 1\.4\.2\n- js-controller: 8\.0\.3\n- Node\.js: 24\.1\.0\n- Platform: linux\n- admin: 8\.5\.5\n/,
+        );
+        assert.doesNotMatch(text, /Deutsch/);
+
+        // what cannot be read is left out
+        const bare = await readIssueInfo(
+            { getCurrentInstance: async () => 'admin.0', getObject: () => Promise.reject(new Error('no rights')) },
+            item,
+        );
+        assert.equal(bare.issues, undefined);
+        assert.doesNotMatch(bare.text, /undefined|^- /m);
+        assert.equal(issuesUrl('https://example.com/a/b/README.md'), undefined);
     });
 
     it('reports adapters that are installed on a host without an instance there, except those the host needs', () => {
@@ -1454,6 +2011,24 @@ describe('Deep check of the system health', () => {
         );
         assert.ok(result.findings.some(f => f.check === 'unreachable' && f.subject === 'hue.0.door'));
         assert.deepEqual(result.icons, { 'hue.0.door': 'adapter/hue/icons/door.png' });
+    });
+
+    it('sends the picture of a reported category, but no file name', async () => {
+        const picture = 'data:image/svg+xml;base64,AAAA';
+        const room = (id, icon) =>
+            (objects[id] = { _id: id, type: 'enum', common: { name: 'Room', members: ['hue.9.gone'], icon } });
+        room('enum.rooms.withPicture', picture);
+        room('enum.rooms.withFile', 'room.png');
+        const result = await audit.runAudit(
+            { getObjects: async () => objects, getStates: async () => ({}), getUsages: async () => ({ sources: {} }) },
+            [],
+            () => now,
+        );
+        for (const id of ['enum.rooms.withPicture', 'enum.rooms.withFile']) {
+            assert.ok(result.findings.some(finding => finding.subject === id));
+        }
+        assert.equal(result.icons['enum.rooms.withPicture'], picture);
+        assert.equal(result.icons['enum.rooms.withFile'], undefined);
     });
 
     it('takes the connection of an instance for the instance, never for a device', () => {
@@ -2263,6 +2838,13 @@ describe('Deep check of the system health', () => {
             findingMessage(blind, {}, t),
             'One data point in 0_userdata.0.room was not written for over a year, and nothing uses it (vis-2.0 does not tell what it uses: look there before deleting)',
         );
+        // too old to tell them (scenes before 5.6.1), but not javascript: its scripts are searched here
+        objects['system.adapter.scenes.0'] = instance('scenes.0');
+        const outdated = [{ instance: 'scenes.0' }, { instance: 'javascript.0' }];
+        const withOldScenes = audit
+            .checkUserStates(objects, states, { ...usages, outdated }, now)
+            .find(f => f.id === 'unusedState/0_userdata.0.room');
+        assert.equal(withOldScenes.value, '1|vis-2.0, scenes.0');
         // an instance that could not tell: nothing is sure
         usages.sources['javascript.0'].timeout = true;
         assert.deepEqual(unused(audit.checkUserStates(objects, states, usages, now)), []);
@@ -2339,7 +2921,11 @@ describe('Deep check of the system health', () => {
         assert.equal(asked, 1);
         assert.ok(!result.findings.some(f => f.check === 'missingUsage'));
         asked = 0;
-        await audit.runAudit(source, ['missingUsage', 'unusedState'], () => now);
+        result = await audit.runAudit(source, ['missingUsage', 'unusedState'], () => now);
+        assert.equal(asked, 1, 'type check still needs usages');
+        assert.ok(!result.findings.some(f => f.check === 'missingUsage'));
+        asked = 0;
+        await audit.runAudit(source, ['missingUsage', 'wrongUsageType', 'unusedState'], () => now);
         assert.equal(asked, 0);
     });
 
@@ -2605,6 +3191,47 @@ describe('Links of the findings', () => {
             usageLocationsById({ ...usage, usageLocations: undefined }),
             usage.ids.map(id => ({ id, locations: [] })),
         );
+    });
+
+    it('renders incompatible object types and the exact source location in Health', function () {
+        this.timeout(180000);
+        const { createRequire } = require('node:module');
+        const frontendRequire = createRequire(require('node:path').join(__dirname, '../src-admin/package.json'));
+        const React = frontendRequire('react');
+        const { renderToStaticMarkup } = frontendRequire('react-dom/server');
+        const { default: UsageLocationList } = requireTs(
+            '../src-admin/src/components/SystemHealth/UsageLocationList.tsx',
+            __filename,
+        );
+        const item = findingItem(
+            {
+                id: 'wrongUsageType/javascript.0/script.js.Phone',
+                check: 'wrongUsageType',
+                lens: 'config',
+                severity: 'warning',
+                subject: 'Phone',
+                value: 'javascript.0',
+                ids: ['radar2.0.phone'],
+                usageLocations: [
+                    {
+                        id: 'radar2.0.phone',
+                        where: ['Phone', 'Line 2'],
+                        link: '#script/2',
+                        expectedTypes: ['state'],
+                        actualType: 'channel',
+                    },
+                ],
+            },
+            {},
+            t,
+        );
+        assert.equal(item.message, 'Phone uses objects of the wrong type');
+        assert.equal(item.source, 'javascript.0');
+        const html = renderToStaticMarkup(React.createElement(UsageLocationList, { item, t, onOpen: () => {} }));
+        assert.match(html, /radar2\.0\.phone/);
+        assert.match(html, /Line 2/);
+        assert.match(html, /Expected object type: state; actual: channel/);
+        assert.match(html, /aria-label="Open: radar2\.0\.phone/);
     });
 
     it('renders small findings directly with exact widget links and no expansion control', function () {

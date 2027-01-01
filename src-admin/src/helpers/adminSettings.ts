@@ -28,6 +28,11 @@ export interface AdminGuiSettings {
      * js-controller). `null` stands for a group whose name and color were removed again.
      */
     compactGroups?: Record<string, Record<string, CompactGroupSettings | null>>;
+    /**
+     * Updates of the operating system the user does not want to see, by host name. One text (see `ignoreOsUpdates` in
+     * `helpers/osUpdates.ts`) and no list, because `extendObject` would mix the old list with the new one.
+     */
+    ignoredOsUpdates?: Record<string, string>;
 }
 
 /** What the user gave a compact group: both are shown in the list of instances */
@@ -176,20 +181,42 @@ export async function changeCompactGroupSettings(
     const name = value?.name?.trim() || '';
     const color = value?.color || '';
     const entry: CompactGroupSettings | null = name || color ? { name, color } : null;
-    const apply = (base: AdminGuiSettings): AdminGuiSettings => ({
+    await applyAdminSettings(base => ({
         ...base,
         compactGroups: {
             ...base.compactGroups,
             [host]: { ...base.compactGroups?.[host], [group.toString()]: entry },
         },
-    });
+    }));
+}
+
+/**
+ * Stores which updates of the operating system of a host are not shown any more, for every browser. Only a user who
+ * may change objects can store it.
+ *
+ * @param host the name of the host, without `system.host.`
+ * @param ignored text of `ignoreOsUpdates`, empty to show all again
+ */
+export async function changeIgnoredOsUpdates(host: string, ignored: string): Promise<void> {
+    await applyAdminSettings(base => ({
+        ...base,
+        ignoredOsUpdates: { ...base.ignoredOsUpdates, [host]: ignored },
+    }));
+}
+
+/**
+ * Changes a part of the settings at once on this page, and in `system.config` for every browser
+ *
+ * @param apply makes the new settings from the present ones
+ */
+async function applyAdminSettings(apply: (base: AdminGuiSettings) => AdminGuiSettings): Promise<void> {
     const before = settings;
     update(apply(settings));
     if (!socket) {
         return;
     }
     try {
-        // another browser may have named another group in the meantime
+        // another browser may have changed another part in the meantime
         const admin = apply(adminOf(await socket.getObject(ID)));
         await socket.extendObject(ID, { common: { admin } });
     } catch (e) {
