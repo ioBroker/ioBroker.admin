@@ -708,7 +708,7 @@ export default abstract class HostGeneric<
                 onApply={() => {
                     this.props.socket
                         .setState(`${this.props.hostId}.logLevel`, this.state.logLevelSelect)
-                        .catch(e => window.alert(`Cannot set log level: ${e}`));
+                        .catch(e => window.alert(this.props.t('Cannot set log level: %s', e.toString())));
                     this.setState({ openDialogLogLevel: false });
                 }}
                 onClose={() => this.setState({ openDialogLogLevel: false, logLevelSelect: this.state.logLevel })}

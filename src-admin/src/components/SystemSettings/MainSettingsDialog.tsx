@@ -333,7 +333,6 @@ export default class MainSettingsDialog extends BaseSystemSettingsDialog<Props, 
                 riseOnHover: true,
             })
                 .addTo(map)
-                .bindPopup('Popup for any custom information.')
                 .on({ dragend: (evt: DragEndEvent) => this.onMarkerDragend(evt) });
         }
     };
