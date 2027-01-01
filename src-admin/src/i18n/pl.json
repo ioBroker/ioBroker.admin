@@ -1749,6 +1749,8 @@
     "service_group": "Konserwacja",
     "severity": "ważność",
     "show (default)": "pokazuj (domyślnie)",
+    "on": "włączony",
+    "off (default)": "wyłączony (domyślnie)",
     "show ignored": "Pokaż ignorowane",
     "show suggested": "Pokaż sugerowane",
     "show/hide item": "pokaż / ukryj element",

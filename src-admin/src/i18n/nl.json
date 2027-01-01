@@ -1749,6 +1749,8 @@
     "service_group": "Onderhoud",
     "severity": "ernst",
     "show (default)": "tonen (standaard)",
+    "on": "aan",
+    "off (default)": "uit (standaard)",
     "show ignored": "Genegeerde tonen",
     "show suggested": "Voorgestelde tonen",
     "show/hide item": "Item tonen/verbergen",
