@@ -110,7 +110,7 @@
     "A device that is used in %s to %s places has a diagram. An arrow points from the place to the device or to its alias. It is dashed if the use is disabled, comes from a pattern or was only seen at runtime.": "Пристрій, який використовується в кількості місць від %s до %s, має діаграму. Стрілка веде від місця до пристрою або до його аліасу. Вона пунктирна, якщо використання вимкнено, отримано за шаблоном або помічено лише під час роботи.",
     "Aliases": "Аліаси",
     "Data point": "Стан",
-    "Name": "Назва",
+    "Name": "Ім'я",
     "does not exist": "не існує",
     "None.": "Немає.",
     "Uses": "Використання",
