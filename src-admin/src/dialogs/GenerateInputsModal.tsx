@@ -10,6 +10,7 @@ import { type ConfigItemPanel, ConfigPanel } from '@iobroker/json-config';
 
 import AceEditor from '../components/AceEditor';
 import OsmMap from '../components/LazyOsmMap';
+import { commentLines, initialInputValue } from '../helpers/discoveryInputs';
 
 const styles: Record<string, React.CSSProperties> = {
     root: {
@@ -78,8 +79,8 @@ const TabPanel: React.FC<TabPanelProps> = ({ children, value, index, title, cust
         </div>
     );
 };
-type InputType = 'password' | 'checkbox' | 'select' | 'link' | 'comment' | 'text' | 'name' | 'title';
-type InputControlType = 'password' | 'checkbox' | 'select' | 'text' | 'staticText' | 'header';
+type InputType = 'password' | 'checkbox' | 'select' | 'link' | 'comment' | 'text' | 'number' | 'name' | 'title';
+type InputControlType = 'password' | 'checkbox' | 'select' | 'text' | 'number' | 'staticText' | 'header';
 
 const types: Record<InputType, InputControlType> = {
     password: 'password',
@@ -88,11 +89,12 @@ const types: Record<InputType, InputControlType> = {
     link: 'staticText',
     comment: 'staticText',
     text: 'text',
+    number: 'number',
     name: 'staticText',
     title: 'staticText',
 };
 
-interface DiscoveryInstanceCommentInput {
+export interface DiscoveryInstanceCommentInput {
     /** Link to attribute, like: 'native.user' */
     name: string;
     def: string | boolean | number;
@@ -213,42 +215,41 @@ const GenerateInputsModal: React.FC<GenerateInputsModalProps> = ({
         const objValue: {
             [key: string]: string | boolean | number;
         } = {};
-        if (newInstance?.comment?.add && Array.isArray(newInstance?.comment?.add)) {
-            newInstance.comment.add.forEach((text: string, idx: number) => (objSchema[idx] = { type: 'header', text }));
+        // The names of the attributes are no numbers: an object sorts those, and a line would replace an input
+        commentLines(newInstance?.comment).forEach(
+            (text: string, idx: number) => (objSchema[`line${idx}`] = { type: 'header', text }),
+        );
 
-            newInstance.comment.inputs?.forEach((el, idx) => {
-                objSchema[idx + 1] = {
-                    ...el,
-                    type: types[el.type],
-                    label: el.title,
-                    text: el.def ? el.def.toString() : '',
-                    href: el.def ? el.def.toString() : '',
-                    sm: 6,
-                    newLine: true,
-                };
+        newInstance?.comment?.inputs?.forEach((el, idx) => {
+            const attr = `input${idx}`;
+            objSchema[attr] = {
+                ...el,
+                type: types[el.type],
+                label: el.title,
+                text: el.def ? el.def.toString() : '',
+                href: el.def ? el.def.toString() : '',
+                sm: 6,
+                newLine: true,
+            };
 
-                if (el.type === 'link') {
-                    objSchema[idx + 1].button = true;
-                    objSchema[idx + 1].variant = 'contained';
-                    objSchema[idx + 1].href = el.def ? el.def.toString() : '';
-                    objSchema[idx + 1].text = el.title;
-                    objSchema[idx + 1].icon =
-                        'data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgMjQgMjQiPjxwYXRoIGZpbGw9ImN1cnJlbnRDb2xvciIgZD0iTTExLjk5IDJDNi40NyAyIDIgNi40OCAyIDEyczQuNDcgMTAgOS45OSAxMEMxNy41MiAyMiAyMiAxNy41MiAyMiAxMlMxNy41MiAyIDExLjk5IDJ6bTYuOTMgNmgtMi45NWMtLjMyLTEuMjUtLjc4LTIuNDUtMS4zOC0zLjU2IDEuODQuNjMgMy4zNyAxLjkxIDQuMzMgMy41NnpNMTIgNC4wNGMuODMgMS4yIDEuNDggMi41MyAxLjkxIDMuOTZoLTMuODJjLjQzLTEuNDMgMS4wOC0yLjc2IDEuOTEtMy45NnpNNC4yNiAxNEM0LjEgMTMuMzYgNCAxMi42OSA0IDEycy4xLTEuMzYuMjYtMmgzLjM4Yy0uMDguNjYtLjE0IDEuMzItLjE0IDIgMCAuNjguMDYgMS4zNC4xNCAySDQuMjZ6bS44MiAyaDIuOTVjLjMyIDEuMjUuNzggMi40NSAxLjM4IDMuNTYtMS44NC0uNjMtMy4zNy0xLjktNC4zMy0zLjU2em0yLjk1LThINS4wOGMuOTYtMS42NiAyLjQ5LTIuOTMgNC4zMy0zLjU2QzguODEgNS41NSA4LjM1IDYuNzUgOC4wMyA4ek0xMiAxOS45NmMtLjgzLTEuMi0xLjQ4LTIuNTMtMS45MS0zLjk2aDMuODJjLS40MyAxLjQzLTEuMDggMi43Ni0xLjkxIDMuOTZ6TTE0LjM0IDE0SDkuNjZjLS4wOS0uNjYtLjE2LTEuMzItLjE2LTIgMC0uNjguMDctMS4zNS4xNi0yaDQuNjhjLjA5LjY1LjE2IDEuMzIuMTYgMiAwIC42OC0uMDcgMS4zNC0uMTYgMnptLjI1IDUuNTZjLjYtMS4xMSAxLjA2LTIuMzEgMS4zOC0zLjU2aDIuOTVjLS45NiAxLjY1LTIuNDkgMi45My00LjMzIDMuNTZ6TTE2LjM2IDE0Yy4wOC0uNjYuMTQtMS4zMi4xNC0yIDAtLjY4LS4wNi0xLjM0LS4xNC0yaDMuMzhjLjE2LjY0LjI2IDEuMzEuMjYgMnMtLjEgMS4zNi0uMjYgMmgtMy4zOHoiPjwvcGF0aD48L3N2Zz4=';
-                }
+            if (el.type === 'link') {
+                objSchema[attr].button = true;
+                objSchema[attr].variant = 'contained';
+                objSchema[attr].href = el.def ? el.def.toString() : '';
+                objSchema[attr].text = el.title;
+                objSchema[attr].icon =
+                    'data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgMjQgMjQiPjxwYXRoIGZpbGw9ImN1cnJlbnRDb2xvciIgZD0iTTExLjk5IDJDNi40NyAyIDIgNi40OCAyIDEyczQuNDcgMTAgOS45OSAxMEMxNy41MiAyMiAyMiAxNy41MiAyMiAxMlMxNy41MiAyIDExLjk5IDJ6bTYuOTMgNmgtMi45NWMtLjMyLTEuMjUtLjc4LTIuNDUtMS4zOC0zLjU2IDEuODQuNjMgMy4zNyAxLjkxIDQuMzMgMy41NnpNMTIgNC4wNGMuODMgMS4yIDEuNDggMi41MyAxLjkxIDMuOTZoLTMuODJjLjQzLTEuNDMgMS4wOC0yLjc2IDEuOTEtMy45NnpNNC4yNiAxNEM0LjEgMTMuMzYgNCAxMi42OSA0IDEycy4xLTEuMzYuMjYtMmgzLjM4Yy0uMDguNjYtLjE0IDEuMzItLjE0IDIgMCAuNjguMDYgMS4zNC4xNCAySDQuMjZ6bS44MiAyaDIuOTVjLjMyIDEuMjUuNzggMi40NSAxLjM4IDMuNTYtMS44NC0uNjMtMy4zNy0xLjktNC4zMy0zLjU2em0yLjk1LThINS4wOGMuOTYtMS42NiAyLjQ5LTIuOTMgNC4zMy0zLjU2QzguODEgNS41NSA4LjM1IDYuNzUgOC4wMyA4ek0xMiAxOS45NmMtLjgzLTEuMi0xLjQ4LTIuNTMtMS45MS0zLjk2aDMuODJjLS40MyAxLjQzLTEuMDggMi43Ni0xLjkxIDMuOTZ6TTE0LjM0IDE0SDkuNjZjLS4wOS0uNjYtLjE2LTEuMzItLjE2LTIgMC0uNjguMDctMS4zNS4xNi0yaDQuNjhjLjA5LjY1LjE2IDEuMzIuMTYgMiAwIC42OC0uMDcgMS4zNC0uMTYgMnptLjI1IDUuNTZjLjYtMS4xMSAxLjA2LTIuMzEgMS4zOC0zLjU2aDIuOTVjLS45NiAxLjY1LTIuNDkgMi45My00LjMzIDMuNTZ6TTE2LjM2IDE0Yy4wOC0uNjYuMTQtMS4zMi4xNC0yIDAtLjY4LS4wNi0xLjM0LS4xNC0yaDMuMzhjLjE2LjY0LjI2IDEuMzEuMjYgMnMtLjEgMS4zNi0uMjYgMmgtMy4zOHoiPjwvcGF0aD48L3N2Zz4=';
+            }
 
-                if (el.type === 'password') {
-                    objSchema[idx + 1].repeat = true;
-                }
+            if (el.type === 'password') {
+                objSchema[attr].repeat = true;
+            }
 
-                if (el.def !== undefined) {
-                    objValue[idx + 1] = '';
-                }
-
-                if (el.type === 'checkbox') {
-                    objValue[idx + 1] = false;
-                }
-            });
-        }
+            const value = initialInputValue(el);
+            if (value !== undefined) {
+                objValue[attr] = value;
+            }
+        });
         return {
             schema: { type: 'panel' as const, items: objSchema },
             initialData: objValue,
