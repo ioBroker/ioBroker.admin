@@ -307,6 +307,7 @@ const tabsInfo: Record<string, { order: number; icon?: JSX.Element; host?: boole
 /** English titles (translation keys) of the built-in tabs whose name is not the title */
 const TAB_TITLES: Record<string, string> = {
     'tab-auditlog': 'Audit log',
+    'tab-enums': 'Categories',
     'tab-health': 'Health',
 };
 

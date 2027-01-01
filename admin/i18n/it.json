@@ -56,7 +56,7 @@
     "Read about Let's Encrypt certificates": "Informazioni sui certificati Let's Encrypt",
     "Register the redirect URI \"<address of this admin>/sso-callback\" at the identity provider.": "Registrare l'URI di reindirizzamento \"<indirizzo di questo admin>/sso-callback\" presso il provider di identità.",
     "Reverse proxy": "Reverse proxy",
-    "Run as": "Avvia come",
+    "Run as": "Esegui come",
     "Scopes": "Scope",
     "Secure(HTTPS)": "Connessione sicura (HTTPS)",
     "Single sign-on": "Single sign-on",

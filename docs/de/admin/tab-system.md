@@ -4,7 +4,7 @@ Hier werden grundlegende Parameter für ioBroker eingestellt.
 
 ![Admin Systemeinstellungen](img/tab-system_Systemeinstellungen.jpg)
 
-## Haupteinstellungen
+## Allgemeine Einstellungen
 
 ### Systemsprache
 

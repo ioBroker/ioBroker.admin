@@ -63,7 +63,8 @@ describe('Inputs of a discovered instance (isolated browser)', function () {
         // like the other GUI tests: the runners of GitHub (Ubuntu 24.04) allow no sandbox of Chrome
         browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] });
         page = await browser.newPage();
-        page.setDefaultTimeout(6000);
+        // the bundle with all controls of json-config takes some seconds to load, longer on a busy machine
+        page.setDefaultTimeout(30_000);
         page.on('pageerror', error => errors.push(error.message));
         await page.setViewport({ width: 1000, height: 900 });
     });
