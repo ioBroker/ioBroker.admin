@@ -694,7 +694,9 @@ export default class Config extends Component<ConfigProps, ConfigState> {
                                         common: { enabled: !this.state.running },
                                     })
                                     .catch(error =>
-                                        window.alert(this.props.t('Cannot set log level: %s', error.toString())),
+                                        window.alert(
+                                            this.props.t('Cannot start or stop the instance: %s', error.toString()),
+                                        ),
                                     );
                             }
                         }}
@@ -726,7 +728,7 @@ export default class Config extends Component<ConfigProps, ConfigState> {
                             this.props.socket
                                 .extendObject(`system.adapter.${this.props.adapter}.${this.props.instance}`, {})
                                 .catch(error =>
-                                    window.alert(this.props.t('Cannot set log level: %s', error.toString())),
+                                    window.alert(this.props.t('Cannot restart the instance: %s', error.toString())),
                                 );
                         }}
                         onFocus={event => event.stopPropagation()}
