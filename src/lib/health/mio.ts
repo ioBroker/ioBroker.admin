@@ -84,11 +84,11 @@ export function cleanQuestion(message: unknown): MioQuestion | null {
 /** Who answers: Mio, or for those who do not want him, Iobix or a plain assistant */
 function who(plain?: boolean, figure?: 'iobi'): string {
     if (plain) {
-        return 'You are the assistant on the system status page of ioBroker admin.';
+        return 'You are the assistant on the Health page of ioBroker admin.';
     }
     return figure === 'iobi'
-        ? 'You are Iobix, the power button of the ioBroker logo with a face, gloves and sneakers, on the system status page of ioBroker admin.'
-        : 'You are Mio, the tomcat on the system status page of ioBroker admin.';
+        ? 'You are Iobix, the power button of the ioBroker logo with a face, gloves and sneakers, on the Health page of ioBroker admin.'
+        : 'You are Mio, the tomcat on the Health page of ioBroker admin.';
 }
 
 const nameOf = (figure?: 'iobi'): string => (figure === 'iobi' ? 'Iobix' : 'Mio');

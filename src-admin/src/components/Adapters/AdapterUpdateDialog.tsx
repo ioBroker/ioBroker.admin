@@ -652,9 +652,7 @@ class AdapterUpdateDialog extends Component<AdapterUpdateDialogProps, AdapterUpd
                             <Box
                                 component="span"
                                 sx={styles.repoLatestVersionText}
-                            >
-                                (latest)
-                            </Box>
+                            >{`(${I18n.t('latest')})`}</Box>
                         ) : null}
                         {stableVersion && stableVersion === entry.version ? (
                             <Box

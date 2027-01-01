@@ -97,6 +97,57 @@ describe('Wizard of the first start (isolated browser)', function () {
         assert.equal(await isOn(), false);
     });
 
+    /** Press "Finish" with these settings: what was written, where the wizard goes, and what is still chosen */
+    const finish = async (options, settings) => {
+        await page.evaluate(_options => window.openWizard(_options), {
+            auth: true,
+            licenseConfirmed: true,
+            ...options,
+        });
+        // the new wizard has read the instance and taken over its settings: only then the steps have no license any more
+        await page.waitForFunction(
+            () => window.wizard?.adminInstance && !window.wizard.state.steps.includes('license'),
+        );
+        return page.evaluate(async _settings => {
+            await new Promise(resolve => window.wizard.setState(_settings, resolve));
+            await window.wizard.onClose();
+            await new Promise(resolve => setTimeout(resolve, 50));
+            const { secure, errorText } = window.wizard.state;
+            return { written: window.written, closed: window.closedWith, secure, errorText };
+        }, settings);
+    };
+    const own = { certPublic: 'ownPublic', certPrivate: 'ownPrivate' };
+    const certificates = [
+        { name: 'defaultPrivate', type: 'private' },
+        { name: 'defaultPublic', type: 'public' },
+    ];
+
+    it('switches HTTPS on with the certificates that the instance already has (#3940)', async () => {
+        const result = await finish({ native: own, certificates }, { secure: true });
+        assert.equal(result.errorText, '');
+        assert.deepEqual(result.written, [{ auth: true, secure: true, ...own }]);
+        assert.match(result.closed[0], /^https:/);
+    });
+
+    it('keeps HTTPS when only the authentication is changed (#3940)', async () => {
+        const result = await finish({ native: { ...own, secure: true } }, { auth: false });
+        assert.equal(result.secure, true);
+        assert.deepEqual(result.written, [{ auth: false, secure: true, ...own }]);
+    });
+
+    it('takes the certificates of the system if the instance has none', async () => {
+        const result = await finish({ native: { certPublic: '', certPrivate: '' }, certificates }, { secure: true });
+        assert.deepEqual(result.written, [
+            { auth: true, secure: true, certPublic: 'defaultPublic', certPrivate: 'defaultPrivate' },
+        ]);
+    });
+
+    it('switches HTTPS off only if there are no certificates at all', async () => {
+        const result = await finish({ native: { certPublic: '', certPrivate: '' } }, { secure: true });
+        assert.deepEqual([result.written, result.closed, result.secure], [[], [], false]);
+        assert.ok(result.errorText);
+    });
+
     for (const auth of [false, true]) {
         it(`shows the setting of the instance if the setup was done already: ${auth}`, async () => {
             await openAuthentication({ auth, licenseConfirmed: true });

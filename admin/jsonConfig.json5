@@ -489,7 +489,7 @@
                     lg: 12,
                     xl: 12,
                 },
-                applyRights: {
+                accessApplyRights: {
                     newLine: true,
                     type: 'checkbox',
                     label: 'Apply access rights for selected instances',

@@ -739,10 +739,11 @@ export function askApt(aptGet = '/usr/bin/apt-get'): () => Promise<string[] | nu
                 resolve(null);
                 return;
             }
+            // the output is parsed: `env` adds the language to the environment of the process
             execFile(
-                aptGet,
-                ['-s', 'autoremove'],
-                { timeout: 15_000, env: { ...process.env, LANG: 'C', LC_ALL: 'C' }, windowsHide: true },
+                '/usr/bin/env',
+                ['LANG=C', 'LC_ALL=C', aptGet, '-s', 'autoremove'],
+                { timeout: 15_000, windowsHide: true },
                 (error, stdout) => {
                     if (error) {
                         resolve(null);

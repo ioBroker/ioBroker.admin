@@ -375,7 +375,7 @@ export default function EnumEditDialog(props: EnumEditDialogProps): React.JSX.El
                     )}
                     <Grid size={{ xs: 12, md: 6 }}>
                         <IconPicker
-                            label="Icon"
+                            label={props.t('Icon')}
                             onlyDevices={props.objectMode || props.enum._id.startsWith('enum.functions.')}
                             onlyRooms={!props.objectMode && props.enum._id.startsWith('enum.rooms.')}
                             value={props.enum.common.icon}

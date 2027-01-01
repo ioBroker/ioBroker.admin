@@ -25,7 +25,7 @@ import { DialogConfirm, I18n, Icon, type Translate } from '@iobroker/gui-compone
 import { type AdminGuiConfig } from '@/types';
 
 import AdminUtils from '../../helpers/AdminUtils';
-import { COUNTRY_SEPARATOR, getCountryList } from '../../helpers/countries';
+import { COUNTRY_SEPARATOR, getCountryList, normalizeCountry } from '../../helpers/countries';
 import BaseSystemSettingsDialog from './BaseSystemSettingsDialog';
 
 const styles: Record<string, React.CSSProperties> = {
@@ -333,7 +333,6 @@ export default class MainSettingsDialog extends BaseSystemSettingsDialog<Props, 
                 riseOnHover: true,
             })
                 .addTo(map)
-                .bindPopup('Popup for any custom information.')
                 .on({ dragend: (evt: DragEndEvent) => this.onMarkerDragend(evt) });
         }
     };
@@ -562,7 +561,8 @@ export default class MainSettingsDialog extends BaseSystemSettingsDialog<Props, 
     }
 
     getCounters = (): JSX.Element => {
-        const items = getCountryList(this.props.t).map(name => (
+        const country = normalizeCountry(this.props.data.common.country);
+        const items = getCountryList(this.props.t, country).map(name => (
             <MenuItem
                 value={name}
                 key={name}
@@ -588,7 +588,7 @@ export default class MainSettingsDialog extends BaseSystemSettingsDialog<Props, 
                     variant="standard"
                     style={styles.formControl}
                     id="country"
-                    value={this.props.data.common.country}
+                    value={country}
                     onChange={this.handleChangeCountry}
                     displayEmpty
                 >

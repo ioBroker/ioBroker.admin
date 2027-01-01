@@ -16,7 +16,7 @@ const {
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { require: requireTs } = require('tsx/cjs/api');
-const { backupKind, cleanDisk, remoteContext, remoteDiskReport, scanDisk, shellQuote } = requireTs(
+const { askApt, backupKind, cleanDisk, remoteContext, remoteDiskReport, scanDisk, shellQuote } = requireTs(
     '../src/lib/health/disk.ts',
     __filename,
 );
@@ -257,6 +257,41 @@ describe('Free up disk space', () => {
                 .sort(),
         );
         assert.equal(readdirSync(directory).length, 7 + others.length);
+    });
+
+    it('asks apt in English, whatever the language of the system is', async function () {
+        if (process.platform === 'win32') {
+            this.skip();
+        }
+        // stands for apt-get: it answers in the language of its environment, and needs the rest of it too
+        const apt = join(root, 'apt-get');
+        writeFileSync(
+            apt,
+            `#!/bin/sh
+[ "$LC_ALL" = C ] && [ "$LANG" = C ] && [ -n "$PATH" ] && [ "$HOME" = "${root}" ] || { echo "Entf old"; exit; }
+echo "Reading package lists..."
+echo "Remv linux-image-6.1.0-old [6.1.0] $*"
+echo "Remv libold1"
+`,
+        );
+        chmodSync(apt, 0o755);
+        const { HOME, LANG } = process.env;
+        try {
+            process.env.HOME = root;
+            process.env.LANG = 'de_DE.UTF-8';
+            assert.deepEqual(await askApt(apt)(), ['linux-image-6.1.0-old', 'libold1']);
+        } finally {
+            for (const [name, value] of Object.entries({ HOME, LANG })) {
+                if (value === undefined) {
+                    delete process.env[name];
+                } else {
+                    process.env[name] = value;
+                }
+            }
+        }
+        writeFileSync(apt, '#!/bin/sh\necho "Remv half"\nexit 100\n');
+        assert.equal(await askApt(apt)(), null, 'apt failed');
+        assert.equal(await askApt(join(root, 'none'))(), null, 'no apt');
     });
 
     it('deletes only what it found itself, also a kept backup when the user chose it', async () => {

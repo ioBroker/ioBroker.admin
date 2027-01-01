@@ -531,9 +531,7 @@ class AdaptersUpdater extends Component<AdaptersUpdaterProps, AdaptersUpdaterSta
                                         <Box
                                             component="span"
                                             sx={styles.repoLatestVersionText}
-                                        >
-                                            (latest)
-                                        </Box>
+                                        >{`(${I18n.t('latest')})`}</Box>
                                     ) : null}
                                     {stableVersion === version ? (
                                         <Box

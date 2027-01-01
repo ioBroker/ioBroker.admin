@@ -1233,9 +1233,7 @@ export default abstract class AdapterGeneric<
                                             <Box
                                                 component="span"
                                                 sx={this.styles.repoLatestVersionText}
-                                            >
-                                                (latest)
-                                            </Box>
+                                            >{`(${this.props.context.t('latest')})`}</Box>
                                         ) : null}
                                         {stableVersion === version ? (
                                             <Box

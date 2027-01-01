@@ -561,7 +561,7 @@ class Instances extends Component<InstancesProps, InstancesState> {
         const instancesFromWorker = await this.props.instancesWorker.getObjects();
 
         if (!instancesFromWorker) {
-            window.alert('Cannot read instances!');
+            window.alert(this.props.t('Cannot read instances'));
             return;
         }
 

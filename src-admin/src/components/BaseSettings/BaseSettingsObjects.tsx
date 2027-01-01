@@ -386,7 +386,7 @@ export default class BaseSettingsObjects extends Component<BaseSettingsObjectsPr
                     >
                         <Grid>
                             <Tooltip
-                                title={this.props.t('switch_db_note')}
+                                title={this.props.t('switch_db_tooltip')}
                                 slotProps={{ popper: { sx: { pointerEvents: 'none' } } }}
                             >
                                 <FormControl
@@ -773,7 +773,7 @@ export default class BaseSettingsObjects extends Component<BaseSettingsObjectsPr
                                         />
                                     </FormGroup>
                                     <FormHelperText>
-                                        {this.props.t('By every write the backup of object.json will be created.')}
+                                        {this.props.t('A backup of the database file will be created on every write.')}
                                     </FormHelperText>
                                 </FormControl>
                             </Grid>

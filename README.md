@@ -113,6 +113,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (@Apollon77) Revised all texts and the translations
 - (@GermanBluefox) Health: the paw at the ring of the score is no longer cut off and stands upright
 - (@krobipd) Custom settings: the columns of a table are no longer saved as settings named `0`, `1`, ...
 - (@disaster123) Objects can be read again after a failed read, without reloading the page
@@ -127,6 +128,18 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: menu entries that an adapter no longer has are reported and can be removed (#3895)
 - (@GermanBluefox) Health: adapter diagnostics offer a text for a GitHub issue with all versions (#3896)
 - (@GermanBluefox) Overview: the documentation of the installation contains diagrams that show where a device is used (#3886)
+- (@GermanBluefox) Settings of admin: the option "Apply access rights for selected instances" had no effect and works now. If it was set before, it must be enabled once again (#3933)
+- (@GermanBluefox) Health: an instance that is offline can be hidden until it is online again (#3929)
+- (@GermanBluefox) Objects: a duration (role `value.timer`) is no longer shown as a date (#3930)
+- (@GermanBluefox) Objects: the edit dialog shows integer values and current dates again
+- (@GermanBluefox) Setup wizard: HTTPS is no longer switched off if the instance already has certificates (#3940)
+- (@GermanBluefox) Adapters: the rating of the installed version uses the correct word form for its number of votes (#3934)
+- (@GermanBluefox) System settings, wizard: the country list contains the current countries and names (#3935)
+- (@GermanBluefox) Hosts: the remove button of a running or the current host is shown disabled, with the reason as tooltip (#3937)
+- (@GermanBluefox) Base settings: wrong labels and hints of the log transports and of the database settings were corrected (#3936)
+- (@GermanBluefox) Setup wizard: if no certificates are found, the message says that HTTPS was switched off, not the authentication (#3939)
+- (@GermanBluefox) Texts that were always shown in English are translated, e.g. in the discovery dialog and in error messages (#3938)
+- (@GermanBluefox) Update of js-controller: removed the outdated hint about the update from 1.x to 2.x (#3941)
 
 ### 8.5.4 (2026-12-29)
 - (@GermanBluefox) Health: missing folders in `scriptEnabled` and `scriptProblem` of the JavaScript adapter are listed as "Adapter diagnostics" (#3910)
@@ -144,17 +157,9 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Update of admin: with the option "Reload after update" the page is reloaded by itself 5 seconds after the update
 - (@GermanBluefox) Intro: a new card shows a QR code with the local address and the iobroker.pro account for the app "ioBroker Visu"
 - (@GermanBluefox) Hosts: updates of the operating system can be ignored until a newer version is available
-- (@GermanBluefox) Hosts: a redundant pair shows both hosts, their connections and what the instances do on the slave; the role of the master can be moved with a button. It needs js-controller from the branch `feature/redundancy`
-- (@GermanBluefox) Redundant pair: shows for objects, states, files, directories and adapters whether both hosts have the same, and what is being copied with progress, speed and rest of time. Load, memory and disk of both hosts, the instances that already run on the slave, and the last events of the pair are shown too
-- (@GermanBluefox) Hosts: the data of a host shows its redundant pair with a button to all details, not only a small symbol in the row
-- (@GermanBluefox) Hosts: an assistant sets up a redundant pair. It shows the network cards and the serial ports, proposes the addresses, checks the router and the other host, and gives the commands for both hosts. Two Raspberry Pi can also be connected with three wires instead of a second network cable
-- (@GermanBluefox) Hosts: a redundant pair can be ended with a button: the master goes on alone with the shared address, and the other host does not start anymore
-- (@GermanBluefox) If the role of the master moves while admin is open at the address of one host, admin shows a button to the other host instead of waiting forever
-- (@GermanBluefox) Hosts: the assistant and the view of a redundant pair say if another device uses the address of a host too
-- (@GermanBluefox) Hosts: the view of a redundant pair says if the clocks of both hosts differ
-- (@GermanBluefox) Hosts: the view of a redundant pair shows whether the other host has all backups
-- (@GermanBluefox) Hosts: the view of a redundant pair shows for every instance with a database on each host (`sql`, `influxdb`, `recorder`) which time is missing, and how far the copy is. Passwords that are different on both hosts are stored encrypted
-- (@GermanBluefox) Instances: the settings of an instance on a redundant pair say above them which ones are different on both hosts, and have a field for each host there
+- (@GermanBluefox) Hosts: two hosts can work as a redundant pair. An assistant sets it up, and the view of the pair shows the role of both hosts, their connections, the last events and whether both have the same data. The role can be moved, and the pair ended, with a button. It is only shown if js-controller supports it (8.1, not released yet)
+- (@GermanBluefox) Redundant pair: the settings of an instance say which ones are different on both hosts, and have a field for each host there
+- (@GermanBluefox) Redundant pair: if the other host has taken over while admin is open, admin shows a button to this host instead of waiting forever
 - (@GermanBluefox) Redundant pair: admin supports the mode `warm`, so it is reachable within a few seconds after the other host has taken over
 - (@GermanBluefox) Objects: a broken object no longer crashes the page, and the import skips such objects (#3871)
 - (@GermanBluefox) Objects: the filter by name shows everything below a found object (#3906)
@@ -201,6 +206,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 
 The MIT License (MIT)
 
-Copyright (c) 2014-2026 bluefox <dogafox@gmail.com>
+Copyright (c) 2014-2027 bluefox <dogafox@gmail.com>
 
 [Full license text](LICENSE)
