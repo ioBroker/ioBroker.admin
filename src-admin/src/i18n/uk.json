@@ -232,7 +232,7 @@
     "Cannot create instance": "Не вдалося створити екземпляр",
     "Cannot create user: ": "Не вдається створити користувача: ",
     "Cannot delete user: ": "Не вдається видалити користувача: ",
-    "Cannot enable authentication as no certificates found!": "Неможливо ввімкнути HTTPS: сертифікатів не знайдено!",
+    "Cannot enable HTTPS because no certificates were found. HTTPS was switched off; press Finish again to continue without it.": "Неможливо ввімкнути HTTPS, оскільки сертифікати не знайдено. HTTPS було вимкнено; натиснути «Завершити» ще раз, щоб продовжити без HTTPS.",
     "Cannot install": "Не вдалося встановити",
     "Cannot parse JSON!": "Не вдається розібрати JSON!",
     "Cannot parse code!": "Не вдається розібрати код!",

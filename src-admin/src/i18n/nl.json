@@ -232,7 +232,7 @@
     "Cannot create instance": "Kan de instantie niet aanmaken",
     "Cannot create user: ": "Kan gebruiker niet aanmaken: ",
     "Cannot delete user: ": "Kan gebruiker niet verwijderen: ",
-    "Cannot enable authentication as no certificates found!": "HTTPS kan niet worden ingeschakeld: geen certificaten gevonden!",
+    "Cannot enable HTTPS because no certificates were found. HTTPS was switched off; press Finish again to continue without it.": "Kan HTTPS niet inschakelen omdat er geen certificaten zijn gevonden. HTTPS is uitgeschakeld; nogmaals op \"Voltooien\" klikken om zonder HTTPS door te gaan.",
     "Cannot install": "Kan niet installeren",
     "Cannot parse JSON!": "Kan JSON niet verwerken!",
     "Cannot parse code!": "Kan code niet verwerken!",

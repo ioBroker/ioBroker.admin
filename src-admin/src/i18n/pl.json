@@ -232,7 +232,7 @@
     "Cannot create instance": "Nie można utworzyć instancji",
     "Cannot create user: ": "Nie można utworzyć użytkownika: ",
     "Cannot delete user: ": "Nie można usunąć użytkownika: ",
-    "Cannot enable authentication as no certificates found!": "Nie można włączyć HTTPS: nie znaleziono certyfikatów!",
+    "Cannot enable HTTPS because no certificates were found. HTTPS was switched off; press Finish again to continue without it.": "Nie można włączyć HTTPS, ponieważ nie znaleziono certyfikatów. HTTPS został wyłączony; nacisnąć ponownie „Zakończ”, aby kontynuować bez HTTPS.",
     "Cannot install": "Nie można zainstalować",
     "Cannot parse JSON!": "Nie można przetworzyć JSON!",
     "Cannot parse code!": "Nie można przeanalizować kodu!",
