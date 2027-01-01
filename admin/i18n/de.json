@@ -46,7 +46,7 @@
     "Login background": "Anmeldebildschirm",
     "Login timeout": "Dauer der Anmeldesitzung",
     "Login timeout(sec)": "Login-Sessiondauer (Sek)",
-    "Main settings": "Haupteinstellungen",
+    "Main settings": "Allgemeine Einstellungen",
     "No data in history for selected period": "Keine Daten im Verlauf für den gewählten Zeitraum",
     "Only for a confidential client. Leave empty for a public client, it then authenticates with PKCE.": "Nur für einen vertraulichen Client. Für einen öffentlichen Client leer lassen, er authentifiziert sich dann mit PKCE.",
     "Own motto": "Eigenes Motto",
