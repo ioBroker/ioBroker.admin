@@ -13,6 +13,7 @@ import { buildHouse, type House } from './house';
 import {
     checkHealth,
     inspectInstances,
+    isOnlineAgain,
     notificationIssues,
     stateIds,
     withNotifications,
@@ -462,6 +463,21 @@ export class HealthMonitor {
         }
     }
 
+    /** The issues that waited until their instance is online again are reported again when it is */
+    private async releaseOnline(states: Values, now: number): Promise<void> {
+        if (this.live.startingUntil) {
+            return;
+        }
+        const back = this.settings.untilBack.filter(id => isOnlineAgain(id, states, now));
+        if (back.length) {
+            try {
+                await this.change({ back });
+            } catch (error) {
+                this.adapter.log.debug(`Cannot report the instances that are online again: ${String(error)}`);
+            }
+        }
+    }
+
     /** One look at the hosts and instances, and the deep check when it is due */
     async tick(): Promise<void> {
         if (this.ticking || this.stopped) {
@@ -475,7 +491,7 @@ export class HealthMonitor {
                 await this.readObjects();
                 await this.readNotifications();
             }
-            await this.readLive(now);
+            await this.releaseOnline(await this.readLive(now), now);
             await this.publish();
             this.startAudit(now);
         } catch (error) {
@@ -623,7 +639,7 @@ export class HealthMonitor {
     }
 
     /** The states of the hosts and instances, and the button `health.check` */
-    private async readLive(now: number): Promise<void> {
+    private async readLive(now: number): Promise<Values> {
         const button = `${this.adapter.namespace}.${CHECK}`;
         const ids = this.hosts.flatMap(host => stateIds(host, this.inspections.get(host)?.daemons || []));
         const states = await readStates(this.adapter, [...ids, button]);
@@ -662,6 +678,7 @@ export class HealthMonitor {
             live.startingUntil = Math.max(live.startingUntil, report.startingUntil || 0);
         }
         this.live = live;
+        return values;
     }
 
     /** The deep check when it is due: not while a host starts, its devices may not be reachable yet */

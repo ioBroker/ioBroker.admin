@@ -15,8 +15,9 @@ export interface HealthSettings {
     /** The IDs of the issues and findings that are not to be reported again */
     ignored: string[];
     /**
-     * The IDs of the findings about devices that are not reported until the device is reachable again. They are in
-     * `ignored` too. Missing before admin 8.4.3
+     * The IDs of the findings about devices that are not reported until the device is reachable again, and of the
+     * issues about instances that are not reported until the instance is online again. They are in `ignored` too.
+     * Missing before admin 8.4.3
      */
     untilBack: string[];
     /**

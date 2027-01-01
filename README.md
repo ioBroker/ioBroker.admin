@@ -127,6 +127,11 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Health: menu entries that an adapter no longer has are reported and can be removed (#3895)
 - (@GermanBluefox) Health: adapter diagnostics offer a text for a GitHub issue with all versions (#3896)
 - (@GermanBluefox) Overview: the documentation of the installation contains diagrams that show where a device is used (#3886)
+- (@GermanBluefox) Settings of admin: the option "Apply access rights for selected instances" had no effect and works now. If it was set before, it must be enabled once again (#3933)
+- (@GermanBluefox) Health: an instance that is offline can be hidden until it is online again (#3929)
+- (@GermanBluefox) Objects: a duration (role `value.timer`) is no longer shown as a date (#3930)
+- (@GermanBluefox) Objects: the edit dialog shows integer values and current dates again
+- (@GermanBluefox) Setup wizard: HTTPS is no longer switched off if the instance already has certificates (#3940)
 - (@GermanBluefox) Adapters: the rating of the installed version uses the correct word form for its number of votes (#3934)
 
 ### 8.5.4 (2026-12-29)
@@ -190,6 +195,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 
 The MIT License (MIT)
 
-Copyright (c) 2014-2026 bluefox <dogafox@gmail.com>
+Copyright (c) 2014-2027 bluefox <dogafox@gmail.com>
 
 [Full license text](LICENSE)

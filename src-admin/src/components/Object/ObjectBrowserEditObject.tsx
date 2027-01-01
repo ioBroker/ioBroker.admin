@@ -1184,7 +1184,8 @@ class ObjectBrowserEditObject extends Component<ObjectBrowserEditObjectProps, Ob
             styleValue.fontStyle = 'italic';
         } else if (
             typeof this.props.obj.common?.role === 'string' &&
-            this.props.obj.common.role.match(/^value\.time|^date/)
+            // not `value.timer`: it is a duration
+            this.props.obj.common.role.match(/^value\.time(?!r)|^date/)
         ) {
             // if timestamp
             if (v && type === 'string') {
@@ -1207,7 +1208,7 @@ class ObjectBrowserEditObject extends Component<ObjectBrowserEditObjectProps, Ob
                 if ((v as number) > 946681200 && (v as number) < 946681200000) {
                     // '2000-01-01T00:00:00' => 946681200000
                     strVal = new Date((v as number) * 1_000).toString(); // maybe the time is in seconds (UNIX time)
-                } else if ((v as number) > 946681200000000) {
+                } else if ((v as number) >= 946681200000) {
                     // "null" and undefined could not be here. See `let v = (isCommon && isCommon.type === 'file') ....` above
                     strVal = new Date(v as number).toString();
                 }
@@ -1216,7 +1217,9 @@ class ObjectBrowserEditObject extends Component<ObjectBrowserEditObjectProps, Ob
 
         if (!strVal) {
             if (type === 'number') {
-                if (!Number.isInteger(v)) {
+                if (Number.isInteger(v)) {
+                    strVal = (v as number).toString();
+                } else {
                     strVal = (Math.round((v as number) * 1_000_000_000) / 1_000_000_000).toString(); // remove 4.00000000000000001
                     if (this.props.isFloatComma) {
                         strVal = strVal.toString().replace('.', ',');
