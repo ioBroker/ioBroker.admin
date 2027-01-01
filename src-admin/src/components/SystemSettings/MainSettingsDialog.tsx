@@ -269,6 +269,7 @@ export default class MainSettingsDialog extends BaseSystemSettingsDialog<Props, 
             {
                 id: 'expertMode',
                 title: 'Expert mode',
+                translate: true,
                 values: [
                     { id: true, title: 'on' },
                     { id: false, title: 'off (default)' },
