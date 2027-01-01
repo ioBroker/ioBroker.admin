@@ -69,6 +69,16 @@ describe('Inputs of a discovered instance', () => {
             });
         });
 
+        it('does not let the name of an input change the prototype of all objects', () => {
+            const native = {};
+            mergeInputs(
+                native,
+                JSON.parse('{"__proto__":{"polluted":1},"constructor":{"prototype":{"polluted":1}},"ip":"1"}'),
+            );
+            assert.equal({}.polluted, undefined);
+            assert.deepEqual(native, { ip: '1' });
+        });
+
         it('leaves a row alone that the adapter takes as plain text (mydlink)', async () => {
             const native = { devices: [{ pinNotEncrypted: true }] };
             assert.deepEqual(

@@ -49,6 +49,10 @@ export function initialInputValue(input: DiscoveryInstanceCommentInput): InputVa
  */
 export function mergeInputs(target: Record<string, any>, source: Record<string, any>): void {
     for (const key of Object.keys(source)) {
+        // the names of the inputs come from the proposal and must not reach the prototype of all objects
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+            continue;
+        }
         const value = source[key];
         if (value && typeof value === 'object' && target[key] && typeof target[key] === 'object') {
             mergeInputs(target[key], value);
