@@ -926,14 +926,14 @@ select a credential from the central credential storage. The credentials can be 
 
 Unless `disableCreation` is set, a **➕ button** is shown next to the selector that opens a small "Add credential"
 dialog right there — similar to the admin dialog. It offers templates (with icons) filtered by `credentialType`
-(e.g. Anthropic / ChatGPT / Google Gemini for `ai`, plus the generic "Login & password" and "Key" templates).
+(e.g. Anthropic / ChatGPT / Google Gemini for `ai`, plus the generic "Login & password", "Key" and "Login & private key" templates).
 The chosen template defines the form, a proposed name and the icon; the secret fields are encrypted with the
 system secret on save. The newly created credential is stored as `system.credentials.<name>` and is selected
 immediately.
 
 | Property          | Description                                                                                                          |
 |-------------------|----------------------------------------------------------------------------------------------------------------------|
-| `credentialType`  | show only credentials of this type: `email`, `cloud`, `ai` or `custom`. If not defined, all credentials are listed   |
+| `credentialType`  | show only credentials of this type: `email`, `cloud`, `ai`, `aws`, `azure` or `custom`. If not defined, all credentials are listed |
 | `disableCreation` | if `true`, hide the ➕ button so the user can only pick an existing credential (no creation at this place)            |
 
 Example:
@@ -950,8 +950,16 @@ Example:
 }
 ```
 
-Every credential has one of two forms: `login` (a `login` and a `password` field) or `key`
-(a single `key` field, e.g. an API key). In the adapter, read and decrypt the credential
+Every credential has one of these forms:
+
+- `login`: `login` and `password`
+- `key`: a single `key`, e.g. an API key
+- `aws`: `accessKeyId`, `secretAccessKey` and `region`
+- `azure`: `subscriptionKey` and `region`
+- `privateKey`: `login` and `privateKey`, e.g. for SSH or a service account. The private key keeps its line breaks.
+  Escaped line breaks (`\n`), as in a JSON key file, are converted.
+
+In the adapter, read and decrypt the credential
 with `@iobroker/adapter-core`:
 
 ```typescript
@@ -2198,6 +2206,9 @@ The schema is used here: https://github.com/SchemaStore/schemastore/blob/6da29cd
 	### **WORK IN PROGRESS**
 -->
 ## Changelog
+### 10.1.30 (2027-01-02)
+- (@ThomasPohl) `credential`: added the template "Login & private key" with a masked multiline field for the key
+
 ### 10.1.29 (2026-12-29)
 - (@GermanBluefox) Fixed: `autocompleteSendTo` showed an empty field instead of the stored value when the instance was not running
 
@@ -2530,7 +2541,7 @@ The schema is used here: https://github.com/SchemaStore/schemastore/blob/6da29cd
 
 The MIT License (MIT)
 
-Copyright (c) 2019-2026 @GermanBluefox <dogafox@gmail.com>
+Copyright (c) 2019-2027 @GermanBluefox <dogafox@gmail.com>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

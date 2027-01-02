@@ -112,7 +112,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 8.6.0 (2027-01-02)
 - (@Apollon77) Revised all texts and the translations
 - (@GermanBluefox) Health: the paw at the ring of the score is no longer cut off and stands upright
 - (@krobipd) Custom settings: the columns of a table are no longer saved as settings named `0`, `1`, ...
@@ -180,30 +180,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) First setup: the wizard proposes to enable the authentication
 - (@GermanBluefox) Users without administrator rights get the changes of objects again, the server asked for their rights in an endless loop
 - (@GermanBluefox) Improved the rights for users without administrator rights
-
-### 8.5.0 (2026-12-27)
-- (@GermanBluefox) Overview: administrators can export a documentation of the installation as Markdown: rooms, devices and what depends on each device (#3886)
-- (@GermanBluefox) Overview: the js-controller update in the "System status" tile is no longer cut off
-- (@Schimi1983) Base settings: the hosts of a Redis Sentinel stay a list, and settings that the dialog does not show (e.g. `sentinelName`, `fence`, `dbLossTimeout`) are kept
-- (@Gaspode69) Health: missing objects in the namespace of an adapter are listed apart as "Adapter diagnostics" and do not count in the score (#3854)
-- (@GermanBluefox) Health: the IDs of states without an object show when they were written last and where a kept one is named
-- (@GermanBluefox) Health: a room of the channel above a state without an object no longer keeps the state
-- (@GermanBluefox) Health: the temporary folder of the system is a kind of its own, on Windows nothing in it is chosen
-- (@GermanBluefox) Health: the question to delete in "Free up disk space" stands next to the buttons
-- (@GermanBluefox) Health: the house counts the too weak signals apart, "Load the mesh" explains what it does
-- (@GermanBluefox) Health: the object IDs in the findings are links to the object browser (#3842)
-- (@Schimi1983) Health: a host that crashed or lost its power is reported as offline. If the first admin instance ran on it, another admin instance sends the notification
-- (@Voodoo2man) Health: improved missing object diagnostics with exact widget IDs and direct links to each affected widget or script location
-- (@GermanBluefox) Health: the IDs of states without an object are labelled, and a click on one shows its value, who wrote it and when (#3866)
-- (@Voodoo2man) Displayed the package and installed adapter versions before TGZ installations, checked file transfer support per host, and allowed explicit confirmation if version verification was unavailable.
-- (@Brainbug01) The page is reloaded after admin was updated from npm or a URL in the install dialog; the window with the command stayed open
-- (@GermanBluefox) Custom settings of not installed adapters are shown in the object custom dialog and can be deleted (#3843)
-- (@GermanBluefox) Instances: an adapter with a web extension and a process of its own (`info.extension` false) is red when its process does not run (#3838)
-- (@GermanBluefox) Security: the page of a log file shows HTML in the log as text
-- (@GermanBluefox) Security: only the login page itself is delivered without a login
-- (@GermanBluefox) Security: a condition in the news of ioBroker is compared and no longer executed
-- (@GermanBluefox) Security: sessions end when the user is disabled or deleted or gets a new password
-- (@GermanBluefox) Security: without the login, web pages of other hosts cannot connect to admin; exceptions in the instance settings
 
 ## License
 
