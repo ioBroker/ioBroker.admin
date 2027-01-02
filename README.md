@@ -112,6 +112,9 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- (@GermanBluefox) Packages with known vulnerabilities were updated or removed
+
 ### 8.7.0 (2027-01-02)
 - (@GermanBluefox) Setup wizard: the adapter "devices" is offered as a ready-made interface and selected by default
 - (@GermanBluefox) Setup wizard: the last step waits for the installation of the selected adapters, before they could get lost with the restart of admin

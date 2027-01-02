@@ -28,7 +28,7 @@
     "@iobroker/mcp-server": "^1.13.0",
     "@iobroker/plugin-docker": "^1.4.0",
     "@iobroker/socket-classes": "^2.14.3",
-    "@iobroker/webserver": "^3.6.0",
+    "@iobroker/webserver": "^3.7.0",
     "@iobroker/ws-server": "^4.7.0",
     "ajv": "^8.20.0",
     "archiver": "^8.0.0",
@@ -81,10 +81,7 @@
     "typescript": "~6.0.3"
   },
   "overrides": {
-    "@iobroker/types": "$@iobroker/types",
-    "oauth2-server": {
-      "type-is": "2.0.1"
-    }
+    "@iobroker/types": "$@iobroker/types"
   },
   "bugs": {
     "url": "https://github.com/ioBroker/ioBroker.admin/issues"
