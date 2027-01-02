@@ -2901,7 +2901,7 @@
     "Some programs are missing. Install them with this command:": "Some programs are missing. Install them with this command:",
     "The settings of the databases do not fit: %s": "The settings of the databases do not fit: %s",
     "Two hosts work as one ioBroker system. The master runs everything, and the slave keeps a copy and takes over within seconds if the master fails.": "Two hosts work as one ioBroker system. The master runs everything, and the slave keeps a copy and takes over within seconds if the master fails.",
-    "Manual": "Manual",
+    "Manual": "Documentation",
     "This is the first host": "This is the first host",
     "It keeps its system. The other host gets everything from it. Start here.": "It keeps its system. The other host gets everything from it. Start here.",
     "This is the second host": "This is the second host",
