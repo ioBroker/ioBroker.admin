@@ -112,7 +112,7 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 8.7.0 (2027-01-02)
 - (@GermanBluefox) Setup wizard: the adapter "devices" is offered as a ready-made interface and selected by default
 - (@GermanBluefox) Setup wizard: the last step waits for the installation of the selected adapters, before they could get lost with the restart of admin
 - (@GermanBluefox) Setup wizard: a hint if the dashboards of "web" can be opened without a login
@@ -180,12 +180,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) admin starts also if the stored content of a repository is damaged (#3900)
 - (@GermanBluefox) Users: dragging in the color picker no longer crashes the page (#3893)
 - (@GermanBluefox) Improved the display of SVG icons
-
-### 8.5.1 (2026-12-27)
-- (@GermanBluefox) Health: a list of all batteries tells when each will probably be almost empty, and a battery that will be soon is reported (#3885)
-- (@GermanBluefox) First setup: the wizard proposes to enable the authentication
-- (@GermanBluefox) Users without administrator rights get the changes of objects again, the server asked for their rights in an endless loop
-- (@GermanBluefox) Improved the rights for users without administrator rights
 
 ## License
 
