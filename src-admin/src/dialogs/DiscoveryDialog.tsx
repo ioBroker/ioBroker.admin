@@ -58,6 +58,7 @@ import GenerateInputsModal, {
     type DiscoveryObject,
 } from './GenerateInputsModal';
 import useStateLocal from '../helpers/hooks/useStateLocal';
+import { encryptInputs, mergeInputs } from '../helpers/discoveryInputs';
 import { countUnhandledProposals } from '../helpers/discovery';
 
 const styles: Record<string, any> = {
@@ -298,24 +299,6 @@ function EnhancedTableHead(props: EnhancedTableHeadProps): JSX.Element {
             </TableRow>
         </TableHead>
     );
-}
-
-/**
- * Copies the values of the inputs dialog into the native part of an instance. Nested values like
- * `native.devices.0.pin` must not replace the whole `devices` array, so objects are merged and not replaced.
- *
- * @param target native part of the instance
- * @param source values of the inputs dialog
- */
-function mergeInputs(target: Record<string, any>, source: Record<string, any>): void {
-    for (const key of Object.keys(source)) {
-        const value = source[key];
-        if (value && typeof value === 'object' && target[key] && typeof target[key] === 'object') {
-            mergeInputs(target[key], value);
-        } else {
-            target[key] = value;
-        }
-    }
 }
 
 function buildComment(comment: DiscoveryInstanceComment): string {
@@ -565,6 +548,13 @@ function DiscoveryDialog({
 
     const extendObject = (id: string, data: Record<string, any>): Promise<void> =>
         socket.extendObject(id, data).catch((error: any) => window.alert(error));
+
+    /** Without the encryption the value is left empty: as plain text the adapter could not read it */
+    const encrypt = (text: string): Promise<string> =>
+        socket.encrypt(text).catch((error: any) => {
+            window.alert(error);
+            return '';
+        });
 
     const discoverScanner = async (): Promise<void> => {
         setDisableScanner(true);
@@ -1063,7 +1053,7 @@ function DiscoveryDialog({
                                                 let adapterId = data._id.split('.');
                                                 adapterId.pop();
                                                 adapterId = adapterId.join('.');
-                                                void socket.getObject(adapterId).then(_obj => {
+                                                void socket.getObject(adapterId).then(async _obj => {
                                                     const obj = _obj as ioBroker.AdapterObject;
                                                     data = { ...obj, ...data };
                                                     data.common = Object.assign(obj.common, data.common);
@@ -1080,7 +1070,15 @@ function DiscoveryDialog({
                                                         instancesInputsParams.native &&
                                                         Object.keys(instancesInputsParams.native).length
                                                     ) {
-                                                        mergeInputs(data.native, instancesInputsParams.native);
+                                                        mergeInputs(
+                                                            data.native,
+                                                            await encryptInputs(
+                                                                instancesInputsParams.native,
+                                                                data.native,
+                                                                data.encryptedNative,
+                                                                encrypt,
+                                                            ),
+                                                        );
                                                         setInstancesInputsParams({ native: {} });
                                                     }
                                                     if (checkSelectHosts && hostInstances[data._id]) {

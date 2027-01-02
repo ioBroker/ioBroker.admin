@@ -22,7 +22,7 @@ export type CredentialType = 'email' | 'cloud' | 'ai' | 'aws' | 'azure' | 'custo
 export const CREDENTIAL_TYPES: CredentialType[] = ['email', 'cloud', 'ai', 'aws', 'azure', 'custom'];
 
 /** The forms a credential can have: login/password, a single key, or a cloud-provider field set */
-export type CredentialForm = 'login' | 'key' | 'aws' | 'azure';
+export type CredentialForm = 'login' | 'key' | 'aws' | 'azure' | 'privateKey';
 
 /** One entry of a `select` field's dropdown */
 export interface CredentialFieldOption {
@@ -46,6 +46,11 @@ export interface CredentialFieldDefinition {
     label: string;
     /** For `type: 'select'`: the selectable options */
     options?: CredentialFieldOption[];
+    /**
+     * For `type: 'password'`: the value consists of several lines, like a PEM key. A single-line input would
+     * drop the line breaks when the key is pasted.
+     */
+    multiline?: boolean;
 }
 
 /** Common AWS regions offered in the region selector (an unknown stored value is still kept). */
@@ -122,7 +127,30 @@ export const CREDENTIAL_FORMS: Record<CredentialForm, CredentialFieldDefinition[
         { name: 'subscriptionKey', type: 'password', encrypted: true, required: true, label: 'Subscription Key' },
         { name: 'region', type: 'select', required: true, label: 'Region', options: AZURE_REGIONS },
     ],
+    privateKey: [
+        { name: 'login', type: 'text', required: true, label: 'Login' },
+        {
+            name: 'privateKey',
+            type: 'password',
+            encrypted: true,
+            required: true,
+            multiline: true,
+            label: 'Private key',
+        },
+    ],
 };
+
+/**
+ * Prepares the input of a multiline field.
+ *
+ * If the key is stored in a JSON file, its line breaks are escaped (`\n`).
+ * They are turned into real ones, so the key can be copied from the file as it is.
+ *
+ * @param value The entered text
+ */
+export function normalizeMultiline(value: string): string {
+    return value.replace(/\\r\\n|\\n/g, '\n');
+}
 
 /**
  * Detects the form of a credential from its `native`.

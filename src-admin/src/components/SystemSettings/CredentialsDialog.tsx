@@ -51,6 +51,7 @@ import {
     CREDENTIAL_TYPES,
     SOME_PASSWORD,
     getCredentialForm,
+    normalizeMultiline,
     type CredentialFieldDefinition,
     type CredentialForm,
     type CredentialType,
@@ -247,6 +248,13 @@ const CREDENTIAL_TEMPLATES: Record<string, CredentialTemplate> = {
         type: null,
     },
     key: { label: 'Key', translate: true, icon: <CredentialIcon src={ICON_DATA.key} />, form: 'key', type: null },
+    privateKey: {
+        label: 'Login/private key',
+        translate: true,
+        icon: <CredentialIcon src={ICON_DATA.privateKey} />,
+        form: 'privateKey',
+        type: null,
+    },
 };
 
 /** Icons of the credential categories */
@@ -547,6 +555,7 @@ export default class CredentialsDialog extends BaseSystemSettingsDialog<
     /**
      * Renders one input field of the edit dialog.
      * Enter jumps to the next field (`nextField`) or, in the last field, applies the dialog.
+     * In a multiline field it starts a new line.
      */
     renderTypedField(
         credential: ioBroker.Object,
@@ -608,6 +617,9 @@ export default class CredentialsDialog extends BaseSystemSettingsDialog<
                 // afterwards - these credentials belong to other services and are kept by ioBroker, not by the
                 // browser. The secret is masked by CSS instead, so no password manager is involved at all.
                 type="text"
+                multiline={field.multiline}
+                minRows={field.multiline ? 4 : undefined}
+                maxRows={field.multiline ? 12 : undefined}
                 label={this.props.t(field.label)}
                 value={value === undefined || value === null ? '' : value}
                 disabled={this.props.saving}
@@ -630,12 +642,15 @@ export default class CredentialsDialog extends BaseSystemSettingsDialog<
                 }}
                 onChange={e => {
                     const newCredential = AdminUtils.clone(credential);
-                    newCredential.native[field.name] = e.target.value;
+                    newCredential.native[field.name] = field.multiline
+                        ? normalizeMultiline(e.target.value)
+                        : e.target.value;
                     this.onChangeCredential(index, newCredential);
                 }}
                 onFocus={secret && value === SOME_PASSWORD ? e => e.target.select() : undefined}
                 onKeyDown={e => {
-                    if (e.key === 'Enter') {
+                    // the placeholder of a stored secret is selected on focus: a new line would overwrite the secret
+                    if (e.key === 'Enter' && (!field.multiline || value === SOME_PASSWORD)) {
                         e.preventDefault();
                         if (nextField) {
                             // e.g. login -> password
