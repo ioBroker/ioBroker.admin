@@ -58,6 +58,7 @@ import AdminUtils from '../helpers/AdminUtils';
 import { adminHref } from '../helpers/utils';
 import AceEditor from '../components/AceEditor';
 import OsmMap from '../components/LazyOsmMap';
+import HostSettingsBar from '../components/Redundancy/HostSettingsBar';
 import type { RepositoryWorker } from '../Workers/RepositoryWorker';
 
 const arrayLogLevel: ioBroker.LogLevel[] = ['silly', 'debug', 'info', 'warn', 'error'];
@@ -915,6 +916,13 @@ export default class Config extends Component<ConfigProps, ConfigState> {
                         {this.renderHelpButton()}
                     </Toolbar>
                 </AppBar>
+                {this.props.tab ? null : (
+                    <HostSettingsBar
+                        socket={this.props.socket}
+                        instanceId={`system.adapter.${this.props.adapter}.${this.props.instance}`}
+                        t={this.props.t}
+                    />
+                )}
                 {this.getConfigurator()}
                 {this.returnStopAdminDialog()}
                 {this.renderLogLevelDialog()}

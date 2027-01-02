@@ -178,6 +178,13 @@
       }
     ],
     "type": "general",
+    "redundancy": {
+      "supportedModes": [
+        "cold",
+        "warm"
+      ],
+      "mode": "warm"
+    },
     "licenseInformation": {
       "license": "MIT",
       "type": "free"

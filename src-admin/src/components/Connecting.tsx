@@ -1,11 +1,15 @@
 import React, { useEffect, useState, type JSX } from 'react';
 
-import { CircularProgress } from '@mui/material';
+import { Button, CircularProgress } from '@mui/material';
 
-import { IconConnectionState } from '@iobroker/gui-components';
+import { I18n, IconConnectionState } from '@iobroker/gui-components';
+
+import { findMovedAdmin } from '@/helpers/slavePage';
 
 /** A short interruption, e.g. a reconnect of the socket, is not worth an overlay */
 const CONNECTION_LOST_DELAY = 2_000;
+/** How often admin looks whether this host is the slave of a redundant pair now */
+const SLAVE_CHECK_INTERVAL = 3_000;
 /** Most tabs are loaded faster than this, and a spinner that only flashes up confuses */
 const LOADING_DELAY = 400;
 
@@ -65,7 +69,38 @@ const styles: Record<string, React.CSSProperties> = {
         color: '#fff',
         fontSize: 16,
     },
+    movedBox: {
+        // a dialog can be behind it
+        background: '#111827',
+        border: '1px solid #4b5563',
+        padding: '16px 24px 8px',
+    },
 };
+
+/**
+ * Without a connection, find out whether the role of the master has moved to the other host of a redundant pair. Admin
+ * never comes back at this address then, and only the user can decide when to leave a page with unsaved input
+ *
+ * @param isConnectionLost whether the connection is gone
+ * @returns where admin is now, null if it is only gone for a moment
+ */
+function useMovedAdmin(isConnectionLost: boolean): string | null {
+    const [url, setUrl] = useState<string | null>(null);
+    useEffect(() => {
+        if (!isConnectionLost) {
+            return undefined;
+        }
+        let isMounted = true;
+        const timer = setInterval(() => {
+            void findMovedAdmin(window.location.href).then(result => isMounted && setUrl(result));
+        }, SLAVE_CHECK_INTERVAL);
+        return () => {
+            isMounted = false;
+            clearInterval(timer);
+        };
+    }, [isConnectionLost]);
+    return url;
+}
 
 interface ConnectingProps {
     /** Explains why the spinner is shown, e.g. a lost connection */
@@ -95,6 +130,8 @@ function Connecting(props: ConnectingProps): JSX.Element | null {
         };
     }, [props.loading]);
 
+    const movedAdmin = useMovedAdmin(!props.loading);
+
     if (state === 'hidden') {
         return null;
     }
@@ -111,12 +148,28 @@ function Connecting(props: ConnectingProps): JSX.Element | null {
         <div style={styles.root}>
             <div style={styles.connecting}>
                 <IconConnectionState
-                    state={state}
+                    // nobody connects again here
+                    state={movedAdmin ? 'disconnected' : state}
                     style={styles.icon}
                     ariaLabel={props.text}
                 />
             </div>
-            {props.text ? (
+            {movedAdmin ? (
+                <div style={styles.text}>
+                    <div style={{ ...styles.textBox, ...styles.movedBox }}>
+                        <div>
+                            {I18n.t('This host is the slave of the redundant pair now. Admin runs on the other host.')}
+                        </div>
+                        <Button
+                            sx={{ my: 1 }}
+                            variant="contained"
+                            href={movedAdmin}
+                        >
+                            {I18n.t('Open admin there')}
+                        </Button>
+                    </div>
+                </div>
+            ) : props.text ? (
                 <div style={styles.text}>
                     <span style={styles.textBox}>{props.text}</span>
                 </div>
