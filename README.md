@@ -143,6 +143,10 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@ThomasPohl) Credentials: added the template "Login/private key" with a masked multiline field for the key
 - (@GermanBluefox) Discovery: a password or key entered for a new instance is stored encrypted if the adapter expects it so, before the adapter could not read it
 - (@GermanBluefox) Discovery: the inputs dialog shows the proposed values (user name, path, port, ...) instead of overwriting them with an empty text, and it shows number inputs
+- (@GermanBluefox) Hosts: two hosts can work as a redundant pair. An assistant sets it up, and the view of the pair shows the role of both hosts, their connections, the last events and whether both have the same data. The role can be moved, and the pair ended, with a button. It is only shown if js-controller supports it (8.1, not released yet)
+- (@GermanBluefox) Redundant pair: the settings of an instance say which ones are different on both hosts, and have a field for each host there
+- (@GermanBluefox) Redundant pair: if the other host has taken over while admin is open, admin shows a button to this host instead of waiting forever
+- (@GermanBluefox) Redundant pair: admin supports the mode `warm`, so it is reachable within a few seconds after the other host has taken over
 
 ### 8.5.4 (2026-12-29)
 - (@GermanBluefox) Health: missing folders in `scriptEnabled` and `scriptProblem` of the JavaScript adapter are listed as "Adapter diagnostics" (#3910)
@@ -160,10 +164,6 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Update of admin: with the option "Reload after update" the page is reloaded by itself 5 seconds after the update
 - (@GermanBluefox) Intro: a new card shows a QR code with the local address and the iobroker.pro account for the app "ioBroker Visu"
 - (@GermanBluefox) Hosts: updates of the operating system can be ignored until a newer version is available
-- (@GermanBluefox) Hosts: two hosts can work as a redundant pair. An assistant sets it up, and the view of the pair shows the role of both hosts, their connections, the last events and whether both have the same data. The role can be moved, and the pair ended, with a button. It is only shown if js-controller supports it (8.1, not released yet)
-- (@GermanBluefox) Redundant pair: the settings of an instance say which ones are different on both hosts, and have a field for each host there
-- (@GermanBluefox) Redundant pair: if the other host has taken over while admin is open, admin shows a button to this host instead of waiting forever
-- (@GermanBluefox) Redundant pair: admin supports the mode `warm`, so it is reachable within a few seconds after the other host has taken over
 - (@GermanBluefox) Objects: a broken object no longer crashes the page, and the import skips such objects (#3871)
 - (@GermanBluefox) Objects: the filter by name shows everything below a found object (#3906)
 
