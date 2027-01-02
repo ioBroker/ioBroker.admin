@@ -36,6 +36,7 @@ import {
     Close as CloseIcon,
     LibraryAdd as LibraryAddIcon,
     AssignmentTurnedIn as AssignmentTurnedInIcon,
+    Dashboard as DashboardIcon,
     ReportProblem as ReportProblemIcon,
 } from '@mui/icons-material';
 
@@ -60,6 +61,7 @@ import GenerateInputsModal, {
 import useStateLocal from '../helpers/hooks/useStateLocal';
 import { encryptInputs, mergeInputs } from '../helpers/discoveryInputs';
 import { countUnhandledProposals } from '../helpers/discovery';
+import { getDashboardUrl } from '../helpers/dashboard';
 
 const styles: Record<string, any> = {
     root: {
@@ -491,6 +493,16 @@ function DiscoveryDialog({
     const [logs, setLogs] = useState<Record<string, any>>({});
     const [finishInstall, setFinishInstall] = useState(false);
     const [selectLogsIndex, setSelectLogsIndex] = useState(1);
+    const [dashboardUrl, setDashboardUrl] = useState('');
+
+    // The devices of the new instances can be seen there
+    useEffect(() => {
+        if (finishInstall) {
+            getDashboardUrl(socket)
+                .then(setDashboardUrl)
+                .catch(e => console.warn(`Cannot find the dashboard: ${e}`));
+        }
+    }, [finishInstall, socket]);
 
     const handlerInstall = (name: string, value: ioBroker.State | null | undefined): void => {
         if (!value) {
@@ -711,6 +723,8 @@ function DiscoveryDialog({
             }}
         />
     ) : null;
+
+    const showDashboard = step === 2 && finishInstall && !!dashboardUrl;
 
     return (
         <ThemeProvider theme={theme}>
@@ -1266,11 +1280,23 @@ function DiscoveryDialog({
                         variant="contained"
                         disabled={disableScanner}
                         onClick={() => onClose()}
-                        color={step === 2 ? 'primary' : 'grey'}
+                        color={step === 2 && !showDashboard ? 'primary' : 'grey'}
                         startIcon={<CloseIcon />}
                     >
                         {I18n.t(step === 2 ? 'Finish' : 'Close')}
                     </Button>
+                    {showDashboard ? (
+                        <Button
+                            variant="contained"
+                            color="primary"
+                            href={dashboardUrl}
+                            target="_blank"
+                            rel="noopener"
+                            startIcon={<DashboardIcon />}
+                        >
+                            {I18n.t('Open dashboard')}
+                        </Button>
+                    ) : null}
                 </DialogActions>
             </Dialog>
         </ThemeProvider>

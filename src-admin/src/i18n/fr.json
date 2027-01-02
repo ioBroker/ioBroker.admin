@@ -3053,5 +3053,14 @@
     "Saint Barthélemy": "Saint-Barthélemy",
     "Saint Martin": "Saint-Martin",
     "Sint Maarten": "Sint Maarten",
-    "South Sudan": "Soudan du Sud"
+    "South Sudan": "Soudan du Sud",
+    "devices wizard description": "L'adaptateur devices apporte une interface prête à l'emploi pour la maison connectée : il trouve lui-même les appareils des autres adaptateurs et les affiche par pièce, sur le téléphone, la tablette ou un écran mural. Il n'y a rien à concevoir et ce qui dérange peut être masqué. Pour dessiner soi-même son interface, choisir vis-2.",
+    "Installing %s of %s: %s": "Installation %s sur %s : %s",
+    "Do not wait": "Ne pas attendre",
+    "Open dashboard": "Ouvrir le tableau de bord",
+    "wizard installation wait": "La configuration peut être terminée dès que tous les adaptateurs sélectionnés sont installés. Cela peut prendre quelques minutes.",
+    "wizard installation failed": "Non installé en raison d'une erreur : %s. Réessayer plus tard dans l'onglet « Adaptateurs ».",
+    "wizard installation skipped": "Peut-être non installé : %s. À vérifier plus tard dans l'onglet « Adaptateurs ».",
+    "wizard web without login": "Toute personne du réseau domestique peut ouvrir les tableaux de bord de %s et y commander des appareils : aucune connexion n'est encore requise. Cela se modifie dans les paramètres de l'instance.",
+    "wizard next discovery": "L'étape suivante permet de rechercher les appareils du réseau."
 }

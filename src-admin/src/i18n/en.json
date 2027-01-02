@@ -3053,5 +3053,14 @@
     "Saint Barthélemy": "Saint Barthélemy",
     "Saint Martin": "Saint Martin",
     "Sint Maarten": "Sint Maarten",
-    "South Sudan": "South Sudan"
+    "South Sudan": "South Sudan",
+    "devices wizard description": "The devices adapter brings a ready-made interface for your smart home: it finds the devices of your other adapters by itself and shows them by room, on the phone, the tablet or a screen on the wall. There is nothing to design. What disturbs can be hidden. For an interface that you draw yourself, choose vis-2.",
+    "Installing %s of %s: %s": "Installing %s of %s: %s",
+    "Do not wait": "Do not wait",
+    "Open dashboard": "Open dashboard",
+    "wizard installation wait": "The setup can be finished as soon as all selected adapters are installed. This can take a few minutes.",
+    "wizard installation failed": "Not installed because of an error: %s. Try it again later in the \"Adapters\" tab.",
+    "wizard installation skipped": "Perhaps not installed: %s. Please check this in the \"Adapters\" tab later.",
+    "wizard web without login": "Everybody in your home network can open the dashboards of %s and switch devices there: they require no login yet. This can be changed in the settings of the instance.",
+    "wizard next discovery": "Next, you can search your network for devices."
 }

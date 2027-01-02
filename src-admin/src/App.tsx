@@ -3207,11 +3207,14 @@ class App extends Router<AppProps, AppState> {
         host?: string,
         callback?: ((exitCode?: number) => void) | null,
         files?: CommandFile[],
+        /** Do not open the dialog with the output, but leave it open if the user opened it */
+        inBackground?: boolean,
     ): void {
         if (typeof host === 'boolean') {
             callback = host;
             host = undefined;
         }
+        const cmdDialog = !inBackground || this.state.cmdDialog;
 
         if (this.state.performed || this.state.commandError) {
             this.setState(
@@ -3227,7 +3230,7 @@ class App extends Router<AppProps, AppState> {
                 () =>
                     this.setState({
                         cmd,
-                        cmdDialog: true,
+                        cmdDialog,
                         callback,
                         // the host must be set here too, as it was reset above and a chained
                         // command (e.g. install => upload => add) would else run on the current host
@@ -3241,7 +3244,7 @@ class App extends Router<AppProps, AppState> {
 
         this.setState({
             cmd,
-            cmdDialog: true,
+            cmdDialog,
             callback,
             commandHost: host || this.state.currentHost,
             cmdFiles: files || null,
@@ -3267,12 +3270,10 @@ class App extends Router<AppProps, AppState> {
         if (this.state.wizard) {
             return (
                 <WizardDialog
-                    executeCommand={(
-                        cmd: string,
-                        host?: string,
-                        callback?: (exitCode?: number) => void,
-                        files?: CommandFile[],
-                    ) => this.executeCommand(cmd, host, callback, files)}
+                    executeCommand={(cmd: string, host: string, callback: (exitCode?: number) => void) =>
+                        this.executeCommand(cmd, host, callback, undefined, true)
+                    }
+                    onShowLog={this.state.cmd ? () => this.setState({ cmdDialog: true }) : undefined}
                     host={this.state.currentHost}
                     socket={this.socket!}
                     themeName={this.state.themeName}
@@ -3395,6 +3396,7 @@ class App extends Router<AppProps, AppState> {
                 host={this.state.commandHost || this.state.currentHost}
                 showHost={this.state.hosts.length > 1}
                 ready={this.state.ready}
+                stayOnPage={this.state.wizard}
                 t={I18n.t}
             />
         ) : null;

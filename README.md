@@ -112,6 +112,12 @@ The icons may not be reused in other projects without the proper flaticon licens
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- (@GermanBluefox) Setup wizard: the adapter "devices" is offered as a ready-made interface and selected by default
+- (@GermanBluefox) Setup wizard: the last step waits for the installation of the selected adapters, before they could get lost with the restart of admin
+- (@GermanBluefox) Setup wizard: a hint if the dashboards of "web" can be opened without a login
+- (@GermanBluefox) Discovery: after the instances were created, the dashboard of "devices" can be opened directly
+
 ### 8.6.0 (2027-01-02)
 - (@Apollon77) Revised all texts and the translations
 - (@GermanBluefox) Health: the paw at the ring of the score is no longer cut off and stands upright

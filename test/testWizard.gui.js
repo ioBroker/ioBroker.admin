@@ -154,4 +154,105 @@ describe('Wizard of the first start (isolated browser)', function () {
             assert.equal(await isOn(), auth);
         });
     }
+
+    describe('adapters', () => {
+        /** Open the wizard at the step with the adapters */
+        const openAdapters = async options => {
+            await page.evaluate(_options => window.openWizard(_options), {
+                auth: true,
+                licenseConfirmed: true,
+                ...options,
+            });
+            await page.waitForFunction(
+                () => window.wizard?.adminInstance && !window.wizard.state.steps.includes('license'),
+            );
+            await page.evaluate(() =>
+                window.wizard.setState(({ steps }) => ({ activeStep: steps.indexOf('adapters') })),
+            );
+            await page.waitForSelector('#devices-header');
+        };
+        const checked = () =>
+            page.$$eval('.MuiAccordion-root', items =>
+                Object.fromEntries(
+                    items.map(item => {
+                        const input = item.querySelector('input');
+                        return [
+                            item.querySelector('[id$="-header"]').id.replace('-header', ''),
+                            `${input.checked}${input.disabled ? ' fixed' : ''}`,
+                        ];
+                    }),
+                ),
+            );
+        const commands = () => page.evaluate(() => window.commands.map(({ cmd }) => cmd));
+        const end = exitCode => page.evaluate(code => window.commands[window.commands.length - 1].done(code), exitCode);
+        const waitForText = text => page.waitForFunction(_text => document.body.innerText.includes(_text), {}, text);
+        const finishIsLocked = () =>
+            page.$$eval('button', buttons => buttons.find(button => button.innerText === 'FINISH').disabled);
+        const web = {
+            _id: 'system.adapter.web.0',
+            common: { name: 'web', enabled: true },
+            native: { auth: false },
+        };
+
+        it('recommends "devices", and the last step waits until everything is installed', async () => {
+            await openAdapters({ instances: [web] });
+            assert.deepEqual([(await checked()).devices, (await checked())['vis-2']], ['true', 'false']);
+            await (await page.$('#vis-2-header input')).click();
+            await click('Install selected adapters (2)');
+
+            await waitForText('Do not wait'.toUpperCase());
+            assert.deepEqual(await commands(), ['add devices']);
+            assert.equal(await finishIsLocked(), true);
+
+            await end(0);
+            await page.waitForFunction(() => window.commands.length === 2);
+            assert.equal(await finishIsLocked(), true);
+            await end(0);
+            await page.waitForFunction(() => !document.querySelector('.MuiLinearProgress-indeterminate'));
+            assert.equal(await finishIsLocked(), false);
+            assert.deepEqual(await commands(), ['add devices', 'add vis-2']);
+            // admin has a login, but web does not
+            await waitForText('wizard web without login');
+
+            await click('Finish');
+            await page.waitForFunction(() => window.closedWith.length === 1);
+        });
+
+        it('names an adapter that could not be installed', async () => {
+            await openAdapters();
+            await click('Install selected adapters (1)');
+            await waitForText('Do not wait'.toUpperCase());
+            await end(25);
+            await waitForText('wizard installation failed');
+            assert.equal(await finishIsLocked(), false);
+        });
+
+        it('can be finished without waiting, then nothing more is installed', async () => {
+            await openAdapters();
+            await (await page.$('#vis-2-header input')).click();
+            await click('Install selected adapters (2)');
+            await click('Do not wait');
+            await waitForText('wizard installation skipped');
+            assert.equal(await finishIsLocked(), false);
+            await end(0);
+            assert.deepEqual(await commands(), ['add devices']);
+        });
+
+        it('does not install again what has an instance already', async () => {
+            const devices = { _id: 'system.adapter.devices.0', common: { name: 'devices', enabled: true }, native: {} };
+            await openAdapters({ instances: [devices, web] });
+            assert.equal((await checked()).devices, 'true fixed');
+            await click('Next');
+            await page.waitForFunction(() => !document.querySelector('#devices-header'));
+            assert.deepEqual(await commands(), []);
+        });
+
+        it('installs nothing if the user does not want it', async () => {
+            await openAdapters();
+            await (await page.$('#devices-header input')).click();
+            await click('Next');
+            await page.waitForFunction(() => !document.querySelector('#devices-header'));
+            assert.deepEqual([await commands(), await finishIsLocked()], [[], false]);
+        });
+    });
 });

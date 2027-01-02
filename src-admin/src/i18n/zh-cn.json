@@ -3053,5 +3053,14 @@
     "Saint Barthélemy": "圣巴泰勒米",
     "Saint Martin": "法属圣马丁",
     "Sint Maarten": "荷属圣马丁",
-    "South Sudan": "南苏丹"
+    "South Sudan": "南苏丹",
+    "devices wizard description": "devices 适配器为智能家居提供现成的界面：它会自动找到其他适配器的设备，并按房间显示在手机、平板电脑或墙上的屏幕上。无需自行设计，不需要的内容可以隐藏。如果想自己绘制界面，请选择 vis-2。",
+    "Installing %s of %s: %s": "正在安装第 %s 个，共 %s 个：%s",
+    "Do not wait": "不等待",
+    "Open dashboard": "打开仪表板",
+    "wizard installation wait": "所有选定的适配器安装完成后即可结束设置。这可能需要几分钟。",
+    "wizard installation failed": "因错误未安装：%s。可以稍后在“适配器”标签页中重试。",
+    "wizard installation skipped": "可能未安装：%s。请稍后在“适配器”标签页中检查。",
+    "wizard web without login": "家庭网络中的任何人都可以打开 %s 的仪表板并在其中控制设备：目前无需登录。可以在实例设置中更改。",
+    "wizard next discovery": "接下来可以搜索网络中的设备。"
 }

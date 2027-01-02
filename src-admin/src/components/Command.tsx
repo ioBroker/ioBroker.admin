@@ -72,6 +72,8 @@ interface CommandProps {
     logsRead?: string[];
     /** Optional files (base64) to send along with the command to the target host. Requires controller feature CONTROLLER_CMD_EXEC_FILES. */
     files?: CommandFile[];
+    /** Do not open the settings of an instance that the command created */
+    stayOnPage?: boolean;
 }
 
 interface CommandState {
@@ -220,6 +222,7 @@ export default class Command extends Component<CommandProps, CommandState> {
             const log = this.state.log.slice();
             if (
                 !window.document.hidden &&
+                !this.props.stayOnPage &&
                 exitCode === 0 &&
                 log.length &&
                 log[log.length - 1].endsWith('created') &&

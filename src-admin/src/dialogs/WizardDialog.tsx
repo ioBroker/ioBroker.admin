@@ -16,7 +16,7 @@ import {
 } from '@mui/material';
 
 // Icons
-import { PlayArrow as PlayArrowIcon, Check as CheckIcon } from '@mui/icons-material';
+import { PlayArrow as PlayArrowIcon } from '@mui/icons-material';
 
 import {
     Router,
@@ -29,7 +29,6 @@ import {
 
 import WizardPasswordTab from '@/components/Wizard/WizardPasswordTab';
 import WizardLicenseTab from '@/components/Wizard/WizardLicenseTab';
-import WizardFinishImage from '@/assets/wizard-finish.jpg';
 import WizardWelcomeImage from '@/assets/wizard-welcome.jpg';
 import Logo from '@/assets/logo.svg';
 import LongLogo from '@/assets/longLogo.svg';
@@ -38,6 +37,8 @@ import WizardAuthSSLTab from '@/components/Wizard/WizardAuthSSLTab';
 import WizardPortForwarding from '@/components/Wizard/WizardPortForwarding';
 import WizardAdaptersTab from '@/components/Wizard/WizardAdaptersTab';
 import WizardRoomsTab from '@/components/Wizard/WizardRoomsTab';
+import WizardFinishTab from '@/components/Wizard/WizardFinishTab';
+import { InstallQueue, type InstallItem } from '@/helpers/installQueue';
 import { adminHref } from '@/helpers/utils';
 
 /** All steps of the wizard in their order */
@@ -78,8 +79,10 @@ interface WizardDialogProps {
     lang: ioBroker.Languages;
     /** Active host name */
     host: string;
-    /** Execute command on given host */
-    executeCommand: (cmd: string, host: string, cb: () => void) => void;
+    /** Execute command on given host, without showing its output */
+    executeCommand: (cmd: string, host: string, cb: (exitCode?: number) => void) => void;
+    /** Show the output of the command. Not given if there is none */
+    onShowLog?: () => void;
     onNavigate: (tab: string, subTab?: string, param?: string) => void;
 }
 
@@ -98,7 +101,11 @@ interface WizardDialogState {
     /** Rooms, selected on the rooms step */
     rooms: string[] | null;
     /** Adapters, selected on the adapters step */
-    adapters: string[];
+    adapters: string[] | null;
+    /** How far their installation is */
+    installs: InstallItem[];
+    /** The adapter that searches for devices is running */
+    discovery: boolean;
     /** Error text, shown as a snackbar */
     errorText: string;
     /** Indication, that some request is running */
@@ -107,6 +114,14 @@ interface WizardDialogState {
 
 export default class WizardDialog extends Component<WizardDialogProps, WizardDialogState> {
     private adminInstance: ioBroker.AdapterObject | null = null;
+
+    private readonly installQueue = new InstallQueue(
+        adapter =>
+            new Promise(resolve => {
+                this.props.executeCommand(`add ${adapter}`, this.props.host, resolve);
+            }),
+        installs => this.setState({ installs }),
+    );
 
     constructor(props: WizardDialogProps) {
         super(props);
@@ -120,7 +135,9 @@ export default class WizardDialog extends Component<WizardDialogProps, WizardDia
             password: '',
             settings: null,
             rooms: null,
-            adapters: [],
+            adapters: null,
+            installs: [],
+            discovery: false,
             errorText: '',
             requesting: false,
         };
@@ -147,6 +164,17 @@ export default class WizardDialog extends Component<WizardDialogProps, WizardDia
             }));
         } catch (e) {
             this.setState({ errorText: (e as Error).message || (e as string).toString() });
+        }
+        this.setState({ discovery: await this.isDiscoveryAlive() });
+    }
+
+    /** The search for devices is the next thing to do after the wizard, if its adapter is running */
+    async isDiscoveryAlive(): Promise<boolean> {
+        try {
+            return !!(await this.props.socket.getState('system.adapter.discovery.0.alive'))?.val;
+        } catch {
+            // the wizard must be closable even if the state cannot be read
+            return false;
         }
     }
 
@@ -379,25 +407,22 @@ export default class WizardDialog extends Component<WizardDialogProps, WizardDia
                 host={this.props.host}
                 socket={this.props.socket}
                 adapters={this.state.adapters}
-                executeCommand={this.props.executeCommand}
+                installs={this.state.installs}
                 onBack={this.goBack}
-                onDone={(adapters: string[]) => this.setState({ adapters }, () => this.goNext())}
+                onDone={(adapters: string[]) => {
+                    this.installQueue.select(adapters);
+                    this.setState({ adapters }, () => this.goNext());
+                }}
             />
         );
     }
 
     async onClose(): Promise<void> {
-        // read if discovery is available
-        let discovery: ioBroker.State | null | undefined;
-        try {
-            discovery = await this.props.socket.getState('system.adapter.discovery.0.alive');
-        } catch {
-            // ignore: the wizard must be closable even if the state cannot be read
-        }
-        const target = `#tab-adapters${discovery?.val ? '/discovery' : ''}`;
+        const discovery = await this.isDiscoveryAlive();
+        const target = `#tab-adapters${discovery ? '/discovery' : ''}`;
 
         if (!this.adminInstance) {
-            Router.doNavigate('tab-adapters', discovery?.val ? 'discovery' : undefined);
+            Router.doNavigate('tab-adapters', discovery ? 'discovery' : undefined);
             this.props.onClose();
             return;
         }
@@ -413,7 +438,7 @@ export default class WizardDialog extends Component<WizardDialogProps, WizardDia
             !languageChanged
         ) {
             // Nothing to change, so no restart of admin is required
-            Router.doNavigate('tab-adapters', discovery?.val ? 'discovery' : undefined);
+            Router.doNavigate('tab-adapters', discovery ? 'discovery' : undefined);
             this.props.onClose();
             return;
         }
@@ -468,69 +493,16 @@ export default class WizardDialog extends Component<WizardDialogProps, WizardDia
     }
 
     renderFinish(): JSX.Element {
-        // Free Image license: https://pixabay.com/illustrations/road-sky-mountains-clouds-black-908176/
         return (
-            <Box
-                sx={{
-                    position: 'relative',
-                    height: '100%',
-                    borderRadius: 2,
-                    overflow: 'hidden',
-                    display: 'flex',
-                    backgroundImage: `url(${WizardFinishImage})`,
-                    backgroundRepeat: 'no-repeat',
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
-                }}
-            >
-                {/* The image is bright, so a light scrim and dark text are used here independently of the theme */}
-                <Box
-                    sx={{
-                        position: 'absolute',
-                        inset: 0,
-                        background:
-                            'linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.8) 100%)',
-                    }}
-                />
-                <Box
-                    sx={{
-                        position: 'relative',
-                        m: 'auto',
-                        p: { xs: 2, md: 4 },
-                        maxWidth: 680,
-                        textAlign: 'center',
-                    }}
-                >
-                    <Typography
-                        component="div"
-                        sx={{
-                            fontSize: { xs: 24, sm: 32, md: 40 },
-                            fontWeight: 700,
-                            color: '#265063',
-                        }}
-                    >
-                        {I18n.t('Have fun automating your home with')}
-                    </Typography>
-                    <Box
-                        component="img"
-                        src={LongLogo}
-                        alt="ioBroker"
-                        sx={{ width: { xs: 240, md: 380 }, maxWidth: '100%', mt: 2 }}
-                    />
-                    <Box>
-                        <Button
-                            variant="contained"
-                            color="primary"
-                            size="large"
-                            sx={{ mt: 2 }}
-                            onClick={() => this.onClose()}
-                            startIcon={<CheckIcon />}
-                        >
-                            {I18n.t('Finish')}
-                        </Button>
-                    </Box>
-                </Box>
-            </Box>
+            <WizardFinishTab
+                socket={this.props.socket}
+                installs={this.state.installs}
+                auth={this.state.auth}
+                discovery={this.state.discovery}
+                onSkip={() => this.installQueue.skip()}
+                onShowLog={this.props.onShowLog}
+                onDone={() => this.onClose()}
+            />
         );
     }
 

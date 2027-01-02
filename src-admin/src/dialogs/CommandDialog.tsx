@@ -52,6 +52,8 @@ interface CommandDialogProps {
     showHost?: boolean;
     /** Optional files (base64) to send along with the command to the target host */
     files?: CommandFile[];
+    /** Do not open the settings of an instance that the command created */
+    stayOnPage?: boolean;
 }
 
 interface CommandDialogState {
@@ -147,6 +149,7 @@ export default class CommandDialog extends Component<CommandDialogProps, Command
                         callback={this.props.callback}
                         cmd={this.props.cmd}
                         files={this.props.files}
+                        stayOnPage={this.props.stayOnPage}
                         onFinished={() => this.state.closeOnReady && this.props.onClose()}
                         onSetCommandRunning={(running: boolean) => this.props.onSetCommandRunning(running)}
                     />

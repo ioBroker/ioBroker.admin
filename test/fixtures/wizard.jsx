@@ -11,11 +11,19 @@ const theme = createTheme({
 const root = createRoot(document.getElementById('root'));
 let key = 0;
 
-window.openWizard = ({ auth, licenseConfirmed, native, certificates }) => {
+const ADAPTERS = ['devices', 'vis-2', 'javascript', 'scenes', 'history'];
+const repository = Object.fromEntries(ADAPTERS.map(name => [name, { name, titleLang: { en: name }, extIcon: '' }]));
+
+/** What the installation runs: the test ends it with `window.commands[i].done(exitCode)` */
+window.commands = [];
+
+window.openWizard = ({ auth, licenseConfirmed, native, certificates, instances, discovery }) => {
     // React renders later: until then, the wizard of the test before must not be taken for the new one
     window.wizard = null;
     window.written = [];
     window.closedWith = [];
+    window.commands = [];
+    window.instances = Object.fromEntries((instances || []).map(obj => [obj._id, obj]));
     const systemConfig = { common: { language: 'en', licenseConfirmed }, native: {} };
     root.render(
         <ThemeProvider theme={theme}>
@@ -29,7 +37,11 @@ window.openWizard = ({ auth, licenseConfirmed, native, certificates }) => {
                         common: { host: 'test' },
                         native: { auth, secure: false, ...native },
                     }),
-                    getState: async () => null,
+                    getState: async () => (discovery ? { val: true } : null),
+                    getReducedRepository: async () => repository,
+                    getObjectViewSystem: async type => (type === 'instance' ? window.instances : {}),
+                    systemConfig,
+                    systemLang: 'en',
                     getCertificates: async () => certificates || [],
                     setObject: async (id, obj) => window.written.push(JSON.parse(JSON.stringify(obj.native))),
                     getCompactSystemConfig: async () => systemConfig,
@@ -42,7 +54,8 @@ window.openWizard = ({ auth, licenseConfirmed, native, certificates }) => {
                 themeType="light"
                 lang="en"
                 host="system.host.test"
-                executeCommand={() => {}}
+                executeCommand={(cmd, host, done) => window.commands.push({ cmd, host, done })}
+                onShowLog={() => {}}
                 onNavigate={() => {}}
                 onClose={url => window.closedWith.push(url)}
             />

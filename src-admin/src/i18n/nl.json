@@ -3053,5 +3053,14 @@
     "Saint Barthélemy": "Saint-Barthélemy",
     "Saint Martin": "Saint-Martin",
     "Sint Maarten": "Sint Maarten",
-    "South Sudan": "Zuid-Soedan"
+    "South Sudan": "Zuid-Soedan",
+    "devices wizard description": "De adapter devices biedt een kant-en-klare interface voor het slimme huis: hij vindt de apparaten van de andere adapters vanzelf en toont ze per kamer, op de telefoon, de tablet of een scherm aan de muur. Er hoeft niets te worden ontworpen en wat stoort, kan worden verborgen. Wie de interface zelf wil tekenen, kiest vis-2.",
+    "Installing %s of %s: %s": "Installeren %s van %s: %s",
+    "Do not wait": "Niet wachten",
+    "Open dashboard": "Dashboard openen",
+    "wizard installation wait": "De installatie kan worden voltooid zodra alle geselecteerde adapters zijn geïnstalleerd. Dit kan enkele minuten duren.",
+    "wizard installation failed": "Niet geïnstalleerd vanwege een fout: %s. Later opnieuw proberen kan op het tabblad \"Adapters\".",
+    "wizard installation skipped": "Mogelijk niet geïnstalleerd: %s. Dit later controleren op het tabblad \"Adapters\".",
+    "wizard web without login": "Iedereen in het thuisnetwerk kan de dashboards van %s openen en daar apparaten bedienen: aanmelden is nog niet nodig. Dit kan worden gewijzigd in de instellingen van de instantie.",
+    "wizard next discovery": "Daarna kan het netwerk worden doorzocht op apparaten."
 }

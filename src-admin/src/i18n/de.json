@@ -3053,5 +3053,14 @@
     "Saint Barthélemy": "St. Barthélemy",
     "Saint Martin": "St. Martin",
     "Sint Maarten": "Sint Maarten",
-    "South Sudan": "Südsudan"
+    "South Sudan": "Südsudan",
+    "devices wizard description": "Der Adapter „devices“ bringt eine fertige Oberfläche für das Smart Home mit: Er findet die Geräte der anderen Adapter von selbst und zeigt sie nach Räumen, auf dem Handy, dem Tablet oder einem Bildschirm an der Wand. Gestaltet werden muss nichts, und was stört, lässt sich ausblenden. Wer seine Oberfläche selbst zeichnen möchte, nimmt vis-2.",
+    "Installing %s of %s: %s": "Installiere %s von %s: %s",
+    "Do not wait": "Nicht warten",
+    "Open dashboard": "Dashboard öffnen",
+    "wizard installation wait": "Die Einrichtung lässt sich abschließen, sobald alle ausgewählten Adapter installiert sind. Das kann einige Minuten dauern.",
+    "wizard installation failed": "Wegen eines Fehlers nicht installiert: %s. Im Tab „Adapter“ lässt es sich noch einmal versuchen.",
+    "wizard installation skipped": "Möglicherweise nicht installiert: %s. Das bitte später im Tab „Adapter“ prüfen.",
+    "wizard web without login": "Jeder im Heimnetz kann die Dashboards von %s öffnen und dort Geräte schalten: Für sie ist noch keine Anmeldung nötig. Das lässt sich in den Einstellungen der Instanz ändern.",
+    "wizard next discovery": "Als Nächstes lässt sich das Netzwerk nach Geräten durchsuchen."
 }

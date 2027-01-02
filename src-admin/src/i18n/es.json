@@ -3053,5 +3053,14 @@
     "Saint Barthélemy": "San Bartolomé",
     "Saint Martin": "San Martín",
     "Sint Maarten": "Sint Maarten",
-    "South Sudan": "Sudán del Sur"
+    "South Sudan": "Sudán del Sur",
+    "devices wizard description": "El adaptador devices ofrece una interfaz lista para usar para el hogar inteligente: encuentra por sí mismo los dispositivos de los demás adaptadores y los muestra por habitaciones en el teléfono, la tableta o una pantalla en la pared. No hay que diseñar nada y lo que moleste se puede ocultar. Para dibujar la interfaz uno mismo, elegir vis-2.",
+    "Installing %s of %s: %s": "Instalando %s de %s: %s",
+    "Do not wait": "No esperar",
+    "Open dashboard": "Abrir el panel de control",
+    "wizard installation wait": "La configuración se puede finalizar en cuanto estén instalados todos los adaptadores seleccionados. Esto puede tardar unos minutos.",
+    "wizard installation failed": "No instalado debido a un error: %s. Se puede volver a intentar en la pestaña \"Adaptadores\".",
+    "wizard installation skipped": "Posiblemente no instalado: %s. Comprobarlo más tarde en la pestaña \"Adaptadores\".",
+    "wizard web without login": "Cualquiera en la red doméstica puede abrir los paneles de %s y controlar allí los dispositivos: todavía no se requiere iniciar sesión. Se puede cambiar en la configuración de la instancia.",
+    "wizard next discovery": "A continuación se pueden buscar los dispositivos de la red."
 }

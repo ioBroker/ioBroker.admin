@@ -6,6 +6,7 @@ import {
     AccordionSummary,
     AccordionDetails,
     Checkbox,
+    Chip,
     Typography,
     LinearProgress,
 } from '@mui/material';
@@ -14,11 +15,14 @@ import { Check as IconCheck, ExpandMore as ExpandMoreIcon, ArrowForward as IconN
 import { type AdminConnection, I18n } from '@iobroker/gui-components';
 import type { Repository } from '@/types';
 import { readRepository } from '@/helpers/repository';
+import { getAdaptersWithInstance } from '@/helpers/dashboard';
+import type { InstallItem } from '@/helpers/installQueue';
 
 import WizardStepFrame from './WizardStepFrame';
 
 /** Adapters, which are offered in the wizard, grouped by category */
 const CATEGORIES: { name: string; description: string; adapters: string[] }[] = [
+    { name: 'Visualization', description: 'visualization wizard category', adapters: ['devices', 'vis-2'] },
     { name: 'Cloud', description: 'cloud wizard category', adapters: ['iot', 'cloud'] },
     { name: 'Logic', description: 'logic wizard category', adapters: ['javascript', 'scenes'] },
     {
@@ -28,8 +32,10 @@ const CATEGORIES: { name: string; description: string; adapters: string[] }[] = 
     },
     { name: 'History data', description: 'history wizard category', adapters: ['history', 'sql'] },
     { name: 'Weather', description: 'weather wizard category', adapters: ['weatherunderground'] },
-    { name: 'Visualization', description: 'visualization wizard category', adapters: ['vis-2'] },
 ];
+
+/** Selected until the user decides something else: with them, there is something to see without building it */
+const RECOMMENDED = ['devices'];
 
 interface WizardAdaptersTabProps {
     /** Function to call if wizard step finishes */
@@ -40,10 +46,10 @@ interface WizardAdaptersTabProps {
     socket: AdminConnection;
     /** The host name */
     host: string;
-    /** Already selected adapters, so the step can be visited again */
-    adapters: string[];
-    /** Execute command on given host */
-    executeCommand: (cmd: string, host: string, cb: () => void) => void;
+    /** Already selected adapters, so the step can be visited again. `null` if it was not visited yet */
+    adapters: string[] | null;
+    /** What was installed by the wizard, if the step is visited again */
+    installs: InstallItem[];
 }
 
 interface WizardAdaptersTabState {
@@ -53,6 +59,8 @@ interface WizardAdaptersTabState {
     loading: boolean;
     /** Adapters, which should be installed */
     selectedAdapters: string[];
+    /** Adapters, which have an instance already */
+    installed: string[];
 }
 
 export default class WizardAdaptersTab extends React.Component<WizardAdaptersTabProps, WizardAdaptersTabState> {
@@ -62,7 +70,8 @@ export default class WizardAdaptersTab extends React.Component<WizardAdaptersTab
         this.state = {
             repository: {},
             loading: true,
-            selectedAdapters: [...props.adapters],
+            selectedAdapters: props.adapters ? [...props.adapters] : [],
+            installed: [],
         };
     }
 
@@ -77,27 +86,35 @@ export default class WizardAdaptersTab extends React.Component<WizardAdaptersTab
                 adapters: CATEGORIES.flatMap(category => category.adapters),
             });
 
-            this.setState({ repository, loading: false });
+            const installed = await getAdaptersWithInstance(this.props.socket);
+
+            this.setState(({ selectedAdapters }) => ({
+                repository,
+                installed,
+                loading: false,
+                selectedAdapters: this.props.adapters
+                    ? selectedAdapters
+                    : RECOMMENDED.filter(name => repository[name] && !installed.includes(name)),
+            }));
         } catch (e) {
             this.setState({ loading: false });
             console.error(`Could not read repository: ${(e as Error).message}`);
         }
     }
 
-    /**
-     * Install adapters if the next button is called
-     */
-    async onDone(): Promise<void> {
-        const { selectedAdapters } = this.state;
+    /** It is there or on its way: a second `add` would create a second instance */
+    isInstalled(name: string): boolean {
+        return (
+            this.state.installed.includes(name) ||
+            this.props.installs.some(
+                ({ adapter, status }) => adapter === name && (status === 'done' || status === 'running'),
+            )
+        );
+    }
 
-        this.props.onDone(selectedAdapters);
-
-        // after calling onDone we install in the background
-        for (const adapter of selectedAdapters) {
-            await new Promise<void>(resolve => {
-                this.props.executeCommand(`add ${adapter}`, this.props.host, resolve);
-            });
-        }
+    /** Selected adapters that are not installed yet */
+    getNewAdapters(): string[] {
+        return this.state.selectedAdapters.filter(name => !this.isInstalled(name));
     }
 
     toggleAdapter(name: string): void {
@@ -127,7 +144,8 @@ export default class WizardAdaptersTab extends React.Component<WizardAdaptersTab
 
         const lang = this.props.socket.systemLang;
         const title = adapter.titleLang?.[lang] || adapter.titleLang?.en || name;
-        const selected = this.state.selectedAdapters.includes(name);
+        const installed = this.isInstalled(name);
+        const selected = installed || this.state.selectedAdapters.includes(name);
 
         return (
             <Accordion
@@ -150,6 +168,7 @@ export default class WizardAdaptersTab extends React.Component<WizardAdaptersTab
                 >
                     <Checkbox
                         checked={selected}
+                        disabled={installed}
                         onClick={e => e.stopPropagation()}
                         onChange={() => this.toggleAdapter(name)}
                         slotProps={{ input: { 'aria-label': title } }}
@@ -161,6 +180,14 @@ export default class WizardAdaptersTab extends React.Component<WizardAdaptersTab
                         sx={{ width: 40, height: 40, objectFit: 'contain' }}
                     />
                     <Typography sx={{ fontWeight: 500 }}>{title}</Typography>
+                    {installed || RECOMMENDED.includes(name) ? (
+                        <Chip
+                            size="small"
+                            variant="outlined"
+                            color={installed ? 'default' : 'primary'}
+                            label={installed ? I18n.t('Installed') : I18n.t('Recommended')}
+                        />
+                    ) : null}
                 </AccordionSummary>
                 <AccordionDetails sx={{ backgroundColor: 'action.hover' }}>
                     <Typography
@@ -215,7 +242,7 @@ export default class WizardAdaptersTab extends React.Component<WizardAdaptersTab
      * Render the component
      */
     render(): JSX.Element {
-        const { selectedAdapters } = this.state;
+        const newAdapters = this.getNewAdapters();
 
         return (
             <WizardStepFrame
@@ -226,11 +253,11 @@ export default class WizardAdaptersTab extends React.Component<WizardAdaptersTab
                     <Button
                         color="primary"
                         variant="contained"
-                        onClick={() => this.onDone()}
-                        startIcon={selectedAdapters.length ? <IconCheck /> : <IconNext />}
+                        onClick={() => this.props.onDone(newAdapters)}
+                        startIcon={newAdapters.length ? <IconCheck /> : <IconNext />}
                     >
-                        {selectedAdapters.length
-                            ? `${I18n.t('Install selected adapters')} (${selectedAdapters.length})`
+                        {newAdapters.length
+                            ? `${I18n.t('Install selected adapters')} (${newAdapters.length})`
                             : I18n.t('Next')}
                     </Button>
                 }
