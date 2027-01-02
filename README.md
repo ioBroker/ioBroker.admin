@@ -140,6 +140,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Setup wizard: if no certificates are found, the message says that HTTPS was switched off, not the authentication (#3939)
 - (@GermanBluefox) Texts that were always shown in English are translated, e.g. in the discovery dialog and in error messages (#3938)
 - (@GermanBluefox) Update of js-controller: removed the outdated hint about the update from 1.x to 2.x (#3941)
+- (@ThomasPohl) Credentials: added the template "Login/private key" with a masked multiline field for the key
 - (@GermanBluefox) Discovery: a password or key entered for a new instance is stored encrypted if the adapter expects it so, before the adapter could not read it
 - (@GermanBluefox) Discovery: the inputs dialog shows the proposed values (user name, path, port, ...) instead of overwriting them with an empty text, and it shows number inputs
 
