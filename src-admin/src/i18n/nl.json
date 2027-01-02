@@ -1544,6 +1544,8 @@
     "desc": "beschrijving",
     "description": "Beschrijving",
     "device": "apparaat",
+    "devices wizard category": "Met deze adapter krijgen de toestanden van apparaten een uniforme vorm, ongeacht de fabrikant.",
+    "devices wizard description": "Met de ioBroker Devices-adapter kunnen alle apparaten op één plek worden beheerd: lampen, stopcontacten, rolluiken, thermostaten, sensoren en meer. De adapter bundelt de toestanden van een apparaat en wijst er een naam, kamer, functie en pictogram aan toe. Visualisaties, spraakassistenten en Matter kunnen het apparaat daarna direct gebruiken. Wordt een apparaat vervangen, dan hoeft alleen hier de toewijzing te worden gewijzigd; scripts en visualisaties blijven ongewijzigd. De benodigde web-adapter wordt mee geïnstalleerd.",
     "diag-note": "Help ons om ioBroker nog beter te maken! <br> De verzending van anonieme gebruiksstatistieken en crashrapporten toestaan. De precieze omvang van de gegevens die bij het bijwerken van de adapterlijst naar iobroker.org worden gestuurd, kan hieronder worden gekozen en wordt rechts in het overzicht getoond. De gegevens bevatten geen persoonlijke informatie en helpen ons om prioriteiten te stellen voor de verdere ontwikkeling van ioBroker in het belang van alle gebruikers en om optredende fouten snel te kunnen verhelpen.<br>Hartelijk dank voor de steun aan ioBroker door de verzending van de statistieken toe te staan!",
     "diag-type-note-extended": "Dit is een beschrijving van de uitgebreide statistieken",
     "diag-type-note-no-city": "Dit is een beschrijving van de statistieken ZONDER STAD",

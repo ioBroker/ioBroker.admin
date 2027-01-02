@@ -11,11 +11,12 @@ const theme = createTheme({
 const root = createRoot(document.getElementById('root'));
 let key = 0;
 
-window.openWizard = ({ auth, licenseConfirmed, native, certificates }) => {
+window.openWizard = ({ auth, licenseConfirmed, native, certificates, instances }) => {
     // React renders later: until then, the wizard of the test before must not be taken for the new one
     window.wizard = null;
     window.written = [];
     window.closedWith = [];
+    window.commands = [];
     const systemConfig = { common: { language: 'en', licenseConfirmed }, native: {} };
     root.render(
         <ThemeProvider theme={theme}>
@@ -36,13 +37,19 @@ window.openWizard = ({ auth, licenseConfirmed, native, certificates }) => {
                     getSystemConfig: async () => systemConfig,
                     setSystemConfig: async () => {},
                     changePassword: async () => {},
+                    getAdapterInstances: async name => (instances || []).filter(id => id.startsWith(`${name}.`)),
+                    getReducedRepository: async (_host, { adapters }) =>
+                        Object.fromEntries(adapters.map(name => [name, { titleLang: { en: `Title of ${name}` } }])),
                 }}
                 toggleTheme={() => {}}
                 themeName="light"
                 themeType="light"
                 lang="en"
                 host="system.host.test"
-                executeCommand={() => {}}
+                executeCommand={(cmd, _host, cb) => {
+                    window.commands.push(cmd);
+                    cb();
+                }}
                 onNavigate={() => {}}
                 onClose={url => window.closedWith.push(url)}
             />

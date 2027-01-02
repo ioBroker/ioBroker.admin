@@ -1544,6 +1544,8 @@
     "desc": "desc",
     "description": "Description",
     "device": "device",
+    "devices wizard category": "With this adapter, you bring the states of your devices into a uniform form, whatever manufacturer they come from.",
+    "devices wizard description": "With the ioBroker Devices Adapter, you can manage all devices in one place: lights, sockets, blinds, thermostats, sensors and more. It combines the states of a device and assigns name, room, function and icon to it. Visualizations, voice assistants and Matter can then use the device directly. If you replace a device, you only change the assignment here, and your scripts and visualizations stay as they are. The web adapter, which it needs, is installed along with it.",
     "diag-note": "Help us to make ioBroker even better! <br> Allow the transmission of anonymous usage statistics and crash reports. The exact scope of the data sent to iobroker.org when updating the adapter list can be selected below and is shown in the overview on the right. The data does not contain any personal information and helps us to set the priorities for the further development of ioBroker in the interest of all users and to be able to correct occurring errors quickly.<br>Many thanks for supporting ioBroker by allowing the transmission of the statistics!",
     "diag-type-note-extended": "This is a description of the extended statistics",
     "diag-type-note-no-city": "This is a description of the statistics WITHOUT CITY",

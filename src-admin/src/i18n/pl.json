@@ -1544,6 +1544,8 @@
     "desc": "opis",
     "description": "Opis",
     "device": "urządzenie",
+    "devices wizard category": "Ten adapter nadaje stanom urządzeń jednolitą postać, niezależnie od producenta.",
+    "devices wizard description": "Z adapterem ioBroker Devices można zarządzać wszystkimi urządzeniami w jednym miejscu: lampami, gniazdkami, roletami, termostatami, czujnikami i innymi. Łączy on stany urządzenia i przypisuje mu nazwę, pokój, funkcję i ikonę. Wizualizacje, asystenci głosowi i Matter mogą wtedy korzystać z urządzenia bezpośrednio. Po wymianie urządzenia wystarczy zmienić przypisanie tutaj, a skrypty i wizualizacje pozostają bez zmian. Wymagany adapter web jest instalowany razem z nim.",
     "diag-note": "Prosimy o pomoc w dalszym ulepszaniu ioBroker! <br> Prosimy o zgodę na przesyłanie anonimowych statystyk użytkowania i raportów o awariach. Dokładny zakres danych wysyłanych do iobroker.org podczas aktualizacji listy adapterów można wybrać poniżej, a jest on pokazany w przeglądzie po prawej stronie. Dane nie zawierają żadnych informacji osobowych i pomagają nam ustalać priorytety dalszego rozwoju ioBroker w interesie wszystkich użytkowników oraz szybko usuwać występujące błędy.<br>Dziękujemy za wsparcie ioBroker i zgodę na przesyłanie statystyk!",
     "diag-type-note-extended": "To jest opis rozszerzonych statystyk",
     "diag-type-note-no-city": "To jest opis statystyk BEZ MIASTA",

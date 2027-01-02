@@ -19,6 +19,7 @@ import WizardStepFrame from './WizardStepFrame';
 
 /** Adapters, which are offered in the wizard, grouped by category */
 const CATEGORIES: { name: string; description: string; adapters: string[] }[] = [
+    { name: 'Devices', description: 'devices wizard category', adapters: ['devices'] },
     { name: 'Cloud', description: 'cloud wizard category', adapters: ['iot', 'cloud'] },
     { name: 'Logic', description: 'logic wizard category', adapters: ['javascript', 'scenes'] },
     {
@@ -30,6 +31,9 @@ const CATEGORIES: { name: string; description: string; adapters: string[] }[] = 
     { name: 'Weather', description: 'weather wizard category', adapters: ['weatherunderground'] },
     { name: 'Visualization', description: 'visualization wizard category', adapters: ['vis-2'] },
 ];
+
+/** Adapters that the installer of ioBroker already adds: they are offered only if they have no instance */
+const INITIAL_ADAPTERS = ['devices'];
 
 interface WizardAdaptersTabProps {
     /** Function to call if wizard step finishes */
@@ -53,6 +57,8 @@ interface WizardAdaptersTabState {
     loading: boolean;
     /** Adapters, which should be installed */
     selectedAdapters: string[];
+    /** Adapters of INITIAL_ADAPTERS, which have an instance already */
+    existingAdapters: string[];
 }
 
 export default class WizardAdaptersTab extends React.Component<WizardAdaptersTabProps, WizardAdaptersTabState> {
@@ -63,6 +69,7 @@ export default class WizardAdaptersTab extends React.Component<WizardAdaptersTab
             repository: {},
             loading: true,
             selectedAdapters: [...props.adapters],
+            existingAdapters: [],
         };
     }
 
@@ -70,6 +77,13 @@ export default class WizardAdaptersTab extends React.Component<WizardAdaptersTab
      * Lifecycle hook called if component is mounted
      */
     async componentDidMount(): Promise<void> {
+        const existingAdapters = await this.readExistingAdapters();
+        // if the step is visited again, the adapter may be installed by now
+        this.setState(state => ({
+            existingAdapters,
+            selectedAdapters: state.selectedAdapters.filter(name => !existingAdapters.includes(name)),
+        }));
+
         try {
             const repository = await readRepository(this.props.socket, this.props.host, {
                 repo: this.props.socket.systemConfig?.common.activeRepo,
@@ -82,6 +96,24 @@ export default class WizardAdaptersTab extends React.Component<WizardAdaptersTab
             this.setState({ loading: false });
             console.error(`Could not read repository: ${(e as Error).message}`);
         }
+    }
+
+    /**
+     * Read which of the INITIAL_ADAPTERS have an instance
+     */
+    async readExistingAdapters(): Promise<string[]> {
+        const existing: string[] = [];
+        for (const name of INITIAL_ADAPTERS) {
+            try {
+                if ((await this.props.socket.getAdapterInstances(name, true)).length) {
+                    existing.push(name);
+                }
+            } catch (e) {
+                // offer it then: a second instance is refused anyway
+                console.error(`Could not read instances of ${name}: ${(e as Error).message}`);
+            }
+        }
+        return existing;
     }
 
     /**
@@ -121,7 +153,7 @@ export default class WizardAdaptersTab extends React.Component<WizardAdaptersTab
     renderAdapter(name: string): JSX.Element | null {
         const adapter = this.state.repository[name];
 
-        if (!adapter) {
+        if (!adapter || this.state.existingAdapters.includes(name)) {
             return null;
         }
 

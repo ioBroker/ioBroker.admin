@@ -1544,6 +1544,8 @@
     "desc": "descrição",
     "description": "Descrição",
     "device": "Dispositivo",
+    "devices wizard category": "Com este adaptador, é possível colocar os estados dos dispositivos em um formato uniforme, seja qual for o fabricante.",
+    "devices wizard description": "Com o adaptador Devices do ioBroker, é possível gerenciar todos os dispositivos em um só lugar: lâmpadas, tomadas, persianas, termostatos, sensores e mais. Ele reúne os estados de um dispositivo e atribui a ele nome, cômodo, função e ícone. Visualizações, assistentes de voz e Matter podem então usar o dispositivo diretamente. Se um dispositivo for substituído, basta alterar a atribuição aqui; os scripts e as visualizações continuam iguais. O adaptador web, que é necessário, é instalado junto.",
     "diag-note": "Ajudar a tornar o ioBroker ainda melhor! <br> Permitir o envio de estatísticas de uso anônimas e relatórios de falhas. O escopo exato dos dados enviados ao iobroker.org ao atualizar a lista de adaptadores pode ser selecionado abaixo e é mostrado na visão geral à direita. Os dados não contêm informações pessoais e ajudam a definir as prioridades do desenvolvimento futuro do ioBroker no interesse de todos os usuários e a corrigir rapidamente os erros que ocorrem.<br>Muito obrigado por apoiar o ioBroker permitindo o envio das estatísticas!",
     "diag-type-note-extended": "Esta é uma descrição das estatísticas estendidas",
     "diag-type-note-no-city": "Esta é uma descrição das estatísticas SEM CIDADE",

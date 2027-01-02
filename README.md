@@ -147,6 +147,7 @@ The icons may not be reused in other projects without the proper flaticon licens
 - (@GermanBluefox) Redundant pair: the settings of an instance say which ones are different on both hosts, and have a field for each host there
 - (@GermanBluefox) Redundant pair: if the other host has taken over while admin is open, admin shows a button to this host instead of waiting forever
 - (@GermanBluefox) Redundant pair: admin supports the mode `warm`, so it is reachable within a few seconds after the other host has taken over
+- (@GermanBluefox) Setup wizard: the adapter `devices` is offered if it is not installed yet
 
 ### 8.5.4 (2026-12-29)
 - (@GermanBluefox) Health: missing folders in `scriptEnabled` and `scriptProblem` of the JavaScript adapter are listed as "Adapter diagnostics" (#3910)

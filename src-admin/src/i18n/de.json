@@ -1544,6 +1544,8 @@
     "desc": "Beschreibung",
     "description": "Beschreibung",
     "device": "Gerät",
+    "devices wizard category": "Mit diesem Adapter lassen sich die Zustände der Geräte in eine einheitliche Form bringen, egal von welchem Hersteller sie stammen.",
+    "devices wizard description": "Mit dem Devices-Adapter lassen sich alle Geräte an einem Ort verwalten: Lampen, Steckdosen, Rollläden, Thermostate, Sensoren und mehr. Er fasst die Zustände eines Geräts zusammen und ordnet ihm Name, Raum, Funktion und Symbol zu. Visualisierungen, Sprachassistenten und Matter können das Gerät dann direkt verwenden. Wird ein Gerät ausgetauscht, muss nur hier die Zuordnung geändert werden, Skripte und Visualisierungen bleiben unverändert. Der benötigte Web-Adapter wird mitinstalliert.",
     "diag-note": "Mithelfen, ioBroker noch besser zu machen!<br>Bitte die Übermittlung anonymer Nutzungsstatistiken und Absturzberichte erlauben. Der genaue Umfang der Daten, die beim Aktualisieren der Adapterliste an iobroker.org gesendet werden, ist unten wählbar und wird rechts in der Übersicht angezeigt. Die Daten enthalten keine persönlichen Informationen. Diese helfen, die Prioritäten der Weiterentwicklung von ioBroker im Interesse aller Nutzer zu setzen und auftretende Fehler schnell zu beheben.<br>Vielen Dank für die Unterstützung durch die Zustimmung zur Übermittlung der Statistikdaten!",
     "diag-type-note-extended": "Dies ist eine Beschreibung der erweiterten Statistik",
     "diag-type-note-no-city": "Dies ist eine Beschreibung der Statistik OHNE STADT",

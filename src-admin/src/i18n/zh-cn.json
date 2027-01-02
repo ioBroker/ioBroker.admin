@@ -1544,6 +1544,8 @@
     "desc": "描述",
     "description": "描述",
     "device": "设备",
+    "devices wizard category": "使用此适配器，可以将各个制造商设备的状态统一为一致的形式。",
+    "devices wizard description": "借助 ioBroker Devices 适配器，可以在一个地方管理所有设备：灯、插座、卷帘、恒温器、传感器等。它将设备的各个状态组合在一起，并为设备分配名称、房间、功能和图标。之后，可视化、语音助手和 Matter 可以直接使用该设备。更换设备时，只需在此处更改对应关系，脚本和可视化保持不变。所需的 web 适配器会一并安装。",
     "diag-note": "帮助让 ioBroker 变得更好！<br>请允许传输匿名使用统计信息和崩溃报告。更新适配器列表时发送到 iobroker.org 的数据的确切范围可在下方选择，并显示在右侧的概览中。数据不包含任何个人信息，有助于我们根据所有用户的利益确定 ioBroker 后续开发的优先级，并能快速修复出现的错误。<br>非常感谢同意传输统计数据以支持 ioBroker！",
     "diag-type-note-extended": "这是扩展统计信息的描述",
     "diag-type-note-no-city": "这是不含城市的统计信息的描述",

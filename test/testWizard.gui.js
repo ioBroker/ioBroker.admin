@@ -148,6 +148,29 @@ describe('Wizard of the first start (isolated browser)', function () {
         assert.ok(result.errorText);
     });
 
+    /** Open the step with the adapters, and wait until they are shown */
+    const openAdapters = async options => {
+        await page.evaluate(_options => window.openWizard(_options), { auth: true, licenseConfirmed: true, ...options });
+        await page.waitForFunction(
+            () => window.wizard?.adminInstance && !window.wizard.state.steps.includes('license'),
+        );
+        await page.evaluate(() => window.wizard.setState({ activeStep: window.wizard.state.steps.indexOf('adapters') }));
+        await page.waitForSelector('input[aria-label="Title of vis-2"]');
+    };
+
+    it('offers the adapter devices if it has no instance, and installs it', async () => {
+        await openAdapters({ instances: ['web.0'] });
+        await (await page.waitForSelector('input[aria-label="Title of devices"]')).click();
+        await click('Install selected adapters (1)');
+        await page.waitForFunction(() => window.commands.length);
+        assert.deepEqual(await page.evaluate(() => window.commands), ['add devices']);
+    });
+
+    it('does not offer the adapter devices if the installer has added it', async () => {
+        await openAdapters({ instances: ['web.0', 'devices.0'] });
+        assert.equal(await page.$('input[aria-label="Title of devices"]'), null);
+    });
+
     for (const auth of [false, true]) {
         it(`shows the setting of the instance if the setup was done already: ${auth}`, async () => {
             await openAuthentication({ auth, licenseConfirmed: true });
